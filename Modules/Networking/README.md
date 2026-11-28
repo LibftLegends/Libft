@@ -89,8 +89,13 @@ The `Networking` module provides portable socket wrappers, DNS resolution, event
   bounded by peer-advertised receive credit. `export_observability()` emits one
   aggregate bounded statistics sample through Libft's Networking Observability
   exporter without invoking user code while the transport lock is held. While
-  the worker is running, mutating calls are copied into a bounded command queue
-  and complete synchronously with the worker's result. Statistics include
+  the worker is running, mutating calls use a bounded command queue and return
+  only after the worker completes the command. Send buffers must remain valid
+  until the call returns. With the native UDP adapter, the worker waits for
+  either socket readability or a queued command. Adapters that cannot wait for
+  readability detect datagrams on the next timed poll. Queued commands can
+  interrupt that wait as well.
+  Statistics include
   per-lane message/byte totals, queue pressure, weights/reservations, and the
   current lane send rate. Monotonic counters and exported aggregate sums
   saturate at `UINT64_MAX` instead of wrapping. Queue gauges check capacity

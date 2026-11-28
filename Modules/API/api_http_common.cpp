@@ -56,6 +56,82 @@ int32_t api_http_build_authorization_headers(ft_string &output, const char *head
     return (error);
 }
 
+int32_t api_http_build_request_header(ft_string &output, const char *method,
+    const char *path, const char *host, json_group *payload, const char *headers,
+    ft_bool close_connection)
+{
+    constexpr char SPACE[] = " ";
+    constexpr char VERSION_AND_HOST[] = " HTTP/1.1\r\nHost: ";
+    constexpr char SEPARATOR[] = "\r\n";
+    constexpr char JSON_HEADERS[] = "\r\nContent-Type: application/json\r\nContent-Length: ";
+    constexpr char CONNECTION[] = "\r\nConnection: keep-alive\r\n\r\n";
+    constexpr char CLOSE_CONNECTION[] = "\r\nConnection: close\r\n\r\n";
+    constexpr ft_size_t LENGTH_DIGITS = std::numeric_limits<ft_size_t>::digits10 + 1U;
+    if (method == ft_nullptr || path == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (host == ft_nullptr)
+        host = "";
+    if (headers == ft_nullptr)
+        headers = "";
+
+    char length_buffer[LENGTH_DIGITS];
+    ft_size_t length_size = 0;
+    if (payload != ft_nullptr)
+    {
+        ft_size_t payload_size = 0;
+        if (!api_http_measure_json_payload(payload, payload_size))
+            return (FT_ERR_IO);
+        const auto result = std::to_chars(length_buffer,
+            length_buffer + sizeof(length_buffer), payload_size);
+        length_size = static_cast<ft_size_t>(result.ptr - length_buffer);
+    }
+    struct header_span
+    {
+        const char *data;
+        ft_size_t size;
+    };
+    header_span connection = {CONNECTION, sizeof(CONNECTION) - 1U};
+    if (close_connection)
+        connection = {CLOSE_CONNECTION, sizeof(CLOSE_CONNECTION) - 1U};
+    const ft_size_t headers_size = ft_strlen_size_t(headers);
+    const header_span spans[] = {
+        {method, ft_strlen_size_t(method)}, {SPACE, sizeof(SPACE) - 1U},
+        {path, ft_strlen_size_t(path)}, {VERSION_AND_HOST, sizeof(VERSION_AND_HOST) - 1U},
+        {host, ft_strlen_size_t(host)}, {SEPARATOR, (sizeof(SEPARATOR) - 1U) * (headers_size != 0)},
+        {headers, headers_size}, {JSON_HEADERS, (sizeof(JSON_HEADERS) - 1U) * (length_size != 0)},
+        {length_buffer, length_size}, connection
+    };
+    constexpr ft_size_t SPAN_COUNT = sizeof(spans) / sizeof(spans[0]);
+    ft_size_t output_size = 0;
+    ft_size_t index = 0;
+    while (index < SPAN_COUNT)
+    {
+        if (spans[index].size > FT_SYSTEM_SIZE_MAX - 1U - output_size)
+            return (FT_ERR_OUT_OF_RANGE);
+        output_size += spans[index].size;
+        ++index;
+    }
+    char *buffer = static_cast<char *>(cma_malloc(output_size + 1U));
+    if (buffer == ft_nullptr)
+        return (FT_ERR_NO_MEMORY);
+    char *cursor = buffer;
+    index = 0;
+    while (index < SPAN_COUNT)
+    {
+        if (spans[index].size != 0)
+        {
+            ft_memcpy(cursor, spans[index].data, spans[index].size);
+            cursor += spans[index].size;
+        }
+        ++index;
+    }
+    *cursor = '\0';
+    const int32_t error = ft_string_take_owned_buffer(output, buffer, output_size);
+    if (error != FT_ERR_SUCCESS)
+        cma_free(buffer);
+    return (error);
+}
+
 char api_http_to_lower(char character)
 {
     if (character >= 'A' && character <= 'Z')
@@ -491,14 +567,24 @@ ft_bool api_http_measure_json_payload(json_group *payload,
 ft_bool api_http_stream_json_payload(json_group *payload,
     api_http_send_callback send_callback, void *context, int32_t &error_code)
 {
+    return (api_http_stream_json_payload(payload, send_callback, context,
+        error_code, ft_nullptr, 0));
+}
+
+ft_bool api_http_stream_json_payload(json_group *payload,
+    api_http_send_callback send_callback, void *context, int32_t &error_code,
+    const char *prefix, ft_size_t prefix_size)
+{
     error_code = FT_ERR_SUCCESS;
-    if (payload == ft_nullptr)
+    if (payload == ft_nullptr && prefix_size == 0)
         return (FT_TRUE);
-    if (send_callback == ft_nullptr)
+    if (send_callback == ft_nullptr || (prefix_size != 0 && prefix == ft_nullptr))
     {
         error_code = FT_ERR_INVALID_ARGUMENT;
         return (FT_FALSE);
     }
+    if (payload == ft_nullptr)
+        return (send_callback(prefix, prefix_size, context, error_code));
     char buffer[4096];
     ft_size_t used = 0;
     const auto flush = [&]() -> ft_bool
@@ -510,7 +596,7 @@ ft_bool api_http_stream_json_payload(json_group *payload,
         used = 0;
         return (FT_TRUE);
     };
-    if (!api_http_emit_json_payload(payload, [&](const char *bytes, ft_size_t size) -> ft_bool
+    const auto emit = [&](const char *bytes, ft_size_t size) -> ft_bool
     {
         if (size >= sizeof(buffer))
             return (flush() && send_callback(bytes, size, context, error_code));
@@ -519,7 +605,9 @@ ft_bool api_http_stream_json_payload(json_group *payload,
         ft_memcpy(buffer + used, bytes, size);
         used += size;
         return (FT_TRUE);
-    }))
+    };
+    if ((prefix_size != 0 && !emit(prefix, prefix_size))
+        || !api_http_emit_json_payload(payload, emit))
         return (FT_FALSE);
     return (flush());
 }

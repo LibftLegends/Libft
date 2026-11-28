@@ -425,6 +425,39 @@ FT_TEST(test_api_tls_client_reads_counted_responses_over_tls)
     FT_ASSERT(diagnostics.certificates[0].fingerprint_sha256 == fingerprint);
 
     constexpr char ASYNC_RESPONSE[] = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK";
+    std::string value(6144U, 'p');
+    char group_name[] = "data";
+    char item_key[] = "field";
+    json_item item = {};
+    item.key = item_key;
+    item.value = value.data();
+    json_group payload = {};
+    payload.name = group_name;
+    payload.items = &item;
+    const std::string expected_json = "{\n  \"data\": {\n    \"field\": \"" + value + "\"\n  }\n}\n";
+    const std::string expected_request = "POST /upload HTTP/1.1\r\nHost: localhost"
+        "\r\nX-Test: body\r\nContent-Type: application/json\r\nContent-Length: "
+        + std::to_string(expected_json.size()) + "\r\nConnection: keep-alive\r\n\r\n" + expected_json;
+    FT_ASSERT_EQ(sizeof(ASYNC_RESPONSE) - 1U,
+        SSL_write(server_session, ASYNC_RESPONSE, sizeof(ASYNC_RESPONSE) - 1U));
+    int32_t post_status = -1;
+    cma_set_alloc_limit(256);
+    char *post_response = client.request("POST", "/upload", &payload, "X-Test: body", &post_status);
+    cma_set_alloc_limit(0);
+    const ft_bool post_succeeded = post_response != ft_nullptr
+        && ft_strcmp(post_response, "OK") == 0 && post_status == 200;
+    cma_free(post_response);
+    FT_ASSERT_EQ(FT_TRUE, post_succeeded);
+    std::string received_request;
+    char request_buffer[2048];
+    while (received_request.size() < expected_request.size())
+    {
+        const int32_t bytes = SSL_read(server_session, request_buffer, sizeof(request_buffer));
+        FT_ASSERT(bytes > 0);
+        received_request.append(request_buffer, static_cast<ft_size_t>(bytes));
+    }
+    FT_ASSERT(received_request == expected_request);
+
     index = 0;
     while (index < 12U)
     {

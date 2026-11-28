@@ -1,6 +1,7 @@
 #include "api.hpp"
 #include "api_internal.hpp"
 #include "api_http_common.hpp"
+#include "api_request_async_internal.hpp"
 #include "../Networking/socket_class.hpp"
 #include "../Networking/openssl_support.hpp"
 #include "../CPP_class/class_string.hpp"
@@ -51,19 +52,6 @@ static void api_request_reset_async_debug_counters(void)
     return ;
 }
 
-struct api_async_request
-{
-    const char *ip_address;
-    uint16_t port;
-    const char *method;
-    const char *path;
-    json_group *payload;
-    const char *headers;
-    int32_t timeout;
-    api_callback callback;
-    void *user_data;
-};
-
 static ft_bool api_async_add_size(ft_size_t &total, ft_size_t size)
 {
     if (size > FT_SYSTEM_SIZE_MAX - total)
@@ -81,7 +69,7 @@ static ft_bool api_async_measure_request(const api_async_request &data,
         "\r\nContent-Length: ") - 1U;
     request_size = 0;
     ft_size_t total = REQUEST_OVERHEAD;
-    const ft_size_t host_size = ft_strlen_size_t(data.ip_address);
+    const ft_size_t host_size = ft_strlen_size_t(data.host);
     if (!api_async_add_size(total, ft_strlen_size_t(data.method))
         || !api_async_add_size(total, ft_strlen_size_t(data.path))
         || !api_async_add_size(total, host_size))
@@ -96,8 +84,8 @@ static ft_bool api_async_measure_request(const api_async_request &data,
             --end;
         if (begin < end)
         {
-            if (!(host_size >= 2U && data.ip_address[host_size - 2U] == '\r'
-                    && data.ip_address[host_size - 1U] == '\n')
+            if (!(host_size >= 2U && data.host[host_size - 2U] == '\r'
+                    && data.host[host_size - 1U] == '\n')
                 && !api_async_add_size(total, 2U))
                 return (FT_FALSE);
             if (!api_async_add_size(total, static_cast<ft_size_t>(end - begin)))
@@ -176,7 +164,7 @@ static void api_async_worker(api_async_request *data)
     }
     if (request_prepared)
     {
-        result_body = api_request_string_host(data->ip_address, data->port,
+        result_body = api_request_string_host(data->host, data->port,
                 data->method, data->path, data->payload, data->headers,
                 &status, receive_timeout_ms, &retry_policy);
     }
@@ -246,24 +234,13 @@ static const char *api_async_copy_text(char *&output, const char *input, ft_size
     return (start);
 }
 
-ft_bool    api_request_string_async(const char *ip_address, uint16_t port,
-        const char *method, const char *path, api_callback callback,
-        void *user_data, json_group *payload, const char *headers, int32_t timeout)
+ft_bool api_async_submit(void (*worker)(api_async_request *),
+    const char *host, uint16_t port, const char *method, const char *path,
+    api_callback callback, void *user_data, json_group *payload,
+    const char *headers, int32_t timeout)
 {
-    if (!ip_address || !method || !path || !callback)
-    {
-        return (FT_FALSE);
-    }
-    const api_transport_hooks *hooks;
-
-    hooks = api_get_transport_hooks();
-    if (hooks && hooks->request_string_async)
-    {
-        return (hooks->request_string_async(ip_address, port, method, path, callback,
-                user_data, payload, headers, timeout, hooks->user_data));
-    }
     constexpr ft_size_t REQUEST_SIZE = sizeof(api_async_request);
-    const ft_size_t host_size = ft_strlen_size_t(ip_address) + 1U;
+    const ft_size_t host_size = ft_strlen_size_t(host) + 1U;
     const ft_size_t method_size = ft_strlen_size_t(method) + 1U;
     const ft_size_t path_size = ft_strlen_size_t(path) + 1U;
     ft_size_t headers_size = 0;
@@ -280,7 +257,7 @@ ft_bool    api_request_string_async(const char *ip_address, uint16_t port,
         return (FT_FALSE);
     auto *data = new (storage) api_async_request{};
     char *text_storage = static_cast<char *>(storage) + REQUEST_SIZE;
-    data->ip_address = api_async_copy_text(text_storage, ip_address, host_size);
+    data->host = api_async_copy_text(text_storage, host, host_size);
     data->method = api_async_copy_text(text_storage, method, method_size);
     data->path = api_async_copy_text(text_storage, path, path_size);
     if (headers)
@@ -290,14 +267,36 @@ ft_bool    api_request_string_async(const char *ip_address, uint16_t port,
     data->timeout = timeout;
     data->callback = callback;
     data->user_data = user_data;
-    ft_thread thread_worker(api_async_worker, data);
-    if (!thread_worker.joinable())
+    try
     {
-        cma_free(data);
-        return (FT_FALSE);
+        ft_thread thread_worker(worker, data);
+        if (thread_worker.joinable())
+        {
+            thread_worker.detach();
+            return (FT_TRUE);
+        }
     }
-    thread_worker.detach();
-    return (FT_TRUE);
+    catch (const std::bad_alloc &)
+    {
+    }
+    cma_free(data);
+    return (FT_FALSE);
+}
+
+ft_bool    api_request_string_async(const char *ip_address, uint16_t port,
+        const char *method, const char *path, api_callback callback,
+        void *user_data, json_group *payload, const char *headers, int32_t timeout)
+{
+    if (!ip_address || !method || !path || !callback)
+        return (FT_FALSE);
+    const api_transport_hooks *hooks = api_get_transport_hooks();
+    if (hooks && hooks->request_string_async)
+    {
+        return (hooks->request_string_async(ip_address, port, method, path, callback,
+                user_data, payload, headers, timeout, hooks->user_data));
+    }
+    return (api_async_submit(api_async_worker, ip_address, port, method, path,
+        callback, user_data, payload, headers, timeout));
 }
 
 struct api_json_async_data

@@ -1126,173 +1126,44 @@ json_group *api_request_json_host_basic(const char *host, uint16_t port,
     return (result);
 }
 
-static ft_bool parse_url(const char *url, ft_bool &tls, ft_string &host,
-    uint16_t &port, ft_string &path, int32_t &error_code)
+int32_t api_request_parse_url(const char *url, ft_string &host, const char *&path,
+    uint16_t &port, ft_bool &tls)
 {
-    const char *scheme_end;
-    const char *path_start;
-    const char *walker;
-    ft_string scheme;
-    ft_string hostport;
-    const char *colon;
-    const char *slash;
-    const char *host_start;
-    int32_t initialize_result;
+    constexpr char HTTPS_SCHEME[] = "https";
+    if (url == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    const char *scheme_end = ft_strstr(url, "://");
+    if (scheme_end == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
 
-    if (!url)
+    const char *authority_start = scheme_end + 3;
+    const char *authority_end = authority_start;
+    const char *port_delimiter = ft_nullptr;
+    while (*authority_end != '\0' && *authority_end != '/')
     {
-        error_code = FT_ERR_INVALID_ARGUMENT;
-        return (FT_FALSE);
+        if (*authority_end == ':' && port_delimiter == ft_nullptr)
+            port_delimiter = authority_end;
+        ++authority_end;
     }
-    (void)host.destroy();
-    initialize_result = host.initialize();
-    if (initialize_result != FT_ERR_SUCCESS)
-    {
-        error_code = initialize_result;
-        return (FT_FALSE);
-    }
-    (void)path.destroy();
-    initialize_result = path.initialize();
-    if (initialize_result != FT_ERR_SUCCESS)
-    {
-        error_code = initialize_result;
-        return (FT_FALSE);
-    }
-    initialize_result = scheme.initialize();
-    if (initialize_result != FT_ERR_SUCCESS)
-    {
-        error_code = initialize_result;
-        return (FT_FALSE);
-    }
-    initialize_result = hostport.initialize();
-    if (initialize_result != FT_ERR_SUCCESS)
-    {
-        (void)scheme.destroy();
-        error_code = initialize_result;
-        return (FT_FALSE);
-    }
-    scheme_end = ft_strstr(url, "://");
-    if (!scheme_end)
-    {
-        (void)hostport.destroy();
-        (void)scheme.destroy();
-        error_code = FT_ERR_INVALID_ARGUMENT;
-        return (FT_FALSE);
-    }
-    walker = url;
-    while (walker < scheme_end)
-    {
-        scheme.append(*walker);
-        int32_t scheme_error = scheme.get_error();
-        if (scheme_error != FT_ERR_SUCCESS)
-        {
-            (void)hostport.destroy();
-            (void)scheme.destroy();
-            error_code = scheme_error;
-            return (FT_FALSE);
-        }
-        walker++;
-    }
-    tls = (scheme == "https");
-    host_start = scheme_end + 3;
-    path_start = ft_strchr(host_start, '/');
-    path.clear();
-    if (path_start)
-    {
-        path.append(path_start);
-        int32_t path_error = path.get_error();
-        if (path_error != FT_ERR_SUCCESS)
-        {
-            (void)hostport.destroy();
-            (void)scheme.destroy();
-            error_code = path_error;
-            return (FT_FALSE);
-        }
-    }
-    else
-    {
-        slash = "/";
-        path = slash;
-        int32_t path_error = path.get_error();
-        if (path_error != FT_ERR_SUCCESS)
-        {
-            (void)hostport.destroy();
-            (void)scheme.destroy();
-            error_code = path_error;
-            return (FT_FALSE);
-        }
-    }
-    if (path_start)
-    {
-        hostport.clear();
-        walker = host_start;
-        while (walker < path_start)
-        {
-            hostport.append(*walker);
-            int32_t hostport_error = hostport.get_error();
-            if (hostport_error != FT_ERR_SUCCESS)
-            {
-                (void)hostport.destroy();
-                (void)scheme.destroy();
-                error_code = hostport_error;
-                return (FT_FALSE);
-            }
-            walker++;
-        }
-    }
-    else
-    {
-        hostport.clear();
-        hostport.append(host_start);
-        int32_t hostport_error = hostport.get_error();
-        if (hostport_error != FT_ERR_SUCCESS)
-        {
-            (void)hostport.destroy();
-            (void)scheme.destroy();
-            error_code = hostport_error;
-            return (FT_FALSE);
-        }
-    }
-    colon = ft_strchr(hostport.c_str(), ':');
-    if (colon)
-    {
-        host.clear();
-        walker = hostport.c_str();
-        while (walker < colon)
-        {
-            host.append(*walker);
-            int32_t host_error = host.get_error();
-            if (host_error != FT_ERR_SUCCESS)
-            {
-                (void)hostport.destroy();
-                (void)scheme.destroy();
-                error_code = host_error;
-                return (FT_FALSE);
-            }
-            walker++;
-        }
-        port = static_cast<uint16_t>(ft_atoi(colon + 1));
-    }
-    else
-    {
-        host = hostport;
-        int32_t host_error = host.get_error();
-        if (host_error != FT_ERR_SUCCESS)
-        {
-            (void)hostport.destroy();
-            (void)scheme.destroy();
-            error_code = host_error;
-            return (FT_FALSE);
-        }
-        if (tls)
-            port = 443;
-        else
-            port = 80;
-    }
-    (void)hostport.destroy();
-    (void)scheme.destroy();
-    error_code = FT_ERR_SUCCESS;
-    return (FT_TRUE);
+    const char *host_end = authority_end;
+    if (port_delimiter != ft_nullptr)
+        host_end = port_delimiter;
+    const ft_size_t host_length = static_cast<ft_size_t>(host_end - authority_start);
+    const int32_t assign_error = host.assign(authority_start, host_length);
+    if (assign_error != FT_ERR_SUCCESS)
+        return (assign_error);
+
+    tls = (scheme_end - url == sizeof(HTTPS_SCHEME) - 1
+        && ft_memcmp(url, HTTPS_SCHEME, sizeof(HTTPS_SCHEME) - 1) == 0);
+    port = 80;
+    if (tls)
+        port = 443;
+    if (port_delimiter != ft_nullptr)
+        port = static_cast<uint16_t>(ft_atoi(port_delimiter + 1));
+    path = "/";
+    if (*authority_end == '/')
+        path = authority_end;
+    return (FT_ERR_SUCCESS);
 }
 
 char *api_request_string_url(const char *url, const char *method,
@@ -1318,16 +1189,17 @@ char *api_request_string_url(const char *url, const char *method,
     }
     ft_bool tls;
     ft_string host;
-    ft_string path;
+    const char *path;
     uint16_t port;
-    if (!parse_url(url, tls, host, port, path, error_code))
+    if (host.initialize() != FT_ERR_SUCCESS
+        || api_request_parse_url(url, host, path, port, tls) != FT_ERR_SUCCESS)
         return (ft_nullptr);
     char *result;
     if (tls)
     {
 #if NETWORKING_HAS_OPENSSL
         result = api_request_string_tls(host.c_str(), port, method,
-                path.c_str(), payload, headers, status, timeout,
+                path, payload, headers, status, timeout,
                 retry_policy);
 #else
         error_code = FT_ERR_INVALID_OPERATION;
@@ -1336,7 +1208,7 @@ char *api_request_string_url(const char *url, const char *method,
     }
     else
         result = api_request_string_host(host.c_str(), port, method,
-                path.c_str(), payload, headers, status, timeout,
+                path, payload, headers, status, timeout,
                 retry_policy);
     if (!result)
     {

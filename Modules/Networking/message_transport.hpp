@@ -244,6 +244,8 @@ class networking_datagram_io
             uint8_t *data, ft_size_t capacity, ft_size_t *received_size) noexcept = 0;
         virtual uint64_t now_milliseconds() const noexcept = 0;
         virtual int32_t wait_readable(int32_t timeout_milliseconds) noexcept;
+        // Optional native read descriptor. Keep it valid until the worker stops.
+        virtual int32_t worker_read_descriptor() const noexcept;
 };
 
 class networking_udp_datagram_io : public networking_datagram_io
@@ -271,6 +273,7 @@ class networking_udp_datagram_io : public networking_datagram_io
             uint8_t *data, ft_size_t capacity, ft_size_t *received_size) noexcept override;
         uint64_t now_milliseconds() const noexcept override;
         int32_t wait_readable(int32_t timeout_milliseconds) noexcept override;
+        int32_t worker_read_descriptor() const noexcept override;
         int32_t get_file_descriptor() const noexcept;
 };
 
@@ -359,6 +362,8 @@ class networking_message_transport
         std::atomic<pt_thread_id_type> _worker_native_id;
         std::atomic<ft_bool> _worker_stop_requested;
         std::atomic<uint32_t> _worker_wakeup_epoch;
+        event_loop _worker_read_loop;
+        int32_t _worker_read_descriptor;
         mutable pt_recursive_mutex *_mutex;
 
         int32_t send_connection_message(uint64_t connection_id,
@@ -442,6 +447,8 @@ class networking_message_transport
         ft_bool should_queue_commands() const noexcept;
         int32_t enqueue_command(networking_message_command &command) noexcept;
         void process_command_queue() noexcept;
+        int32_t poll_waiting(int32_t timeout_milliseconds, ft_bool &wait_supported,
+            const uint32_t *worker_epoch = ft_nullptr) noexcept;
         int32_t execute_command(networking_message_command &command) noexcept;
         void fail_pending_commands(int32_t result) noexcept;
         connection_record *find_peer_connection(uint64_t peer_connection_id,
@@ -453,6 +460,7 @@ class networking_message_transport
         static void *worker_entry(void *argument) noexcept;
         void worker_loop() noexcept;
         void wake_worker() noexcept;
+        void close_worker_read_loop() noexcept;
         int32_t lock_transport() const noexcept;
         void unlock_transport() const noexcept;
 

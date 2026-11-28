@@ -3,6 +3,7 @@
 #include "api_http_internal.hpp"
 #include "api_http_common.hpp"
 #include "api_request_metrics.hpp"
+#include "api_request_async_internal.hpp"
 #include "../Networking/socket_class.hpp"
 #include "../Networking/socket_handle.hpp"
 #include "../Networking/ssl_wrapper.hpp"
@@ -14,7 +15,6 @@
 #include "../Basic/basic.hpp"
 #include "../Logger/logger.hpp"
 #include "../Printf/printf.hpp"
-#include "../Threading/thread.hpp"
 #include "../Time/time.hpp"
 #include <errno.h>
 #ifndef _WIN32
@@ -881,19 +881,6 @@ json_group *api_request_json_tls_basic(const char *host, uint16_t port,
     return (result);
 }
 
-struct api_tls_async_request
-{
-    char *host;
-    uint16_t port;
-    char *method;
-    char *path;
-    json_group *payload;
-    char *headers;
-    int32_t timeout;
-    api_callback callback;
-    void *user_data;
-};
-
 static ft_bool api_tls_async_wait_for_connect(int32_t socket_fd, int32_t timeout)
 {
     fd_set write_set;
@@ -967,7 +954,7 @@ static int32_t api_tls_async_connect_resolved(
     return (-1);
 }
 
-static int32_t api_tls_async_open_socket(const api_tls_async_request &data)
+static int32_t api_tls_async_open_socket(const api_async_request &data)
 {
     ft_vector<networking_resolved_address> addresses;
     if (addresses.initialize() != FT_ERR_SUCCESS)
@@ -1135,17 +1122,48 @@ static char *api_tls_async_receive_response(SSL *ssl_session, int32_t socket_fd,
     return (body);
 }
 
-static void api_tls_async_worker(api_tls_async_request *data)
+struct api_tls_async_write_context
+{
+    SSL *ssl_session;
+    int32_t socket_fd;
+    timeval *timeout;
+};
+
+static ft_bool api_tls_async_send(const char *bytes, ft_size_t size, void *context,
+    int32_t &error_code)
+{
+    auto &writer = *static_cast<api_tls_async_write_context *>(context);
+    while (size != 0)
+    {
+        ft_size_t write_size = size;
+        if (write_size > INT32_MAX)
+            write_size = INT32_MAX;
+        const int32_t result = SSL_write(writer.ssl_session, bytes,
+            static_cast<int32_t>(write_size));
+        if (result > 0)
+        {
+            bytes += result;
+            size -= static_cast<ft_size_t>(result);
+        }
+        else if (!api_tls_async_wait_for_io(writer.socket_fd,
+                SSL_get_error(writer.ssl_session, result), *writer.timeout))
+        {
+            error_code = FT_ERR_SOCKET_SEND_FAILED;
+            return (FT_FALSE);
+        }
+    }
+    return (FT_TRUE);
+}
+
+static void api_tls_async_worker(api_async_request *data)
 {
     SSL_CTX *context = ft_nullptr;
     SSL *ssl_session = ft_nullptr;
     int32_t socket_fd = -1;
     ft_string request;
-    ft_string body_string;
     char *result_body = ft_nullptr;
     int32_t status = -1;
     struct timeval tv;
-    ft_size_t total_sent;
     int32_t ssl_ret;
     if (!data)
         return ;
@@ -1189,45 +1207,15 @@ static void api_tls_async_worker(api_tls_async_request *data)
         ssl_ret = SSL_connect(ssl_session);
     }
 
-    request = data->method;
-    request += " ";
-    request += data->path;
-    request += " HTTP/1.1\r\nHost: ";
-    request += data->host;
-    if (data->headers && data->headers[0])
+    if (api_http_build_request_header(request, data->method, data->path,
+            data->host, data->payload, data->headers, FT_TRUE) != FT_ERR_SUCCESS)
+        goto cleanup;
     {
-        request += "\r\n";
-        request += data->headers;
-    }
-    if (data->payload)
-    {
-        char *temporary_string = json_write_to_string(data->payload);
-        if (!temporary_string)
+        api_tls_async_write_context writer = {ssl_session, socket_fd, &tv};
+        int32_t send_error = FT_ERR_SUCCESS;
+        if (!api_http_stream_json_payload(data->payload, api_tls_async_send,
+                &writer, send_error, request.c_str(), request.size()))
             goto cleanup;
-        body_string = temporary_string;
-        cma_free(temporary_string);
-        request += "\r\nContent-Type: application/json";
-        if (!api_append_content_length_header(request, body_string.size()))
-        {
-            goto cleanup;
-        }
-    }
-    request += "\r\nConnection: close\r\n\r\n";
-    if (data->payload)
-        request += body_string.c_str();
-
-    total_sent = 0;
-    while (total_sent < request.size())
-    {
-        int32_t write_ret = SSL_write(ssl_session, request.c_str() + total_sent,
-                                  static_cast<int32_t>(request.size() - total_sent));
-        if (write_ret <= 0)
-        {
-            if (!api_tls_async_wait_for_io(socket_fd, SSL_get_error(ssl_session, write_ret), tv))
-                goto cleanup;
-            continue ;
-        }
-        total_sent += static_cast<ft_size_t>(write_ret);
     }
 
     result_body = api_tls_async_receive_response(ssl_session, socket_fd, data->method, tv, status);
@@ -1244,14 +1232,6 @@ cleanup:
         nw_close(socket_fd);
     if (context)
         SSL_CTX_free(context);
-    if (data->host)
-        cma_free(data->host);
-    if (data->method)
-        cma_free(data->method);
-    if (data->path)
-        cma_free(data->path);
-    if (data->headers)
-        cma_free(data->headers);
     cma_free(data);
     return ;
 }
@@ -1271,36 +1251,8 @@ ft_bool    api_request_string_tls_async(const char *host, uint16_t port,
                 callback, user_data, payload, headers, timeout,
                 hooks->user_data));
     }
-    api_tls_async_request *data = static_cast<api_tls_async_request*>(cma_malloc(sizeof(api_tls_async_request)));
-    if (!data)
-        return (FT_FALSE);
-    ft_bzero(data, sizeof(api_tls_async_request));
-    data->host = adv_strdup(host);
-    data->method = adv_strdup(method);
-    data->path = adv_strdup(path);
-    if (headers)
-        data->headers = adv_strdup(headers);
-    data->port = port;
-    data->payload = payload;
-    data->timeout = timeout;
-    data->callback = callback;
-    data->user_data = user_data;
-    if (!data->host || !data->method || !data->path || (headers && !data->headers))
-    {
-        if (data->host)
-            cma_free(data->host);
-        if (data->method)
-            cma_free(data->method);
-        if (data->path)
-            cma_free(data->path);
-        if (data->headers)
-            cma_free(data->headers);
-        cma_free(data);
-        return (FT_FALSE);
-    }
-    ft_thread thread_worker(api_tls_async_worker, data);
-    thread_worker.detach();
-    return (FT_TRUE);
+    return (api_async_submit(api_tls_async_worker, host, port, method, path,
+        callback, user_data, payload, headers, timeout));
 }
 
 struct api_json_async_data

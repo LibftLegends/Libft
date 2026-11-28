@@ -783,18 +783,14 @@ int32_t application_auth_service::collect_logged_in_usernames(ft_vector<ft_strin
     return (this->_credential_store.export_key_suffixes(application_auth_login_session_key_prefix, usernames));
 }
 
-static int32_t application_auth_apply_audit_updates(kv_store &store,
+static int32_t application_auth_stage_audit_updates(ft_vector<kv_store_operation> &operations,
     ft_string *const *keys, const char *const *values, ft_size_t count)
 {
-    ft_vector<kv_store_operation> operations;
-    int32_t result = operations.initialize();
-    if (result != FT_ERR_SUCCESS)
-        return (result);
     ft_size_t index = 0;
     while (index < count)
     {
         kv_store_operation operation{KV_STORE_OPERATION_TYPE_SET, {}, {}, FT_TRUE, FT_FALSE, -1};
-        result = operation._key.move(*keys[index]);
+        int32_t result = operation._key.move(*keys[index]);
         if (result == FT_ERR_SUCCESS)
             result = operation._value.initialize(values[index]);
         if (result != FT_ERR_SUCCESS)
@@ -804,7 +800,7 @@ static int32_t application_auth_apply_audit_updates(kv_store &store,
             return (result);
         ++index;
     }
-    return (store.kv_apply(operations));
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t application_auth_service::record_login_failure(const char *username, const char *client_ip_address) noexcept
@@ -813,8 +809,6 @@ int32_t application_auth_service::record_login_failure(const char *username, con
     ft_string consecutive_failed_count_key;
     ft_string last_failed_ip_key;
     ft_string last_failed_timestamp_key;
-    int64_t failed_count;
-    int64_t consecutive_failed_count;
     int64_t current_time;
     int32_t error_code;
 
@@ -830,44 +824,45 @@ int32_t application_auth_service::record_login_failure(const char *username, con
     error_code = this->build_user_stat_key(application_auth_last_failed_login_timestamp_key_prefix, username, last_failed_timestamp_key);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    error_code = this->load_integer_value(failed_count_key.c_str(), failed_count, ft_nullptr);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    error_code = this->load_integer_value(consecutive_failed_count_key.c_str(), consecutive_failed_count, ft_nullptr);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    if (failed_count == INT64_MAX || consecutive_failed_count == INT64_MAX)
-        return (FT_ERR_OUT_OF_RANGE);
     current_time = time_now();
     if (current_time < 0)
         return (FT_ERR_IO);
-    char failed_count_text[64];
-    char consecutive_count_text[64];
     char timestamp_text[64];
-    error_code = application_auth_format_integer(failed_count + 1, failed_count_text,
-        sizeof(failed_count_text));
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = application_auth_format_integer(consecutive_failed_count + 1,
-            consecutive_count_text, sizeof(consecutive_count_text));
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = application_auth_format_integer(current_time, timestamp_text, sizeof(timestamp_text));
+    error_code = application_auth_format_integer(current_time, timestamp_text, sizeof(timestamp_text));
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     if (client_ip_address == ft_nullptr)
         client_ip_address = "";
     ft_string *keys[] = { &failed_count_key, &consecutive_failed_count_key,
         &last_failed_ip_key, &last_failed_timestamp_key };
-    const char *values[] = { failed_count_text, consecutive_count_text, client_ip_address, timestamp_text };
-    return (application_auth_apply_audit_updates(this->_credential_store, keys, values,
-        sizeof(keys) / sizeof(*keys)));
+    const char *values[] = { "", "", client_ip_address, timestamp_text };
+    ft_vector<kv_store_operation> operations;
+    error_code = operations.initialize();
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = application_auth_stage_audit_updates(operations, keys, values,
+            sizeof(keys) / sizeof(*keys));
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    return (this->_credential_store.kv_apply_incrementing(operations, 2));
 }
 
 int32_t application_auth_service::record_login_success(const char *username, const char *client_ip_address) noexcept
 {
+    ft_vector<kv_store_operation> operations;
+    int32_t error_code = operations.initialize();
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->stage_login_success(operations, username, client_ip_address, time_now());
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    return (this->_credential_store.kv_apply(operations));
+}
+
+int32_t application_auth_service::stage_login_success(ft_vector<kv_store_operation> &operations,
+    const char *username, const char *client_ip_address, int64_t timestamp) noexcept
+{
     ft_string consecutive_failed_count_key;
     ft_string last_successful_login_ip_key;
     ft_string last_successful_login_timestamp_key;
-    int64_t current_time;
     int32_t error_code;
 
     error_code = this->build_user_stat_key(application_auth_consecutive_failed_login_count_key_prefix, username, consecutive_failed_count_key);
@@ -879,11 +874,10 @@ int32_t application_auth_service::record_login_success(const char *username, con
     error_code = this->build_user_stat_key(application_auth_last_successful_login_timestamp_key_prefix, username, last_successful_login_timestamp_key);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    current_time = time_now();
-    if (current_time < 0)
+    if (timestamp < 0)
         return (FT_ERR_IO);
     char timestamp_text[64];
-    error_code = application_auth_format_integer(current_time, timestamp_text, sizeof(timestamp_text));
+    error_code = application_auth_format_integer(timestamp, timestamp_text, sizeof(timestamp_text));
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     if (client_ip_address == ft_nullptr)
@@ -891,7 +885,7 @@ int32_t application_auth_service::record_login_success(const char *username, con
     ft_string *keys[] = { &consecutive_failed_count_key, &last_successful_login_ip_key,
         &last_successful_login_timestamp_key };
     const char *values[] = { "0", client_ip_address, timestamp_text };
-    return (application_auth_apply_audit_updates(this->_credential_store, keys, values,
+    return (application_auth_stage_audit_updates(operations, keys, values,
         sizeof(keys) / sizeof(*keys)));
 }
 
@@ -912,21 +906,28 @@ int32_t application_auth_service::register_user(const char *username, const char
     error_code = this->build_credential_record(password, credential_record);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    return (this->_credential_store.kv_set(user_key.c_str(), credential_record.c_str()));
+    return (this->_credential_store.kv_insert_if_absent(ft_move(user_key), ft_move(credential_record)));
 }
 
 int32_t application_auth_service::authenticate_user(const char *username, const char *password, ft_bool &authenticated) const noexcept
 {
-    ft_string user_key;
-    const char *record_string;
-    int32_t error_code;
-
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_auth_service::authenticate_user");
     authenticated = FT_FALSE;
-    error_code = this->build_user_key(username, user_key);
+    int32_t error_code = this->verify_user_password(username, password);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->is_login_access_allowed(username);
+    if (error_code == FT_ERR_SUCCESS)
+        authenticated = FT_TRUE;
+    return (error_code);
+}
+
+int32_t application_auth_service::verify_user_password(const char *username, const char *password) const noexcept
+{
+    ft_string user_key;
+    int32_t error_code = this->build_user_key(username, user_key);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    record_string = this->_credential_store.kv_get(user_key.c_str());
+    const char *record_string = this->_credential_store.kv_get(user_key.c_str());
     if (record_string == ft_nullptr)
         return (FT_ERR_NOT_FOUND);
     const char *delimiter = ft_strchr(record_string, '|');
@@ -950,10 +951,6 @@ int32_t application_auth_service::authenticate_user(const char *username, const 
     if (hash_has_expected_length == FT_FALSE
         || ft_constant_time_equal(stored_hash, computed_hash, HASH_HEX_LENGTH) == FT_FALSE)
         return (FT_ERR_PERMISSION_DENIED);
-    error_code = this->is_login_access_allowed(username);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    authenticated = FT_TRUE;
     return (FT_ERR_SUCCESS);
 }
 
@@ -980,7 +977,7 @@ int32_t application_auth_service::remove_user(const char *username) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_auth_service::remove_user");
     if (username == ft_nullptr || username[0] == '\0')
         return (FT_ERR_INVALID_ARGUMENT);
-    const char *const prefixes[] = {
+    const std::string_view prefixes[] = {
         application_auth_login_approval_key_prefix,
         application_auth_login_approval_requirement_key_prefix,
         application_auth_login_signal_one_time_password_key_prefix,
@@ -994,14 +991,12 @@ int32_t application_auth_service::remove_user(const char *username) noexcept
         application_auth_user_key_prefix
     };
     constexpr ft_size_t PREFIX_COUNT = sizeof(prefixes) / sizeof(prefixes[0]);
-    ft_size_t prefix_lengths[PREFIX_COUNT];
     ft_size_t longest_prefix = 0;
     ft_size_t index = 0;
     while (index < PREFIX_COUNT)
     {
-        prefix_lengths[index] = ft_strlen_size_t(prefixes[index]);
-        if (prefix_lengths[index] > longest_prefix)
-            longest_prefix = prefix_lengths[index];
+        if (prefixes[index].size() > longest_prefix)
+            longest_prefix = prefixes[index].size();
         ++index;
     }
     const ft_size_t username_length = ft_strlen_size_t(username);
@@ -1019,14 +1014,18 @@ int32_t application_auth_service::remove_user(const char *username) noexcept
     // The username may borrow a value that the first deletion will remove.
     char *const key_suffix = key_buffer + longest_prefix;
     (void)ft_memcpy(key_suffix, username, username_length + 1);
-    index = 0;
-    int32_t result = FT_ERR_SUCCESS;
-    while (index < PREFIX_COUNT)
+    int32_t result = this->_credential_store.kv_delete_unreplicated_keys_by_suffix(
+        prefixes, PREFIX_COUNT, std::string_view(key_suffix, username_length));
+    if (result == FT_ERR_UNSUPPORTED_TYPE)
     {
-        char *const key = key_suffix - prefix_lengths[index];
-        (void)ft_memcpy(key, prefixes[index], prefix_lengths[index]);
-        result = this->_credential_store.kv_delete(key);
-        ++index;
+        index = 0;
+        while (index < PREFIX_COUNT)
+        {
+            char *const key = key_suffix - prefixes[index].size();
+            (void)ft_memcpy(key, prefixes[index].data(), prefixes[index].size());
+            result = this->_credential_store.kv_delete(key);
+            ++index;
+        }
     }
     if (key_buffer != local_key)
         cma_free(key_buffer);
@@ -1204,71 +1203,57 @@ int32_t application_auth_service::get_login_session_timeout_seconds(int64_t &tim
     return (this->_settings.get_login_session_timeout_seconds(timeout_seconds));
 }
 
-int32_t application_auth_service::begin_user_session(const char *username, const char *client_ip_address, ft_string &session_token_output) noexcept
+int32_t application_auth_service::begin_user_session(const char *username,
+    const char *client_ip_address, ft_string &session_token_output) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "application_auth_service::begin_user_session");
     ft_string user_key;
-    ft_string session_key;
-    ft_string session_token;
-    ft_string session_value;
-    ft_bool user_exists;
-    int64_t session_timeout_seconds;
-    int64_t current_time;
-    int32_t error_code;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_auth_service::begin_user_session");
-    error_code = this->build_user_key(username, user_key);
+    int32_t error_code = this->build_user_key(username, user_key);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    user_exists = FT_FALSE;
-    if (this->_credential_store.kv_get(user_key.c_str()) != ft_nullptr)
-        user_exists = FT_TRUE;
-    if (user_exists == FT_FALSE)
+    if (this->_credential_store.kv_get(user_key.c_str()) == ft_nullptr)
         return (FT_ERR_NOT_FOUND);
+
+    ft_string session_token;
     error_code = this->generate_login_session_token(session_token);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    (void)session_token_output.destroy();
-    error_code = session_token_output.initialize(session_token);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    current_time = time_now();
-    if (current_time < 0)
-    {
-        (void)session_token_output.destroy();
+    const int64_t timestamp = time_now();
+    if (timestamp < 0)
         return (FT_ERR_IO);
-    }
-    error_code = this->build_login_session_key(username, session_key);
+    int64_t timeout;
+    error_code = this->_settings.get_login_session_timeout_seconds(timeout);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    kv_store_operation session{KV_STORE_OPERATION_TYPE_SET, {}, {}, FT_TRUE, FT_TRUE, timeout};
+    error_code = this->build_login_session_key(username, session._key);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->build_login_session_value(session_token.c_str(), client_ip_address,
+            timestamp, session._value);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+
+    ft_vector<kv_store_operation> operations;
+    error_code = operations.initialize();
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = operations.push_back(ft_move(session));
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->stage_login_success(operations, username, client_ip_address, timestamp);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+
+    error_code = this->_credential_store.kv_apply(operations);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = session_token_output.move(session_token);
     if (error_code != FT_ERR_SUCCESS)
     {
-        (void)session_token_output.destroy();
-        return (error_code);
+        const kv_store_operation &attempt = operations[0];
+        // A replication callback can fail after the store has committed.
+        (void)this->_credential_store.kv_delete_if_value_matches(attempt._key.c_str(),
+            attempt._value.c_str());
     }
-    error_code = this->build_login_session_value(session_token_output.c_str(), client_ip_address, current_time, session_value);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)session_token_output.destroy();
-        return (error_code);
-    }
-    error_code = this->_settings.get_login_session_timeout_seconds(session_timeout_seconds);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)session_token_output.destroy();
-        return (error_code);
-    }
-    error_code = this->_credential_store.kv_set(session_key.c_str(), session_value.c_str(), session_timeout_seconds);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)session_token_output.destroy();
-        return (error_code);
-    }
-    error_code = this->record_login_success(username, client_ip_address);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)this->_credential_store.kv_delete(session_key.c_str());
-        (void)session_token_output.destroy();
-        return (error_code);
-    }
-    return (FT_ERR_SUCCESS);
+    return (error_code);
 }
 
 int32_t application_auth_service::end_user_session(const char *username) noexcept
@@ -1461,7 +1446,9 @@ int32_t application_auth_service::login_user(const char *username, const char *p
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_auth_service::login_user");
     authenticated = FT_FALSE;
-    error_code = this->authenticate_user(username, password, authenticated);
+    error_code = this->verify_user_password(username, password);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->is_login_access_allowed(username);
     if (error_code != FT_ERR_SUCCESS)
     {
         if (error_code == FT_ERR_INVALID_ARGUMENT)
@@ -1473,16 +1460,10 @@ int32_t application_auth_service::login_user(const char *username, const char *p
             return (FT_ERR_INVALID_OPERATION);
         return (error_code);
     }
-    error_code = this->is_login_access_allowed(username);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
     error_code = this->begin_user_session(username, client_ip_address, session_token_output);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        authenticated = FT_FALSE;
-        return (error_code);
-    }
-    return (FT_ERR_SUCCESS);
+    if (error_code == FT_ERR_SUCCESS)
+        authenticated = FT_TRUE;
+    return (error_code);
 }
 
 int32_t application_auth_service::login_with_signal(const char *username, const char *one_time_password, const char *client_ip_address,
@@ -1566,7 +1547,8 @@ int32_t application_auth_service::request_login_signal_one_time_password(const c
     error_code = this->write_login_signal_one_time_password(username, one_time_password.c_str());
     if (error_code != FT_ERR_SUCCESS)
     {
-        (void)this->_credential_store.kv_delete(login_signal_key.c_str());
+        (void)this->_credential_store.kv_delete_if_value_matches(login_signal_key.c_str(),
+            one_time_password_hash);
         return (error_code);
     }
     return (FT_ERR_SUCCESS);
@@ -1576,7 +1558,6 @@ int32_t application_auth_service::authenticate_login_signal_one_time_password(co
 {
     ft_string login_signal_key;
     char provided_hash[APPLICATION_AUTH_HASH_HEX_CAPACITY];
-    const char *stored_hash;
     int32_t error_code;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_auth_service::authenticate_login_signal_one_time_password");
@@ -1584,16 +1565,15 @@ int32_t application_auth_service::authenticate_login_signal_one_time_password(co
     error_code = this->build_login_signal_one_time_password_key(username, login_signal_key);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    stored_hash = this->_credential_store.kv_get(login_signal_key.c_str());
-    if (stored_hash == ft_nullptr)
-        return (FT_ERR_NOT_FOUND);
     error_code = this->build_login_signal_one_time_password_hash(one_time_password, provided_hash, sizeof(provided_hash));
     if (error_code != FT_ERR_SUCCESS)
+    {
+        if (this->_credential_store.kv_get(login_signal_key.c_str()) == ft_nullptr)
+            return (FT_ERR_NOT_FOUND);
         return (error_code);
-    if (ft_strcmp(stored_hash, provided_hash) != FT_ERR_SUCCESS)
-        return (FT_ERR_PERMISSION_DENIED);
-    error_code = this->_credential_store.kv_delete(login_signal_key.c_str());
-    if (error_code != FT_ERR_SUCCESS && error_code != FT_ERR_NOT_FOUND)
+    }
+    error_code = this->_credential_store.kv_delete_if_value_matches(login_signal_key.c_str(), provided_hash);
+    if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     authenticated = FT_TRUE;
     return (FT_ERR_SUCCESS);

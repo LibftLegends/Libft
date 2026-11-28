@@ -71,6 +71,8 @@ class ft_promise
         int32_t wait_ready() const;
 
     protected:
+        int32_t try_set_value(const ValueType &value);
+
     public:
         ft_promise();
         ft_promise(const ft_promise& other) = delete;
@@ -299,16 +301,24 @@ inline int32_t ft_promise<void>::unlock_internal(ft_bool lock_acquired) const
 template <typename ValueType>
 void ft_promise<ValueType>::set_value(const ValueType& value)
 {
+    (void)this->try_set_value(value);
+    return ;
+}
+
+template <typename ValueType>
+int32_t ft_promise<ValueType>::try_set_value(const ValueType &value)
+{
     ft_bool lock_acquired;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_promise::set_value(copy)");
     lock_acquired = FT_FALSE;
-    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
-        return ;
+    const int32_t lock_error = this->lock_internal(&lock_acquired);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (lock_error);
     this->_value = value;
     ft_promise_detail::publish_ready(this->_readiness);
     (void)this->unlock_internal(lock_acquired);
-    return ;
+    return (FT_ERR_SUCCESS);
 }
 
 inline void ft_promise<void>::set_value()

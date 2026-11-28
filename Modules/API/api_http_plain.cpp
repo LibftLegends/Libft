@@ -523,113 +523,6 @@ static void api_http_map_send_error(int32_t &send_error_code)
     return ;
 }
 
-static ft_bool api_http_prepare_request(const char *method, const char *path,
-    const char *host_header, json_group *payload, const char *headers,
-    ft_string &request, int32_t &error_code)
-{
-    ft_size_t payload_length;
-
-    if (request.is_initialised() == FT_FALSE)
-    {
-        if (request.initialize() != FT_ERR_SUCCESS)
-        {
-            error_code = request.get_error();
-            return (FT_FALSE);
-        }
-    }
-    request.clear();
-    if (!method || !path)
-    {
-        error_code = FT_ERR_INVALID_ARGUMENT;
-        return (FT_FALSE);
-    }
-    request = method;
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    request += " ";
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    request += path;
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    request += " HTTP/1.1\r\n";
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    if (!host_header)
-        host_header = "";
-    request += "Host: ";
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    request += host_header;
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    if (headers && headers[0])
-    {
-        request += "\r\n";
-        if (request.get_error() != FT_ERR_SUCCESS)
-        {
-            error_code = request.get_error();
-            return (FT_FALSE);
-        }
-        request += headers;
-        if (request.get_error() != FT_ERR_SUCCESS)
-        {
-            error_code = request.get_error();
-            return (FT_FALSE);
-        }
-    }
-    if (payload)
-    {
-        if (!api_http_measure_json_payload(payload, payload_length))
-        {
-            if (FT_TRUE)
-                error_code = FT_ERR_IO;
-            else
-                error_code = FT_ERR_SUCCESS;
-            return (FT_FALSE);
-        }
-        request += "\r\nContent-Type: application/json";
-        if (request.get_error() != FT_ERR_SUCCESS)
-        {
-            error_code = request.get_error();
-            return (FT_FALSE);
-        }
-        if (!api_append_content_length_header(request, payload_length))
-        {
-            if (FT_TRUE)
-                error_code = FT_ERR_IO;
-            else
-                error_code = FT_ERR_SUCCESS;
-            return (FT_FALSE);
-        }
-    }
-    request += "\r\nConnection: keep-alive\r\n\r\n";
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    return (FT_TRUE);
-}
-
 ft_bool api_http_stream_invoke_body(
     const api_streaming_handler *streaming_handler, const char *chunk_data,
     ft_size_t chunk_size, ft_bool is_final_chunk, int32_t &error_code)
@@ -1265,8 +1158,8 @@ static char *api_http_execute_plain_once(
     {
         ft_string request;
 
-        if (!api_http_prepare_request(method, path, host_header, payload,
-                headers, request, error_code))
+        error_code = api_http_build_request_header(request, method, path, host_header, payload, headers);
+        if (error_code != FT_ERR_SUCCESS)
         {
             api_http_plain_debug_log("plain_once: prepare_request failed");
             return (ft_nullptr);
@@ -1411,8 +1304,8 @@ static ft_bool api_http_execute_plain_streaming_once(
     }
 
     ft_string request;
-    if (!api_http_prepare_request(method, path, host_header, payload, headers,
-            request, error_code))
+    error_code = api_http_build_request_header(request, method, path, host_header, payload, headers);
+    if (error_code != FT_ERR_SUCCESS)
         return (FT_FALSE);
     ft_bool send_failed;
     int32_t send_error_code;

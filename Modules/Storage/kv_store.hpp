@@ -15,6 +15,7 @@
 #include "../Compatebility/sqlite_support.hpp"
 #include <atomic>
 #include <cstdint>
+#include <string_view>
 
 class ft_countdown_latch;
 
@@ -164,13 +165,15 @@ class kv_store
         int32_t encrypt_value(const ft_string &plain_string, ft_string &encoded_string) const;
         int32_t decrypt_value(const ft_string &encoded_string, ft_string &plain_string) const;
         int32_t prune_expired_locked(ft_size_t *lookup_index = ft_nullptr);
+        int32_t delete_value(const char *key_string, const char *expected_value);
         int32_t apply_set_operation_locked(ft_map<ft_string, kv_store_entry> &data,
             const kv_store_operation &operation,
             kv_store_entry *existing_entry, ft_string *owned_value = ft_nullptr);
         int32_t apply_operations(const ft_vector<kv_store_operation> &operations,
             ft_string *owned_set_value);
         int32_t apply_staged_operations_locked(const ft_vector<kv_store_operation> &operations,
-            ft_size_t operation_count);
+            ft_size_t operation_count, kv_store_operation *counters = ft_nullptr,
+            ft_size_t counter_count = 0, ft_bool retain_counter_values = FT_TRUE);
         int32_t apply_deletions_locked(const ft_vector<kv_store_operation> &operations,
             ft_size_t operation_count);
         int32_t compute_expiration(int64_t ttl_seconds, ft_bool &has_expiration, int64_t &expiration_timestamp) const;
@@ -235,11 +238,18 @@ class kv_store
         const char *kv_get(const char *key_string) const;
         ft_bool kv_contains(const char *key_string) const;
         int32_t kv_delete(const char *key_string);
+        int32_t kv_insert_if_absent(ft_string &&key, ft_string &&value);
+        int32_t kv_delete_if_value_matches(const char *key_string, const char *expected_value);
+        // The views must refer to buffers that stay valid throughout the operation.
+        int32_t kv_delete_unreplicated_keys_by_suffix(const std::string_view *prefixes,
+            ft_size_t prefix_count, std::string_view suffix);
         int32_t kv_flush() const;
         int32_t configure_encryption(const char *encryption_key, ft_bool enable_encryption, const char *encryption_algorithm_name = ft_nullptr);
         int32_t set_backend(kv_store_backend_type backend_type, const char *location);
         kv_store_backend_type get_backend() const;
         int32_t kv_apply(const ft_vector<kv_store_operation> &operations);
+        int32_t kv_apply_incrementing(ft_vector<kv_store_operation> &operations,
+            ft_size_t counter_count);
         int32_t kv_compare_and_swap(const char *key_string, const char *expected_value, const char *new_value, int64_t ttl_seconds = -1);
         int32_t get_metrics(kv_store_metrics &out_metrics) const;
         int32_t export_snapshot(ft_vector<kv_store_snapshot_entry> &out_entries) const;

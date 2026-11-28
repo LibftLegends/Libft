@@ -44,11 +44,14 @@ class application_auth_service
         int32_t parse_login_session_value(const char *value, ft_string *client_ip_address_output,
             int64_t &login_timestamp_output) const noexcept;
         int32_t is_login_access_allowed(const char *username) const noexcept;
+        int32_t verify_user_password(const char *username, const char *password) const noexcept;
         int32_t build_credential_record(const char *password, ft_string &record_output) const noexcept;
         int32_t load_manual_login_approval_enabled(ft_bool &enabled) const noexcept;
         int32_t load_user_login_approval_required(const char *username, ft_bool &required) const noexcept;
         int32_t record_login_failure(const char *username, const char *client_ip_address) noexcept;
         int32_t record_login_success(const char *username, const char *client_ip_address) noexcept;
+        int32_t stage_login_success(ft_vector<kv_store_operation> &operations,
+            const char *username, const char *client_ip_address, int64_t timestamp) noexcept;
         int32_t get_session_username_from_key(const char *session_key, ft_string &username_output) const noexcept;
         int32_t load_user_session_value(const char *username, ft_string &session_value, ft_bool *found = ft_nullptr) const noexcept;
         int32_t collect_logged_in_usernames(ft_vector<ft_string> &usernames) const noexcept;

@@ -1,6 +1,5 @@
 #include "tls_client.hpp"
 #include "../PThread/pthread_internal.hpp"
-#include "api_internal.hpp"
 #include "api_http_common.hpp"
 #include "../Errno/errno.hpp"
 #include "../Errno/errno_internal.hpp"
@@ -67,7 +66,10 @@ static ssize_t ssl_send_all(SSL *ssl_session, const void *data, ft_size_t size)
     const char *data_pointer = static_cast<const char*>(data);
     while (total < size)
     {
-        ssize_t sent = nw_ssl_write(ssl_session, data_pointer + total, size - total);
+        ft_size_t write_size = size - total;
+        if (write_size > INT32_MAX)
+            write_size = INT32_MAX;
+        ssize_t sent = nw_ssl_write(ssl_session, data_pointer + total, write_size);
         if (sent > 0)
         {
             total += sent;
@@ -776,35 +778,20 @@ char *api_tls_client::request_locked(const char *method, const char *path,
     }
 
     ft_string request;
-    if (request.initialize(method) != FT_ERR_SUCCESS)
+    if (api_http_build_request_header(request, method, path, this->_host.c_str(),
+            payload, headers) != FT_ERR_SUCCESS)
         return (ft_nullptr);
-    request += " ";
-    request += path;
-    request += " HTTP/1.1\r\nHost: ";
-    request += this->_host.c_str();
-    if (headers && headers[0])
+    const auto send = [](const char *bytes, ft_size_t size, void *context,
+        int32_t &error_code) -> ft_bool
     {
-        request += "\r\n";
-        request += headers;
-    }
-
-    ft_string body_string;
-    if (payload)
-    {
-        char *temporary_string = json_write_to_string(payload);
-        if (!temporary_string)
-            return (ft_nullptr);
-        body_string = temporary_string;
-        cma_free(temporary_string);
-        request += "\r\nContent-Type: application/json";
-        if (!api_append_content_length_header(request, body_string.size()))
-            return (ft_nullptr);
-    }
-    request += "\r\nConnection: keep-alive\r\n\r\n";
-    if (payload)
-        request += body_string.c_str();
-
-    if (ssl_send_all(this->_ssl, request.c_str(), request.size()) < 0)
+        if (ssl_send_all(static_cast<SSL *>(context), bytes, size) >= 0)
+            return (FT_TRUE);
+        error_code = FT_ERR_SOCKET_SEND_FAILED;
+        return (FT_FALSE);
+    };
+    int32_t send_error = FT_ERR_SUCCESS;
+    if (!api_http_stream_json_payload(payload, send, this->_ssl, send_error,
+            request.c_str(), request.size()))
         return (ft_nullptr);
 
     return (tls_client_receive_response(this->_ssl, method, status));

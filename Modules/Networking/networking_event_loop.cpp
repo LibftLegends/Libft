@@ -1273,8 +1273,9 @@ int32_t event_loop_wait(event_loop *loop, event_loop_ready_event *events,
         timeout_milliseconds));
 }
 
-int32_t event_loop_wait_for_socket(event_loop *loop, int32_t socket_descriptor,
-    ft_bool wait_for_write, int32_t timeout_milliseconds) noexcept
+static int32_t event_loop_wait_for_socket_impl(event_loop *loop, int32_t socket_descriptor,
+    ft_bool wait_for_write, int32_t timeout_milliseconds,
+    const std::atomic<uint32_t> *epoch, uint32_t expected_epoch) noexcept
 {
     if (loop == ft_nullptr || socket_descriptor < 0 || timeout_milliseconds < -1
         || loop->wait_mutex == ft_nullptr
@@ -1292,6 +1293,14 @@ int32_t event_loop_wait_for_socket(event_loop *loop, int32_t socket_descriptor,
         return (-1);
     }
     drain_loop_signal(loop);
+    // The producer publishes the epoch before signalling. A signal drained above
+    // may belong to work submitted after the caller decided to wait.
+    if (epoch != ft_nullptr && epoch->load(std::memory_order_acquire) != expected_epoch)
+    {
+        event_loop_unlock(loop, FT_TRUE);
+        (void)pt_mutex_unlock_if_not_null(loop->wait_mutex);
+        return (0);
+    }
     loop->wait_active = FT_TRUE;
     int32_t read_descriptors[] = {loop->wakeup_read_descriptor, socket_descriptor};
     event_loop_unlock(loop, FT_TRUE);
@@ -1345,6 +1354,21 @@ int32_t event_loop_wait_for_socket(event_loop *loop, int32_t socket_descriptor,
     if (wait_for_write)
         return (write_descriptor >= 0);
     return (read_descriptors[1] >= 0);
+}
+
+int32_t event_loop_wait_for_socket(event_loop *loop, int32_t socket_descriptor,
+    ft_bool wait_for_write, int32_t timeout_milliseconds) noexcept
+{
+    return (event_loop_wait_for_socket_impl(loop, socket_descriptor,
+        wait_for_write, timeout_milliseconds, ft_nullptr, 0U));
+}
+
+int32_t event_loop_wait_for_socket_interruptible(event_loop *loop, int32_t socket_descriptor,
+    ft_bool wait_for_write, int32_t timeout_milliseconds,
+    const std::atomic<uint32_t> &epoch, uint32_t expected_epoch) noexcept
+{
+    return (event_loop_wait_for_socket_impl(loop, socket_descriptor,
+        wait_for_write, timeout_milliseconds, &epoch, expected_epoch));
 }
 
 int32_t event_loop_interrupt(event_loop *loop) noexcept

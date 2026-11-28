@@ -1,4 +1,5 @@
 #include "message_transport.hpp"
+#include "networking_event_loop_internal.hpp"
 #include "networking_handshake.hpp"
 #include "networking_crypto_backend.hpp"
 #include "../Basic/basic.hpp"
@@ -60,6 +61,10 @@ enum class networking_message_command_type : uint8_t
 
 struct networking_message_command
 {
+    static constexpr uint32_t PENDING = 0U;
+    static constexpr uint32_t PUBLISHING = 1U;
+    static constexpr uint32_t COMPLETE = 2U;
+
     networking_message_command_type type;
     uint64_t connection_id;
     uint64_t generation;
@@ -76,10 +81,10 @@ struct networking_message_command
     uint32_t maximum_queued_bytes;
     networking_message_event_callback callback;
     void *callback_user_data;
-    ft_vector<uint8_t> payload;
+    const void *send_data;
+    ft_size_t send_size;
     int32_t result;
-    std::atomic<uint32_t> completion_epoch;
-    std::atomic<ft_bool> completed;
+    std::atomic<uint32_t> completion_state;
 
     networking_message_command() noexcept
         : type(networking_message_command_type::SEND_MESSAGE),
@@ -88,25 +93,30 @@ struct networking_message_command
           abort_connection(FT_FALSE), debug_text(),
           key_epoch(0U), lane(0U), priority_weight(0U),
           reserved_bandwidth_bytes_per_second(0U), maximum_queued_bytes(0U),
-          callback(ft_nullptr), callback_user_data(ft_nullptr), payload(),
-          result(FT_ERR_SUCCESS), completion_epoch(0U), completed(FT_FALSE)
+          callback(ft_nullptr), callback_user_data(ft_nullptr),
+          send_data(ft_nullptr), send_size(0U), result(FT_ERR_SUCCESS),
+          completion_state(PENDING)
     {
         ft_memset(&this->endpoint, 0, sizeof(this->endpoint));
         ft_memset(this->debug_text, 0, sizeof(this->debug_text));
         return ;
     }
 
-    int32_t initialize() noexcept
-    {
-        return (this->payload.initialize());
-    }
-
-    void destroy() noexcept
-    {
-        (void)this->payload.destroy();
-        return ;
-    }
 };
+
+static void networking_message_complete_command(networking_message_command &command,
+    int32_t result) noexcept
+{
+    command.result = result;
+    // The waiter stops sleeping before the wake, but may retire its stack
+    // command only after the worker has finished using the wait address.
+    command.completion_state.store(networking_message_command::PUBLISHING,
+        std::memory_order_release);
+    (void)pt_thread_wake_one_uint32(&command.completion_state);
+    command.completion_state.store(networking_message_command::COMPLETE,
+        std::memory_order_release);
+    return ;
+}
 
 namespace
 {
@@ -1673,6 +1683,11 @@ int32_t networking_datagram_io::wait_readable(int32_t timeout_milliseconds) noex
     return (FT_ERR_UNSUPPORTED_TYPE);
 }
 
+int32_t networking_datagram_io::worker_read_descriptor() const noexcept
+{
+    return (-1);
+}
+
 networking_udp_datagram_io::networking_udp_datagram_io() noexcept
     : _initialised_state(FT_CLASS_STATE_UNINITIALISED), _connected(FT_FALSE), _socket()
 {
@@ -1827,6 +1842,13 @@ int32_t networking_udp_datagram_io::wait_readable(
 int32_t networking_udp_datagram_io::get_file_descriptor() const noexcept
 {
     return (this->_socket.get_fd());
+}
+
+int32_t networking_udp_datagram_io::worker_read_descriptor() const noexcept
+{
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (-1);
+    return (this->get_file_descriptor());
 }
 
 networking_message_connection::networking_message_connection() noexcept
@@ -2030,7 +2052,8 @@ networking_message_transport::networking_message_transport() noexcept
       _worker_join_result(FT_ERR_SUCCESS), _destroy_in_progress(FT_FALSE),
       _destroy_result(FT_ERR_SUCCESS), _worker_native_id(0),
       _worker_stop_requested(FT_FALSE),
-      _worker_wakeup_epoch(0U), _mutex(ft_nullptr)
+      _worker_wakeup_epoch(0U), _worker_read_loop(), _worker_read_descriptor(-1),
+      _mutex(ft_nullptr)
 {
     ft_memset(&this->_listen_endpoint, 0, sizeof(this->_listen_endpoint));
     return ;
@@ -2188,8 +2211,23 @@ void networking_message_transport::wake_worker() noexcept
     if (NETWORKING_TEST_SHOULD_FAIL(NETWORKING_TEST_WORKER_WAKEUP)
         != FT_FALSE)
         return ;
+    if (this->_worker_native_id.load(std::memory_order_acquire) == pt_thread_self())
+        return ;
     this->_worker_wakeup_epoch.fetch_add(1U, std::memory_order_release);
-    (void)pt_thread_wake_all_uint32(&this->_worker_wakeup_epoch);
+    if (this->_worker_read_descriptor >= 0)
+        (void)event_loop_interrupt(&this->_worker_read_loop);
+    else
+        (void)pt_thread_wake_one_uint32(&this->_worker_wakeup_epoch);
+    return ;
+}
+
+void networking_message_transport::close_worker_read_loop() noexcept
+{
+    if (this->_worker_read_descriptor >= 0)
+    {
+        (void)event_loop_destroy(&this->_worker_read_loop);
+        this->_worker_read_descriptor = -1;
+    }
     return ;
 }
 
@@ -2219,7 +2257,6 @@ int32_t networking_message_transport::enqueue_command(
     networking_message_command &command) noexcept
 {
     int32_t lock_result;
-    uint32_t expected_epoch;
 
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -2251,14 +2288,13 @@ int32_t networking_message_transport::enqueue_command(
     }
     this->wake_worker();
     this->unlock_transport();
-    while (command.completed.load(std::memory_order_acquire) == FT_FALSE)
-    {
-        expected_epoch = command.completion_epoch.load(std::memory_order_acquire);
-        if (command.completed.load(std::memory_order_acquire) != FT_FALSE)
-            break ;
-        (void)pt_thread_wait_uint32_timed(&command.completion_epoch,
-            expected_epoch, 100U);
-    }
+    while (command.completion_state.load(std::memory_order_acquire)
+        == networking_message_command::PENDING)
+        (void)pt_thread_wait_uint32_timed(&command.completion_state,
+            networking_message_command::PENDING, 100U);
+    while (command.completion_state.load(std::memory_order_acquire)
+        != networking_message_command::COMPLETE)
+        (void)pt_thread_yield();
     return (command.result);
 }
 
@@ -2266,7 +2302,6 @@ void networking_message_transport::process_command_queue() noexcept
 {
     networking_message_command *command;
     int32_t result;
-    uint32_t completion_epoch;
 
     while (true)
     {
@@ -2283,12 +2318,7 @@ void networking_message_transport::process_command_queue() noexcept
         if (command == ft_nullptr)
             return ;
         result = this->execute_command(*command);
-        command->result = result;
-        completion_epoch = command->completion_epoch.fetch_add(
-            1U, std::memory_order_release) + 1U;
-        (void)completion_epoch;
-        (void)pt_thread_wake_all_uint32(&command->completion_epoch);
-        command->completed.store(FT_TRUE, std::memory_order_release);
+        networking_message_complete_command(*command, result);
     }
 }
 
@@ -2296,16 +2326,9 @@ int32_t networking_message_transport::execute_command(
     networking_message_command &command) noexcept
 {
     if (command.type == networking_message_command_type::SEND_MESSAGE)
-    {
-        const void *data;
-
-        data = ft_nullptr;
-        if (command.payload.size() != 0U)
-            data = &command.payload[0];
         return (this->send_connection_message(command.connection_id,
-            command.generation, data, command.payload.size(),
+            command.generation, command.send_data, command.send_size,
             command.send_options));
-    }
     if (command.type == networking_message_command_type::CLOSE_CONNECTION)
         return (this->close_connection(command.connection_id,
             command.generation, command.close_reason, command.debug_text,
@@ -2353,10 +2376,7 @@ void networking_message_transport::fail_pending_commands(int32_t result) noexcep
         command = this->_commands.pop_front();
         if (command == ft_nullptr)
             continue ;
-        command->result = result;
-        command->completed.store(FT_TRUE, std::memory_order_release);
-        command->completion_epoch.fetch_add(1U, std::memory_order_release);
-        (void)pt_thread_wake_all_uint32(&command->completion_epoch);
+        networking_message_complete_command(*command, result);
     }
     return ;
 }
@@ -2373,20 +2393,23 @@ void *networking_message_transport::worker_entry(void *argument) noexcept
 
 void networking_message_transport::worker_loop() noexcept
 {
-    uint32_t wakeup_epoch;
-    int32_t poll_result;
-
+    constexpr int32_t READABLE_WAIT_MS = 50;
+    constexpr uint64_t FALLBACK_POLL_INTERVAL_MS = 2;
     this->_worker_native_id.store(pt_thread_self(), std::memory_order_release);
     while (this->_worker_stop_requested.load(std::memory_order_acquire) == FT_FALSE)
     {
+        // A command arriving while the worker drains I/O must invalidate the wait.
+        const uint32_t wakeup_epoch = this->_worker_wakeup_epoch.load(std::memory_order_acquire);
         this->process_command_queue();
-        poll_result = this->poll(50);
-        wakeup_epoch = this->_worker_wakeup_epoch.load(std::memory_order_acquire);
-        if (poll_result == FT_ERR_UNSUPPORTED_TYPE
+        if (this->_worker_stop_requested.load(std::memory_order_acquire) != FT_FALSE)
+            break ;
+        ft_bool wait_supported;
+        (void)this->poll_waiting(READABLE_WAIT_MS, wait_supported, &wakeup_epoch);
+        if (!wait_supported
             && this->_worker_stop_requested.load(std::memory_order_acquire)
                 == FT_FALSE)
             (void)pt_thread_wait_uint32_timed(&this->_worker_wakeup_epoch,
-                wakeup_epoch, 50U);
+                wakeup_epoch, FALLBACK_POLL_INTERVAL_MS);
     }
     this->_worker_native_id.store(0, std::memory_order_release);
     return ;
@@ -2428,10 +2451,20 @@ int32_t networking_message_transport::start_worker() noexcept
         this->unlock_transport();
         return (FT_ERR_NO_MEMORY);
     }
+    this->close_worker_read_loop();
+    const int32_t read_descriptor = this->_io->worker_read_descriptor();
+    if (read_descriptor >= 0)
+    {
+        if (event_loop_initialize(&this->_worker_read_loop) == FT_ERR_SUCCESS)
+            this->_worker_read_descriptor = read_descriptor;
+        else
+            (void)event_loop_destroy(&this->_worker_read_loop);
+    }
     result = pt_thread_create(&this->_worker_thread, ft_nullptr,
         &networking_message_transport::worker_entry, this);
     if (result != 0)
     {
+        this->close_worker_read_loop();
         this->unlock_transport();
         return (FT_ERR_THREAD_BUSY);
     }
@@ -2543,8 +2576,8 @@ int32_t networking_message_transport::stop_worker() noexcept
         return (FT_ERR_SUCCESS);
     }
     this->_worker_stop_requested.store(FT_TRUE, std::memory_order_release);
-    this->unlock_transport();
     this->wake_worker();
+    this->unlock_transport();
     result = pt_thread_join(this->_worker_thread, ft_nullptr);
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -2563,6 +2596,8 @@ int32_t networking_message_transport::stop_worker() noexcept
     this->_worker_native_id.store(0, std::memory_order_release);
     this->_worker_stop_requested.store(FT_FALSE, std::memory_order_release);
     this->fail_pending_commands(FT_ERR_THREAD_BUSY);
+    if (result == 0)
+        this->close_worker_read_loop();
     this->unlock_transport();
     if (result != 0)
         this->_worker_join_result.store(FT_ERR_INTERNAL,
@@ -2771,6 +2806,7 @@ int32_t networking_message_transport::destroy() noexcept
         this->clear_records();
         this->fail_pending_commands(FT_ERR_THREAD_BUSY);
     }
+    this->close_worker_read_loop();
     cleanup_result = FT_ERR_SUCCESS;
     operation_result = this->_connections.destroy();
     if (cleanup_result == FT_ERR_SUCCESS
@@ -3054,26 +3090,13 @@ int32_t networking_message_transport::listen(
     const networking_message_endpoint &local) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::LISTEN;
-        command->endpoint = local;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::LISTEN;
+        command.endpoint = local;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -3100,28 +3123,15 @@ int32_t networking_message_transport::listen(
 int32_t networking_message_transport::accept(uint64_t connection_id) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
     int32_t result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::ACCEPT;
-        command->connection_id = connection_id;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::ACCEPT;
+        command.connection_id = connection_id;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -3162,28 +3172,15 @@ int32_t networking_message_transport::reject(uint64_t connection_id,
     networking_message_close_reason reason) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::REJECT;
-        command->connection_id = connection_id;
-        command->close_reason = reason;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::REJECT;
+        command.connection_id = connection_id;
+        command.close_reason = reason;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -3296,29 +3293,16 @@ int32_t networking_message_transport::open_connection(
     networking_message_connection &connection) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *record;
     int32_t result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::OPEN_CONNECTION;
-        command->endpoint = remote;
-        command->connection = &connection;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::OPEN_CONNECTION;
+        command.endpoint = remote;
+        command.connection = &connection;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -3838,9 +3822,7 @@ int32_t networking_message_transport::send_connection_message(
     ft_size_t size, const networking_message_send_options &options) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
-    networking_message_command *command;
     uint32_t payload_capacity;
     uint32_t fragment_count;
     uint32_t offset;
@@ -3855,27 +3837,14 @@ int32_t networking_message_transport::send_connection_message(
     {
         if (size > this->_configuration.maximum_message_size)
             return (FT_ERR_OUT_OF_RANGE);
-        networking_message_command stack_command;
-
-        command = &stack_command;
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-            return (command_result);
-        command->type = networking_message_command_type::SEND_MESSAGE;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command->send_options = options;
-        command->payload.resize(size);
-        if (command->payload.get_error() != FT_ERR_SUCCESS)
-        {
-            command->destroy();
-            return (FT_ERR_NO_MEMORY);
-        }
-        if (size != 0U)
-            ft_memcpy(&command->payload[0], data, size);
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::SEND_MESSAGE;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        command.send_options = options;
+        command.send_data = data;
+        command.send_size = size;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -4102,40 +4071,31 @@ int32_t networking_message_transport::close_connection(uint64_t connection_id,
     ft_bool abort_connection) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
     uint32_t lane;
     ft_size_t index;
     int32_t send_result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        networking_message_command stack_command;
-
-        command = &stack_command;
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-            return (command_result);
-        command->type = networking_message_command_type::CLOSE_CONNECTION;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command->close_reason = reason;
-        command->abort_connection = abort_connection;
+        networking_message_command command;
+        command.type = networking_message_command_type::CLOSE_CONNECTION;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        command.close_reason = reason;
+        command.abort_connection = abort_connection;
         if (debug_text != ft_nullptr)
         {
             index = 0U;
-            while (index + 1U < sizeof(command->debug_text)
+            while (index + 1U < sizeof(command.debug_text)
                 && debug_text[index] != '\0')
             {
-                command->debug_text[index] = debug_text[index];
+                command.debug_text[index] = debug_text[index];
                 index += 1U;
             }
-            command->debug_text[index] = '\0';
+            command.debug_text[index] = '\0';
         }
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        return (command_result);
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -4274,29 +4234,16 @@ int32_t networking_message_transport::update_connection_key_epoch(
     uint64_t next_epoch) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::UPDATE_KEY_EPOCH;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command->key_epoch = next_epoch;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::UPDATE_KEY_EPOCH;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        command.key_epoch = next_epoch;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -4337,31 +4284,18 @@ int32_t networking_message_transport::request_connection_key_update(
     uint64_t next_epoch) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
     uint64_t current_epoch;
     int32_t result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::REQUEST_KEY_UPDATE;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command->key_epoch = next_epoch;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::REQUEST_KEY_UPDATE;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        command.key_epoch = next_epoch;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -4417,29 +4351,20 @@ int32_t networking_message_transport::configure_connection_lane(
     uint32_t reserved_bandwidth_bytes_per_second) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
-    networking_message_command *command;
     uint32_t lane_index;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        networking_message_command stack_command;
-
-        command = &stack_command;
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-            return (command_result);
-        command->type = networking_message_command_type::CONFIGURE_LANE;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command->lane = lane;
-        command->priority_weight = priority_weight;
-        command->reserved_bandwidth_bytes_per_second =
+        networking_message_command command;
+        command.type = networking_message_command_type::CONFIGURE_LANE;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        command.lane = lane;
+        command.priority_weight = priority_weight;
+        command.reserved_bandwidth_bytes_per_second =
             reserved_bandwidth_bytes_per_second;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        return (command_result);
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -4482,29 +4407,16 @@ int32_t networking_message_transport::set_connection_queue_limits(
     uint32_t maximum_queued_bytes) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::SET_QUEUE_LIMITS;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command->maximum_queued_bytes = maximum_queued_bytes;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::SET_QUEUE_LIMITS;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        command.maximum_queued_bytes = maximum_queued_bytes;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -4535,30 +4447,17 @@ int32_t networking_message_transport::flush_connection(
     uint64_t connection_id, uint64_t generation) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
     connection_record *connection;
     uint32_t lane;
     int32_t result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::FLUSH_CONNECTION;
-        command->connection_id = connection_id;
-        command->generation = generation;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::FLUSH_CONNECTION;
+        command.connection_id = connection_id;
+        command.generation = generation;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
@@ -7038,10 +6937,18 @@ int32_t networking_message_transport::process_datagram_impl(
 
 int32_t networking_message_transport::poll(int32_t timeout_milliseconds) noexcept
 {
+    ft_bool wait_supported;
+    return (this->poll_waiting(timeout_milliseconds, wait_supported));
+}
+
+int32_t networking_message_transport::poll_waiting(int32_t timeout_milliseconds,
+    ft_bool &wait_supported, const uint32_t *worker_epoch) noexcept
+{
     networking_datagram_io *io;
     int32_t lock_result;
     int32_t wait_result;
 
+    wait_supported = FT_TRUE;
     if (timeout_milliseconds < 0)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->should_queue_commands() != FT_FALSE)
@@ -7059,7 +6966,14 @@ int32_t networking_message_transport::poll(int32_t timeout_milliseconds) noexcep
     }
     io = this->_io;
     this->unlock_transport();
-    wait_result = io->wait_readable(timeout_milliseconds);
+    if (worker_epoch != ft_nullptr && this->_worker_read_descriptor >= 0
+        && event_loop_wait_for_socket_interruptible(&this->_worker_read_loop,
+            this->_worker_read_descriptor, FT_FALSE, timeout_milliseconds,
+            this->_worker_wakeup_epoch, *worker_epoch) >= 0)
+        wait_result = FT_ERR_SUCCESS;
+    else
+        wait_result = io->wait_readable(timeout_milliseconds);
+    wait_supported = (wait_result != FT_ERR_UNSUPPORTED_TYPE);
     if (wait_result != FT_ERR_SUCCESS
         && wait_result != FT_ERR_TIMEOUT
         && wait_result != FT_ERR_UNSUPPORTED_TYPE)
@@ -7071,27 +6985,14 @@ int32_t networking_message_transport::set_event_callback(
     networking_message_event_callback callback, void *user_data) noexcept
 {
     int32_t lock_result;
-    int32_t command_result;
-    networking_message_command *command;
 
     if (this->should_queue_commands() != FT_FALSE)
     {
-        command = new (std::nothrow) networking_message_command();
-        if (command == ft_nullptr)
-            return (FT_ERR_NO_MEMORY);
-        command_result = command->initialize();
-        if (command_result != FT_ERR_SUCCESS)
-        {
-            delete command;
-            return (command_result);
-        }
-        command->type = networking_message_command_type::SET_EVENT_CALLBACK;
-        command->callback = callback;
-        command->callback_user_data = user_data;
-        command_result = this->enqueue_command(*command);
-        command->destroy();
-        delete command;
-        return (command_result);
+        networking_message_command command;
+        command.type = networking_message_command_type::SET_EVENT_CALLBACK;
+        command.callback = callback;
+        command.callback_user_data = user_data;
+        return (this->enqueue_command(command));
     }
     lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)

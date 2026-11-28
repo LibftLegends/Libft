@@ -16,6 +16,9 @@ enum class api_http_authorization_scheme
 
 int32_t api_http_build_authorization_headers(ft_string &output, const char *headers,
     api_http_authorization_scheme scheme, const char *credentials);
+int32_t api_http_build_request_header(ft_string &output, const char *method,
+    const char *path, const char *host, json_group *payload, const char *headers,
+    ft_bool close_connection = FT_FALSE);
 
 char api_http_to_lower(char character);
 ft_bool api_http_is_whitespace(char character);
@@ -57,5 +60,9 @@ ft_bool api_http_measure_json_payload(json_group *payload,
     ft_size_t &payload_length);
 ft_bool api_http_stream_json_payload(json_group *payload,
     api_http_send_callback send_callback, void *context, int32_t &error_code);
+// A request header prefix can share the first buffered body write.
+ft_bool api_http_stream_json_payload(json_group *payload,
+    api_http_send_callback send_callback, void *context, int32_t &error_code,
+    const char *prefix, ft_size_t prefix_size);
 
 #endif

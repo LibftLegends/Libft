@@ -24,10 +24,10 @@ service-specific behavior without forcing higher layers to reassemble the same p
 - `is_initialised()` - Reports whether the service has been initialized.
 - `initialize(const application_settings &settings)` - Boots the service from a preconfigured settings object.
 - `initialize(const char *database_root_path, const char *database_relative_path, const char *encryption_key, ft_bool enable_encryption, const char *encryption_algorithm_name)` - Opens the store only when the relative database path stays inside the configured root directory.
-- `register_user(...)` - Creates a salted password record for a new username.
+- `register_user(...)` - Creates a salted password record for a new username. The store accepts it only if the username is still available when it inserts the record.
 - `authenticate_user(...)` - Verifies a username/password pair against the stored record.
 - `user_exists(...)` - Checks whether a username already exists.
-- `remove_user(...)` - Deletes a stored user record.
+- `remove_user(...)` - Deletes the user record and its approval, session, login-code, and audit keys. It removes the keys in one store operation when there are no replication operation listeners.
 - `set_login_approval_required_for_user(...)` / `is_login_approval_required_for_user(...)` - Enables or disables manual approval for a specific user.
 - `set_manual_login_approval_enabled(...)` / `is_manual_login_approval_enabled(...)` - Enables or disables the global approval override for all logins.
 - `approve_login(...)` / `revoke_login_approval(...)` - Marks a user as approved or removes that approval.
@@ -42,8 +42,8 @@ service-specific behavior without forcing higher layers to reassemble the same p
 - `get_last_failed_login_ip_address(...)` / `get_last_failed_login_timestamp(...)` - Reports the most recent failed-login source and time.
 - `get_last_successful_login_ip_address(...)` / `get_last_successful_login_timestamp(...)` - Reports the most recent successful-login source and time.
 - `get_login_session_client_ip_address(...)` / `get_login_session_timestamp(...)` - Reads the current active-session source IP and creation time for a user.
-- `request_login_signal_one_time_password(...)` - Generates a one-time password for a user, stores a hashed copy with TTL, and prints the cleartext token to the configured descriptor.
-- `authenticate_login_signal_one_time_password(...)` - Validates and consumes a previously issued one-time password.
+- `request_login_signal_one_time_password(...)` - Generates a one-time password for a user, stores a hashed copy with TTL, and prints the cleartext token to the configured descriptor. If output fails, it removes the hash only if it still matches the issued token.
+- `authenticate_login_signal_one_time_password(...)` - Compares and consumes a previously issued one-time password in one store operation. An already consumed or expired code returns `FT_ERR_NOT_FOUND`.
 
 ## Public Contract
 
@@ -149,9 +149,9 @@ roles, password resets, audit logging, or external identity providers.
 
 ## Session and Audit Data
 
-- Successful logins create a per-user session record with a random session token, the client IP address, and a creation timestamp.
+- Successful logins commit the per-user session and success audit fields in one store batch, using a shared timestamp. The caller receives the new token after the batch succeeds.
 - Session creation is performed by `login_user(...)` and `login_with_signal(...)`; the lower-level session builder is an internal helper now.
 - The default session timeout is 28,800 seconds, which is 8 hours.
-- Failed logins update cumulative and consecutive failure counters.
+- Failed logins increment cumulative and consecutive failure counters in the same store batch as the last failure address and timestamp.
 - Failed and successful login attempts store the most recent source IP and timestamp for later inspection.
 - `get_logged_in_usernames(...)` returns the current active-session usernames using the caller-provided vector container.

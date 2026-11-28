@@ -1,4 +1,5 @@
 #include "../../../Modules/Application/application_auth_service.hpp"
+#include "../../../Modules/CMA/CMA.hpp"
 #include "../../../Modules/File/file_utils.hpp"
 #include "../../../Modules/Filesystem/filesystem.hpp"
 #include "../../../Modules/System_utils/system_utils.hpp"
@@ -6,6 +7,7 @@
 #include "../../../Modules/Template/vector.hpp"
 #include <chrono>
 #include <cstdio>
+#include <string>
 
 static int64_t check_signal_record(int32_t, const void *buffer, ft_size_t count)
 {
@@ -36,6 +38,113 @@ int main(int argument_count, char **arguments)
     if (service_error != FT_ERR_SUCCESS)
         return (3);
 
+    const ft_bool populated_login = argument_count == 2
+        && ft_strcmp(arguments[1], "--login-approved-populated") == 0;
+    if (populated_login || (argument_count == 2 && ft_strcmp(arguments[1], "--login-approved") == 0))
+    {
+        constexpr ft_size_t LOGIN_ITERATIONS = 512;
+        constexpr char USERNAME[] = "fixture-user";
+        constexpr char PASSWORD[] = "fixture-password";
+        if (populated_login)
+        {
+            ft_size_t entry = 0;
+            while (entry < 512)
+            {
+                const std::string key = "fixture/unrelated/" + std::to_string(entry);
+                if (service._credential_store.kv_set(key.c_str(), "keep") != FT_ERR_SUCCESS)
+                    return (33);
+                ++entry;
+            }
+        }
+        if (service.register_user(USERNAME, PASSWORD) != FT_ERR_SUCCESS
+            || service.set_login_approval_required_for_user(USERNAME, FT_TRUE) != FT_ERR_SUCCESS
+            || service.approve_login(USERNAME) != FT_ERR_SUCCESS)
+            return (33);
+        kv_store_metrics before = {};
+        kv_store_metrics after = {};
+        if (service._credential_store.get_metrics(before) != FT_ERR_SUCCESS)
+            return (34);
+        ft_string token;
+        ft_size_t index = 0;
+        const auto start = std::chrono::steady_clock::now();
+        while (index < LOGIN_ITERATIONS)
+        {
+            ft_bool authenticated = FT_FALSE;
+            if (service.login_user(USERNAME, PASSWORD, "192.0.2.11", token, authenticated)
+                != FT_ERR_SUCCESS || !authenticated)
+                return (35);
+            ++index;
+        }
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        if (token.size() != 32 || service._credential_store.get_metrics(after) != FT_ERR_SUCCESS)
+            return (36);
+        std::printf("%.3f us/operation, %.3f store reads/operation\n",
+            std::chrono::duration<double, std::micro>(elapsed).count() / LOGIN_ITERATIONS,
+            static_cast<double>(after.get_hits + after.get_misses - before.get_hits - before.get_misses)
+                / LOGIN_ITERATIONS);
+        return (0);
+    }
+
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--register") == 0)
+    {
+        constexpr ft_size_t REGISTRATION_ITERATIONS = 512;
+        constexpr char USERNAME[] = "fixture-user";
+        constexpr char PASSWORD[] = "fixture-password";
+        if (service.register_user(USERNAME, PASSWORD) != FT_ERR_SUCCESS
+            || service.remove_user(USERNAME) != FT_ERR_SUCCESS)
+            return (25);
+        ft_size_t allocation_count = 0;
+        ft_size_t index = 0;
+        std::chrono::steady_clock::duration elapsed = {};
+        while (index < REGISTRATION_ITERATIONS)
+        {
+            ft_size_t before = 0;
+            ft_size_t after = 0;
+            if (cma_get_stats(&before, ft_nullptr) != FT_ERR_SUCCESS)
+                return (26);
+            const auto start = std::chrono::steady_clock::now();
+            const int32_t registered = service.register_user(USERNAME, PASSWORD);
+            elapsed += std::chrono::steady_clock::now() - start;
+            if (registered != FT_ERR_SUCCESS
+                || cma_get_stats(&after, ft_nullptr) != FT_ERR_SUCCESS)
+                return (27);
+            allocation_count += after - before;
+            ++index;
+            if (index != REGISTRATION_ITERATIONS && service.remove_user(USERNAME) != FT_ERR_SUCCESS)
+                return (28);
+        }
+        ft_bool authenticated = FT_FALSE;
+        if (service.authenticate_user(USERNAME, PASSWORD, authenticated) != FT_ERR_SUCCESS || !authenticated)
+            return (29);
+        std::printf("%.3f us/operation, %.3f allocations/operation\n",
+            std::chrono::duration<double, std::micro>(elapsed).count() / REGISTRATION_ITERATIONS,
+            static_cast<double>(allocation_count) / REGISTRATION_ITERATIONS);
+        return (0);
+    }
+
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--session") == 0)
+    {
+        constexpr ft_size_t SESSION_ITERATIONS = 512;
+        if (service.register_user("fixture-user", "fixture-password") != FT_ERR_SUCCESS)
+            return (22);
+        ft_string token;
+        ft_size_t index = 0;
+        const auto start = std::chrono::steady_clock::now();
+        while (index < SESSION_ITERATIONS)
+        {
+            if (service.begin_user_session("fixture-user", "192.0.2.11", token) != FT_ERR_SUCCESS)
+                return (23);
+            ++index;
+        }
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        const char *record = service._credential_store.kv_get("application/auth/sessions/fixture-user");
+        if (token.size() != 32 || record == ft_nullptr || ft_memcmp(record, token.c_str(), 32) != 0)
+            return (24);
+        std::printf("%.3f us/operation\n",
+            std::chrono::duration<double, std::micro>(elapsed).count() / SESSION_ITERATIONS);
+        return (0);
+    }
+
     if (argument_count == 2 && ft_strcmp(arguments[1], "--signal") == 0)
     {
         ft_size_t index = 0;
@@ -57,22 +166,62 @@ int main(int argument_count, char **arguments)
         return (0);
     }
 
-    if (argument_count == 2 && ft_strcmp(arguments[1], "--remove") == 0)
+    const ft_bool populated_removal = argument_count == 2
+        && ft_strcmp(arguments[1], "--remove-populated") == 0;
+    if (populated_removal || (argument_count == 2 && ft_strcmp(arguments[1], "--remove") == 0))
     {
+        if (populated_removal)
+        {
+            ft_size_t entry = 0;
+            while (entry < 512)
+            {
+                const std::string key = "fixture/unrelated/" + std::to_string(entry);
+                if (service._credential_store.kv_set(key.c_str(), "keep") != FT_ERR_SUCCESS)
+                    return (18);
+                ++entry;
+            }
+        }
+        constexpr const char *OPTIONAL_KEYS[] = {
+            "application/auth/approvals/fixture-user",
+            "application/auth/sessions/fixture-user",
+            "application/auth/audit/failed_count/fixture-user"
+        };
         std::chrono::duration<double, std::micro> removal_time{};
         ft_size_t index = 0;
         while (index < ITERATIONS)
         {
             if (service.register_user("fixture-user", "fixture-password") != FT_ERR_SUCCESS)
                 return (18);
+            if (populated_removal)
+            {
+                ft_size_t optional_index = 0;
+                while (optional_index < sizeof(OPTIONAL_KEYS) / sizeof(OPTIONAL_KEYS[0]))
+                {
+                    if (service._credential_store.kv_set(OPTIONAL_KEYS[optional_index], "value") != FT_ERR_SUCCESS)
+                        return (18);
+                    ++optional_index;
+                }
+            }
             const auto start = std::chrono::steady_clock::now();
             if (service.remove_user("fixture-user") != FT_ERR_SUCCESS)
                 return (19);
             removal_time += std::chrono::steady_clock::now() - start;
+            if (populated_removal)
+            {
+                ft_size_t optional_index = 0;
+                while (optional_index < sizeof(OPTIONAL_KEYS) / sizeof(OPTIONAL_KEYS[0]))
+                {
+                    if (service._credential_store.kv_contains(OPTIONAL_KEYS[optional_index]))
+                        return (20);
+                    ++optional_index;
+                }
+            }
             ++index;
         }
         ft_bool exists = FT_TRUE;
         if (service.user_exists("fixture-user", exists) != FT_ERR_SUCCESS || exists == FT_TRUE)
+            return (20);
+        if (populated_removal && !service._credential_store.kv_contains("fixture/unrelated/511"))
             return (20);
         std::printf("%.3f us/operation\n", removal_time.count() / ITERATIONS);
         return (0);
@@ -114,6 +263,40 @@ int main(int argument_count, char **arguments)
         const std::chrono::duration<double, std::micro> verify_elapsed =
             std::chrono::steady_clock::now() - verify_start;
         std::printf("%.3f us/operation\n", verify_elapsed.count() / ITERATIONS);
+        return (0);
+    }
+
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--audit-failed") == 0)
+    {
+        constexpr uint32_t FAILED_AUDIT_ITERATIONS = 1024;
+        if (service._credential_store.enable_thread_safety() != FT_ERR_SUCCESS)
+            return (30);
+        uint32_t index = 0;
+        ft_size_t allocation_count = 0;
+        std::chrono::steady_clock::duration elapsed = {};
+        while (index < FAILED_AUDIT_ITERATIONS)
+        {
+            ft_size_t before = 0;
+            ft_size_t after = 0;
+            if (cma_get_stats(&before, ft_nullptr) != FT_ERR_SUCCESS)
+                return (31);
+            const auto start = std::chrono::steady_clock::now();
+            const int32_t recorded = service.record_login_failure("fixture-user", "192.0.2.1");
+            elapsed += std::chrono::steady_clock::now() - start;
+            if (recorded != FT_ERR_SUCCESS || cma_get_stats(&after, ft_nullptr) != FT_ERR_SUCCESS)
+                return (31);
+            allocation_count += after - before;
+            ++index;
+        }
+        int64_t total = 0;
+        int64_t consecutive = 0;
+        if (service.get_failed_login_count("fixture-user", total) != FT_ERR_SUCCESS
+            || service.get_consecutive_failed_login_count("fixture-user", consecutive) != FT_ERR_SUCCESS
+            || total != FAILED_AUDIT_ITERATIONS || consecutive != total)
+            return (32);
+        std::printf("%.3f us/operation, %.3f allocations/operation\n",
+            std::chrono::duration<double, std::micro>(elapsed).count() / FAILED_AUDIT_ITERATIONS,
+            static_cast<double>(allocation_count) / FAILED_AUDIT_ITERATIONS);
         return (0);
     }
 

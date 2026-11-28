@@ -33,6 +33,7 @@ All request helpers accept method/path, optional JSON payload, optional headers,
 - `api_request_json_bearer(...)`, `api_request_json_basic(...)`, host bearer/basic variants, and TLS bearer/basic variants - Add bearer or basic authorization to JSON requests.
 - `api_request_string_url(...)` / `api_request_json_url(...)` - Parse a URL and dispatch a string or JSON request.
 - Async variants `api_request_string_async`, `api_request_string_http2_async`, `api_request_string_tls_async`, `api_request_string_tls_http2_async`, `api_request_json_async`, `api_request_json_http2_async`, `api_request_json_tls_async`, and `api_request_json_tls_http2_async` - Dispatch asynchronous requests and invoke callbacks.
+- The built-in async transports copy the host, method, path, and headers during submission. Keep the JSON payload and callback context alive until the callback runs. A failed submission returns false without starting a worker or invoking its callback.
 
 ## Promises
 
@@ -40,7 +41,7 @@ All request helpers accept method/path, optional JSON payload, optional headers,
 - `api_string_promise` - `ft_promise<char *>` wrapper for non-TLS string requests.
 - `api_tls_promise` - `ft_promise<json_group *>` wrapper for TLS JSON requests.
 - `api_tls_string_promise` - `ft_promise<char *>` wrapper for TLS string requests.
-- Each promise class exposes `request(...)` to start the matching request and fulfill the underlying promise.
+- Each promise class exposes `request(...)` to start the matching request. It returns true once the response is published. The caller owns the published response and frees it with `cma_free` for text or `json_free_groups` for JSON.
 
 ## Signing and Metrics
 

@@ -20,6 +20,10 @@ void api_request_set_downgrade_wait_hook(
     api_request_wait_until_ready_hook hook);
 #endif
 
+// Host must be initialized. The returned path borrows url or refers to "/".
+int32_t api_request_parse_url(const char *url, ft_string &host, const char *&path,
+    uint16_t &port, ft_bool &tls);
+
 enum class api_connection_security_mode
 {
     PLAIN,

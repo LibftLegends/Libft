@@ -784,68 +784,11 @@ static ft_bool api_https_prepare_request(const char *method, const char *path,
     const char *host_header, json_group *payload, const char *headers,
     ft_string &request, int32_t &error_code)
 {
-    ft_size_t payload_length;
-
-    if (!method || !path || !host_header)
-    {
+    if (host_header == ft_nullptr)
         error_code = FT_ERR_INVALID_ARGUMENT;
-        return (FT_FALSE);
-    }
-    error_code = request.initialize();
-    if (error_code != FT_ERR_SUCCESS)
-        return (FT_FALSE);
-    request += method;
-    request += " ";
-    request += path;
-    request += " HTTP/1.1\r\nHost: ";
-    request += host_header;
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    if (headers && headers[0])
-    {
-        request += "\r\n";
-        request += headers;
-        if (request.get_error() != FT_ERR_SUCCESS)
-        {
-            error_code = request.get_error();
-            return (FT_FALSE);
-        }
-    }
-    if (payload)
-    {
-        if (!api_http_measure_json_payload(payload, payload_length))
-        {
-            if (FT_TRUE)
-                error_code = FT_ERR_IO;
-            else
-                error_code = FT_ERR_SUCCESS;
-            return (FT_FALSE);
-        }
-        request += "\r\nContent-Type: application/json";
-        if (request.get_error() != FT_ERR_SUCCESS)
-        {
-            error_code = request.get_error();
-            return (FT_FALSE);
-        }
-        if (!api_append_content_length_header(request, payload_length))
-        {
-            if (FT_TRUE)
-                error_code = FT_ERR_IO;
-            else
-                error_code = FT_ERR_SUCCESS;
-            return (FT_FALSE);
-        }
-    }
-    request += "\r\nConnection: keep-alive\r\n\r\n";
-    if (request.get_error() != FT_ERR_SUCCESS)
-    {
-        error_code = request.get_error();
-        return (FT_FALSE);
-    }
-    return (FT_TRUE);
+    else
+        error_code = api_http_build_request_header(request, method, path, host_header, payload, headers);
+    return (error_code == FT_ERR_SUCCESS);
 }
 
 static char *api_https_execute_once(

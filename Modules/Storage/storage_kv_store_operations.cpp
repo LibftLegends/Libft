@@ -1586,6 +1586,53 @@ int32_t kv_store::kv_set(const char *key_string, const char *value_string, int64
     return (this->apply_operations(operations, &operations[0]._value));
 }
 
+int32_t kv_store::kv_insert_if_absent(ft_string &&key, ft_string &&value)
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "kv_store::kv_insert_if_absent");
+    if (&key == &value || !key.is_initialised() || !value.is_initialised() || key.empty())
+        return (FT_ERR_INVALID_ARGUMENT);
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t result = this->lock_store(&lock_acquired);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    result = this->prune_expired_locked();
+
+    ft_vector<kv_store_operation> operations;
+    const ft_bool notify = this->_replication_operation_count.load(std::memory_order_acquire) != 0;
+    if (result == FT_ERR_SUCCESS && notify)
+    {
+        const auto *end = this->_data.end();
+        const auto *existing = this->_data.find(key);
+        result = this->_data.get_error();
+        if (result == FT_ERR_SUCCESS && existing != end)
+            result = FT_ERR_ALREADY_EXISTS;
+        if (result == FT_ERR_SUCCESS)
+            result = operations.initialize();
+        kv_store_operation operation;
+        if (result == FT_ERR_SUCCESS)
+            result = kv_store_init_set_operation(operation, key.c_str(), value.c_str());
+        if (result == FT_ERR_SUCCESS)
+            result = operations.push_back(ft_move(operation));
+    }
+
+    Pair<ft_string, kv_store_entry> entry;
+    if (result == FT_ERR_SUCCESS)
+        result = entry.key.move(key);
+    if (result == FT_ERR_SUCCESS)
+        result = entry.value.initialize();
+    if (result == FT_ERR_SUCCESS)
+        result = entry.value.commit_value(value, FT_TRUE, FT_FALSE, 0);
+    if (result == FT_ERR_SUCCESS)
+        result = this->_data.insert_unique(entry, storage_kv_relocate_entry);
+    if (result == FT_ERR_SUCCESS)
+        this->record_set_operation();
+    this->unlock_store_guard(lock_acquired, result);
+    if (result == FT_ERR_SUCCESS && notify)
+        return (this->notify_replication_listeners(operations));
+    return (result);
+}
+
 const char *kv_store::kv_get(const char *key_string) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::kv_get");
@@ -1650,14 +1697,30 @@ ft_bool kv_store::kv_contains(const char *key_string) const
 int32_t kv_store::kv_delete(const char *key_string)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::kv_delete");
+    return (this->delete_value(key_string, ft_nullptr));
+}
+
+int32_t kv_store::kv_delete_if_value_matches(const char *key_string, const char *expected_value)
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "kv_store::kv_delete_if_value_matches");
+    if (expected_value == ft_nullptr)
+        return (FT_ERR_INVALID_OPERATION);
+    return (this->delete_value(key_string, expected_value));
+}
+
+int32_t kv_store::delete_value(const char *key_string, const char *expected_value)
+{
     if (key_string == ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
+    const ft_bool conditional = (expected_value != ft_nullptr);
     const ft_size_t key_length = ft_strlen_size_t(key_string);
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_store(&lock_acquired);
     if (result != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_OPERATION);
     ft_size_t lookup_index = ft_string::npos;
+    ft_bool matched_value = FT_FALSE;
     const ft_size_t count = this->_data.size();
     result = this->_data.get_error();
     if (result == FT_ERR_SUCCESS && count != 0)
@@ -1674,13 +1737,25 @@ int32_t kv_store::kv_delete(const char *key_string)
                     && ft_memcmp(entry->key.c_str(), key_string, key_length) == 0)
                 {
                     lookup_index = static_cast<ft_size_t>(entry - begin);
+                    if (conditional)
+                    {
+                        // The comparison input may borrow storage that pruning frees.
+                        const char *stored_value = ft_nullptr;
+                        result = entry->value.get_value_pointer(&stored_value);
+                        if (result == FT_ERR_SUCCESS)
+                        {
+                            const ft_size_t stored_size = ft_strlen_size_t(stored_value);
+                            matched_value = (stored_size == ft_strlen_size_t(expected_value)
+                                && ft_constant_time_equal(stored_value, expected_value, stored_size));
+                        }
+                    }
                     break ;
                 }
                 ++entry;
             }
         }
     }
-    if (result != FT_ERR_SUCCESS || lookup_index == ft_string::npos)
+    if (result != FT_ERR_SUCCESS || (!conditional && lookup_index == ft_string::npos))
     {
         this->unlock_store_guard(lock_acquired, result);
         if (result != FT_ERR_SUCCESS)
@@ -1689,10 +1764,30 @@ int32_t kv_store::kv_delete(const char *key_string)
     }
 
     result = this->prune_expired_locked(&lookup_index);
-    if (result != FT_ERR_SUCCESS || lookup_index == ft_string::npos)
+    if (result != FT_ERR_SUCCESS)
     {
         this->unlock_store_guard(lock_acquired, result);
         return (FT_ERR_INVALID_OPERATION);
+    }
+    if (lookup_index == ft_string::npos)
+    {
+        if (conditional)
+        {
+            this->record_get_miss();
+            this->unlock_store_guard(lock_acquired, FT_ERR_NOT_FOUND);
+            return (FT_ERR_NOT_FOUND);
+        }
+        this->unlock_store_guard(lock_acquired, result);
+        return (FT_ERR_INVALID_OPERATION);
+    }
+    if (conditional)
+    {
+        this->record_get_hit();
+        if (matched_value == FT_FALSE)
+        {
+            this->unlock_store_guard(lock_acquired, FT_ERR_PERMISSION_DENIED);
+            return (FT_ERR_PERMISSION_DENIED);
+        }
     }
     const ft_size_t live_count = this->_data.size();
     if (this->_data.get_error() != FT_ERR_SUCCESS || lookup_index >= live_count)
@@ -1729,6 +1824,68 @@ int32_t kv_store::kv_delete(const char *key_string)
         return (FT_ERR_INVALID_OPERATION);
     if (notify_listeners == FT_TRUE)
         return (this->notify_replication_listeners(operations));
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t kv_store::kv_delete_unreplicated_keys_by_suffix(const std::string_view *prefixes,
+    ft_size_t prefix_count, std::string_view suffix)
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "kv_store::kv_delete_unreplicated_keys_by_suffix");
+    if (prefix_count == 0)
+        return (FT_ERR_SUCCESS);
+    if (prefixes == ft_nullptr || suffix.empty())
+        return (FT_ERR_INVALID_ARGUMENT);
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t result = this->lock_store(&lock_acquired);
+    if (result != FT_ERR_SUCCESS)
+        return (FT_ERR_INVALID_OPERATION);
+    // Preserve individual delete callbacks when the caller has operation listeners.
+    if (this->_replication_operation_count.load(std::memory_order_acquire) != 0)
+    {
+        this->unlock_store_guard(lock_acquired, FT_ERR_UNSUPPORTED_TYPE);
+        return (FT_ERR_UNSUPPORTED_TYPE);
+    }
+    result = this->prune_expired_locked();
+    ft_size_t removed = 0;
+    if (result == FT_ERR_SUCCESS)
+    {
+        result = this->_data.erase_if(
+            [&](const Pair<ft_string, kv_store_entry> &entry, ft_size_t) noexcept -> ft_bool
+            {
+                const ft_size_t key_size = entry.key.size();
+                if (key_size < suffix.size())
+                    return (FT_FALSE);
+                const ft_size_t prefix_size = key_size - suffix.size();
+                const char *key = entry.key.c_str();
+                if (ft_memcmp(key + prefix_size, suffix.data(), suffix.size()) != 0)
+                    return (FT_FALSE);
+                ft_size_t index = 0;
+                while (index < prefix_count)
+                {
+                    const std::string_view prefix = prefixes[index];
+                    if (prefix.size() == prefix_size
+                        && (prefix_size == 0 || ft_memcmp(key, prefix.data(), prefix_size) == 0))
+                    {
+                        ++removed;
+                        return (FT_TRUE);
+                    }
+                    ++index;
+                }
+                return (FT_FALSE);
+            }, storage_kv_relocate_entry);
+    }
+    if (result == FT_ERR_SUCCESS)
+    {
+        while (removed != 0)
+        {
+            this->record_delete_operation();
+            --removed;
+        }
+    }
+    this->unlock_store_guard(lock_acquired, result);
+    if (result != FT_ERR_SUCCESS)
+        return (FT_ERR_INVALID_OPERATION);
     return (FT_ERR_SUCCESS);
 }
 
@@ -2042,7 +2199,7 @@ static kv_store_snapshot_entry *storage_kv_find_addition(ft_vector<kv_store_snap
 
 static int32_t storage_kv_stage_addition(ft_vector<kv_store_snapshot_entry> &additions,
     kv_store_snapshot_entry *entry, const kv_store_operation &operation,
-    ft_bool has_expiration, int64_t expiration_timestamp)
+    ft_bool has_expiration, int64_t expiration_timestamp, ft_string *owned_value)
 {
     if (entry != ft_nullptr)
     {
@@ -2059,14 +2216,50 @@ static int32_t storage_kv_stage_addition(ft_vector<kv_store_snapshot_entry> &add
     staged.expiration_timestamp = expiration_timestamp;
     int32_t result = staged.key.initialize(operation._key);
     if (result == FT_ERR_SUCCESS)
-        result = staged.value.initialize(operation._value);
+    {
+        if (owned_value != ft_nullptr)
+            result = staged.value.move(*owned_value);
+        else
+            result = staged.value.initialize(operation._value);
+    }
     if (result == FT_ERR_SUCCESS)
         result = additions.push_back(ft_move(staged));
     return (result);
 }
 
+static int32_t storage_kv_stage_increment(const kv_store_entry *entry,
+    kv_store_operation &counter)
+{
+    int64_t value = 0;
+    if (entry != ft_nullptr)
+    {
+        const char *stored = ft_nullptr;
+        const int32_t error = entry->get_value_pointer(&stored);
+        if (error != FT_ERR_SUCCESS)
+            return (error);
+        if (stored == ft_nullptr || *stored == '\0')
+            return (FT_ERR_INVALID_ARGUMENT);
+        char *end = ft_nullptr;
+        value = ft_strtol(stored, &end, 10);
+        if (end == stored || *end != '\0')
+            return (FT_ERR_CONFIGURATION);
+        if (value == INT64_MAX)
+            return (FT_ERR_OUT_OF_RANGE);
+    }
+    char buffer[21];
+    const auto formatted = std::to_chars(buffer, buffer + sizeof(buffer), value + 1);
+    if (formatted.ec != std::errc())
+        return (FT_ERR_INVALID_OPERATION);
+    const int32_t error = counter._value.assign(buffer,
+        static_cast<ft_size_t>(formatted.ptr - buffer));
+    if (error == FT_ERR_SUCCESS)
+        counter._has_value = FT_TRUE;
+    return (error);
+}
+
 int32_t kv_store::apply_staged_operations_locked(const ft_vector<kv_store_operation> &operations,
-    ft_size_t operation_count)
+    ft_size_t operation_count, kv_store_operation *counters, ft_size_t counter_count,
+    ft_bool retain_counter_values)
 {
     const ft_size_t entry_count = this->_data.size();
     if (this->_data.get_error() != FT_ERR_SUCCESS)
@@ -2112,6 +2305,19 @@ int32_t kv_store::apply_staged_operations_locked(const ft_vector<kv_store_operat
             if (std::find(deletions.begin(), deletions_end, entry_index) != deletions_end)
                 entry_index = entry_count;
         }
+        ft_string *owned_value = ft_nullptr;
+        if (index <= counter_count)
+        {
+            kv_store_operation &counter = counters[index - 1U];
+            const kv_store_entry *previous = ft_nullptr;
+            if (entry_index != entry_count)
+                previous = &entry->value;
+            result = storage_kv_stage_increment(previous, counter);
+            if (result != FT_ERR_SUCCESS)
+                return (result);
+            if (!retain_counter_values)
+                owned_value = &counter._value;
+        }
         if (entry_index == entry_count)
         {
             auto *staged = storage_kv_find_addition(additions, operation._key);
@@ -2134,7 +2340,8 @@ int32_t kv_store::apply_staged_operations_locked(const ft_vector<kv_store_operat
             if (operation._has_ttl == FT_TRUE)
                 result = this->compute_expiration(operation._ttl_seconds, has_expiration, expiration_timestamp);
             if (result == FT_ERR_SUCCESS)
-                result = storage_kv_stage_addition(additions, staged, operation, has_expiration, expiration_timestamp);
+                result = storage_kv_stage_addition(additions, staged, operation,
+                    has_expiration, expiration_timestamp, owned_value);
             if (result != FT_ERR_SUCCESS)
                 return (result);
             if (staged == ft_nullptr)
@@ -2163,7 +2370,12 @@ int32_t kv_store::apply_staged_operations_locked(const ft_vector<kv_store_operat
         if (update.update_expiration)
             result = this->compute_expiration(operation._ttl_seconds, update.has_expiration, update.expiration_timestamp);
         if (result == FT_ERR_SUCCESS)
-            result = update.value.initialize(operation._value);
+        {
+            if (owned_value != ft_nullptr)
+                result = update.value.move(*owned_value);
+            else
+                result = update.value.initialize(operation._value);
+        }
         if (result == FT_ERR_SUCCESS)
             result = updates.push_back(ft_move(update));
         if (result != FT_ERR_SUCCESS)
@@ -2324,6 +2536,49 @@ int32_t kv_store::kv_apply(const ft_vector<kv_store_operation> &operations)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::kv_apply");
     return (this->apply_operations(operations, ft_nullptr));
+}
+
+int32_t kv_store::kv_apply_incrementing(ft_vector<kv_store_operation> &operations,
+    ft_size_t counter_count)
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "kv_store::kv_apply_incrementing");
+    if (counter_count == 0)
+        return (this->kv_apply(operations));
+    const ft_size_t operation_count = operations.size();
+    if (operations.get_error() != FT_ERR_SUCCESS || counter_count > operation_count)
+        return (FT_ERR_INVALID_ARGUMENT);
+    auto *const counters = operations.begin();
+    if (operations.get_error() != FT_ERR_SUCCESS)
+        return (operations.get_error());
+    ft_size_t index = 0;
+    while (index < counter_count)
+    {
+        const kv_store_operation &counter = counters[index];
+        if (counter._type != KV_STORE_OPERATION_TYPE_SET || !counter._key.is_initialised()
+            || counter._key.empty() || !counter._value.is_initialised())
+            return (FT_ERR_INVALID_ARGUMENT);
+        ft_size_t previous = 0;
+        while (previous < index)
+        {
+            if (counters[previous]._key == counter._key)
+                return (FT_ERR_INVALID_ARGUMENT);
+            ++previous;
+        }
+        ++index;
+    }
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t result = this->lock_store(&lock_acquired);
+    if (result == FT_ERR_SUCCESS)
+        result = this->prune_expired_locked();
+    const ft_bool notify = this->_replication_operation_count.load(std::memory_order_acquire) != 0;
+    if (result == FT_ERR_SUCCESS)
+        result = this->apply_staged_operations_locked(operations, operation_count,
+            counters, counter_count, notify);
+    this->unlock_store_guard(lock_acquired, result);
+    if (result == FT_ERR_SUCCESS && notify)
+        return (this->notify_replication_listeners(operations));
+    return (result);
 }
 
 int32_t kv_store::apply_operations(const ft_vector<kv_store_operation> &operations,

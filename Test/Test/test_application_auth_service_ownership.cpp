@@ -6,9 +6,16 @@
 #include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Template/vector.hpp"
+#include <atomic>
+#include <thread>
 
 static char g_auth_signal_bytes[256];
 static ft_size_t g_auth_signal_length;
+static kv_store *g_auth_signal_replacement_store;
+static int32_t g_auth_signal_replacement_result;
+static constexpr char AUTH_SIGNAL_KEY[] = "application/auth/login_signal/fixture-user";
+static constexpr char AUTH_SIGNAL_HASH[] =
+    "0248f56577e62962fd6ae2f4d93b4ae9323f4976469d53ffa6953d3bd0f1664d";
 
 static int64_t capture_auth_signal_short_write(int32_t descriptor, const void *buffer, ft_size_t count)
 {
@@ -21,6 +28,63 @@ static int64_t capture_auth_signal_short_write(int32_t descriptor, const void *b
 static int64_t stall_auth_signal_write(int32_t, const void *, ft_size_t)
 {
     return (0);
+}
+
+static int64_t replace_auth_signal_during_failed_write(int32_t, const void *, ft_size_t)
+{
+    g_auth_signal_replacement_result =
+        g_auth_signal_replacement_store->kv_set(AUTH_SIGNAL_KEY, AUTH_SIGNAL_HASH);
+    return (0);
+}
+
+static int32_t capture_account_removal(const ft_vector<kv_store_operation> &operations,
+    void *context)
+{
+    constexpr const char *EXPECTED[] = {
+        "application/auth/approvals/fixture-user",
+        "application/auth/sessions/fixture-user",
+        "application/auth/users/fixture-user"
+    };
+    auto &count = *static_cast<ft_size_t *>(context);
+    if (operations.size() != 1 || count >= sizeof(EXPECTED) / sizeof(EXPECTED[0])
+        || operations[0]._type != KV_STORE_OPERATION_TYPE_DELETE
+        || operations[0]._key != EXPECTED[count])
+        return (FT_ERR_INVALID_OPERATION);
+    ++count;
+    return (FT_ERR_SUCCESS);
+}
+
+FT_TEST(test_application_auth_service_remove_user_retains_replication_order)
+{
+    constexpr char DOCUMENT[] = "{\"kv_store\":{\"application/auth/users/fixture-user\":\"record\","
+        "\"application/auth/sessions/fixture-user\":\"session\","
+        "\"application/auth/approvals/fixture-user\":\"fixture-user\"}}";
+    ft_string path;
+    ft_string root;
+    ft_string name;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path("libft_remove_replication", "json", &path));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, root.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, name.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_split_path(path.c_str(), &root, &name));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(path.c_str(), DOCUMENT, sizeof(DOCUMENT) - 1U));
+    application_auth_service service;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.initialize(root.c_str(), name.c_str()));
+    ft_size_t notifications = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service._credential_store.register_replication_sink(
+        capture_account_removal, ft_nullptr, &notifications, FT_FALSE));
+    const char *username = service._credential_store.kv_get("application/auth/approvals/fixture-user");
+    FT_ASSERT(username != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.remove_user(username));
+    FT_ASSERT_EQ(3U, notifications);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service._credential_store.unregister_replication_sink(
+        capture_account_removal, ft_nullptr, &notifications));
+    FT_ASSERT(!service._credential_store.kv_contains("application/auth/users/fixture-user"));
+    FT_ASSERT(!service._credential_store.kv_contains("application/auth/sessions/fixture-user"));
+    FT_ASSERT(!service._credential_store.kv_contains("application/auth/approvals/fixture-user"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete(path.c_str()));
+    return (1);
 }
 
 FT_TEST(test_application_auth_service_signal_output_handles_short_writes_without_allocating)
@@ -207,8 +271,6 @@ FT_TEST(test_application_auth_service_uses_validated_path_and_preserves_self_mov
         "application/auth/approvals/fixture-user", "fixture-user"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set(
         "application/auth/settings/approval_required/fixture-user", "1"));
-    const char *signal_key = "application/auth/login_signal/fixture-user";
-    const char signal_hash[] = "0248f56577e62962fd6ae2f4d93b4ae9323f4976469d53ffa6953d3bd0f1664d";
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.register_user("fixture-user", "fixture-password"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.set_login_signal_output_file_descriptor(17));
     g_auth_signal_length = 0;
@@ -224,7 +286,7 @@ FT_TEST(test_application_auth_service_uses_validated_path_and_preserves_self_mov
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.authenticate_login_signal_one_time_password(
         "fixture-user", g_auth_signal_bytes + sizeof(signal_prefix) - 1, authenticated));
     FT_ASSERT_EQ(FT_TRUE, authenticated);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set(signal_key, signal_hash));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set(AUTH_SIGNAL_KEY, AUTH_SIGNAL_HASH));
     FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, moved.authenticate_login_signal_one_time_password(
         "fixture-user", "wrong-value", authenticated));
     FT_ASSERT_EQ(FT_FALSE, authenticated);
@@ -234,7 +296,38 @@ FT_TEST(test_application_auth_service_uses_validated_path_and_preserves_self_mov
     FT_ASSERT_EQ(FT_ERR_NOT_FOUND, moved.authenticate_login_signal_one_time_password(
         "fixture-user", "fixture-value", authenticated));
     FT_ASSERT_EQ(FT_FALSE, authenticated);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set(signal_key, signal_hash));
+    g_auth_signal_replacement_store = &moved._credential_store;
+    g_auth_signal_replacement_result = FT_ERR_IO;
+    su_set_write_syscall_hook(replace_auth_signal_during_failed_write);
+    const int32_t failed_issuance = moved.request_login_signal_one_time_password("fixture-user");
+    su_reset_write_syscall_hook();
+    g_auth_signal_replacement_store = ft_nullptr;
+    FT_ASSERT_EQ(FT_ERR_IO, failed_issuance);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_auth_signal_replacement_result);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.enable_thread_safety());
+    std::atomic<ft_bool> start{FT_FALSE};
+    ft_bool worker_authenticated = FT_FALSE;
+    int32_t worker_result = FT_ERR_IO;
+    std::thread worker([&]()
+    {
+        while (!start.load(std::memory_order_acquire))
+            std::this_thread::yield();
+        worker_result = moved.authenticate_login_signal_one_time_password(
+            "fixture-user", "fixture-value", worker_authenticated);
+        return ;
+    });
+    start.store(FT_TRUE, std::memory_order_release);
+    const int32_t concurrent_result = moved.authenticate_login_signal_one_time_password(
+        "fixture-user", "fixture-value", authenticated);
+    worker.join();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.disable_thread_safety());
+    FT_ASSERT((concurrent_result == FT_ERR_SUCCESS && authenticated
+            && worker_result == FT_ERR_NOT_FOUND && !worker_authenticated)
+        || (worker_result == FT_ERR_SUCCESS && worker_authenticated
+            && concurrent_result == FT_ERR_NOT_FOUND && !authenticated));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set(AUTH_SIGNAL_KEY, AUTH_SIGNAL_HASH));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set("fixture/unrelated/fixture-user", "keep"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved._credential_store.kv_set("application/auth/approvals/other-fixture-user", "keep"));
     const char *borrowed_username = moved._credential_store.kv_get(
         "application/auth/approvals/fixture-user");
     FT_ASSERT(borrowed_username != ft_nullptr);
@@ -244,6 +337,8 @@ FT_TEST(test_application_auth_service_uses_validated_path_and_preserves_self_mov
     FT_ASSERT(moved._credential_store.kv_get("application/auth/login_signal/fixture-user") == ft_nullptr);
     FT_ASSERT(moved._credential_store.kv_get("application/auth/audit/failed_count/fixture-user") == ft_nullptr);
     FT_ASSERT(moved._credential_store.kv_get("fixture/unrelated") != ft_nullptr);
+    FT_ASSERT(moved._credential_store.kv_contains("fixture/unrelated/fixture-user"));
+    FT_ASSERT(moved._credential_store.kv_contains("application/auth/approvals/other-fixture-user"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.user_exists("fixture-user", exists));
     FT_ASSERT_EQ(FT_FALSE, exists);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, moved.remove_user(""));

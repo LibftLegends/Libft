@@ -11,7 +11,9 @@
 #include "test_cma_failure_injection.hpp"
 #include "../../Modules/Crypto/crypto_test_hooks.hpp"
 #include "../../Modules/Networking/networking_test_hooks.hpp"
+#include "../../Modules/Networking/networking_event_loop_internal.hpp"
 #include "networking_test_support.hpp"
+#include <atomic>
 #include <chrono>
 #include <thread>
 
@@ -1643,6 +1645,64 @@ FT_TEST(test_networking_message_transport_worker_can_sleep_and_stop)
     return (1);
 }
 
+class networking_poll_only_test_io : public networking_memory_io
+{
+    public:
+        std::atomic<uint32_t> polls;
+
+        networking_poll_only_test_io() noexcept;
+        ~networking_poll_only_test_io() noexcept override;
+        int32_t wait_readable(int32_t timeout_milliseconds) noexcept override;
+};
+
+networking_poll_only_test_io::networking_poll_only_test_io() noexcept : polls(0)
+{
+    return ;
+}
+
+networking_poll_only_test_io::~networking_poll_only_test_io() noexcept
+{
+    return ;
+}
+
+int32_t networking_poll_only_test_io::wait_readable(int32_t timeout_milliseconds) noexcept
+{
+    this->polls.fetch_add(1U, std::memory_order_relaxed);
+    return (networking_datagram_io::wait_readable(timeout_milliseconds));
+}
+
+FT_TEST(test_networking_message_transport_worker_paces_poll_only_adapters)
+{
+    networking_poll_only_test_io io;
+    networking_message_transport_config configuration;
+    configuration.enable_encryption = FT_FALSE;
+    configuration.enable_thread_safety = FT_TRUE;
+    networking_message_transport transport;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(configuration, io));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.poll(1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.start_worker());
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (io.polls.load(std::memory_order_relaxed) < 2U
+        && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    const uint32_t first = io.polls.load(std::memory_order_relaxed);
+    FT_ASSERT(first >= 2U);
+    const auto start = std::chrono::steady_clock::now();
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    const uint32_t idle_polls = io.polls.load(std::memory_order_relaxed) - first;
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    const uint64_t elapsed_milliseconds = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+    FT_ASSERT(idle_polls <= elapsed_milliseconds + 8U);
+    networking_message_endpoint endpoint;
+    networking_message_prepare_endpoint(endpoint);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.listen(endpoint));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.stop_worker());
+    FT_ASSERT_EQ(FT_TRUE, transport._listening);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
+    return (1);
+}
+
 FT_TEST(test_networking_message_transport_worker_owns_mutating_commands)
 {
     networking_memory_io io;
@@ -1675,7 +1735,108 @@ FT_TEST(test_networking_message_transport_worker_owns_mutating_commands)
         statistics.lane_bytes_sent[1U]);
     FT_ASSERT_EQ(12U, statistics.lane_priority_weight[1U]);
     FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, transport.poll());
+    uint8_t large_payload[8192] = {};
+    cma_set_alloc_limit(4096);
+    const int32_t sent = connection.send_message(large_payload, sizeof(large_payload), options);
+    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sent);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, connection.get_statistics(statistics));
+    FT_ASSERT_EQ(2U, statistics.messages_sent);
+    FT_ASSERT_EQ(sizeof(large_payload) + sizeof(payload) - 1U, statistics.lane_bytes_sent[1U]);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.stop_worker());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
+    return (1);
+}
+
+class networking_command_stop_io : public networking_memory_io
+{
+    public:
+        std::atomic<ft_bool> entered;
+        std::atomic<ft_bool> released;
+
+        networking_command_stop_io() noexcept;
+        ~networking_command_stop_io() noexcept override;
+        int32_t wait_readable(int32_t) noexcept override;
+};
+
+networking_command_stop_io::networking_command_stop_io() noexcept
+    : entered(FT_FALSE), released(FT_FALSE)
+{
+    return ;
+}
+
+networking_command_stop_io::~networking_command_stop_io() noexcept
+{
+    return ;
+}
+
+int32_t networking_command_stop_io::wait_readable(int32_t) noexcept
+{
+    this->entered.store(FT_TRUE, std::memory_order_release);
+    while (!this->released.load(std::memory_order_acquire))
+        std::this_thread::yield();
+    return (FT_ERR_TIMEOUT);
+}
+
+FT_TEST(test_networking_message_transport_stop_releases_queued_command)
+{
+    networking_command_stop_io io;
+    networking_message_transport_config configuration;
+    configuration.enable_encryption = FT_FALSE;
+    configuration.enable_thread_safety = FT_TRUE;
+    networking_message_transport transport;
+    networking_message_endpoint endpoint;
+    networking_message_prepare_endpoint(endpoint);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(configuration, io));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.start_worker());
+    const auto wait_until = [](auto ready) -> ft_bool
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (!ready())
+        {
+            if (std::chrono::steady_clock::now() >= deadline)
+                return (FT_FALSE);
+            std::this_thread::yield();
+        }
+        return (FT_TRUE);
+    };
+    const ft_bool waiting = wait_until([&]() { return (io.entered.load(std::memory_order_acquire)); });
+    if (!waiting)
+        io.released.store(FT_TRUE, std::memory_order_release);
+    FT_ASSERT_EQ(FT_TRUE, waiting);
+
+    int32_t command_result = FT_ERR_INTERNAL;
+    std::thread producer([&]()
+    {
+        command_result = transport.listen(endpoint);
+        return ;
+    });
+    const ft_bool queued = wait_until([&]() -> ft_bool
+    {
+        if (transport._mutex->lock() != FT_ERR_SUCCESS)
+            return (FT_FALSE);
+        const ft_bool has_command = !transport._commands.empty();
+        (void)transport._mutex->unlock();
+        return (has_command);
+    });
+    ft_bool stop_seen = FT_FALSE;
+    std::thread release_worker([&]()
+    {
+        stop_seen = wait_until([&]()
+        {
+            return (transport._worker_stop_requested.load(std::memory_order_acquire));
+        });
+        io.released.store(FT_TRUE, std::memory_order_release);
+        return ;
+    });
+    const int32_t stopped = transport.stop_worker();
+    release_worker.join();
+    producer.join();
+    FT_ASSERT_EQ(FT_TRUE, queued);
+    FT_ASSERT_EQ(FT_TRUE, stop_seen);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stopped);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, command_result);
+    FT_ASSERT_EQ(FT_FALSE, transport._listening);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
     return (1);
 }
@@ -3908,6 +4069,68 @@ FT_TEST(test_networking_nat_model_covers_restricted_and_blocked_paths)
         }
         index += 1U;
     }
+    return (1);
+}
+
+FT_TEST(test_networking_udp_worker_read_wait_handles_commands)
+{
+    if (!networking_test_local_ipv4_available())
+        return (1);
+    networking_udp_datagram_io io;
+    SocketConfig socket_configuration;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, socket_configuration.initialize());
+    socket_configuration._type = SocketType::SERVER;
+    socket_configuration._address_family = AF_INET;
+    socket_configuration._protocol = IPPROTO_UDP;
+    socket_configuration._port = 0U;
+    std::strncpy(socket_configuration._ip, "127.0.0.1", sizeof(socket_configuration._ip) - 1U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, io.initialize(socket_configuration));
+    const int32_t descriptor = io.get_file_descriptor();
+    event_loop loop;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    std::atomic<uint32_t> epoch{1U};
+    const int32_t interrupted = event_loop_interrupt(&loop);
+    const auto start = std::chrono::steady_clock::now();
+    const int32_t preposted = event_loop_wait_for_socket_interruptible(
+        &loop, descriptor, FT_FALSE, 800, epoch, 0);
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, interrupted);
+    FT_ASSERT_EQ(0, preposted);
+    FT_ASSERT(elapsed < std::chrono::milliseconds(250));
+
+    networking_message_transport_config transport_configuration;
+    transport_configuration.enable_encryption = FT_FALSE;
+    transport_configuration.enable_thread_safety = FT_TRUE;
+    networking_message_transport transport;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(transport_configuration, io));
+    ft_size_t attempt = 0;
+    while (attempt < 2U)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.start_worker());
+        FT_ASSERT_EQ(descriptor, transport._worker_read_descriptor);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        ft_bool waiting = FT_FALSE;
+        while (!waiting && std::chrono::steady_clock::now() < deadline)
+        {
+            ft_bool acquired = FT_FALSE;
+            if (event_loop_lock(&transport._worker_read_loop, &acquired) == FT_ERR_SUCCESS)
+            {
+                waiting = transport._worker_read_loop.wait_active;
+                event_loop_unlock(&transport._worker_read_loop, acquired);
+            }
+            if (!waiting)
+                std::this_thread::yield();
+        }
+        FT_ASSERT(waiting);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.set_event_callback(ft_nullptr, ft_nullptr));
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.stop_worker());
+        FT_ASSERT_EQ(-1, transport._worker_read_descriptor);
+        FT_ASSERT_EQ(-1, transport._worker_read_loop.wakeup_read_descriptor);
+        ++attempt;
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, io.destroy());
     return (1);
 }
 
