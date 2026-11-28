@@ -137,4 +137,77 @@ FT_TEST(test_encryption_aead_thread_safety_toggle_round_trip)
     return (1);
 }
 
+FT_TEST(test_encryption_aead_default_iv_known_answer_and_bad_tag_cleanup)
+{
+    const uint8_t key[16]{};
+    const uint8_t iv[12]{};
+    const uint8_t plaintext[16]{};
+    const uint8_t expected_ciphertext[16] = {
+        0x03, 0x88, 0xda, 0xce, 0x60, 0xb6, 0xa3, 0x92,
+        0xf3, 0x28, 0xc2, 0xb9, 0x71, 0xb2, 0xfe, 0x78
+    };
+    const uint8_t expected_tag[16] = {
+        0xab, 0x6e, 0x47, 0xd4, 0x2c, 0xec, 0x13, 0xbd,
+        0xf5, 0x3a, 0x67, 0xb2, 0x12, 0x57, 0xbd, 0xdf
+    };
+    uint8_t ciphertext[16];
+    uint8_t tag[16];
+    uint8_t recovered[18];
+    FT_ASSERT_EQ(FT_TRUE, encryption_aead_encrypt(key, sizeof(key), iv, sizeof(iv),
+        ft_nullptr, 0, plaintext, sizeof(plaintext), ciphertext, tag, sizeof(tag)));
+    FT_ASSERT_EQ(0, ft_memcmp(ciphertext, expected_ciphertext, sizeof(ciphertext)));
+    FT_ASSERT_EQ(0, ft_memcmp(tag, expected_tag, sizeof(tag)));
+    FT_ASSERT_EQ(FT_TRUE, encryption_aead_decrypt(key, sizeof(key), iv, sizeof(iv),
+        ft_nullptr, 0, ciphertext, sizeof(ciphertext), tag, sizeof(tag), recovered + 1U));
+    FT_ASSERT_EQ(0, ft_memcmp(recovered + 1U, plaintext, sizeof(plaintext)));
+
+    const uint8_t nonzero_plaintext[16] = {1, 2, 3};
+    const uint8_t second_iv[12] = {1};
+    FT_ASSERT_EQ(FT_TRUE, encryption_aead_encrypt(key, sizeof(key), second_iv, sizeof(second_iv),
+        ft_nullptr, 0, nonzero_plaintext, sizeof(nonzero_plaintext), ciphertext, tag, sizeof(tag)));
+    tag[0] ^= 1U;
+    ft_memset(recovered, 0xa5, sizeof(recovered));
+    FT_ASSERT_EQ(FT_FALSE, encryption_aead_decrypt(key, sizeof(key), second_iv, sizeof(second_iv),
+        ft_nullptr, 0, ciphertext, sizeof(ciphertext), tag, sizeof(tag), recovered + 1U));
+    FT_ASSERT_EQ(0, ft_memcmp(recovered + 1U, plaintext, sizeof(plaintext)));
+    FT_ASSERT_EQ(0xa5U, recovered[0]);
+    FT_ASSERT_EQ(0xa5U, recovered[17]);
+    return (1);
+}
+
+FT_TEST(test_encryption_aead_validates_lengths_and_recovers_from_invalid_arguments)
+{
+    const uint8_t key[16]{};
+    const uint8_t iv[16]{};
+    const uint8_t plaintext[1] = {0x62};
+    const ft_size_t unrepresentable_length = UINT64_C(1) << 32U;
+    uint8_t ciphertext[1];
+    uint8_t recovered[1];
+    uint8_t tag[16];
+    ft_size_t written = 0;
+    encryption_aead_context context;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize());
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, context.initialize_encrypt(key, sizeof(key),
+        iv, unrepresentable_length + 12U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize_encrypt(key, sizeof(key),
+        iv, sizeof(iv)));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, context.update_aad(plaintext, unrepresentable_length));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, context.update(plaintext, unrepresentable_length,
+        ciphertext, written));
+    FT_ASSERT_EQ(0U, written);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, context.update(plaintext, sizeof(plaintext),
+        ft_nullptr, written));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.update(plaintext, sizeof(plaintext),
+        ciphertext, written));
+    FT_ASSERT_EQ(sizeof(plaintext), written);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, context.finalize(ft_nullptr, sizeof(tag)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.finalize(tag, sizeof(tag)));
+    FT_ASSERT_EQ(FT_TRUE, encryption_aead_decrypt(key, sizeof(key), iv, sizeof(iv),
+        ft_nullptr, 0, ciphertext, written, tag, sizeof(tag), recovered));
+    FT_ASSERT_EQ(plaintext[0], recovered[0]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize_encrypt(key, sizeof(key), iv, 12U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.finalize(tag, sizeof(tag)));
+    return (1);
+}
+
 #endif

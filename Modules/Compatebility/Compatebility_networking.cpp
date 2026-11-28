@@ -13,8 +13,31 @@
 # include <ws2tcpip.h>
 #else
 # include <sys/socket.h>
+# include <sys/time.h>
 # include <unistd.h>
 #endif
+
+int32_t cmp_socket_set_io_timeout(intptr_t socket_handle, int32_t milliseconds)
+{
+    if (milliseconds < 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+#if defined(_WIN32) || defined(_WIN64)
+    const SOCKET descriptor = static_cast<SOCKET>(socket_handle);
+    const char *timeout = reinterpret_cast<const char *>(&milliseconds);
+    if (setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, timeout, sizeof(milliseconds)) != 0
+        || setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, timeout, sizeof(milliseconds)) != 0)
+        return (FT_ERR_CONFIGURATION);
+#else
+    const int32_t descriptor = static_cast<int32_t>(socket_handle);
+    timeval timeout{};
+    timeout.tv_sec = milliseconds / 1000;
+    timeout.tv_usec = (milliseconds % 1000) * 1000;
+    if (setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) != 0
+        || setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0)
+        return (FT_ERR_CONFIGURATION);
+#endif
+    return (FT_ERR_SUCCESS);
+}
 
 int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
                             ft_size_t length, int32_t flags,

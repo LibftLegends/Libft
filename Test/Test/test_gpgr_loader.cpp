@@ -115,4 +115,37 @@ FT_TEST(test_gpgr_loader_is_retryable_after_failure)
     return (1);
 }
 
+#ifdef LIBFT_TEST_BUILD
+static void *gpgr_test_resolve_except_last_symbol(const char *name)
+{
+    if (ft_strcmp(name, "glActiveTexture") == 0)
+        return (nullptr);
+    return (reinterpret_cast<void *>(static_cast<uintptr_t>(0x1000U)));
+}
+
+static void *gpgr_test_resolve_all_gl_symbols(const char *name)
+{
+    (void)name;
+    return (reinterpret_cast<void *>(static_cast<uintptr_t>(0x2000U)));
+}
+
+FT_TEST(test_gpgr_loader_clears_late_failure_and_can_reload)
+{
+    const ft_bool failed = gpgr_test_load_gl_functions(gpgr_test_resolve_except_last_symbol);
+    const ft_bool cleared = glGenVertexArrays_ptr == nullptr
+        && glBufferSubData_ptr == nullptr && glVertexAttribPointer_ptr == nullptr
+        && glActiveTexture_ptr == nullptr;
+    const ft_bool loaded = gpgr_test_load_gl_functions(gpgr_test_resolve_all_gl_symbols);
+    const ft_bool complete = glGenVertexArrays_ptr != nullptr
+        && glBufferSubData_ptr != nullptr && glVertexAttribPointer_ptr != nullptr
+        && glActiveTexture_ptr != nullptr;
+    (void)gpgr_test_load_gl_functions(gpgr_test_resolve_except_last_symbol);
+    FT_ASSERT_EQ(FT_FALSE, failed);
+    FT_ASSERT_EQ(FT_TRUE, cleared);
+    FT_ASSERT_EQ(FT_TRUE, loaded);
+    FT_ASSERT_EQ(FT_TRUE, complete);
+    return (1);
+}
+#endif
+
 #endif

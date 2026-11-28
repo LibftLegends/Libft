@@ -1,4 +1,4 @@
-#include "encryption_aead_context.hpp"
+#include "encryption.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 #include "../Errno/errno_internal.hpp"
@@ -289,8 +289,6 @@ int32_t encryption_aead_context::destroy() noexcept
 int32_t encryption_aead_context::finalize_operation(
     int32_t result_value) const
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "encryption_aead_context::finalize_operation");
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (result_value);
 }
@@ -299,49 +297,51 @@ int32_t encryption_aead_context::configure_cipher(const uint8_t *key_buffer,
     ft_size_t key_length, const uint8_t *initialization_vector, ft_size_t initialization_vector_length,
     ft_bool encrypt_mode)
 {
-    const EVP_CIPHER *cipher;
-    int32_t control_result;
-    int32_t initialization_vector_length_value;
-    int32_t encrypt_flag;
-    int32_t lock_result;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "encryption_aead_context::configure_cipher");
-    lock_result = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    const int32_t lock_result = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_result != FT_ERR_SUCCESS)
         return (lock_result);
     if (this->_context == ft_nullptr)
         return (this->finalize_operation(FT_ERR_INVALID_STATE));
-    cipher = encryption_aead_select_cipher(key_length);
+    const EVP_CIPHER *cipher = encryption_aead_select_cipher(key_length);
     if (cipher == ft_nullptr)
         return (this->finalize_operation(FT_ERR_UNSUPPORTED_TYPE));
+    if (key_buffer == ft_nullptr || initialization_vector == ft_nullptr
+        || initialization_vector_length == 0)
+        return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
+    if (initialization_vector_length > static_cast<ft_size_t>(FT_INT32_MAX))
+        return (this->finalize_operation(FT_ERR_OUT_OF_RANGE));
+
+    const int32_t default_iv_length = EVP_CIPHER_iv_length(cipher);
+    if (default_iv_length <= 0)
+        return (this->finalize_operation(FT_ERR_INVALID_STATE));
+    this->_initialised = FT_FALSE;
+    this->_cipher = ft_nullptr;
+    this->_initialization_vector_length = 0;
     if (EVP_CIPHER_CTX_reset(this->_context) != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
-    encrypt_flag = 0;
-    if (encrypt_mode == FT_TRUE)
-        encrypt_flag = 1;
-    if (EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, ft_nullptr,
-            ft_nullptr, encrypt_flag) != 1)
-        return (this->finalize_operation(FT_ERR_INTERNAL));
-    initialization_vector_length_value = EVP_CIPHER_iv_length(cipher);
-    if (initialization_vector_length_value < 0)
-        return (this->finalize_operation(FT_ERR_INVALID_STATE));
-    this->_initialization_vector_length = static_cast<ft_size_t>(initialization_vector_length_value);
-    if (initialization_vector != ft_nullptr && initialization_vector_length != this->_initialization_vector_length)
+
+    const int32_t encrypt_flag = encrypt_mode == FT_TRUE;
+    if (initialization_vector_length == static_cast<ft_size_t>(default_iv_length))
     {
-        control_result = EVP_CIPHER_CTX_ctrl(this->_context,
-                EVP_CTRL_GCM_SET_IVLEN, static_cast<int32_t>(initialization_vector_length),
-                ft_nullptr);
-        if (control_result != 1)
-            return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
-        this->_initialization_vector_length = initialization_vector_length;
+        if (EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, key_buffer,
+                initialization_vector, encrypt_flag) != 1)
+            return (this->finalize_operation(FT_ERR_INTERNAL));
     }
-    if (EVP_CipherInit_ex(this->_context, ft_nullptr, ft_nullptr, key_buffer,
-            initialization_vector,
-            -1) != 1)
-        return (this->finalize_operation(FT_ERR_INTERNAL));
+    else
+    {
+        if (EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, ft_nullptr,
+                ft_nullptr, encrypt_flag) != 1)
+            return (this->finalize_operation(FT_ERR_INTERNAL));
+        if (EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_SET_IVLEN,
+                static_cast<int32_t>(initialization_vector_length), ft_nullptr) != 1)
+            return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
+        if (EVP_CipherInit_ex(this->_context, ft_nullptr, ft_nullptr, key_buffer,
+                initialization_vector, -1) != 1)
+            return (this->finalize_operation(FT_ERR_INTERNAL));
+    }
     this->_cipher = cipher;
     this->_encrypt_mode = encrypt_mode;
+    this->_initialization_vector_length = initialization_vector_length;
     this->_initialised = FT_TRUE;
     return (this->finalize_operation(FT_ERR_SUCCESS));
 }
@@ -378,6 +378,10 @@ int32_t encryption_aead_context::update_aad(const uint8_t *additional_authentica
         return (this->finalize_operation(FT_ERR_INVALID_STATE));
     if (additional_authenticated_data_length == 0)
         return (this->finalize_operation(FT_ERR_SUCCESS));
+    if (additional_authenticated_data_buffer == ft_nullptr)
+        return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
+    if (additional_authenticated_data_length > static_cast<ft_size_t>(FT_INT32_MAX))
+        return (this->finalize_operation(FT_ERR_OUT_OF_RANGE));
     out_length = 0;
     update_result = EVP_CipherUpdate(this->_context, ft_nullptr, &out_length,
             additional_authenticated_data_buffer, static_cast<int32_t>(additional_authenticated_data_length));
@@ -403,6 +407,10 @@ int32_t encryption_aead_context::update(const uint8_t *input_buffer,
         return (this->finalize_operation(FT_ERR_INVALID_STATE));
     if (input_length == 0)
         return (this->finalize_operation(FT_ERR_SUCCESS));
+    if (input_buffer == ft_nullptr || output_buffer == ft_nullptr)
+        return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
+    if (input_length > static_cast<ft_size_t>(FT_INT32_MAX))
+        return (this->finalize_operation(FT_ERR_OUT_OF_RANGE));
     local_length = 0;
     update_result = EVP_CipherUpdate(this->_context, output_buffer,
             &local_length, input_buffer, static_cast<int32_t>(input_length));
@@ -428,34 +436,24 @@ int32_t encryption_aead_context::finalize(uint8_t *authentication_tag_buffer, ft
         return (lock_result);
     if (this->_initialised == FT_FALSE)
         return (this->finalize_operation(FT_ERR_INVALID_STATE));
-    final_result = 0;
+    if (this->_encrypt_mode == FT_TRUE && (authentication_tag_buffer == ft_nullptr
+            || authentication_tag_length == 0 || authentication_tag_length > 16U))
+        return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
     final_length = 0;
-    ft_memset(final_block, 0, sizeof(final_block));
-    final_result = EVP_CipherFinal_ex(this->_context, final_block,
-            &final_length);
+    final_result = EVP_CipherFinal_ex(this->_context, final_block, &final_length);
+    this->_initialised = FT_FALSE;
     if (final_result != 1)
     {
         if (this->_encrypt_mode == FT_TRUE)
             return (this->finalize_operation(FT_ERR_INTERNAL));
         return (this->finalize_operation(FT_ERR_INVALID_STATE));
     }
-    if (final_length < 0)
-        return (this->finalize_operation(FT_ERR_INTERNAL));
     if (final_length != 0)
         return (this->finalize_operation(FT_ERR_INTERNAL));
-    if (this->_encrypt_mode == FT_FALSE)
-    {
-        this->_initialised = FT_FALSE;
-        return (this->finalize_operation(FT_ERR_SUCCESS));
-    }
-    if (authentication_tag_buffer == ft_nullptr)
-        return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
-    if (authentication_tag_length == 0 || authentication_tag_length > 16)
-        return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
-    if (EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_GET_TAG,
+    if (this->_encrypt_mode == FT_TRUE
+        && EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_GET_TAG,
             static_cast<int32_t>(authentication_tag_length), authentication_tag_buffer) != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
-    this->_initialised = FT_FALSE;
     return (this->finalize_operation(FT_ERR_SUCCESS));
 }
 
@@ -507,9 +505,16 @@ ft_bool encryption_aead_encrypt(const uint8_t *key_buffer, ft_size_t key_length,
     ft_size_t additional_authenticated_data_length, const uint8_t *plaintext_buffer, ft_size_t plaintext_length,
     uint8_t *ciphertext_buffer, uint8_t *authentication_tag_buffer, ft_size_t authentication_tag_length)
 {
-    encryption_aead_context context;
-    ft_size_t output_length;
+    if (authentication_tag_buffer == ft_nullptr || authentication_tag_length == 0
+        || authentication_tag_length > 16U)
+        return (FT_FALSE);
+    if (plaintext_length != 0 && (plaintext_buffer == ft_nullptr
+            || ciphertext_buffer == ft_nullptr
+            || plaintext_length > static_cast<ft_size_t>(FT_INT32_MAX)))
+        return (FT_FALSE);
 
+    encryption_aead_context context;
+    ft_size_t output_length = 0;
     if (context.initialize() != FT_ERR_SUCCESS)
         return (FT_FALSE);
     if (context.initialize_encrypt(key_buffer, key_length, initialization_vector, initialization_vector_length)
@@ -517,18 +522,10 @@ ft_bool encryption_aead_encrypt(const uint8_t *key_buffer, ft_size_t key_length,
         return (FT_FALSE);
     if (context.update_aad(additional_authenticated_data_buffer, additional_authenticated_data_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    output_length = 0;
-    if (plaintext_length > 0)
-    {
-        if (ciphertext_buffer == ft_nullptr)
-            return (FT_FALSE);
-        if (context.update(plaintext_buffer, plaintext_length,
-                ciphertext_buffer,
-                output_length) != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-        if (output_length != plaintext_length)
-            return (FT_FALSE);
-    }
+    if (plaintext_length != 0
+        && (context.update(plaintext_buffer, plaintext_length, ciphertext_buffer,
+                output_length) != FT_ERR_SUCCESS || output_length != plaintext_length))
+        return (FT_FALSE);
     if (context.finalize(authentication_tag_buffer, authentication_tag_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);
     return (FT_TRUE);
@@ -540,9 +537,16 @@ ft_bool encryption_aead_decrypt(const uint8_t *key_buffer, ft_size_t key_length,
     ft_size_t ciphertext_length, const uint8_t *authentication_tag_buffer, ft_size_t authentication_tag_length,
     uint8_t *plaintext_buffer)
 {
-    encryption_aead_context context;
-    ft_size_t output_length;
+    if (authentication_tag_buffer == ft_nullptr || authentication_tag_length == 0
+        || authentication_tag_length > 16U)
+        return (FT_FALSE);
+    if (ciphertext_length != 0 && (ciphertext_buffer == ft_nullptr
+            || plaintext_buffer == ft_nullptr
+            || ciphertext_length > static_cast<ft_size_t>(FT_INT32_MAX)))
+        return (FT_FALSE);
 
+    encryption_aead_context context;
+    ft_size_t output_length = 0;
     if (context.initialize() != FT_ERR_SUCCESS)
         return (FT_FALSE);
     if (context.initialize_decrypt(key_buffer, key_length, initialization_vector, initialization_vector_length)
@@ -552,20 +556,19 @@ ft_bool encryption_aead_decrypt(const uint8_t *key_buffer, ft_size_t key_length,
         return (FT_FALSE);
     if (context.update_aad(additional_authenticated_data_buffer, additional_authenticated_data_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    output_length = 0;
-    if (ciphertext_length > 0)
+    if (ciphertext_length != 0
+        && (context.update(ciphertext_buffer, ciphertext_length, plaintext_buffer,
+                output_length) != FT_ERR_SUCCESS || output_length != ciphertext_length))
     {
-        if (plaintext_buffer == ft_nullptr)
-            return (FT_FALSE);
-        if (context.update(ciphertext_buffer, ciphertext_length,
-                plaintext_buffer,
-                output_length) != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-        if (output_length != ciphertext_length)
-            return (FT_FALSE);
+        (void)encryption_secure_wipe(plaintext_buffer, ciphertext_length);
+        return (FT_FALSE);
     }
     if (context.finalize(ft_nullptr, 0) != FT_ERR_SUCCESS)
+    {
+        if (ciphertext_length != 0)
+            (void)encryption_secure_wipe(plaintext_buffer, ciphertext_length);
         return (FT_FALSE);
+    }
     return (FT_TRUE);
 }
 

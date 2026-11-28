@@ -203,6 +203,8 @@ struct api_transport_hooks
 
 void    api_set_transport_hooks(const api_transport_hooks *hooks);
 void    api_clear_transport_hooks(void);
+// The returned snapshot is owned by the calling thread. A later query on
+// that thread may replace it. The application manages the lifetime of user_data.
 const api_transport_hooks    *api_get_transport_hooks(void);
 
 ft_bool    api_request_string_async(const char *ip_address, uint16_t port,

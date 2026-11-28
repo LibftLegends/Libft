@@ -114,6 +114,12 @@
 - `benchmark_dom_path.cpp` measures time and allocations for four-segment DOM paths.
 - `benchmark_parser_file_source.cpp` measures reading 2 MiB into a fresh Libft string, including allocations per read.
 - `benchmark_aes_block.cpp` checks an AES-128 known-answer vector and measures chained software block decryption.
+- `benchmark_encryption_aead.cpp` measures one-shot AES-128-GCM encryption of 64-byte messages with 12-byte IVs and verifies the final round trip. Requires OpenSSL.
+- `benchmark_encryption_rsa.cpp` measures legacy RSA key generation over a fixed sequence of random draws and reports a checksum of the generated keys.
+- `benchmark_gpgr_shader_use.cpp` measures shader wrapper overhead with a fake GL backend on Windows or Linux.
+- `benchmark_api_request_signing.cpp` measures HMAC signing of a 128 KiB request and verifies the resulting Base64 signature. Requires OpenSSL.
+- `benchmark_api_oauth_signing.cpp` measures OAuth header construction with a 1 KiB parameter containing UTF-8 and reserved bytes, and verifies the signature. Requires OpenSSL.
+- `check_api_tls_client.cpp` checks the public TLS initializer and sends a request over a verified connection. Run it with `Test/tools/verify_api_tls_client.py` and a test certificate for localhost and 127.0.0.1.
 - `benchmark_encryption_setup.cpp` measures the legacy 1 MiB transform and, with OpenSSL enabled, one-shot HMAC and BLAKE2 rejection of an invalid digest length.
 - `benchmark_cross_process_memory.cpp` measures writing a 256 KiB payload through a named Windows mapping.
 - `benchmark_stack_trace.cpp` measures repeated lookup of one executable frame after an initial symbolization. On Linux it also measures printing a 16-frame batch. Build with debug information and make addr2line available.

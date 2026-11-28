@@ -77,39 +77,59 @@ FT_TEST(test_api_request_string_url_validates_arguments)
 FT_TEST(test_api_request_set_resolve_error_maps_known_codes)
 {
 #ifdef EAI_BADFLAGS
-    api_request_set_resolve_error(EAI_BADFLAGS);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_BAD_FLAGS,
+        api_request_set_resolve_error(EAI_BADFLAGS));
 #endif
 #ifdef EAI_AGAIN
-    api_request_set_resolve_error(EAI_AGAIN);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_AGAIN,
+        api_request_set_resolve_error(EAI_AGAIN));
 #endif
 #ifdef EAI_FAIL
-    api_request_set_resolve_error(EAI_FAIL);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_FAIL,
+        api_request_set_resolve_error(EAI_FAIL));
 #endif
 #ifdef EAI_FAMILY
-    api_request_set_resolve_error(EAI_FAMILY);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_FAMILY,
+        api_request_set_resolve_error(EAI_FAMILY));
 #endif
 #ifdef EAI_ADDRFAMILY
-    api_request_set_resolve_error(EAI_ADDRFAMILY);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_FAMILY,
+        api_request_set_resolve_error(EAI_ADDRFAMILY));
 #endif
 #ifdef EAI_SOCKTYPE
-    api_request_set_resolve_error(EAI_SOCKTYPE);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_SOCKTYPE,
+        api_request_set_resolve_error(EAI_SOCKTYPE));
 #endif
 #ifdef EAI_SERVICE
-    api_request_set_resolve_error(EAI_SERVICE);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_SERVICE,
+        api_request_set_resolve_error(EAI_SERVICE));
 #endif
 #ifdef EAI_MEMORY
-    api_request_set_resolve_error(EAI_MEMORY);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_MEMORY,
+        api_request_set_resolve_error(EAI_MEMORY));
 #endif
 #ifdef EAI_NONAME
-    api_request_set_resolve_error(EAI_NONAME);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_NO_NAME,
+        api_request_set_resolve_error(EAI_NONAME));
 #endif
 #ifdef EAI_NODATA
-    api_request_set_resolve_error(EAI_NODATA);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_NO_NAME,
+        api_request_set_resolve_error(EAI_NODATA));
 #endif
 #ifdef EAI_OVERFLOW
-    api_request_set_resolve_error(EAI_OVERFLOW);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_OVERFLOW,
+        api_request_set_resolve_error(EAI_OVERFLOW));
 #endif
-    api_request_set_resolve_error(12345);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_FAILED, api_request_set_resolve_error(12345));
+    int32_t error_code = FT_ERR_SOCKET_RESOLVE_FAILED;
+    while (error_code <= FT_ERR_SOCKET_RESOLVE_OVERFLOW)
+    {
+        FT_ASSERT_EQ(FT_TRUE, api_is_configuration_socket_error(error_code));
+        ++error_code;
+    }
+    FT_ASSERT_EQ(FT_TRUE, api_is_configuration_socket_error(FT_ERR_CONFIGURATION));
+    FT_ASSERT_EQ(FT_FALSE, api_is_configuration_socket_error(FT_ERR_SUCCESS));
+    FT_ASSERT_EQ(FT_FALSE, api_is_configuration_socket_error(FT_ERR_SOCKET_RESOLVE_OVERFLOW + 1));
     return (1);
 }
 

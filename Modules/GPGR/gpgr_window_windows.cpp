@@ -85,16 +85,9 @@ class ft_gpu_window_windows : public ft_gpu_window
             if (this->_cursor_visible == visible)
                 return ;
             if (visible == FT_TRUE)
-            {
-                ft_dumb_controls_win32_unregister_capture_window();
-                ShowCursor(TRUE);
-            }
-            else
-            {
-                ShowCursor(FALSE);
-                if (this->_hwnd != nullptr)
-                    ft_dumb_controls_win32_register_capture_window(this->_hwnd);
-            }
+                ft_dumb_controls_win32_unregister_capture_window(this->_hwnd);
+            else if (this->_hwnd != nullptr)
+                ft_dumb_controls_win32_register_capture_window(this->_hwnd);
             this->_cursor_visible = visible;
             return ;
         }
@@ -150,11 +143,10 @@ static LRESULT CALLBACK gpgr_window_proc(HWND hwnd, UINT msg, WPARAM wparam,
         case WM_CLOSE:
             if (window != nullptr)
                 window->request_close();
-            DestroyWindow(hwnd);
             return (0);
         case WM_ACTIVATE:
             if (LOWORD(wparam) == WA_INACTIVE)
-                ft_dumb_controls_win32_unregister_capture_window();
+                ft_dumb_controls_win32_unregister_capture_window(hwnd);
             else if (window != nullptr && window->is_cursor_visible() == FT_FALSE)
                 ft_dumb_controls_win32_register_capture_window(hwnd);
             return (0);
@@ -172,8 +164,9 @@ static LRESULT CALLBACK gpgr_window_proc(HWND hwnd, UINT msg, WPARAM wparam,
                     GET_Y_LPARAM(lparam));
             return (0);
         case WM_DESTROY:
-            ft_dumb_controls_win32_unregister_capture_window();
-            PostQuitMessage(0);
+            ft_dumb_controls_win32_unregister_capture_window(hwnd);
+            if (window != nullptr)
+                window->request_close();
             return (0);
         case WM_SIZE:
             if (window != nullptr)
@@ -299,7 +292,8 @@ int32_t ft_gpu_window_windows::destroy() noexcept
 {
     if (this->_ctx != nullptr)
     {
-        wglMakeCurrent(nullptr, nullptr);
+        if (wglGetCurrentContext() == this->_ctx)
+            wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(this->_ctx);
         this->_ctx = nullptr;
     }
@@ -310,7 +304,7 @@ int32_t ft_gpu_window_windows::destroy() noexcept
     }
     if (this->_hwnd != nullptr)
     {
-        ft_dumb_controls_win32_unregister_capture_window();
+        ft_dumb_controls_win32_unregister_capture_window(this->_hwnd);
         DestroyWindow(this->_hwnd);
         this->_hwnd = nullptr;
     }
@@ -330,6 +324,18 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
         errno_abort_lifecycle(other_window._initialised_state,
             "ft_gpu_window_windows::move", "source object is uninitialised");
     }
+    if (other_window._initialised_state == FT_CLASS_STATE_INITIALISED
+        && this->_ctx != nullptr && wglGetCurrentContext() == this->_ctx)
+    {
+        if (!wglMakeCurrent(other_window._dc, other_window._ctx))
+            return (FT_ERR_INTERNAL);
+        if (!gpgr_load_gl_functions())
+        {
+            if (wglMakeCurrent(this->_dc, this->_ctx))
+                (void)gpgr_load_gl_functions();
+            return (FT_ERR_INTERNAL);
+        }
+    }
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
     if (other_window._initialised_state == FT_CLASS_STATE_DESTROYED)
@@ -348,6 +354,10 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
+    SetLastError(ERROR_SUCCESS);
+    if (SetWindowLongPtrA(other_window._hwnd, GWLP_USERDATA,
+            reinterpret_cast<LONG_PTR>(this)) == 0 && GetLastError() != ERROR_SUCCESS)
+        return (FT_ERR_INTERNAL);
     this->_hwnd = other_window._hwnd;
     this->_dc = other_window._dc;
     this->_ctx = other_window._ctx;

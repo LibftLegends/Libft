@@ -201,6 +201,7 @@ void cmp_service_clear_signal_handlers(void);
 
 int32_t cmp_su_write(int32_t file_descriptor, const char *buffer,
     ft_size_t length, int64_t *bytes_written_out);
+int32_t cmp_socket_set_io_timeout(intptr_t socket_handle, int32_t milliseconds);
 int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
                             ft_size_t length, int32_t flags,
                             int64_t *bytes_sent_out);

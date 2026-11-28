@@ -85,6 +85,14 @@ void ft_dumb_controls_win32_unregister_capture_window(void)
     g_dumb_controls_win32_has_previous_mouse_position = FT_FALSE;
 }
 
+void ft_dumb_controls_win32_unregister_capture_window(void *window_handle)
+{
+    if (window_handle != nullptr
+        && g_dumb_controls_win32_capture_window == static_cast<HWND>(window_handle))
+        ft_dumb_controls_win32_unregister_capture_window();
+    return ;
+}
+
 ft_bool ft_dumb_platform_control_is_down(ft_dumb_control control)
 {
     if (control == FT_DUMB_CONTROL_UP)

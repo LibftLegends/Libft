@@ -101,6 +101,9 @@ extern PFNGLACTIVETEXTUREPROC           glActiveTexture_ptr;
 # define glActiveTexture           glActiveTexture_ptr
 
 ft_bool gpgr_load_gl_functions() noexcept;
+#ifdef LIBFT_TEST_BUILD
+ft_bool gpgr_test_load_gl_functions(void *(*resolve)(const char *)) noexcept;
+#endif
 #endif
 
 #endif

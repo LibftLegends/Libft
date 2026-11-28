@@ -6,53 +6,55 @@
 #include "../PThread/pthread.hpp"
 
 #include <atomic>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include "../Basic/limits.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
-static std::atomic<t_encryption_block_function> g_block_encrypt_hook;
-static std::atomic<t_encryption_block_function> g_block_decrypt_hook;
-static pt_mutex g_block_cipher_name_mutex;
-static std::atomic<uint8_t> g_block_cipher_name_mutex_state(
+static std::atomic<t_encryption_block_function> g_block_encrypt_hook{nullptr};
+static std::atomic<t_encryption_block_function> g_block_decrypt_hook{nullptr};
+static pt_mutex g_block_registry_mutex;
+static std::atomic<uint8_t> g_block_registry_mutex_state(
     static_cast<uint8_t>(0U));
 static std::string g_block_cipher_name;
 
-static const char g_default_block_cipher_name[] = "aes-128-ecb-base64";
-static const uint8_t g_block_cipher_name_mutex_state_uninitialised = static_cast<uint8_t>(0U);
-static const uint8_t g_block_cipher_name_mutex_state_initialising = static_cast<uint8_t>(1U);
-static const uint8_t g_block_cipher_name_mutex_state_initialised = static_cast<uint8_t>(2U);
+static constexpr char g_default_block_cipher_name[] = "aes-128-ecb-base64";
+static constexpr uint8_t BLOCK_REGISTRY_MUTEX_UNINITIALISED = 0U;
+static constexpr uint8_t BLOCK_REGISTRY_MUTEX_INITIALISING = 1U;
+static constexpr uint8_t BLOCK_REGISTRY_MUTEX_INITIALISED = 2U;
 
-static int32_t encryption_ensure_block_cipher_name_mutex(void)
+static int32_t encryption_ensure_block_registry_mutex(void)
 {
     uint8_t expected_state;
     uint8_t current_state;
 
-    for (;;)
+    while (FT_TRUE)
     {
-        current_state = g_block_cipher_name_mutex_state.load(std::memory_order_acquire);
-        if (current_state == g_block_cipher_name_mutex_state_initialised)
+        current_state = g_block_registry_mutex_state.load(std::memory_order_acquire);
+        if (current_state == BLOCK_REGISTRY_MUTEX_INITIALISED)
             return (FT_ERR_SUCCESS);
-        if (current_state == g_block_cipher_name_mutex_state_uninitialised)
+        if (current_state == BLOCK_REGISTRY_MUTEX_UNINITIALISED)
         {
-            expected_state = g_block_cipher_name_mutex_state_uninitialised;
-            if (g_block_cipher_name_mutex_state.compare_exchange_strong(
+            expected_state = BLOCK_REGISTRY_MUTEX_UNINITIALISED;
+            if (g_block_registry_mutex_state.compare_exchange_strong(
                     expected_state,
-                    g_block_cipher_name_mutex_state_initialising,
+                    BLOCK_REGISTRY_MUTEX_INITIALISING,
                     std::memory_order_acq_rel,
                     std::memory_order_acquire))
             {
                 int32_t initialize_error;
 
-                initialize_error = g_block_cipher_name_mutex.initialize();
+                initialize_error = g_block_registry_mutex.initialize();
                 if (initialize_error != FT_ERR_SUCCESS)
                 {
-                    g_block_cipher_name_mutex_state.store(
-                        g_block_cipher_name_mutex_state_uninitialised,
+                    g_block_registry_mutex_state.store(
+                        BLOCK_REGISTRY_MUTEX_UNINITIALISED,
                         std::memory_order_release);
                     return (initialize_error);
                 }
-                g_block_cipher_name_mutex_state.store(
-                    g_block_cipher_name_mutex_state_initialised,
+                g_block_registry_mutex_state.store(
+                    BLOCK_REGISTRY_MUTEX_INITIALISED,
                     std::memory_order_release);
                 return (FT_ERR_SUCCESS);
             }
@@ -62,90 +64,96 @@ static int32_t encryption_ensure_block_cipher_name_mutex(void)
     }
 }
 
-static int32_t encryption_reset_block_cipher_name(void)
+static int32_t encryption_lock_block_registry(void)
 {
-    int32_t mutex_error;
-
-    mutex_error = encryption_ensure_block_cipher_name_mutex();
+    const int32_t mutex_error = encryption_ensure_block_registry_mutex();
     if (mutex_error != FT_ERR_SUCCESS)
         return (mutex_error);
-    mutex_error = g_block_cipher_name_mutex.lock();
-    if (mutex_error != FT_ERR_SUCCESS)
-        return (mutex_error);
-    g_block_cipher_name.clear();
-    (void)g_block_cipher_name_mutex.unlock();
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t encryption_store_block_cipher_name(const char *algorithm_name)
-{
-    int32_t mutex_error;
-
-    if (algorithm_name == ft_nullptr)
-        algorithm_name = g_default_block_cipher_name;
-    mutex_error = encryption_ensure_block_cipher_name_mutex();
-    if (mutex_error != FT_ERR_SUCCESS)
-        return (mutex_error);
-    mutex_error = g_block_cipher_name_mutex.lock();
-    if (mutex_error != FT_ERR_SUCCESS)
-        return (mutex_error);
-    g_block_cipher_name = algorithm_name;
-    (void)g_block_cipher_name_mutex.unlock();
-    return (FT_ERR_SUCCESS);
+    return (g_block_registry_mutex.lock());
 }
 
 int32_t encryption_register_block_hooks(const s_encryption_block_hooks &hooks,
     const char *algorithm_name)
 {
-    int32_t name_error;
+    const int32_t mutex_error = encryption_lock_block_registry();
+    if (mutex_error != FT_ERR_SUCCESS)
+        return (mutex_error);
 
-    if (algorithm_name == ft_nullptr)
-        algorithm_name = g_default_block_cipher_name;
-    name_error = encryption_store_block_cipher_name(algorithm_name);
-    if (name_error != FT_ERR_SUCCESS)
-        return (name_error);
-    g_block_encrypt_hook.store(hooks.encrypt, std::memory_order_release);
-    g_block_decrypt_hook.store(hooks.decrypt, std::memory_order_release);
-    return (FT_ERR_SUCCESS);
+    int32_t status = FT_ERR_SUCCESS;
+    try
+    {
+        if (algorithm_name == ft_nullptr)
+            g_block_cipher_name.clear();
+        else
+            g_block_cipher_name.assign(algorithm_name);
+    }
+    catch (const std::bad_alloc &)
+    {
+        status = FT_ERR_NO_MEMORY;
+    }
+    catch (const std::length_error &)
+    {
+        status = FT_ERR_OUT_OF_RANGE;
+    }
+
+    if (status == FT_ERR_SUCCESS)
+    {
+        g_block_encrypt_hook.store(hooks.encrypt, std::memory_order_release);
+        g_block_decrypt_hook.store(hooks.decrypt, std::memory_order_release);
+    }
+    (void)g_block_registry_mutex.unlock();
+    return (status);
 }
 
 void encryption_clear_block_hooks(void)
 {
+    // A cold registry already has empty hooks and the default name.
+    if (g_block_registry_mutex_state.load(std::memory_order_acquire)
+        == BLOCK_REGISTRY_MUTEX_UNINITIALISED)
+        return ;
+    if (encryption_lock_block_registry() != FT_ERR_SUCCESS)
+        return ;
     g_block_encrypt_hook.store(ft_nullptr, std::memory_order_release);
     g_block_decrypt_hook.store(ft_nullptr, std::memory_order_release);
-    (void)encryption_reset_block_cipher_name();
+    g_block_cipher_name.clear();
+    (void)g_block_registry_mutex.unlock();
     return ;
 }
 
 void encryption_get_block_hooks(s_encryption_block_hooks &out_hooks)
 {
-    out_hooks.encrypt = g_block_encrypt_hook.load(std::memory_order_acquire);
-    out_hooks.decrypt = g_block_decrypt_hook.load(std::memory_order_acquire);
+    if (encryption_lock_block_registry() != FT_ERR_SUCCESS)
+    {
+        out_hooks.encrypt = ft_nullptr;
+        out_hooks.decrypt = ft_nullptr;
+        return ;
+    }
+    out_hooks.encrypt = g_block_encrypt_hook.load(std::memory_order_relaxed);
+    out_hooks.decrypt = g_block_decrypt_hook.load(std::memory_order_relaxed);
+    (void)g_block_registry_mutex.unlock();
     return ;
 }
 
 int32_t encryption_get_block_cipher_name(ft_string &algorithm_name_output)
 {
-    const char *cipher_name;
-    int32_t mutex_error;
+    const int32_t mutex_error = encryption_lock_block_registry();
+    if (mutex_error != FT_ERR_SUCCESS)
+        return (mutex_error);
 
-    mutex_error = encryption_ensure_block_cipher_name_mutex();
-    if (mutex_error != FT_ERR_SUCCESS)
-        return (mutex_error);
-    mutex_error = g_block_cipher_name_mutex.lock();
-    if (mutex_error != FT_ERR_SUCCESS)
-        return (mutex_error);
-    if (g_block_cipher_name.empty())
-        cipher_name = g_default_block_cipher_name;
-    else
+    const char *cipher_name = g_default_block_cipher_name;
+    ft_size_t cipher_name_length = sizeof(g_default_block_cipher_name) - 1U;
+    if (!g_block_cipher_name.empty())
+    {
         cipher_name = g_block_cipher_name.c_str();
-    (void)g_block_cipher_name_mutex.unlock();
-    if (cipher_name == ft_nullptr)
-        return (FT_ERR_NO_MEMORY);
-    algorithm_name_output = cipher_name;
-    if (algorithm_name_output.c_str() == ft_nullptr)
-        return (FT_ERR_NO_MEMORY);
-    return (FT_ERR_SUCCESS);
+        cipher_name_length = g_block_cipher_name.size();
+    }
+    int32_t status;
+    if (algorithm_name_output.is_initialised())
+        status = algorithm_name_output.assign(cipher_name, cipher_name_length);
+    else
+        status = algorithm_name_output.initialize(cipher_name);
+    (void)g_block_registry_mutex.unlock();
+    return (status);
 }
 
 ft_bool encryption_try_block_encrypt(uint8_t *block,
