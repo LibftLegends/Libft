@@ -100,7 +100,24 @@ static int32_t benchmark_handoff()
     return (0);
 }
 
+static int32_t benchmark_already_changed()
+{
+    constexpr uint32_t ITERATIONS = 1000000U;
+    std::atomic<uint32_t> value{1U};
+    uint32_t index = 0;
+    const auto started = benchmark_clock::now();
+    while (index < ITERATIONS)
+    {
+        if (pt_thread_wait_uint32(&value, 0U) != FT_ERR_SUCCESS
+            || pt_thread_wait_uint32_timed(&value, 0U, 20U) != FT_ERR_SUCCESS)
+            return (1);
+        ++index;
+    }
+    print_average("atomic_wait_already_changed", started, ITERATIONS * 2U);
+    return (0);
+}
+
 int main()
 {
-    return (benchmark_recursion() || benchmark_handoff());
+    return (benchmark_recursion() || benchmark_handoff() || benchmark_already_changed());
 }

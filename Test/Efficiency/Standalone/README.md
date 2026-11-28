@@ -49,7 +49,7 @@
 - `benchmark_errno.cpp` measures error-code lookup and prefixed reports written to an unbuffered null device.
 - `benchmark_time.cpp` measures monotonic clock reads, RFC 3339 parsing, and formatting for date fields, timestamps, relative durations, and intervals.
 - `benchmark_time_runtime.cpp` measures calendar rounding, clock translation, frame pacing, and trace event writes to a null device.
-- `benchmark_pthread_wait.cpp` measures nested recursive mutex operations and atomic wake-and-wait round trips between two threads.
+- `benchmark_pthread_wait.cpp` measures nested recursive mutex operations, atomic wake-and-wait round trips between two threads, and wait calls whose value already changed.
 - `benchmark_pthread_sync.cpp` measures reader-lock bookkeeping, condition signaling, and Windows timed joins.
 - `benchmark_threading.cpp` measures single-worker task submission and completion, plus scheduler tracing with zero or one sink.
 - `benchmark_template_sort.cpp` measures sort time and comparison count for seeded integer ranges.
@@ -113,6 +113,15 @@
 - `benchmark_dom_node_fields.cpp` measures updates to a DOM node's name, text, and existing attribute, including allocations per iteration.
 - `benchmark_dom_path.cpp` measures time and allocations for four-segment DOM paths.
 - `benchmark_parser_file_source.cpp` measures reading 2 MiB into a fresh Libft string, including allocations per read.
+- `benchmark_aes_block.cpp` checks an AES-128 known-answer vector and measures chained software block decryption.
+- `benchmark_encryption_setup.cpp` measures the legacy 1 MiB transform and, with OpenSSL enabled, one-shot HMAC and BLAKE2 rejection of an invalid digest length.
+- `benchmark_cross_process_memory.cpp` measures writing a 256 KiB payload through a named Windows mapping.
+- `benchmark_stack_trace.cpp` measures repeated lookup of one executable frame after an initial symbolization. On Linux it also measures printing a 16-frame batch. Build with debug information and make addr2line available.
+- `benchmark_system_pid_line.cpp` measures formatting the native process ID into a caller-provided buffer.
+- `benchmark_regex.cpp` measures repeated and alternating capture-count queries and a match count across a 512 KiB string.
+- `check_regex_locale.cpp` checks matching before, during, and after a custom C++ locale. Link with `-static-libstdc++` when running this check with CMA overrides on MinGW.
+- `benchmark_yaml_dom_bridge.cpp` measures conversion of a 512-entry YAML mapping into an empty DOM document and replacement of an existing DOM root.
+- `benchmark_yaml_parse.cpp` measures time and allocations for parsing and freeing a 256-entry mapping.
 - `benchmark_yaml_reader.cpp` measures splitting and trimming 512 padded lines with 512-byte payloads.
 - `benchmark_yaml_writer.cpp` measures serializing a 512-entry mapping through the memory backend.
 

@@ -83,3 +83,40 @@ FT_TEST(test_be_decrypt_data_null_input_sets_errno)
     FT_ASSERT_EQ(ft_nullptr, be_decrypt_data(wrapper, "key"));
     return (1);
 }
+
+FT_TEST(test_be_save_game_preserves_the_legacy_bytes_across_word_boundaries)
+{
+    const char *filename = "be_legacy_bytes.bin";
+    const char key[] = "key";
+    char original[] = "0123456789abcdefg";
+    unsigned char expected[sizeof(original) - 1U];
+    uint32_t hash = 5381U;
+    ft_size_t index = 0;
+    while (index < sizeof(key) - 1U)
+        hash = hash * 33U + static_cast<uint8_t>(key[index++]);
+    index = 0;
+    while (index < sizeof(expected))
+    {
+        expected[index] = static_cast<uint8_t>(original[index]) ^ static_cast<uint8_t>(hash >> (index % 8U));
+        ++index;
+    }
+    const int32_t save_status = be_save_game(filename, original, key);
+    FILE *file = std::fopen(filename, "rb");
+    unsigned char actual[sizeof(expected)];
+    ft_size_t actual_size = 0;
+    if (file != ft_nullptr)
+    {
+        actual_size = std::fread(actual, 1, sizeof(actual), file);
+        std::fclose(file);
+    }
+    std::remove(filename);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, save_status);
+    FT_ASSERT_EQ(sizeof(expected), actual_size);
+    FT_ASSERT_EQ(0, ft_memcmp(actual, expected, sizeof(expected)));
+
+    char *in_place = original;
+    FT_ASSERT(be_decrypt_data(&in_place, key) == &in_place);
+    FT_ASSERT_EQ(0, ft_memcmp(original, expected, sizeof(expected)));
+    FT_ASSERT_EQ('\0', original[sizeof(original) - 1U]);
+    return (1);
+}

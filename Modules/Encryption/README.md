@@ -7,7 +7,7 @@ The `Encryption` module provides AES block operations, save-game encryption help
 - `aes_encrypt(...)` / `aes_decrypt(...)` - Encrypt or decrypt one AES block, using the currently registered block-cipher hook when available and falling back to software AES otherwise.
 - `aes_encrypt_software(...)` / `aes_decrypt_software(...)` - Force the software AES implementation for one block.
 - `t_be_open_function` / `t_be_write_function` - Test-build file IO hooks used by save-game helpers.
-- `be_save_game(...)` - Encrypts and writes save-game data.
+- `be_save_game(...)` - Writes the existing save-game format using a single copy-and-transform pass.
 - `be_decrypt_data(...)` - Decrypts a null-terminated data buffer array with a key string.
 - `be_get_encryption_key()` - Returns a generated encryption key string.
 - `be_set_save_game_hooks(...)` - Installs custom file open/write hooks in test builds.
@@ -25,9 +25,9 @@ The `Encryption` module provides AES block operations, save-game encryption help
 - `sha1_hash(...)` - Writes a SHA-1 digest.
 - `sha256_hash(...)` - Writes a SHA-256 digest.
 - `sha3_256_hash(...)` / `sha3_512_hash(...)` - Write SHA-3 digests.
-- `blake2b_hash(...)` / `blake2s_hash(...)` - Write BLAKE2 digests with caller-selected output length.
+- `blake2b_hash(...)` / `blake2s_hash(...)` - Require a 64-byte BLAKE2b digest or a 32-byte BLAKE2s digest, respectively.
 - `hmac_sha256(...)` - Writes an HMAC-SHA-256 digest when OpenSSL support is available.
-- `hmac_sha256_stream` - OpenSSL streaming HMAC state.
+- `hmac_sha256_stream` - Owns the OpenSSL streaming HMAC state. Successful initialization replaces the previous context. A null key with zero length represents an empty key.
 - `hmac_sha256_stream_init(...)`, `update(...)`, `final(...)`, and `cleanup(...)` - Manage streaming HMAC-SHA-256.
 - `rsa_generate_key_pair(...)` - Generates a small demonstration RSA key pair.
 - `rsa_encrypt(...)` / `rsa_decrypt(...)` - Perform RSA modular exponentiation for small integer payloads.

@@ -24,7 +24,7 @@ static int32_t blake2_hash_internal(const EVP_MD *algorithm, const void *data,
     {
         return (FT_ERR_INVALID_POINTER);
     }
-    if (digest_length == 0 || digest_length > max_length)
+    if (digest_length != max_length)
     {
         return (FT_ERR_INVALID_ARGUMENT);
     }
@@ -41,11 +41,6 @@ static int32_t blake2_hash_internal(const EVP_MD *algorithm, const void *data,
     {
         EVP_MD_CTX_free(context);
         return (FT_ERR_INITIALIZATION_FAILED);
-    }
-    if (digest_length != max_length)
-    {
-        EVP_MD_CTX_free(context);
-        return (FT_ERR_INVALID_ARGUMENT);
     }
     if (length > 0)
     {

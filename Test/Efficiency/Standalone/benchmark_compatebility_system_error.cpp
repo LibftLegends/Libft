@@ -5,7 +5,7 @@
 #include <cinttypes>
 #include <cstdio>
 
-int main(int32_t argument_count, char **arguments)
+int main(int argument_count, char **arguments)
 {
     uint64_t checksum = 0;
     if (argument_count == 2 && ft_strcmp(arguments[1], "--range") == 0)

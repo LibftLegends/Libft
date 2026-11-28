@@ -23,6 +23,8 @@ unsupported wire data leaves the caller-provided message unchanged. Descriptor
 sends treat a zero-byte write as a connection failure instead of retrying
 forever.
 
+The reader validates the layout and prepares its local buffers before acquiring the shared mutex. The writer copies the payload and clears the unused tail.
+
 `cross_process_read_result::consumed` is set only after the payload and error
 slot have been cleared. If a later unlock or unmap operation fails, the
 function still returns that cleanup error but `consumed` remains true, so a

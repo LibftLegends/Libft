@@ -42,33 +42,49 @@ void be_set_save_game_hooks(t_be_open_function open_function, t_be_write_functio
 }
 #endif
 
-static void be_encrypt(char *data, ft_size_t data_length, const char *key)
+static void be_transform(char *destination, const char *source, ft_size_t length, const char *key)
 {
-    uint32_t hash = 5381;
-    ft_size_t key_length = ft_strlen(key);
-    ft_size_t key_index = 0;
-    while (key_index < key_length)
+    uint32_t hash = 5381U;
+    const ft_size_t key_length = ft_strlen_size_t(key);
+    ft_size_t index = 0;
+    while (index < key_length)
+        hash = ((hash << 5U) + hash) + static_cast<uint8_t>(key[index++]);
+
+    uint8_t masks[8];
+    index = 0;
+    while (index < sizeof(masks))
     {
-        hash = ((hash << 5) + hash) + static_cast<uint8_t>(key[key_index]);
-        ++key_index;
+        masks[index] = static_cast<uint8_t>(hash >> index);
+        ++index;
     }
-    ft_size_t data_index = 0;
-    while (data_index < data_length)
+    uint64_t mask = 0;
+    (void)ft_memmove_fixed<sizeof(mask)>(&mask, masks);
+
+    index = 0;
+    while (length - index >= sizeof(mask))
     {
-        data[data_index] ^= static_cast<char>((hash >> (data_index % 8)) & 0xFF);
-        ++data_index;
+        uint64_t word = 0;
+        (void)ft_memmove_fixed<sizeof(word)>(&word, source + index);
+        word ^= mask;
+        (void)ft_memmove_fixed<sizeof(word)>(destination + index, &word);
+        index += sizeof(word);
+    }
+    ft_size_t tail_index = 0;
+    while (index < length)
+    {
+        destination[index] = static_cast<char>(static_cast<uint8_t>(source[index]) ^ masks[tail_index++]);
+        ++index;
     }
     return ;
 }
 
 int32_t be_save_game(const char *filename, const char *data, const char *key)
 {
-    ft_size_t data_length = ft_strlen(data);
+    const ft_size_t data_length = ft_strlen_size_t(data);
     char *encrypted_data = static_cast<char *>(cma_malloc(data_length));
     if (encrypted_data == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
-    ft_memcpy(encrypted_data, data, data_length);
-    be_encrypt(encrypted_data, data_length, key);
+    be_transform(encrypted_data, data, data_length, key);
     int32_t file_descriptor;
 
 #ifdef LIBFT_TEST_BUILD
@@ -103,7 +119,6 @@ char **be_decrypt_data(char **data, const char *key)
 {
     if (data == ft_nullptr || *data == ft_nullptr)
         return (ft_nullptr);
-    ft_size_t data_length = ft_strlen(*data);
-    be_encrypt(*data, data_length, key);
+    be_transform(*data, *data, ft_strlen_size_t(*data), key);
     return (data);
 }

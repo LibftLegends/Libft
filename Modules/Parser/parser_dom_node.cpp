@@ -278,8 +278,7 @@ int32_t ft_dom_node::set_name(const ft_string &name) noexcept
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
         return (lock_error);
-    this->_name = name;
-    const int32_t status = this->_name.get_error();
+    const int32_t status = this->_name.assign(name);
     (void)this->unlock_internal(lock_acquired);
     return (status);
 }
@@ -314,8 +313,7 @@ int32_t ft_dom_node::set_value(const ft_string &value) noexcept
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
         return (lock_error);
-    this->_value = value;
-    const int32_t status = this->_value.get_error();
+    const int32_t status = this->_value.assign(value);
     (void)this->unlock_internal(lock_acquired);
     return (status);
 }

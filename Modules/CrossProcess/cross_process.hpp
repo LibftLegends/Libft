@@ -20,6 +20,7 @@ struct cross_process_read_result
 {
     ft_string shared_memory_name;
     ft_string payload;
+    // True once the shared bytes were cleared, including on subsequent cleanup failure.
     ft_bool consumed;
 };
 

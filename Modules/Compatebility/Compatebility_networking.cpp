@@ -2,6 +2,7 @@
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 #include "../Basic/limits.hpp"
+#include <algorithm>
 #include <cerrno>
 #include <cstdint>
 
@@ -14,25 +15,6 @@
 # include <sys/socket.h>
 # include <unistd.h>
 #endif
-
-static int32_t cmp_socket_map_send_error(void)
-{
-#if defined(_WIN32) || defined(_WIN64)
-    return (cmp_map_system_error_to_ft(WSAGetLastError()));
-#else
-    return (cmp_map_system_error_to_ft(errno));
-#endif
-}
-
-static void cmp_socket_normalize_send_length(ft_size_t source,
-    int32_t *destination_out)
-{
-    if (source > static_cast<ft_size_t>(FT_INT32_MAX))
-        *destination_out = FT_INT32_MAX;
-    else
-        *destination_out = static_cast<int32_t>(source);
-    return ;
-}
 
 int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
                             ft_size_t length, int32_t flags,
@@ -50,8 +32,14 @@ int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
             *bytes_sent_out = 0;
         return (FT_ERR_SUCCESS);
     }
+    if (length > static_cast<ft_size_t>(INT64_MAX))
+    {
+        if (bytes_sent_out != ft_nullptr)
+            *bytes_sent_out = 0;
+        return (FT_ERR_OUT_OF_RANGE);
+    }
 #if defined(_WIN32) || defined(_WIN64)
-    SOCKET socket_descriptor = static_cast<SOCKET>(socket_handle);
+    const SOCKET socket_descriptor = static_cast<SOCKET>(socket_handle);
     if (socket_descriptor == INVALID_SOCKET)
     {
         if (bytes_sent_out != ft_nullptr)
@@ -59,33 +47,35 @@ int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
         return (FT_ERR_INVALID_HANDLE);
     }
 #else
-    int32_t socket_descriptor = static_cast<int32_t>(socket_handle);
-    if (socket_descriptor < 0)
+    if (socket_handle < 0 || socket_handle > FT_INT32_MAX)
     {
         if (bytes_sent_out != ft_nullptr)
             *bytes_sent_out = 0;
         return (FT_ERR_INVALID_HANDLE);
     }
+    const int32_t socket_descriptor = static_cast<int32_t>(socket_handle);
 #endif
     const char *data = static_cast<const char *>(buffer);
     ft_size_t total_sent = 0;
     while (total_sent < length)
     {
-        int32_t send_length;
-        int64_t chunk;
-
-        cmp_socket_normalize_send_length(length - total_sent, &send_length);
-#if defined(_WIN32) || defined(_WIN64)
-        chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
-#else
-        chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
-#endif
+        const int32_t send_length = static_cast<int32_t>(
+            std::min(length - total_sent, static_cast<ft_size_t>(FT_INT32_MAX)));
+        const int64_t chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
         if (chunk < 0)
         {
-            int32_t error_code = cmp_socket_map_send_error();
+#if defined(_WIN32) || defined(_WIN64)
+            const int32_t native_error = WSAGetLastError();
+#else
+            const int32_t native_error = errno;
+            if (native_error == EINTR)
+                continue ;
+#endif
             if (bytes_sent_out != ft_nullptr)
                 *bytes_sent_out = static_cast<int64_t>(total_sent);
-            return (error_code);
+            if (native_error == 0)
+                return (FT_ERR_IO);
+            return (cmp_map_system_error_to_ft(native_error));
         }
         if (chunk == 0)
         {

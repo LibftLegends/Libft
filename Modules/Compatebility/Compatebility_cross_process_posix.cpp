@@ -15,6 +15,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static constexpr ft_size_t CROSS_PROCESS_SHARED_MEMORY_NAME_CAPACITY = 256U;
@@ -52,22 +53,6 @@ static ft_bool has_terminated_name(const char *name)
     return (ft_memchr(name, '\0',
         CROSS_PROCESS_SHARED_MEMORY_NAME_CAPACITY)
         != ft_nullptr ? FT_TRUE : FT_FALSE);
-}
-
-static int32_t open_file_backing(const cross_process_message &message)
-{
-    int32_t file_descriptor;
-
-    if (has_terminated_name(message.shared_memory_name) == FT_FALSE
-        || message.shared_memory_name[0] == '\0')
-    {
-        errno = EINVAL;
-        return (-1);
-    }
-    file_descriptor = open(message.shared_memory_name, O_RDWR);
-    if (file_descriptor < 0)
-        return (-1);
-    return (file_descriptor);
 }
 
 int32_t cmp_cross_process_send_descriptor(int32_t socket_file_descriptor, const cross_process_message &message)
@@ -140,7 +125,8 @@ int32_t cmp_cross_process_open_mapping(const cross_process_message &message, cmp
     struct stat file_status;
     ft_size_t mutex_offset;
 
-    if (message.remote_memory_size == 0U
+    if (mapping == ft_nullptr || message.remote_memory_size == 0U
+        || message.shared_memory_name[0] == '\0'
         || has_terminated_name(message.shared_memory_name) == FT_FALSE)
     {
         errno = EINVAL;
@@ -155,53 +141,48 @@ int32_t cmp_cross_process_open_mapping(const cross_process_message &message, cmp
         }
     }
 
+    if (compute_offset(message.shared_mutex_address, message.stack_base_address, mutex_offset)
+        != FT_ERR_SUCCESS || mutex_offset > message.remote_memory_size
+        || sizeof(pthread_mutex_t) > message.remote_memory_size - mutex_offset
+        || mutex_offset % alignof(pthread_mutex_t) != 0U)
+    {
+        errno = EINVAL;
+        return (cmp_map_system_error_to_ft(errno));
+    }
+
     shared_memory_fd = shm_open(message.shared_memory_name, O_RDWR, 0600);
     if (shared_memory_fd < 0)
     {
-        shared_memory_fd = open_file_backing(message);
+        shared_memory_fd = open(message.shared_memory_name, O_RDWR | O_CLOEXEC);
         if (shared_memory_fd < 0)
-        {
             return (cmp_file_error_to_errno(errno));
-        }
     }
     if (fstat(shared_memory_fd, &file_status) != 0)
     {
+        const int32_t file_error = errno;
         ::close(shared_memory_fd);
-        return (cmp_map_system_error_to_ft(errno));
+        errno = file_error;
+        return (cmp_map_system_error_to_ft(file_error));
     }
     if (file_status.st_size < 0
-        || static_cast<uint64_t>(file_status.st_size)
-            < message.remote_memory_size)
+        || static_cast<uint64_t>(file_status.st_size) < message.remote_memory_size)
     {
-        errno = EINVAL;
         ::close(shared_memory_fd);
+        errno = EINVAL;
         return (cmp_map_system_error_to_ft(errno));
     }
-    mapping_pointer = mmap(ft_nullptr, message.remote_memory_size, PROT_READ | PROT_WRITE, MAP_SHARED, shared_memory_fd, 0);
+    mapping_pointer = mmap(ft_nullptr, message.remote_memory_size, PROT_READ | PROT_WRITE,
+        MAP_SHARED, shared_memory_fd, 0);
+    const int32_t mapping_error = errno;
     ::close(shared_memory_fd);
     if (mapping_pointer == MAP_FAILED)
     {
-        return (cmp_file_error_to_errno(errno));
+        errno = mapping_error;
+        return (cmp_file_error_to_errno(mapping_error));
     }
     mapping->mapping_address = reinterpret_cast<unsigned char *>(mapping_pointer);
     mapping->mapping_length = message.remote_memory_size;
     mapping->platform_handle = ft_nullptr;
-    mapping->mutex_address = ft_nullptr;
-    if (message.shared_mutex_address == 0)
-    {
-        cmp_cross_process_close_mapping(mapping);
-        errno = EINVAL;
-        return (cmp_map_system_error_to_ft(errno));
-    }
-    if (compute_offset(message.shared_mutex_address, message.stack_base_address,
-        mutex_offset) != FT_ERR_SUCCESS
-        || mutex_offset > mapping->mapping_length
-        || sizeof(pthread_mutex_t) > mapping->mapping_length - mutex_offset)
-    {
-        cmp_cross_process_close_mapping(mapping);
-        errno = EINVAL;
-        return (cmp_map_system_error_to_ft(errno));
-    }
     mapping->mutex_address = mapping->mapping_address + mutex_offset;
     return (FT_ERR_SUCCESS);
 }
@@ -222,53 +203,68 @@ int32_t cmp_cross_process_close_mapping(cmp_cross_process_mapping *mapping)
 int32_t cmp_cross_process_lock_mutex(const cross_process_message &message, cmp_cross_process_mapping *mapping, cmp_cross_process_mutex_state *mutex_state)
 {
     (void)message;
-    if (!mapping || mapping->mutex_address == ft_nullptr)
+    if (!mapping || mapping->mutex_address == ft_nullptr || mutex_state == ft_nullptr)
     {
         errno = EINVAL;
         return (cmp_map_system_error_to_ft(errno));
     }
-    pthread_mutex_t *shared_mutex = reinterpret_cast<pthread_mutex_t *>(mapping->mutex_address);
-    int32_t attempt_count;
 
+    auto *shared_mutex = reinterpret_cast<pthread_mutex_t *>(mapping->mutex_address);
     mutex_state->owner_recovered = FT_FALSE;
-    attempt_count = 0;
-    while (attempt_count < 5)
+    int32_t lock_error = pthread_mutex_trylock(shared_mutex);
+#if defined(__linux__)
+    if (lock_error == EBUSY)
     {
-        int32_t lock_error = pthread_mutex_trylock(shared_mutex);
-        if (lock_error == 0)
+        timespec deadline;
+        if (clock_gettime(CLOCK_REALTIME, &deadline) != 0)
+            return (cmp_map_system_error_to_ft(errno));
+        deadline.tv_nsec += 200000000;
+        if (deadline.tv_nsec >= 1000000000)
         {
-            mutex_state->platform_mutex = shared_mutex;
-            return (FT_ERR_SUCCESS);
-        }
-#if defined(__linux__) && defined(EOWNERDEAD)
-        if (lock_error == EOWNERDEAD)
-        {
-            int32_t consistent_error;
-
-            consistent_error = pthread_mutex_consistent(shared_mutex);
-            if (consistent_error != 0)
+            if (deadline.tv_sec == std::numeric_limits<time_t>::max())
             {
-                errno = consistent_error;
+                errno = EOVERFLOW;
                 return (cmp_map_system_error_to_ft(errno));
             }
-            mutex_state->platform_mutex = shared_mutex;
-            mutex_state->owner_recovered = FT_TRUE;
-            errno = EOWNERDEAD;
-            return (FT_ERR_SUCCESS);
+            ++deadline.tv_sec;
+            deadline.tv_nsec -= 1000000000;
         }
-#endif
-        if (lock_error != EBUSY)
-        {
-            errno = lock_error;
-            return (cmp_map_system_error_to_ft(errno));
-        }
-        if (attempt_count >= 4)
-            break ;
-        usleep(50000);
-        attempt_count += 1;
+        lock_error = pthread_mutex_timedlock(shared_mutex, &deadline);
     }
-    errno = ETIMEDOUT;
-    return (cmp_map_system_error_to_ft(errno));
+#else
+    int32_t retries = 0;
+    while (lock_error == EBUSY && retries < 4)
+    {
+        usleep(50000);
+        lock_error = pthread_mutex_trylock(shared_mutex);
+        ++retries;
+    }
+    if (lock_error == EBUSY)
+        lock_error = ETIMEDOUT;
+#endif
+#if defined(__linux__) && defined(EOWNERDEAD)
+    if (lock_error == EOWNERDEAD)
+    {
+        const int32_t consistent_error = pthread_mutex_consistent(shared_mutex);
+        if (consistent_error != 0)
+        {
+            (void)pthread_mutex_unlock(shared_mutex);
+            errno = consistent_error;
+            return (cmp_map_system_error_to_ft(consistent_error));
+        }
+        mutex_state->platform_mutex = shared_mutex;
+        mutex_state->owner_recovered = FT_TRUE;
+        errno = EOWNERDEAD;
+        return (FT_ERR_SUCCESS);
+    }
+#endif
+    if (lock_error != 0)
+    {
+        errno = lock_error;
+        return (cmp_map_system_error_to_ft(lock_error));
+    }
+    mutex_state->platform_mutex = shared_mutex;
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t cmp_cross_process_unlock_mutex(const cross_process_message &message, cmp_cross_process_mapping *mapping, cmp_cross_process_mutex_state *mutex_state)

@@ -172,119 +172,184 @@ int32_t cmp_thread_wait_uint32_timed(std::atomic<uint32_t> *address,
 # include <sched.h>
 # include <unistd.h>
 # include <errno.h>
+# include <time.h>
 # if defined(__linux__)
 #  include <linux/futex.h>
 #  include <sys/syscall.h>
 # else
+#  include <limits>
 #  include "../Basic/class_nullptr.hpp"
 
 struct cmp_wait_entry
 {
     std::atomic<uint32_t> *address;
     pthread_cond_t condition;
-    uint32_t waiter_count;
+    ft_size_t waiter_count;
+    cmp_wait_entry **previous_link;
     cmp_wait_entry *next;
 };
 
-static pthread_mutex_t g_wait_list_mutex = PTHREAD_MUTEX_INITIALIZER;
-static cmp_wait_entry *g_wait_list_head = ft_nullptr;
-
-static int32_t pt_pthread_mutex_lock_with_error(pthread_mutex_t *mutex) noexcept
+struct cmp_wait_bucket
 {
-    int32_t lock_result;
+    pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+    cmp_wait_entry *head = ft_nullptr;
+    cmp_wait_entry inline_entry{};
+};
 
-    lock_result = pthread_mutex_lock(mutex);
-    if (lock_result != 0)
-        return (cmp_map_system_error_to_ft(lock_result));
-    return (FT_ERR_SUCCESS);
+struct cmp_wait_registration
+{
+    cmp_wait_bucket *bucket;
+    cmp_wait_entry *entry;
+};
+
+static cmp_wait_bucket &cmp_bucket_for_address(const std::atomic<uint32_t> *address) noexcept
+{
+    constexpr ft_size_t BUCKET_COUNT = 32U;
+    static cmp_wait_bucket buckets[BUCKET_COUNT];
+    const uintptr_t word = reinterpret_cast<uintptr_t>(address) / alignof(std::atomic<uint32_t>);
+    return (buckets[(word ^ (word >> 5U)) & (BUCKET_COUNT - 1U)]);
 }
 
-static int32_t pt_pthread_mutex_unlock_with_error(pthread_mutex_t *mutex) noexcept
+static cmp_wait_entry *cmp_wait_find(const cmp_wait_bucket &bucket,
+    const std::atomic<uint32_t> *address) noexcept
 {
-    int32_t unlock_result;
-
-    unlock_result = pthread_mutex_unlock(mutex);
-    if (unlock_result != 0)
-        return (cmp_map_system_error_to_ft(unlock_result));
-    return (FT_ERR_SUCCESS);
+    cmp_wait_entry *entry = bucket.head;
+    while (entry != ft_nullptr && entry->address != address)
+        entry = entry->next;
+    return (entry);
 }
 
-static cmp_wait_entry *cmp_wait_lookup_entry(std::atomic<uint32_t> *address) noexcept
+static int32_t cmp_wait_register(cmp_wait_bucket &bucket,
+    std::atomic<uint32_t> *address, cmp_wait_entry *&entry) noexcept
 {
-    cmp_wait_entry *current_entry;
-
-    current_entry = g_wait_list_head;
-    while (current_entry != ft_nullptr)
+    entry = cmp_wait_find(bucket, address);
+    if (entry != ft_nullptr)
     {
-        if (current_entry->address == address)
-            return (current_entry);
-        current_entry = current_entry->next;
+        ++entry->waiter_count;
+        return (FT_ERR_SUCCESS);
     }
-    return (ft_nullptr);
-}
 
-static int32_t cmp_wait_create_entry(std::atomic<uint32_t> *address, cmp_wait_entry **entry_out) noexcept
-{
-    cmp_wait_entry *new_entry;
-    int32_t init_result;
-
-    if (!entry_out)
+    entry = &bucket.inline_entry;
+    if (entry->address != ft_nullptr)
     {
-        return (FT_ERR_INVALID_ARGUMENT);
+        entry = static_cast<cmp_wait_entry *>(std::malloc(sizeof(cmp_wait_entry)));
+        if (entry == ft_nullptr)
+            return (FT_ERR_NO_MEMORY);
     }
-    new_entry = reinterpret_cast<cmp_wait_entry *>(std::malloc(
-        sizeof(cmp_wait_entry)));
-    if (!new_entry)
-    {
-        return (FT_ERR_NO_MEMORY);
-    }
-    new_entry->address = address;
-    new_entry->waiter_count = 0;
-    new_entry->next = g_wait_list_head;
-    init_result = pthread_cond_init(&new_entry->condition, ft_nullptr);
+    const int32_t init_result = pthread_cond_init(&entry->condition, ft_nullptr);
     if (init_result != 0)
     {
-        std::free(static_cast<void *>(new_entry));
+        if (entry != &bucket.inline_entry)
+            std::free(entry);
         return (cmp_map_system_error_to_ft(init_result));
     }
-    g_wait_list_head = new_entry;
-    *entry_out = new_entry;
+    entry->address = address;
+    entry->waiter_count = 1U;
+    entry->previous_link = &bucket.head;
+    entry->next = bucket.head;
+    if (bucket.head != ft_nullptr)
+        bucket.head->previous_link = &entry->next;
+    bucket.head = entry;
     return (FT_ERR_SUCCESS);
 }
 
-static int32_t cmp_wait_remove_entry(cmp_wait_entry *entry) noexcept
+static int32_t cmp_finish_wait(cmp_wait_registration &registration) noexcept
 {
-    cmp_wait_entry *current_entry;
-    cmp_wait_entry *previous_entry;
-    int32_t destroy_result;
-
-    if (!entry)
+    cmp_wait_bucket &bucket = *registration.bucket;
+    cmp_wait_entry *entry = registration.entry;
+    int32_t destroy_result = 0;
+    if (--entry->waiter_count == 0U)
     {
-        return (FT_ERR_INVALID_ARGUMENT);
-    }
-    previous_entry = ft_nullptr;
-    current_entry = g_wait_list_head;
-    while (current_entry != ft_nullptr)
-    {
-        if (current_entry == entry)
+        destroy_result = pthread_cond_destroy(&entry->condition);
+        if (destroy_result == 0)
         {
-            destroy_result = pthread_cond_destroy(&entry->condition);
-            if (destroy_result != 0)
-            {
-                return (cmp_map_system_error_to_ft(destroy_result));
-            }
-            if (previous_entry == ft_nullptr)
-                g_wait_list_head = current_entry->next;
+            *entry->previous_link = entry->next;
+            if (entry->next != ft_nullptr)
+                entry->next->previous_link = entry->previous_link;
+            if (entry == &bucket.inline_entry)
+                entry->address = ft_nullptr;
             else
-                previous_entry->next = current_entry->next;
-            std::free(static_cast<void *>(current_entry));
-            return (FT_ERR_SUCCESS);
+                std::free(entry);
         }
-        previous_entry = current_entry;
-        current_entry = current_entry->next;
     }
-    return (FT_ERR_SUCCESS);
+    const int32_t unlock_result = pthread_mutex_unlock(&bucket.mutex);
+    if (destroy_result != 0)
+        return (cmp_map_system_error_to_ft(destroy_result));
+    return (cmp_map_system_error_to_ft(unlock_result));
 }
+
+static void cmp_cancel_registered_wait(void *context) noexcept
+{
+    auto *registration = static_cast<cmp_wait_registration *>(context);
+    (void)cmp_finish_wait(*registration);
+    return ;
+}
+
+static int32_t cmp_wait_with_condition(std::atomic<uint32_t> *address,
+    uint32_t expected_value, const timespec *deadline)
+{
+    cmp_wait_bucket &bucket = cmp_bucket_for_address(address);
+    const int32_t lock_result = pthread_mutex_lock(&bucket.mutex);
+    if (lock_result != 0)
+        return (cmp_map_system_error_to_ft(lock_result));
+    if (address->load() != expected_value)
+        return (cmp_map_system_error_to_ft(pthread_mutex_unlock(&bucket.mutex)));
+
+    cmp_wait_registration registration{&bucket, ft_nullptr};
+    const int32_t register_result = cmp_wait_register(bucket, address, registration.entry);
+    if (register_result != FT_ERR_SUCCESS)
+    {
+        (void)pthread_mutex_unlock(&bucket.mutex);
+        return (register_result);
+    }
+
+    int32_t wait_result = 0;
+    // A cancelled condition wait reacquires the bucket mutex before cleanup.
+    pthread_cleanup_push(cmp_cancel_registered_wait, &registration);
+    while (address->load() == expected_value)
+    {
+        if (deadline == ft_nullptr)
+            wait_result = pthread_cond_wait(&registration.entry->condition, &bucket.mutex);
+        else
+            wait_result = pthread_cond_timedwait(&registration.entry->condition, &bucket.mutex, deadline);
+        if (wait_result != 0)
+            break ;
+    }
+    pthread_cleanup_pop(0);
+    const ft_bool value_changed = address->load() != expected_value;
+    const int32_t finish_result = cmp_finish_wait(registration);
+    if (finish_result != FT_ERR_SUCCESS)
+        return (finish_result);
+    if (wait_result == ETIMEDOUT)
+    {
+        if (value_changed == FT_TRUE)
+            return (FT_ERR_SUCCESS);
+        return (FT_ERR_TIMEOUT);
+    }
+    return (cmp_map_system_error_to_ft(wait_result));
+}
+
+static int32_t cmp_wake_condition_waiters(std::atomic<uint32_t> *address, ft_bool wake_all)
+{
+    cmp_wait_bucket &bucket = cmp_bucket_for_address(address);
+    const int32_t lock_result = pthread_mutex_lock(&bucket.mutex);
+    if (lock_result != 0)
+        return (cmp_map_system_error_to_ft(lock_result));
+    cmp_wait_entry *entry = cmp_wait_find(bucket, address);
+    int32_t signal_result = 0;
+    if (entry != ft_nullptr)
+    {
+        if (wake_all == FT_TRUE)
+            signal_result = pthread_cond_broadcast(&entry->condition);
+        else
+            signal_result = pthread_cond_signal(&entry->condition);
+    }
+    const int32_t unlock_result = pthread_mutex_unlock(&bucket.mutex);
+    if (signal_result != 0)
+        return (cmp_map_system_error_to_ft(signal_result));
+    return (cmp_map_system_error_to_ft(unlock_result));
+}
+
 # endif
 
 int32_t cmp_thread_equal(pthread_t thread1, pthread_t thread2)
@@ -315,7 +380,9 @@ int32_t cmp_thread_yield()
 
 int32_t cmp_thread_sleep(uint32_t milliseconds)
 {
-    if (usleep(milliseconds * 1000) == -1)
+    const timespec duration = {static_cast<time_t>(milliseconds / 1000U),
+        static_cast<long>((milliseconds % 1000U) * 1000000U)};
+    if (nanosleep(&duration, ft_nullptr) == -1)
     {
         return (cmp_map_system_error_to_ft(errno));
     }
@@ -324,6 +391,10 @@ int32_t cmp_thread_sleep(uint32_t milliseconds)
 
 int32_t cmp_thread_wait_uint32(std::atomic<uint32_t> *address, uint32_t expected_value)
 {
+    if (address == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (address->load() != expected_value)
+        return (FT_ERR_SUCCESS);
 # if defined(__linux__)
     int64_t syscall_result;
 
@@ -349,96 +420,23 @@ int32_t cmp_thread_wait_uint32(std::atomic<uint32_t> *address, uint32_t expected
         return (cmp_map_system_error_to_ft(errno));
     }
 # else
-    int32_t lock_error;
-    cmp_wait_entry *entry;
-    int32_t create_error;
-    int32_t wait_result;
-    int32_t remove_error;
-    int32_t unlock_error;
-    uint32_t current_value;
-
-    if (address == ft_nullptr)
-    {
-        return (FT_ERR_INVALID_ARGUMENT);
-    }
-    lock_error = pt_pthread_mutex_lock_with_error(&g_wait_list_mutex);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        return (lock_error);
-    }
-    entry = cmp_wait_lookup_entry(address);
-    if (entry == ft_nullptr)
-    {
-        create_error = cmp_wait_create_entry(address, &entry);
-        if (create_error != FT_ERR_SUCCESS)
-        {
-            unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            if (unlock_error != FT_ERR_SUCCESS)
-                return (unlock_error);
-            return (create_error);
-        }
-    }
-    entry->waiter_count += 1;
-    while (1)
-    {
-        current_value = address->load();
-        if (current_value != expected_value)
-            break ;
-        wait_result = pthread_cond_wait(&entry->condition, &g_wait_list_mutex);
-        if (wait_result != 0)
-        {
-            if (entry->waiter_count > 0)
-                entry->waiter_count -= 1;
-            if (entry->waiter_count == 0)
-            {
-                remove_error = cmp_wait_remove_entry(entry);
-                if (remove_error != FT_ERR_SUCCESS)
-                {
-                    unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-                    if (unlock_error != FT_ERR_SUCCESS)
-                        return (unlock_error);
-                    return (remove_error);
-                }
-            }
-            unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            if (unlock_error != FT_ERR_SUCCESS)
-            {
-                return (unlock_error);
-            }
-            return (cmp_map_system_error_to_ft(wait_result));
-        }
-    }
-    if (entry->waiter_count > 0)
-        entry->waiter_count -= 1;
-    if (entry->waiter_count == 0)
-    {
-        remove_error = cmp_wait_remove_entry(entry);
-        if (remove_error != FT_ERR_SUCCESS)
-        {
-            unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            if (unlock_error != FT_ERR_SUCCESS)
-                return (unlock_error);
-            return (remove_error);
-        }
-    }
-    unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-    if (unlock_error != FT_ERR_SUCCESS)
-    {
-        return (unlock_error);
-    }
-    return (FT_ERR_SUCCESS);
+    return (cmp_wait_with_condition(address, expected_value, ft_nullptr));
 # endif
 }
 
 int32_t cmp_thread_wait_uint32_timed(std::atomic<uint32_t> *address,
     uint32_t expected_value, uint64_t timeout_ms)
 {
+    if (address == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (address->load() != expected_value)
+        return (FT_ERR_SUCCESS);
+    if (timeout_ms == 0U)
+        return (FT_ERR_TIMEOUT);
 # if defined(__linux__)
     int64_t syscall_result;
     struct timespec timeout;
 
-    if (address == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
     timeout.tv_sec = static_cast<time_t>(timeout_ms / 1000U);
     timeout.tv_nsec = static_cast<long>((timeout_ms % 1000U) * 1000000U);
     syscall_result = syscall(SYS_futex, reinterpret_cast<uint32_t *>(address),
@@ -456,70 +454,22 @@ int32_t cmp_thread_wait_uint32_timed(std::atomic<uint32_t> *address,
         return (FT_ERR_TIMEOUT);
     return (cmp_map_system_error_to_ft(errno));
 # else
-    int32_t lock_error;
-    cmp_wait_entry *entry;
-    int32_t create_error;
-    int32_t wait_result;
-    int32_t remove_error;
-    int32_t unlock_error;
-    uint32_t current_value;
-    struct timespec deadline;
-
-    if (address == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
+    timespec deadline;
     if (clock_gettime(CLOCK_REALTIME, &deadline) != 0)
         return (cmp_map_system_error_to_ft(errno));
-    deadline.tv_sec += static_cast<time_t>(timeout_ms / 1000U);
-    deadline.tv_nsec += static_cast<long>((timeout_ms % 1000U) * 1000000U);
+    deadline.tv_nsec += static_cast<decltype(deadline.tv_nsec)>((timeout_ms % 1000U) * 1000000U);
+    uint64_t seconds = timeout_ms / 1000U;
     if (deadline.tv_nsec >= 1000000000L)
     {
-        deadline.tv_sec += 1;
+        ++seconds;
         deadline.tv_nsec -= 1000000000L;
     }
-    lock_error = pt_pthread_mutex_lock_with_error(&g_wait_list_mutex);
-    if (lock_error != FT_ERR_SUCCESS)
-        return (lock_error);
-    entry = cmp_wait_lookup_entry(address);
-    if (entry == ft_nullptr)
-    {
-        create_error = cmp_wait_create_entry(address, &entry);
-        if (create_error != FT_ERR_SUCCESS)
-        {
-            (void)pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            return (create_error);
-        }
-    }
-    entry->waiter_count += 1;
-    current_value = address->load();
-    while (current_value == expected_value)
-    {
-        wait_result = pthread_cond_timedwait(&entry->condition,
-            &g_wait_list_mutex, &deadline);
-        if (wait_result != 0)
-            break ;
-        current_value = address->load();
-    }
-    if (entry->waiter_count > 0)
-        entry->waiter_count -= 1;
-    if (entry->waiter_count == 0)
-    {
-        remove_error = cmp_wait_remove_entry(entry);
-        if (remove_error != FT_ERR_SUCCESS)
-        {
-            (void)pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            return (remove_error);
-        }
-    }
-    unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-    if (unlock_error != FT_ERR_SUCCESS)
-        return (unlock_error);
-    if (current_value != expected_value)
-        return (FT_ERR_SUCCESS);
-    if (wait_result == ETIMEDOUT)
-        return (FT_ERR_TIMEOUT);
-    if (wait_result != 0)
-        return (cmp_map_system_error_to_ft(wait_result));
-    return (FT_ERR_SUCCESS);
+    constexpr time_t MAX_SECONDS = std::numeric_limits<time_t>::max();
+    if (seconds > static_cast<uint64_t>(MAX_SECONDS)
+        || deadline.tv_sec > MAX_SECONDS - static_cast<time_t>(seconds))
+        return (FT_ERR_OUT_OF_RANGE);
+    deadline.tv_sec += static_cast<time_t>(seconds);
+    return (cmp_wait_with_condition(address, expected_value, &deadline));
 # endif
 }
 
@@ -528,6 +478,8 @@ int32_t cmp_thread_wake_one_uint32(std::atomic<uint32_t> *address)
 # if defined(__linux__)
     int64_t syscall_result;
 
+    if (address == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
     syscall_result = syscall(SYS_futex, reinterpret_cast<uint32_t *>(address),
 #  ifdef FUTEX_WAKE_PRIVATE
             FUTEX_WAKE_PRIVATE,
@@ -541,38 +493,9 @@ int32_t cmp_thread_wake_one_uint32(std::atomic<uint32_t> *address)
     }
     return (FT_ERR_SUCCESS);
 # else
-    int32_t lock_error;
-    cmp_wait_entry *entry;
-    int32_t signal_result;
-    int32_t unlock_error;
-
     if (address == ft_nullptr)
-    {
         return (FT_ERR_INVALID_ARGUMENT);
-    }
-    lock_error = pt_pthread_mutex_lock_with_error(&g_wait_list_mutex);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        return (lock_error);
-    }
-    entry = cmp_wait_lookup_entry(address);
-    if (entry != ft_nullptr)
-    {
-        signal_result = pthread_cond_signal(&entry->condition);
-        if (signal_result != 0)
-        {
-            unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            if (unlock_error != FT_ERR_SUCCESS)
-                return (unlock_error);
-            return (cmp_map_system_error_to_ft(signal_result));
-        }
-    }
-    unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-    if (unlock_error != FT_ERR_SUCCESS)
-    {
-        return (unlock_error);
-    }
-    return (FT_ERR_SUCCESS);
+    return (cmp_wake_condition_waiters(address, FT_FALSE));
 # endif
 }
 
@@ -594,30 +517,9 @@ int32_t cmp_thread_wake_all_uint32(std::atomic<uint32_t> *address)
         return (cmp_map_system_error_to_ft(errno));
     return (FT_ERR_SUCCESS);
 # else
-    int32_t lock_error;
-    cmp_wait_entry *entry;
-    int32_t signal_result;
-    int32_t unlock_error;
-
     if (address == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    lock_error = pt_pthread_mutex_lock_with_error(&g_wait_list_mutex);
-    if (lock_error != FT_ERR_SUCCESS)
-        return (lock_error);
-    entry = cmp_wait_lookup_entry(address);
-    if (entry != ft_nullptr)
-    {
-        signal_result = pthread_cond_broadcast(&entry->condition);
-        if (signal_result != 0)
-        {
-            (void)pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-            return (cmp_map_system_error_to_ft(signal_result));
-        }
-    }
-    unlock_error = pt_pthread_mutex_unlock_with_error(&g_wait_list_mutex);
-    if (unlock_error != FT_ERR_SUCCESS)
-        return (unlock_error);
-    return (FT_ERR_SUCCESS);
+    return (cmp_wake_condition_waiters(address, FT_TRUE));
 # endif
 }
 #endif

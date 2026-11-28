@@ -31,6 +31,8 @@ class yaml_value
 
         mutable pt_recursive_mutex *_mutex;
 
+        int32_t prepare_transfer(const yaml_value &other) noexcept;
+        int32_t copy_storage(const yaml_value &other) noexcept;
         int32_t lock(ft_bool *lock_acquired) const noexcept;
         void unlock(ft_bool lock_acquired) const noexcept;
 
@@ -56,12 +58,15 @@ class yaml_value
         yaml_type get_type() const noexcept;
 
         void set_scalar(const ft_string &value) noexcept;
+        int32_t assign_scalar(const char *value, ft_size_t length) noexcept;
         const ft_string &get_scalar() const noexcept;
 
         void add_list_item(yaml_value *item) noexcept;
+        int32_t try_add_list_item(yaml_value *item) noexcept;
         const ft_vector<yaml_value*> &get_list() const noexcept;
 
         void add_map_item(const ft_string &key, yaml_value *value) noexcept;
+        int32_t try_add_map_item(const ft_string &key, yaml_value *value) noexcept;
         const ft_map<ft_string, yaml_value*> &get_map() const noexcept;
         const ft_vector<ft_string> &get_map_keys() const noexcept;
 };

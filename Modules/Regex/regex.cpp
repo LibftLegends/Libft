@@ -1,14 +1,60 @@
 #include "regex.hpp"
+#include <locale>
 #include <new>
 #include <regex>
 #include <string>
+
+static constexpr ft_size_t REGEX_CACHE_PATTERN_LIMIT = 256U;
+
+struct regex_pattern_cache
+{
+    char pattern[REGEX_CACHE_PATTERN_LIMIT];
+    ft_size_t length;
+    ft_bool populated;
+    std::regex compiled;
+};
 
 static int32_t regex_compile_pattern(const char *pattern,
     std::regex *compiled_regex) noexcept
 {
     try
     {
+        const ft_size_t length = ft_strnlen(pattern, REGEX_CACHE_PATTERN_LIMIT + 1U);
+        // Counted repetition can create a large compiled expression from a short pattern.
+        if (length > REGEX_CACHE_PATTERN_LIMIT || ft_memchr(pattern, '{', length) != ft_nullptr
+            || std::locale() != std::locale::classic())
+        {
+            *compiled_regex = std::regex(pattern, std::regex_constants::ECMAScript);
+            return (FT_ERR_SUCCESS);
+        }
+
+        static thread_local regex_pattern_cache cache[2] = {};
+        static thread_local uint32_t recent = 0U;
+        uint32_t slot = 0U;
+        while (slot < 2U)
+        {
+            const uint32_t index = recent ^ slot;
+            const regex_pattern_cache &entry = cache[index];
+            if (entry.populated == FT_TRUE && entry.length == length
+                && ft_memcmp(entry.pattern, pattern, length) == 0)
+            {
+                *compiled_regex = entry.compiled;
+                recent = index;
+                return (FT_ERR_SUCCESS);
+            }
+            ++slot;
+        }
+
         *compiled_regex = std::regex(pattern, std::regex_constants::ECMAScript);
+        if (compiled_regex->getloc() == std::locale::classic())
+        {
+            recent ^= 1U;
+            regex_pattern_cache &entry = cache[recent];
+            entry.compiled = *compiled_regex;
+            (void)ft_memcpy(entry.pattern, pattern, length);
+            entry.length = length;
+            entry.populated = FT_TRUE;
+        }
     }
     catch (const std::bad_alloc &)
     {
@@ -100,9 +146,7 @@ int32_t regex_count_matches(const char *pattern, const char *text,
     ft_size_t *match_count) noexcept
 {
     std::regex compiled_regex;
-    std::string text_storage;
-    std::sregex_iterator match_iterator;
-    std::sregex_iterator match_end;
+    ft_size_t count = 0U;
     int32_t compile_error;
 
     if (pattern == ft_nullptr || text == ft_nullptr
@@ -113,13 +157,12 @@ int32_t regex_count_matches(const char *pattern, const char *text,
         return (compile_error);
     try
     {
-        text_storage = text;
-        match_iterator = std::sregex_iterator(text_storage.begin(),
-                text_storage.end(), compiled_regex);
-        *match_count = 0U;
+        const char *text_end = text + ft_strlen_size_t(text);
+        std::cregex_iterator match_iterator(text, text_end, compiled_regex);
+        const std::cregex_iterator match_end;
         while (match_iterator != match_end)
         {
-            *match_count += 1U;
+            ++count;
             ++match_iterator;
         }
     }
@@ -131,6 +174,7 @@ int32_t regex_count_matches(const char *pattern, const char *text,
     {
         return (FT_ERR_INTERNAL);
     }
+    *match_count = count;
     return (FT_ERR_SUCCESS);
 }
 
