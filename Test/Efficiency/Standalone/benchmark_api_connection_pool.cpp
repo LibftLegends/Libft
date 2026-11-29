@@ -1,12 +1,14 @@
 #include "../../../Modules/API/api_internal.hpp"
+#include "../../../Modules/API/api_http_internal.hpp"
 #include "../../../Modules/Networking/networking.hpp"
 #include <chrono>
 #include <cstdio>
 
-int main()
+int main(int argument_count, char **arguments)
 {
     constexpr char HOST[] = "127.0.0.1";
     constexpr uint32_t ITERATIONS = 8U;
+    const ft_bool preflight = argument_count == 2 && ft_strcmp(arguments[1], "--preflight") == 0;
     SocketConfig listener_config;
     ft_socket listener;
     if (listener_config.initialize() != FT_ERR_SUCCESS)
@@ -40,6 +42,8 @@ int main()
     {
         api_connection_pool_mark_idle(connection);
         if (!api_connection_pool_acquire(connection, HOST, port, api_connection_security_mode::PLAIN, ft_nullptr))
+            break ;
+        if (preflight && !api_http_plain_socket_is_alive(connection))
             break ;
         ++iteration;
     }

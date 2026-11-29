@@ -1784,6 +1784,7 @@ FT_TEST(test_networking_message_transport_stop_releases_queued_command)
     networking_message_transport_config configuration;
     configuration.enable_encryption = FT_FALSE;
     configuration.enable_thread_safety = FT_TRUE;
+    configuration.maximum_events = 1U;
     networking_message_transport transport;
     networking_message_endpoint endpoint;
     networking_message_prepare_endpoint(endpoint);
@@ -1815,10 +1816,13 @@ FT_TEST(test_networking_message_transport_stop_releases_queued_command)
     {
         if (transport._mutex->lock() != FT_ERR_SUCCESS)
             return (FT_FALSE);
-        const ft_bool has_command = !transport._commands.empty();
+        const ft_bool has_command = transport._command_count == 1U;
         (void)transport._mutex->unlock();
         return (has_command);
     });
+    int32_t overflow_result = FT_ERR_INTERNAL;
+    if (queued)
+        overflow_result = transport.set_event_callback(ft_nullptr, ft_nullptr);
     ft_bool stop_seen = FT_FALSE;
     std::thread release_worker([&]()
     {
@@ -1833,6 +1837,7 @@ FT_TEST(test_networking_message_transport_stop_releases_queued_command)
     release_worker.join();
     producer.join();
     FT_ASSERT_EQ(FT_TRUE, queued);
+    FT_ASSERT_EQ(FT_ERR_FULL, overflow_result);
     FT_ASSERT_EQ(FT_TRUE, stop_seen);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stopped);
     FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, command_result);

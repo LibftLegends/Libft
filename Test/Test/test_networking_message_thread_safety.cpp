@@ -5,6 +5,26 @@
 #include <atomic>
 #include <thread>
 
+FT_TEST(test_networking_message_transport_enqueues_first_command_without_allocation)
+{
+    networking_test_idle_datagram_io io;
+    networking_message_transport_config configuration;
+    networking_message_transport transport;
+    configuration.enable_encryption = FT_FALSE;
+    configuration.enable_thread_safety = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(configuration, io));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.start_worker());
+
+    cma_set_alloc_limit(1U);
+    const int32_t result = transport.set_event_callback(ft_nullptr, ft_nullptr);
+    cma_set_alloc_limit(0U);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.stop_worker());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
+    return (1);
+}
+
 FT_TEST(test_networking_message_transport_serializes_concurrent_send_and_stats)
 {
     networking_test_idle_datagram_io io;

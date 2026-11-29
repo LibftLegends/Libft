@@ -33,6 +33,7 @@ struct api_pooled_connection
 #endif
     ft_bool uses_tls;
     ft_bool negotiated_http2;
+    int32_t socket_timeout_ms;
     int64_t idle_timestamp_ms;
     api_pooled_connection *next;
 
@@ -275,26 +276,55 @@ static int32_t api_connection_pool_build_key(const char *host, uint16_t port,
         error_code = key.initialize();
     else
         error_code = key.clear();
-    if (error_code == FT_ERR_SUCCESS && host)
-        error_code = key.append(host);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = key.append(':');
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
+
     char port_buffer[5];
     const auto port_text = std::to_chars(port_buffer, port_buffer + sizeof(port_buffer), port);
     if (port_text.ec != std::errc{})
         return (FT_ERR_OUT_OF_RANGE);
-    error_code = key.append(port_buffer, static_cast<ft_size_t>(port_text.ptr - port_buffer));
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
+    const char *security_label = ":plain:";
+    ft_size_t label_size = sizeof(":plain:") - 1U;
     if (security_mode == api_connection_security_mode::TLS)
-        error_code = key.append(":tls:", 5U);
-    else
-        error_code = key.append(":plain:", 7U);
-    if (error_code == FT_ERR_SUCCESS && security_identity && security_identity[0] != '\0')
-        error_code = key.append(security_identity);
-    return (error_code);
+    {
+        security_label = ":tls:";
+        label_size = sizeof(":tls:") - 1U;
+    }
+    if (!host)
+        host = "";
+    if (!security_identity)
+        security_identity = "";
+    const ft_size_t host_size = ft_strlen_size_t(host);
+    const ft_size_t port_size = static_cast<ft_size_t>(port_text.ptr - port_buffer);
+    const ft_size_t identity_size = ft_strlen_size_t(security_identity);
+    const ft_size_t suffix_size = 1U + port_size + label_size;
+    if (host_size > FT_SYSTEM_SIZE_MAX - 1U - suffix_size
+        || identity_size > FT_SYSTEM_SIZE_MAX - 1U - suffix_size - host_size)
+        return (FT_ERR_OUT_OF_RANGE);
+
+    char buffer[128];
+    const ft_size_t key_size = host_size + suffix_size + identity_size;
+    if (key_size > sizeof(buffer))
+    {
+        error_code = key.append(host, host_size);
+        if (error_code == FT_ERR_SUCCESS)
+            error_code = key.append(':');
+        if (error_code == FT_ERR_SUCCESS)
+            error_code = key.append(port_buffer, port_size);
+        if (error_code == FT_ERR_SUCCESS)
+            error_code = key.append(security_label, label_size);
+        if (error_code == FT_ERR_SUCCESS && identity_size != 0U)
+            error_code = key.append(security_identity, identity_size);
+        if (error_code != FT_ERR_SUCCESS)
+            (void)key.clear();
+        return (error_code);
+    }
+    ft_memcpy(buffer, host, host_size);
+    buffer[host_size] = ':';
+    ft_memcpy(buffer + host_size + 1U, port_buffer, port_size);
+    ft_memcpy(buffer + host_size + 1U + port_size, security_label, label_size);
+    ft_memcpy(buffer + host_size + suffix_size, security_identity, identity_size);
+    return (key.append(buffer, key_size));
 }
 
 #if NETWORKING_HAS_OPENSSL
@@ -377,6 +407,7 @@ ft_bool api_connection_pool_acquire(api_connection_pool_handle &handle,
     handle.negotiated_http2 = FT_FALSE;
     handle.plain_socket_timed_out = FT_FALSE;
     handle.plain_socket_validated = FT_FALSE;
+    handle.socket_timeout_ms = 0;
     g_api_connection_pool_acquire_calls.fetch_add(1U, std::memory_order_relaxed);
     // TLS sessions are evicted instead of entering the shared idle pool.
     if (security_mode == api_connection_security_mode::TLS
@@ -448,6 +479,7 @@ ft_bool api_connection_pool_acquire(api_connection_pool_handle &handle,
         handle.negotiated_http2 = entry->negotiated_http2;
         handle.plain_socket_timed_out = FT_FALSE;
         handle.plain_socket_validated = FT_FALSE;
+        handle.socket_timeout_ms = entry->socket_timeout_ms;
         api_connection_pool_remove_entry(storage, previous, entry);
         (void)api_connection_pool_get_mutex().unlock();
         handle.unlock(handle_lock_acquired);
@@ -540,12 +572,14 @@ void api_connection_pool_mark_idle(api_connection_pool_handle &handle)
 #endif
     entry->uses_tls = (handle.security_mode == api_connection_security_mode::TLS);
     entry->negotiated_http2 = handle.negotiated_http2;
+    entry->socket_timeout_ms = handle.socket_timeout_ms;
     handle.has_socket = FT_FALSE;
     handle.from_pool = FT_FALSE;
     handle.should_store = FT_FALSE;
     handle.negotiated_http2 = FT_FALSE;
     handle.plain_socket_timed_out = FT_FALSE;
     handle.plain_socket_validated = FT_FALSE;
+    handle.socket_timeout_ms = 0;
     lock_error = api_connection_pool_get_mutex().lock();
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -611,6 +645,7 @@ void api_connection_pool_evict(api_connection_pool_handle &handle)
     handle.negotiated_http2 = FT_FALSE;
     handle.plain_socket_timed_out = FT_FALSE;
     handle.plain_socket_validated = FT_FALSE;
+    handle.socket_timeout_ms = 0;
     handle.unlock(handle_lock_acquired);
     return ;
 }

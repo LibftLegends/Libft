@@ -58,12 +58,37 @@ void ft_dumb_controls_poll(void)
     uint32_t index_control;
     ft_bool  current_down;
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+    ft_bool sampled_controls[FT_DUMB_CONTROL_COUNT];
+# ifdef LIBFT_TEST_BUILD
+    const ft_bool native_controls = g_dumb_test_platform_control_is_down == ft_dumb_platform_control_is_down;
+    const ft_bool native_mouse = g_dumb_test_platform_mouse_delta == ft_dumb_platform_mouse_delta;
+    if (native_controls)
+    {
+        ft_dumb_mouse_delta *sampled_mouse = ft_nullptr;
+        if (native_mouse)
+            sampled_mouse = &g_dumb_mouse_delta;
+        ft_dumb_platform_poll_x11(sampled_controls, sampled_mouse);
+    }
+# else
+    ft_dumb_platform_poll_x11(sampled_controls, &g_dumb_mouse_delta);
+# endif
+#endif
     index_control = 0U;
     while (index_control < FT_DUMB_CONTROL_COUNT)
     {
 #ifdef LIBFT_TEST_BUILD
-        current_down = g_dumb_test_platform_control_is_down(
-            static_cast<ft_dumb_control>(index_control));
+# if !defined(_WIN32) && !defined(__APPLE__)
+        if (native_controls)
+            current_down = sampled_controls[index_control];
+        else
+# endif
+        {
+            current_down = g_dumb_test_platform_control_is_down(
+                static_cast<ft_dumb_control>(index_control));
+        }
+#elif !defined(_WIN32) && !defined(__APPLE__)
+        current_down = sampled_controls[index_control];
 #else
         current_down = ft_dumb_platform_control_is_down(
             static_cast<ft_dumb_control>(index_control));
@@ -74,8 +99,13 @@ void ft_dumb_controls_poll(void)
         index_control = index_control + 1U;
     }
 #ifdef LIBFT_TEST_BUILD
-    g_dumb_mouse_delta = g_dumb_test_platform_mouse_delta();
-#else
+# if !defined(_WIN32) && !defined(__APPLE__)
+    if (!native_controls || !native_mouse)
+# endif
+    {
+        g_dumb_mouse_delta = g_dumb_test_platform_mouse_delta();
+    }
+#elif defined(_WIN32) || defined(__APPLE__)
     g_dumb_mouse_delta = ft_dumb_platform_mouse_delta();
 #endif
     return ;

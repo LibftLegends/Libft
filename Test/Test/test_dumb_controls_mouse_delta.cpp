@@ -17,11 +17,28 @@ static ft_dumb_mouse_delta test_dumb_platform_mouse_delta(void)
     return (g_test_dumb_mouse_delta);
 }
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+static void test_dumb_platform_poll_x11(ft_bool *control_down, ft_dumb_mouse_delta *mouse_delta)
+{
+    uint32_t index_control = 0U;
+    while (index_control < FT_DUMB_CONTROL_COUNT)
+    {
+        control_down[index_control] = test_dumb_platform_control_is_down(
+            static_cast<ft_dumb_control>(index_control));
+        ++index_control;
+    }
+    if (mouse_delta != ft_nullptr)
+        *mouse_delta = test_dumb_platform_mouse_delta();
+    return ;
+}
+# define ft_dumb_platform_poll_x11 test_dumb_platform_poll_x11
+#endif
 #define ft_dumb_platform_control_is_down test_dumb_platform_control_is_down
 #define ft_dumb_platform_mouse_delta test_dumb_platform_mouse_delta
 #include "../../Modules/DUMB/dumb_controls.cpp"
 #undef ft_dumb_platform_control_is_down
 #undef ft_dumb_platform_mouse_delta
+#undef ft_dumb_platform_poll_x11
 
 FT_TEST(test_dumb_controls_pressed_tracks_down_transitions)
 {

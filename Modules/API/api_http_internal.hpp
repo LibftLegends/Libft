@@ -48,6 +48,7 @@ void api_retry_circuit_record_failure(const api_connection_pool_handle &handle,
 void api_retry_circuit_reset(void);
 ft_bool api_http_prepare_plain_socket(api_connection_pool_handle &connection_handle,
     const char *host, uint16_t port, int32_t timeout, int32_t &error_code);
+ft_bool api_http_apply_timeouts(api_connection_pool_handle &connection_handle, int32_t timeout);
 ft_bool api_http_plain_socket_is_alive(api_connection_pool_handle &connection_handle);
 ft_bool api_http_should_retry_plain(int32_t error_code);
 #if NETWORKING_HAS_OPENSSL

@@ -1,14 +1,32 @@
 #include "api_http_common.hpp"
+#include "api_http_internal.hpp"
 #include "../Basic/basic.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Errno/errno.hpp"
 #include "../CPP_class/class_big_number.hpp"
+#include "../Compatebility/compatebility_internal.hpp"
 #include <charconv>
 #include <cstddef>
 #include <limits>
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
+
+ft_bool api_http_apply_timeouts(api_connection_pool_handle &connection_handle,
+    int32_t timeout)
+{
+    if (timeout <= 0 || connection_handle.socket_timeout_ms == timeout)
+        return (FT_TRUE);
+    const int32_t descriptor = connection_handle.socket.get_file_descriptor();
+    if (descriptor < 0 || cmp_socket_set_io_timeout(descriptor, timeout) != FT_ERR_SUCCESS)
+    {
+        // The receive option may already have changed if the send option failed.
+        connection_handle.socket_timeout_ms = 0;
+        return (FT_FALSE);
+    }
+    connection_handle.socket_timeout_ms = timeout;
+    return (FT_TRUE);
+}
 
 int32_t api_http_build_authorization_headers(ft_string &output, const char *headers,
     api_http_authorization_scheme scheme, const char *credentials)

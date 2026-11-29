@@ -10,17 +10,21 @@
 #include "../DUMB/sound_device.hpp"
 #include "../DUMB/sound_clip.hpp"
 #include <AudioToolbox/AudioToolbox.h>
+#include <atomic>
 
 class ft_sound_device_coreaudio : public ft_sound_device
 {
     private:
         AudioQueueRef           _audio_queue;
         AudioQueueBufferRef     _buffers[2];
-        ft_sound_spec           _spec;
+        uint32_t                _bytes_per_frame;
         ft_bool                 _is_running;
-        const ft_sound_clip     *_current_clip;
+        std::atomic<ft_bool>    _refill_enabled;
+        const uint8_t           *_clip_data;
+        ft_size_t               _clip_size;
         ft_size_t               _playback_pos;
 
+        ft_bool enqueue_clip_data(AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer);
         static void audio_queue_callback(void *user_data,
             AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer);
 

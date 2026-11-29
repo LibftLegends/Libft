@@ -616,9 +616,8 @@ int32_t ft_memory_document_sink::write_all(const char *data_pointer, ft_size_t d
 #if NETWORKING_HAS_OPENSSL
 struct parser_http_endpoint
 {
-    ft_string host_storage;
-    ft_string path_storage;
-    ft_string port_storage;
+    char inline_storage[256];
+    ft_string owned_storage;
     const char *host;
     const char *path;
     const char *port;
@@ -640,17 +639,40 @@ static int32_t parser_http_capture_endpoint(parser_http_endpoint &endpoint,
     if (!copy_configuration)
         return (FT_ERR_SUCCESS);
 
-    int32_t status = endpoint.host_storage.initialize(host);
-    if (status == FT_ERR_SUCCESS)
-        status = endpoint.path_storage.initialize(path);
-    if (status == FT_ERR_SUCCESS && endpoint.port)
-        status = endpoint.port_storage.initialize(port);
-    if (status != FT_ERR_SUCCESS)
-        return (status);
-    endpoint.host = endpoint.host_storage.c_str();
-    endpoint.path = endpoint.path_storage.c_str();
+    const ft_size_t host_bytes = host.size() + 1U;
+    const ft_size_t path_bytes = path.size() + 1U;
+    ft_size_t port_bytes = 0U;
     if (endpoint.port)
-        endpoint.port = endpoint.port_storage.c_str();
+        port_bytes = port.size() + 1U;
+    if (host_bytes > FT_SYSTEM_SIZE_MAX - path_bytes
+        || port_bytes > FT_SYSTEM_SIZE_MAX - host_bytes - path_bytes)
+        return (FT_ERR_OUT_OF_RANGE);
+    const ft_size_t storage_bytes = host_bytes + path_bytes + port_bytes;
+    char *storage = endpoint.inline_storage;
+    if (storage_bytes > sizeof(endpoint.inline_storage))
+    {
+        storage = static_cast<char *>(cma_malloc(storage_bytes));
+        if (storage == ft_nullptr)
+            return (FT_ERR_NO_MEMORY);
+    }
+    ft_memcpy(storage, endpoint.host, host_bytes);
+    ft_memcpy(storage + host_bytes, endpoint.path, path_bytes);
+    if (port_bytes != 0U)
+        ft_memcpy(storage + host_bytes + path_bytes, endpoint.port, port_bytes);
+    if (storage != endpoint.inline_storage)
+    {
+        const int32_t status = ft_string_take_owned_buffer(endpoint.owned_storage, storage,
+            storage_bytes - 1U);
+        if (status != FT_ERR_SUCCESS)
+        {
+            cma_free(storage);
+            return (status);
+        }
+    }
+    endpoint.host = storage;
+    endpoint.path = storage + host_bytes;
+    if (port_bytes != 0U)
+        endpoint.port = storage + host_bytes + path_bytes;
     return (FT_ERR_SUCCESS);
 }
 

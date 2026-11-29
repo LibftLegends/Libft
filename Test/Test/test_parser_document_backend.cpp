@@ -193,6 +193,7 @@ FT_TEST(test_parser_http_backend_configuration_preserves_previous_endpoint_on_fa
 #if NETWORKING_HAS_OPENSSL && defined(LIBFT_PARSER_HTTP_TRANSPORT_TEST)
 static ft_http_document_source *source_to_reconfigure;
 static const char *response_storage;
+static const char *expected_long_sink_path;
 static const char http_test_body[] = {'a', '\0', 'b'};
 
 int32_t http_get_body(const char *host, const char *path, ft_string &response,
@@ -218,9 +219,16 @@ int32_t http_get_body(const char *host, const char *path, ft_string &response,
 int32_t http_post_body(const char *host, const char *path, const char *body, ft_size_t body_length,
     ft_bool use_ssl, const char *port)
 {
-    if (ft_strcmp(host, "example.test") != 0 || ft_strcmp(path, "/sink") != 0
-        || use_ssl || port != ft_nullptr || body_length != sizeof(http_test_body)
+    if (ft_strcmp(host, "example.test") != 0 || body_length != sizeof(http_test_body)
         || ft_memcmp(body, http_test_body, sizeof(http_test_body)) != 0)
+        return (FT_ERR_INVALID_STATE);
+    if (expected_long_sink_path)
+    {
+        if (ft_strcmp(path, expected_long_sink_path) != 0 || !use_ssl
+            || port == ft_nullptr || ft_strcmp(port, "8443") != 0)
+            return (FT_ERR_INVALID_STATE);
+    }
+    else if (ft_strcmp(path, "/sink") != 0 || use_ssl || port != ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
 }
@@ -250,6 +258,45 @@ FT_TEST(test_parser_http_backend_transfers_binary_payloads_through_transport_bou
     FT_ASSERT_EQ(FT_ERR_IO, source.read_all(output));
     FT_ASSERT_EQ(response_storage, output.c_str());
     FT_ASSERT_EQ(0, ft_memcmp(output.c_str(), http_test_body, output.size()));
+    return (1);
+}
+
+FT_TEST(test_parser_http_sink_copies_shared_endpoint_with_bounded_storage)
+{
+    ft_http_document_sink sink;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sink.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sink.enable_thread_safety());
+    sink.configure("example.test", "/sink", FT_FALSE, ft_nullptr);
+
+    cma_set_alloc_limit(1U);
+    const int32_t short_status = sink.write_all(http_test_body, sizeof(http_test_body));
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, short_status);
+
+    std::string long_path(1024U, 'x');
+    long_path[0] = '/';
+    sink.configure("example.test", long_path.c_str(), FT_TRUE, "8443");
+    expected_long_sink_path = long_path.c_str();
+    const ft_size_t endpoint_bytes = sizeof("example.test") + long_path.size() + 1U
+        + sizeof("8443");
+    cma_set_alloc_limit(endpoint_bytes - 1U);
+    const int32_t failed_copy = sink.write_all(http_test_body, sizeof(http_test_body));
+    cma_set_alloc_limit(0U);
+    ft_size_t allocations_before = 0U;
+    ft_size_t allocations_after = 0U;
+    const int32_t before_status = cma_get_stats(&allocations_before, ft_nullptr);
+    cma_set_alloc_limit(endpoint_bytes);
+    const int32_t long_status = sink.write_all(http_test_body, sizeof(http_test_body));
+    cma_set_alloc_limit(0U);
+    const int32_t after_status = cma_get_stats(&allocations_after, ft_nullptr);
+    expected_long_sink_path = ft_nullptr;
+
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_copy);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, long_status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, before_status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, after_status);
+    FT_ASSERT_EQ(1U, allocations_after - allocations_before);
+    FT_ASSERT_STR_EQ(long_path.c_str(), sink.get_path());
     return (1);
 }
 #endif

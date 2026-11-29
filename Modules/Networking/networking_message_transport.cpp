@@ -83,6 +83,7 @@ struct networking_message_command
     void *callback_user_data;
     const void *send_data;
     ft_size_t send_size;
+    networking_message_command *next;
     int32_t result;
     std::atomic<uint32_t> completion_state;
 
@@ -94,7 +95,7 @@ struct networking_message_command
           key_epoch(0U), lane(0U), priority_weight(0U),
           reserved_bandwidth_bytes_per_second(0U), maximum_queued_bytes(0U),
           callback(ft_nullptr), callback_user_data(ft_nullptr),
-          send_data(ft_nullptr), send_size(0U), result(FT_ERR_SUCCESS),
+          send_data(ft_nullptr), send_size(0U), next(ft_nullptr), result(FT_ERR_SUCCESS),
           completion_state(PENDING)
     {
         ft_memset(&this->endpoint, 0, sizeof(this->endpoint));
@@ -2043,7 +2044,7 @@ networking_message_transport::networking_message_transport() noexcept
     : _initialised_state(FT_CLASS_STATE_UNINITIALISED), _configuration(), _io(ft_nullptr),
       _listening(FT_FALSE), _listen_endpoint(),
       _connections(), _sorted_connection_count(0U), _received_messages(), _events(), _callback_events(),
-      _commands(),
+      _command_head(ft_nullptr), _command_tail(ft_nullptr), _command_count(0U),
       _event_callback(ft_nullptr), _event_callback_user_data(ft_nullptr),
       _containers_initialised(FT_FALSE),
       _next_connection_id(1U), _generation(1U), _last_error(FT_ERR_SUCCESS),
@@ -2269,7 +2270,7 @@ int32_t networking_message_transport::enqueue_command(
         this->unlock_transport();
         return (FT_ERR_THREAD_BUSY);
     }
-    if (this->_commands.size() >= this->_configuration.maximum_events)
+    if (this->_command_count >= this->_configuration.maximum_events)
     {
         this->unlock_transport();
         return (FT_ERR_FULL);
@@ -2280,12 +2281,13 @@ int32_t networking_message_transport::enqueue_command(
         this->unlock_transport();
         return (FT_ERR_NO_MEMORY);
     }
-    this->_commands.push_back(&command);
-    if (this->_commands.get_error() != FT_ERR_SUCCESS)
-    {
-        this->unlock_transport();
-        return (FT_ERR_NO_MEMORY);
-    }
+    // The submitting thread owns the command until completion.
+    if (this->_command_tail == ft_nullptr)
+        this->_command_head = &command;
+    else
+        this->_command_tail->next = &command;
+    this->_command_tail = &command;
+    ++this->_command_count;
     this->wake_worker();
     this->unlock_transport();
     while (command.completion_state.load(std::memory_order_acquire)
@@ -2298,6 +2300,19 @@ int32_t networking_message_transport::enqueue_command(
     return (command.result);
 }
 
+networking_message_command *networking_message_transport::dequeue_command() noexcept
+{
+    networking_message_command *command = this->_command_head;
+
+    if (command == ft_nullptr)
+        return (ft_nullptr);
+    this->_command_head = command->next;
+    if (this->_command_head == ft_nullptr)
+        this->_command_tail = ft_nullptr;
+    --this->_command_count;
+    return (command);
+}
+
 void networking_message_transport::process_command_queue() noexcept
 {
     networking_message_command *command;
@@ -2305,15 +2320,9 @@ void networking_message_transport::process_command_queue() noexcept
 
     while (true)
     {
-        command = ft_nullptr;
         if (this->lock_transport() != FT_ERR_SUCCESS)
             return ;
-        if (this->_commands.empty() == FT_TRUE)
-        {
-            this->unlock_transport();
-            return ;
-        }
-        command = this->_commands.pop_front();
+        command = this->dequeue_command();
         this->unlock_transport();
         if (command == ft_nullptr)
             return ;
@@ -2371,12 +2380,11 @@ void networking_message_transport::fail_pending_commands(int32_t result) noexcep
 {
     networking_message_command *command;
 
-    while (this->_commands.empty() == FT_FALSE)
+    command = this->dequeue_command();
+    while (command != ft_nullptr)
     {
-        command = this->_commands.pop_front();
-        if (command == ft_nullptr)
-            continue ;
         networking_message_complete_command(*command, result);
+        command = this->dequeue_command();
     }
     return ;
 }
@@ -2701,16 +2709,6 @@ int32_t networking_message_transport::initialize(
             (void)this->disable_thread_safety();
             return (result);
         }
-        result = this->_commands.initialize();
-        if (result != FT_ERR_SUCCESS)
-        {
-            (void)this->_callback_events.destroy();
-            (void)this->_events.destroy();
-            (void)this->_received_messages.destroy();
-            (void)this->_connections.destroy();
-            (void)this->disable_thread_safety();
-            return (result);
-        }
         this->_containers_initialised = FT_TRUE;
     }
     this->_configuration = configuration;
@@ -2824,10 +2822,6 @@ int32_t networking_message_transport::destroy() noexcept
     if (cleanup_result == FT_ERR_SUCCESS
         && operation_result != FT_ERR_SUCCESS)
         cleanup_result = operation_result;
-    operation_result = this->_commands.destroy();
-    if (cleanup_result == FT_ERR_SUCCESS
-        && operation_result != FT_ERR_SUCCESS)
-        cleanup_result = operation_result;
     this->_containers_initialised = FT_FALSE;
     this->_io = ft_nullptr;
     this->_listening = FT_FALSE;
@@ -2901,8 +2895,6 @@ int32_t networking_message_transport::move(networking_message_transport &other) 
             result = this->_events.move(other._events);
         if (result == FT_ERR_SUCCESS)
             result = this->_callback_events.move(other._callback_events);
-        if (result == FT_ERR_SUCCESS)
-            result = this->_commands.move(other._commands);
         if (result != FT_ERR_SUCCESS)
         {
             this->unlock_transport();

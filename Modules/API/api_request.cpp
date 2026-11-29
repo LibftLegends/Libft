@@ -31,14 +31,23 @@ static int32_t api_request_prepare_connection_handle(api_connection_pool_handle 
     return (initialize_result);
 }
 
-static void api_request_copy_ip(char destination[46], const char *source)
+static int32_t api_request_initialize_plain_config(SocketConfig &configuration,
+    const char *ip_address, uint16_t port, int32_t timeout)
 {
-    destination[0] = '\0';
-    if (source == ft_nullptr)
-        return ;
-    ft_strncpy(destination, source, 45);
-    destination[45] = '\0';
-    return ;
+    const int32_t error_code = configuration.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    configuration._type = SocketType::CLIENT;
+    configuration._ip[0] = '\0';
+    if (ip_address != ft_nullptr)
+    {
+        ft_strncpy(configuration._ip, ip_address, sizeof(configuration._ip) - 1U);
+        configuration._ip[sizeof(configuration._ip) - 1U] = '\0';
+    }
+    configuration._port = port;
+    configuration._recv_timeout = timeout;
+    configuration._send_timeout = timeout;
+    return (FT_ERR_SUCCESS);
 }
 
 #ifdef LIBFT_TEST_BUILD
@@ -158,21 +167,6 @@ ft_bool api_request_stream(const char *ip_address, uint16_t port,
         return (hook_result);
     }
 
-    SocketConfig config;
-    int32_t config_error;
-
-    config_error = config.initialize();
-    if (config_error != FT_ERR_SUCCESS)
-    {
-        error_code = config_error;
-        return (FT_FALSE);
-    }
-    config._type = SocketType::CLIENT;
-    api_request_copy_ip(config._ip, ip_address);
-    config._port = port;
-    config._recv_timeout = timeout;
-    config._send_timeout = timeout;
-
     api_connection_pool_handle connection_handle;
     ft_bool pooled_connection;
     if (api_request_prepare_connection_handle(connection_handle, error_code) != FT_ERR_SUCCESS)
@@ -185,9 +179,11 @@ ft_bool api_request_stream(const char *ip_address, uint16_t port,
         if (!api_retry_circuit_allow(connection_handle, retry_policy,
                 error_code))
             return (FT_FALSE);
-        int32_t socket_setup_error;
-
-        socket_setup_error = connection_handle.socket.initialize(config);
+        SocketConfig configuration;
+        error_code = api_request_initialize_plain_config(configuration, ip_address, port, timeout);
+        if (error_code != FT_ERR_SUCCESS)
+            return (FT_FALSE);
+        const int32_t socket_setup_error = connection_handle.socket.initialize(configuration);
         if (socket_setup_error != FT_ERR_SUCCESS)
         {
             if (api_is_configuration_socket_error(socket_setup_error))
@@ -198,6 +194,7 @@ ft_bool api_request_stream(const char *ip_address, uint16_t port,
             return (FT_FALSE);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -285,21 +282,6 @@ ft_bool api_request_stream_http2(const char *ip_address, uint16_t port,
         return (hook_result);
     }
 
-    SocketConfig config;
-    int32_t config_error;
-
-    config_error = config.initialize();
-    if (config_error != FT_ERR_SUCCESS)
-    {
-        error_code = config_error;
-        return (FT_FALSE);
-    }
-    config._type = SocketType::CLIENT;
-    api_request_copy_ip(config._ip, ip_address);
-    config._port = port;
-    config._recv_timeout = timeout;
-    config._send_timeout = timeout;
-
     api_connection_pool_handle connection_handle;
     ft_bool pooled_connection;
     if (api_request_prepare_connection_handle(connection_handle, error_code) != FT_ERR_SUCCESS)
@@ -312,9 +294,11 @@ ft_bool api_request_stream_http2(const char *ip_address, uint16_t port,
         if (!api_retry_circuit_allow(connection_handle, retry_policy,
                 error_code))
             return (FT_FALSE);
-        int32_t socket_setup_error;
-
-        socket_setup_error = connection_handle.socket.initialize(config);
+        SocketConfig configuration;
+        error_code = api_request_initialize_plain_config(configuration, ip_address, port, timeout);
+        if (error_code != FT_ERR_SUCCESS)
+            return (FT_FALSE);
+        const int32_t socket_setup_error = connection_handle.socket.initialize(configuration);
         if (socket_setup_error != FT_ERR_SUCCESS)
         {
             if (api_is_configuration_socket_error(socket_setup_error))
@@ -325,6 +309,7 @@ ft_bool api_request_stream_http2(const char *ip_address, uint16_t port,
             return (FT_FALSE);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -433,21 +418,6 @@ char *api_request_string(const char *ip_address, uint16_t port,
         &metrics_result_body, metrics_status_pointer,
         &error_code);
 
-    SocketConfig config;
-    int32_t config_error;
-
-    config_error = config.initialize();
-    if (config_error != FT_ERR_SUCCESS)
-    {
-        error_code = config_error;
-        return (ft_nullptr);
-    }
-    config._type = SocketType::CLIENT;
-    api_request_copy_ip(config._ip, ip_address);
-    config._port = port;
-    config._recv_timeout = timeout;
-    config._send_timeout = timeout;
-
     api_connection_pool_handle connection_handle;
     ft_bool pooled_connection;
     if (api_request_prepare_connection_handle(connection_handle, error_code) != FT_ERR_SUCCESS)
@@ -464,9 +434,11 @@ char *api_request_string(const char *ip_address, uint16_t port,
             api_request_debug_log("request_string: circuit blocked");
             return (ft_nullptr);
         }
-        int32_t socket_setup_error;
-
-        socket_setup_error = connection_handle.socket.initialize(config);
+        SocketConfig configuration;
+        error_code = api_request_initialize_plain_config(configuration, ip_address, port, timeout);
+        if (error_code != FT_ERR_SUCCESS)
+            return (ft_nullptr);
+        const int32_t socket_setup_error = connection_handle.socket.initialize(configuration);
         if (socket_setup_error != FT_ERR_SUCCESS)
         {
             api_request_debug_log("request_string: socket initialize failed");
@@ -478,6 +450,7 @@ char *api_request_string(const char *ip_address, uint16_t port,
             return (ft_nullptr);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
         api_request_debug_log("request_string: socket initialize ok");
     }
     struct api_connection_return_guard
@@ -575,21 +548,6 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
         &metrics_result_body, metrics_status_pointer,
         &error_code);
 
-    SocketConfig config;
-    int32_t config_error;
-
-    config_error = config.initialize();
-    if (config_error != FT_ERR_SUCCESS)
-    {
-        error_code = config_error;
-        return (ft_nullptr);
-    }
-    config._type = SocketType::CLIENT;
-    api_request_copy_ip(config._ip, ip_address);
-    config._port = port;
-    config._recv_timeout = timeout;
-    config._send_timeout = timeout;
-
     api_connection_pool_handle connection_handle;
     ft_bool pooled_connection;
     ft_bool downgrade_due_to_connect_failure;
@@ -604,9 +562,11 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
         if (!api_retry_circuit_allow(connection_handle, retry_policy,
                 error_code))
             return (ft_nullptr);
-        int32_t socket_setup_error;
-
-        socket_setup_error = connection_handle.socket.initialize(config);
+        SocketConfig configuration;
+        error_code = api_request_initialize_plain_config(configuration, ip_address, port, timeout);
+        if (error_code != FT_ERR_SUCCESS)
+            return (ft_nullptr);
+        const int32_t socket_setup_error = connection_handle.socket.initialize(configuration);
         if (socket_setup_error != FT_ERR_SUCCESS)
         {
             if (api_is_configuration_socket_error(socket_setup_error))
@@ -621,7 +581,10 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
                 return (ft_nullptr);
         }
         if (!downgrade_due_to_connect_failure)
+        {
             connection_handle.has_socket = FT_TRUE;
+            connection_handle.socket_timeout_ms = timeout;
+        }
     }
     struct api_connection_return_guard
     {
@@ -760,6 +723,7 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
             connection_handle.socket.close_socket();
             connection_handle.has_socket = FT_FALSE;
             connection_handle.from_pool = FT_FALSE;
+            connection_handle.socket_timeout_ms = 0;
         }
         connection_handle.should_store = pooled_connection;
         connection_handle.negotiated_http2 = FT_FALSE;

@@ -4,7 +4,7 @@
 
 - `benchmark_voxel_region_comparison.cpp` interleaves fresh region builds from three versions in one process and checks their block checksums and generation signatures. It also measures cached calls and compares every block in base-only generation between the context and current versions. Build two historical `voxel_generation.cpp` sources against the same headers and prefix their public functions with `baseline_` and `context_` using compiler definitions. Rename `voxel_generate_chunk`, `voxel_generate_chunk_with_stage_mask`, `voxel_generate_chunk_with_context`, `voxel_generate_chunk_at_world_coordinate`, `voxel_generate_chunk_in_region`, and `voxel_generate_chunk_in_region_with_context`. Link those objects with the current Libft build.
 
-- `benchmark_api_connection_pool.cpp` measures returning and reacquiring an idle TCP connection on loopback.
+- `benchmark_api_connection_pool.cpp` measures returning and reacquiring an idle TCP connection on loopback. Run with `--preflight` to include the HTTP readiness check after each checkout.
 - `benchmark_api_http_common.cpp` measures CRLF search on an 8 KiB line, decoding a 64 KiB chunked body, and measuring and streaming a 128-field JSON request.
 
 - `benchmark_analytics.cpp` measures region statistics, sampled frame publication, frame completion with 128 trace events across one and 64 regions, JSON and CSV serialization, and draining trace events to a buffered JSONL file.
@@ -97,7 +97,7 @@
 - `benchmark_http2_header_codec.cpp` measures serializing and parsing 24 header fields with 1 KiB values in an OpenSSL-enabled build.
 - `benchmark_http2_stream_append.cpp` measures appending a 16 KiB payload to a fresh stream and updating receive windows.
 - `benchmark_http2_stream_windows.cpp` measures changing the initial receive window with 4,096 active streams.
-- `benchmark_api_connection_pool_key.cpp` measures building a connection key on an existing handle with the pool disabled.
+- `benchmark_api_connection_pool_key.cpp` measures building a connection key on an existing handle with the pool disabled. Run with `--cold` to recreate the handle between acquisitions and include the cost of fresh key storage.
 - `benchmark_api_retry_circuit.cpp` measures successful circuit checks with 1,024 other destinations holding recorded failures.
 - `benchmark_api_retry_policy.cpp` measures one policy write and five reads with optional thread safety disabled.
 - `benchmark_networking_metrics_dispatch.cpp` measures forwarding samples to an exporter from four concurrent threads.
@@ -121,10 +121,11 @@
 - `benchmark_api_request_signing.cpp` measures HMAC signing of a 128 KiB request and verifies the resulting Base64 signature. Requires OpenSSL.
 - `benchmark_api_request_url.cpp` measures URL preparation for a 96-byte host and a 4 KiB path without network I/O.
 - `benchmark_api_http_request_header.cpp` measures HTTP/1.1 header construction for a 4 KiB path and a 1 KiB custom header without network I/O.
-- `benchmark_networking_worker_commands.cpp` measures median, p99, and maximum latency for 512 synchronous control commands routed to the message transport worker. Run with `--poll-only` to measure idle poll frequency and command latency with a poll-only adapter, or `--udp` to measure 64 commands with a native UDP loopback socket.
+- `benchmark_networking_worker_commands.cpp` measures median, p99, and maximum latency for 512 synchronous control commands routed to the message transport worker. Run with `--poll-only` to measure idle poll frequency and command latency with a poll-only adapter, `--udp` to measure 64 commands with a native UDP loopback socket, or `--contended` to measure elapsed time and CMA allocations for 2,048 commands from four producers.
 - `benchmark_api_oauth_signing.cpp` measures OAuth header construction with a 1 KiB parameter containing UTF-8 and reserved bytes, and verifies the signature. Requires OpenSSL.
 - `check_api_tls_client.cpp` checks the public TLS initializer and sends a request over a verified connection. Run it with `Test/tools/verify_api_tls_client.py` and a test certificate for localhost and 127.0.0.1.
 - `check_api_async_tls_request.cpp` sends small and large JSON requests through the async TLS API under a 1 KiB CMA allocation cap. Run it with `Test/tools/verify_api_async_tls_request.py`, the probe executable, and a loopback test certificate and key.
+- `check_api_https_request.cpp` checks buffered and streaming HTTPS JSON sends under the same cap. Use the TLS verifier with `--mode buffered` or `--mode streaming`.
 - `benchmark_encryption_setup.cpp` measures the legacy 1 MiB transform and, with OpenSSL enabled, one-shot HMAC and BLAKE2 rejection of an invalid digest length.
 - `benchmark_cross_process_memory.cpp` measures writing a 256 KiB payload through a named Windows mapping.
 - `benchmark_stack_trace.cpp` measures repeated lookup of one executable frame after an initial symbolization. On Linux it also measures printing a 16-frame batch. Build with debug information and make addr2line available.

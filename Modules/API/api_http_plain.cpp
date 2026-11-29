@@ -33,35 +33,6 @@
 # include <unistd.h>
 #endif
 
-static ft_bool api_http_apply_timeouts(ft_socket &socket_wrapper, int32_t timeout)
-{
-    if (timeout <= 0)
-        return (FT_TRUE);
-#ifdef _WIN32
-    DWORD win_timeout;
-
-    win_timeout = static_cast<DWORD>(timeout);
-    if (setsockopt(socket_wrapper.get_file_descriptor(), SOL_SOCKET, SO_RCVTIMEO,
-            reinterpret_cast<const char*>(&win_timeout), sizeof(win_timeout)) != 0)
-        return (FT_FALSE);
-    if (setsockopt(socket_wrapper.get_file_descriptor(), SOL_SOCKET, SO_SNDTIMEO,
-            reinterpret_cast<const char*>(&win_timeout), sizeof(win_timeout)) != 0)
-        return (FT_FALSE);
-#else
-    struct timeval tv;
-
-    tv.tv_sec = timeout / 1000;
-    tv.tv_usec = (timeout % 1000) * 1000;
-    if (setsockopt(socket_wrapper.get_file_descriptor(), SOL_SOCKET, SO_RCVTIMEO,
-            &tv, sizeof(tv)) != 0)
-        return (FT_FALSE);
-    if (setsockopt(socket_wrapper.get_file_descriptor(), SOL_SOCKET, SO_SNDTIMEO,
-            &tv, sizeof(tv)) != 0)
-        return (FT_FALSE);
-#endif
-    return (FT_TRUE);
-}
-
 static ft_bool api_http_is_recoverable_send_error(int32_t error_code)
 {
     if (error_code == FT_ERR_SOCKET_SEND_FAILED)
@@ -134,6 +105,7 @@ static void api_http_reset_plain_socket(api_connection_pool_handle &connection_h
     connection_handle.should_store = should_store;
     connection_handle.plain_socket_timed_out = FT_FALSE;
     connection_handle.plain_socket_validated = FT_FALSE;
+    connection_handle.socket_timeout_ms = 0;
     return ;
 }
 
@@ -153,7 +125,8 @@ ft_bool api_http_plain_socket_is_alive(api_connection_pool_handle &connection_ha
     {
         return (FT_FALSE);
     }
-    poll_result = nw_poll(&poll_descriptor, 1, ft_nullptr, 0, 50);
+    // An idle socket is expected to be quiet. Only inspect data or EOF that is ready now.
+    poll_result = nw_poll(&poll_descriptor, 1, ft_nullptr, 0, 0);
     if (poll_result < 0)
     {
         return (FT_FALSE);
@@ -251,7 +224,7 @@ ft_bool api_http_prepare_plain_socket(
     if (pooled_connection)
     {
         api_http_plain_debug_log("prepare_plain_socket: pooled acquire");
-        if (!api_http_apply_timeouts(connection_handle.socket, timeout))
+        if (!api_http_apply_timeouts(connection_handle, timeout))
         {
             api_http_plain_debug_log("prepare_plain_socket: pooled apply_timeouts failed");
 #ifdef _WIN32
@@ -311,6 +284,7 @@ ft_bool api_http_prepare_plain_socket(
     connection_handle.security_mode = api_connection_security_mode::PLAIN;
     connection_handle.plain_socket_timed_out = FT_FALSE;
     connection_handle.plain_socket_validated = FT_FALSE;
+    connection_handle.socket_timeout_ms = timeout;
     api_http_plain_debug_log("prepare_plain_socket: success fresh");
     return (FT_TRUE);
 }
@@ -1129,7 +1103,7 @@ static char *api_http_execute_plain_once(
         error_code = FT_ERR_INVALID_ARGUMENT;
         return (ft_nullptr);
     }
-    if (!api_http_apply_timeouts(socket_wrapper, timeout))
+    if (!api_http_apply_timeouts(connection_handle, timeout))
     {
         api_http_plain_debug_log("plain_once: apply_timeouts failed");
 #ifdef _WIN32
@@ -1284,7 +1258,7 @@ static ft_bool api_http_execute_plain_streaming_once(
     ft_socket &socket_wrapper = connection_handle.socket;
 
     connection_close = FT_FALSE;
-    if (!api_http_apply_timeouts(socket_wrapper, timeout))
+    if (!api_http_apply_timeouts(connection_handle, timeout))
     {
 #ifdef _WIN32
         int32_t last_error;
@@ -1500,7 +1474,7 @@ static ft_bool api_http_execute_plain_http2_streaming_once(
         error_code = FT_ERR_UNSUPPORTED_TYPE;
         return (FT_FALSE);
     }
-    if (!api_http_apply_timeouts(socket_wrapper, timeout))
+    if (!api_http_apply_timeouts(connection_handle, timeout))
     {
 #ifdef _WIN32
         int32_t last_error;
@@ -2753,7 +2727,7 @@ static char *api_http_execute_plain_http2_once(
     (void)headers;
     (void)status;
     (void)port;
-    if (!api_http_apply_timeouts(socket_wrapper, timeout))
+    if (!api_http_apply_timeouts(connection_handle, timeout))
     {
 #ifdef _WIN32
         int32_t last_error;

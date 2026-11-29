@@ -157,6 +157,7 @@ char *api_request_https(const char *ip_address, uint16_t port,
             return (ft_nullptr);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -279,6 +280,7 @@ char *api_request_https_http2(const char *ip_address, uint16_t port,
             return (ft_nullptr);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -388,6 +390,7 @@ ft_bool api_request_stream_tls(const char *host, uint16_t port,
             return (FT_FALSE);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -498,6 +501,7 @@ ft_bool api_request_stream_tls_http2(const char *host, uint16_t port,
             return (FT_FALSE);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -601,6 +605,7 @@ char *api_request_string_tls(const char *host, uint16_t port,
             return (ft_nullptr);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {
@@ -723,6 +728,7 @@ char *api_request_string_tls_http2(const char *host, uint16_t port,
             return (ft_nullptr);
         }
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
     }
     struct api_connection_return_guard
     {

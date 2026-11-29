@@ -101,40 +101,6 @@ static ssize_t ssl_send_all(SSL *ssl_session, const void *data, ft_size_t size)
     return (static_cast<ssize_t>(total));
 }
 
-static ft_bool api_http_apply_timeouts(ft_socket &socket_wrapper, int32_t timeout)
-{
-    int32_t file_descriptor;
-
-    if (timeout <= 0)
-        return (FT_TRUE);
-    file_descriptor = socket_wrapper.get_file_descriptor();
-    if (file_descriptor < 0)
-        return (FT_FALSE);
-#ifdef _WIN32
-    DWORD timeout_value;
-
-    timeout_value = static_cast<DWORD>(timeout);
-    if (setsockopt(file_descriptor, SOL_SOCKET, SO_RCVTIMEO,
-            reinterpret_cast<const char *>(&timeout_value), sizeof(timeout_value)) != 0)
-        return (FT_FALSE);
-    if (setsockopt(file_descriptor, SOL_SOCKET, SO_SNDTIMEO,
-            reinterpret_cast<const char *>(&timeout_value), sizeof(timeout_value)) != 0)
-        return (FT_FALSE);
-#else
-    struct timeval tv;
-
-    tv.tv_sec = timeout / 1000;
-    tv.tv_usec = (timeout % 1000) * 1000;
-    if (setsockopt(file_descriptor, SOL_SOCKET, SO_RCVTIMEO,
-            &tv, sizeof(tv)) != 0)
-        return (FT_FALSE);
-    if (setsockopt(file_descriptor, SOL_SOCKET, SO_SNDTIMEO,
-            &tv, sizeof(tv)) != 0)
-        return (FT_FALSE);
-#endif
-    return (FT_TRUE);
-}
-
 static ft_bool api_https_should_retry(int32_t error_code)
 {
     if (error_code == FT_ERR_SOCKET_SEND_FAILED)
@@ -194,39 +160,16 @@ static ft_bool api_https_prepare_socket(api_connection_pool_handle &connection_h
         return (FT_FALSE);
     }
     if (connection_handle.socket.get_file_descriptor() >= 0)
+    {
         connection_handle.has_socket = FT_TRUE;
+        connection_handle.socket_timeout_ms = timeout;
+    }
     connection_handle.from_pool = FT_FALSE;
     connection_handle.should_store = FT_TRUE;
     connection_handle.security_mode = api_connection_security_mode::TLS;
     connection_handle.tls_session = ft_nullptr;
     connection_handle.tls_context = ft_nullptr;
     connection_handle.negotiated_http2 = FT_FALSE;
-    return (FT_TRUE);
-}
-
-static ft_bool api_https_send_request(SSL *ssl_session, const ft_string &request,
-    int32_t &error_code)
-{
-    if (!ssl_session)
-    {
-        error_code = FT_ERR_INVALID_ARGUMENT;
-        return (FT_FALSE);
-    }
-    if (request.empty())
-        return (FT_TRUE);
-    if (ssl_send_all(ssl_session, request.c_str(), request.size()) < 0)
-    {
-        if (FT_TRUE)
-        {
-            api_request_set_ssl_error(ssl_session, -1);
-            error_code = FT_ERR_SUCCESS;
-        }
-        else
-            error_code = FT_ERR_SUCCESS;
-        if (error_code == FT_ERR_SUCCESS)
-            error_code = FT_ERR_SOCKET_SEND_FAILED;
-        return (FT_FALSE);
-    }
     return (FT_TRUE);
 }
 
@@ -245,24 +188,10 @@ static ft_bool api_https_send_callback(const char *data_pointer,
         return (FT_TRUE);
     if (ssl_send_all(ssl_session, data_pointer, data_length) < 0)
     {
-        if (FT_TRUE)
-            api_request_set_ssl_error(ssl_session, -1);
-        error_code = FT_ERR_SUCCESS;
-        if (error_code == FT_ERR_SUCCESS)
-            error_code = FT_ERR_SOCKET_SEND_FAILED;
+        api_request_set_ssl_error(ssl_session, -1);
+        error_code = FT_ERR_SOCKET_SEND_FAILED;
         return (FT_FALSE);
     }
-    return (FT_TRUE);
-}
-
-static ft_bool api_https_send_payload(SSL *ssl_session, json_group *payload,
-    int32_t &error_code)
-{
-    if (!payload)
-        return (FT_TRUE);
-    if (!api_http_stream_json_payload(payload, api_https_send_callback,
-            ssl_session, error_code))
-        return (FT_FALSE);
     return (FT_TRUE);
 }
 
@@ -272,7 +201,7 @@ static ft_bool api_https_ensure_session(
 {
     ft_socket &socket_wrapper = connection_handle.socket;
 
-    if (!api_http_apply_timeouts(socket_wrapper, timeout))
+    if (!api_http_apply_timeouts(connection_handle, timeout))
     {
 #ifdef _WIN32
         int32_t last_error;
@@ -758,9 +687,8 @@ static ft_bool api_https_execute_streaming_once(
             headers, request, error_code))
         return (FT_FALSE);
     request_started = FT_TRUE;
-    if (!api_https_send_request(ssl_session, request, error_code))
-        return (FT_FALSE);
-    if (!api_https_send_payload(ssl_session, payload, error_code))
+    if (!api_http_stream_json_payload(payload, api_https_send_callback,
+            ssl_session, error_code, request.c_str(), request.size()))
         return (FT_FALSE);
 
     ft_string response;
@@ -807,9 +735,8 @@ static char *api_https_execute_once(
     if (!api_https_prepare_request(method, path, host_header, payload,
             headers, request, error_code))
         return (ft_nullptr);
-    if (!api_https_send_request(ssl_session, request, error_code))
-        return (ft_nullptr);
-    if (!api_https_send_payload(ssl_session, payload, error_code))
+    if (!api_http_stream_json_payload(payload, api_https_send_callback,
+            ssl_session, error_code, request.c_str(), request.size()))
         return (ft_nullptr);
 
     ft_string response;

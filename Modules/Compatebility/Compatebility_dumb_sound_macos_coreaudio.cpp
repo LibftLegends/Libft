@@ -3,43 +3,46 @@
 #include "compatebility_internal.hpp"
 #include "compatebility_sound_device_coreaudio.hpp"
 #include <AudioToolbox/AudioToolbox.h>
-#include <string.h>
+
+static constexpr uint32_t COREAUDIO_BUFFER_BYTES = 4096U;
+
+ft_bool ft_sound_device_coreaudio::enqueue_clip_data(AudioQueueRef audio_queue,
+    AudioQueueBufferRef audio_buffer)
+{
+    const ft_size_t remaining = this->_clip_size - this->_playback_pos;
+    ft_size_t bytes = audio_buffer->mAudioDataBytesCapacity;
+    if (bytes > remaining)
+        bytes = remaining;
+    bytes -= bytes % this->_bytes_per_frame;
+    if (bytes == 0U)
+        return (FT_FALSE);
+    ft_memcpy(audio_buffer->mAudioData, this->_clip_data + this->_playback_pos, bytes);
+    audio_buffer->mAudioDataByteSize = static_cast<uint32_t>(bytes);
+    if (AudioQueueEnqueueBuffer(audio_queue, audio_buffer, 0, ft_nullptr) != noErr)
+        return (FT_FALSE);
+    this->_playback_pos += bytes;
+    return (FT_TRUE);
+}
 
 void ft_sound_device_coreaudio::audio_queue_callback(void *user_data,
         AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer)
 {
-    ft_sound_device_coreaudio *sound_device;
-
-    sound_device = static_cast<ft_sound_device_coreaudio *>(user_data);
-    if (sound_device->_current_clip == ft_nullptr)
+    ft_sound_device_coreaudio *sound_device = static_cast<ft_sound_device_coreaudio *>(user_data);
+    if (!sound_device->_refill_enabled.load(std::memory_order_acquire))
         return ;
-    if (sound_device->_playback_pos < sound_device->_current_clip->get_size())
+    if (!sound_device->enqueue_clip_data(audio_queue, audio_buffer)
+        && sound_device->_refill_enabled.exchange(FT_FALSE, std::memory_order_acq_rel))
     {
-        ft_size_t bytes_to_copy;
-
-        bytes_to_copy = sound_device->_current_clip->get_size()
-            - sound_device->_playback_pos;
-        if (bytes_to_copy > static_cast<ft_size_t>(audio_buffer->mAudioDataBytesCapacity))
-            bytes_to_copy = static_cast<ft_size_t>(audio_buffer->mAudioDataBytesCapacity);
-        memcpy(audio_buffer->mAudioData,
-            sound_device->_current_clip->get_data() + sound_device->_playback_pos,
-            static_cast<ft_size_t>(bytes_to_copy));
-        audio_buffer->mAudioDataByteSize = static_cast<uint32_t>(bytes_to_copy);
-        sound_device->_playback_pos += bytes_to_copy;
-        AudioQueueEnqueueBuffer(audio_queue, audio_buffer, 0, ft_nullptr);
+        // The other queued buffer can still contain the end of the clip.
+        (void)AudioQueueStop(audio_queue, FT_FALSE);
     }
-    else
-        sound_device->stop();
     return ;
 }
 
 ft_sound_device_coreaudio::ft_sound_device_coreaudio(void)
+    : _audio_queue(ft_nullptr), _buffers{}, _bytes_per_frame(0U), _is_running(FT_FALSE),
+      _refill_enabled(FT_FALSE), _clip_data(ft_nullptr), _clip_size(0U), _playback_pos(0U)
 {
-    this->_audio_queue = ft_nullptr;
-    this->_is_running = FT_FALSE;
-    memset(&this->_spec, 0, sizeof(this->_spec));
-    this->_current_clip = ft_nullptr;
-    this->_playback_pos = 0;
     return ;
 }
 
@@ -55,34 +58,43 @@ int32_t ft_sound_device_coreaudio::open(const ft_sound_spec *spec)
     OSStatus status;
     int32_t buffer_index;
 
-    if (spec == ft_nullptr)
+    if (spec == ft_nullptr || spec->freq <= 0 || spec->channels <= 0
+        || static_cast<uint32_t>(spec->channels) > COREAUDIO_BUFFER_BYTES / sizeof(int16_t))
         return (FT_ERR_INVALID_ARGUMENT);
-    this->_spec = *spec;
-    format.mSampleRate = this->_spec.freq;
+    if (this->_audio_queue != ft_nullptr)
+        return (FT_ERR_INVALID_STATE);
+    const uint32_t channels = static_cast<uint32_t>(spec->channels);
+    const uint32_t bytes_per_frame = channels * sizeof(int16_t);
+    format.mSampleRate = spec->freq;
     format.mFormatID = kAudioFormatLinearPCM;
     format.mFormatFlags = kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
     format.mFramesPerPacket = 1;
-    format.mChannelsPerFrame = this->_spec.channels;
+    format.mChannelsPerFrame = channels;
     format.mBitsPerChannel = 16;
-    format.mBytesPerPacket = this->_spec.channels * 2;
-    format.mBytesPerFrame = this->_spec.channels * 2;
+    format.mBytesPerPacket = bytes_per_frame;
+    format.mBytesPerFrame = bytes_per_frame;
     format.mReserved = 0;
+    AudioQueueRef queue = ft_nullptr;
+    AudioQueueBufferRef buffers[2] = {};
     status = AudioQueueNewOutput(&format, ft_sound_device_coreaudio::audio_queue_callback,
-        this, ft_nullptr, ft_nullptr, 0, &this->_audio_queue);
+        this, ft_nullptr, ft_nullptr, 0, &queue);
     if (status != noErr)
         return (FT_ERR_IO);
     buffer_index = 0;
     while (buffer_index < 2)
     {
-        status = AudioQueueAllocateBuffer(this->_audio_queue, 4096,
-            &this->_buffers[buffer_index]);
+        status = AudioQueueAllocateBuffer(queue, COREAUDIO_BUFFER_BYTES, &buffers[buffer_index]);
         if (status != noErr)
         {
-            AudioQueueDispose(this->_audio_queue, FT_TRUE);
+            (void)AudioQueueDispose(queue, FT_TRUE);
             return (FT_ERR_NO_MEMORY);
         }
         buffer_index++;
     }
+    this->_buffers[0] = buffers[0];
+    this->_buffers[1] = buffers[1];
+    this->_bytes_per_frame = bytes_per_frame;
+    this->_audio_queue = queue;
     return (FT_ERR_SUCCESS);
 }
 
@@ -94,26 +106,24 @@ void ft_sound_device_coreaudio::close(void)
         AudioQueueDispose(this->_audio_queue, FT_TRUE);
         this->_audio_queue = ft_nullptr;
     }
+    this->_clip_data = ft_nullptr;
+    this->_clip_size = 0U;
+    this->_playback_pos = 0U;
+    this->_is_running = FT_FALSE;
     return ;
 }
 
 void ft_sound_device_coreaudio::pause(int32_t pause_on)
 {
-    if (this->_audio_queue == ft_nullptr)
+    if (this->_audio_queue == ft_nullptr || this->_clip_data == ft_nullptr)
         return ;
     if (pause_on)
     {
-        if (this->_is_running == FT_TRUE)
-        {
-            AudioQueuePause(this->_audio_queue);
+        if (this->_is_running == FT_TRUE && AudioQueuePause(this->_audio_queue) == noErr)
             this->_is_running = FT_FALSE;
-        }
     }
-    else if (this->_is_running == FT_FALSE)
-    {
-        AudioQueueStart(this->_audio_queue, ft_nullptr);
+    else if (this->_is_running == FT_FALSE && AudioQueueStart(this->_audio_queue, ft_nullptr) == noErr)
         this->_is_running = FT_TRUE;
-    }
     return ;
 }
 
@@ -124,28 +134,43 @@ void ft_sound_device_coreaudio::play(const ft_sound_clip *clip)
     if (clip == ft_nullptr || this->_audio_queue == ft_nullptr)
         return ;
     this->stop();
-    this->_current_clip = clip;
-    this->_playback_pos = 0;
+    if (this->_clip_data != ft_nullptr)
+        return ;
+    const uint8_t *data = clip->get_data();
+    const ft_size_t size = clip->get_size();
+    if (data == ft_nullptr || size < this->_bytes_per_frame)
+        return ;
+    this->_clip_data = data;
+    this->_clip_size = size;
     buffer_index = 0;
     while (buffer_index < 2)
     {
-        ft_sound_device_coreaudio::audio_queue_callback(this, this->_audio_queue,
-            this->_buffers[buffer_index]);
+        if (!this->enqueue_clip_data(this->_audio_queue, this->_buffers[buffer_index]))
+            break ;
         buffer_index++;
     }
-    AudioQueueStart(this->_audio_queue, ft_nullptr);
-    this->_is_running = FT_TRUE;
+    if (buffer_index == 0)
+    {
+        this->stop();
+        return ;
+    }
+    this->_refill_enabled.store(FT_TRUE, std::memory_order_release);
+    if (AudioQueueStart(this->_audio_queue, ft_nullptr) == noErr)
+        this->_is_running = FT_TRUE;
+    else
+        this->stop();
     return ;
 }
 
 void ft_sound_device_coreaudio::stop(void)
 {
-    if (this->_is_running == FT_TRUE)
+    this->_refill_enabled.store(FT_FALSE, std::memory_order_release);
+    if (this->_clip_data != ft_nullptr && AudioQueueStop(this->_audio_queue, FT_TRUE) == noErr)
     {
-        AudioQueueStop(this->_audio_queue, FT_TRUE);
         this->_is_running = FT_FALSE;
-        this->_current_clip = ft_nullptr;
-        this->_playback_pos = 0;
+        this->_clip_data = ft_nullptr;
+        this->_clip_size = 0U;
+        this->_playback_pos = 0U;
     }
     return ;
 }

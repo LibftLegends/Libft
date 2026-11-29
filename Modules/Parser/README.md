@@ -16,7 +16,7 @@ Lifecycle and synchronization calls through a source or sink reference use the s
 
 The file source transfers its read buffer into the output string once the read succeeds. A failed read preserves the previous output.
 
-The HTTP source transfers the body of a successful response into the output string. A failed request preserves the previous output. The sink sends the caller's bytes and discards the response body. Both require a 2xx HTTP status. When thread safety is enabled, HTTP requests use a copy of the endpoint configuration so reconfiguration can proceed while a request is in flight.
+The HTTP source transfers the body of a successful response into the output string. A failed request preserves the previous output. The sink sends the caller's bytes and discards the response body. Both require a 2xx HTTP status. When thread safety is enabled, requests copy the endpoint under the configuration lock, then release the lock before performing I/O. The copy uses a 256-byte stack buffer and falls back to one allocation for larger endpoints.
 
 The loopback probe in `Test/tools/parser_http_backend_probe.cpp` exercises the OpenSSL-enabled client. Run the compiled probe with `Test/tools/verify_parser_http_backend.py`. Pass `--openssl` with an OpenSSL executable to test HTTPS with a temporary certificate trusted only by the probe process.
 

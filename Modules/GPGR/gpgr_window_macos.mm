@@ -184,7 +184,17 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
         [this->_state->window setLevel:NSMainMenuWindowLevel + 1];
 
     this->_state->gl_context = [this->_state->gl_view openGLContext];
+    if (this->_state->gl_context == nil)
+    {
+        (void)this->destroy();
+        return (FT_FALSE);
+    }
     [this->_state->gl_context makeCurrentContext];
+    if ([NSOpenGLContext currentContext] != this->_state->gl_context)
+    {
+        (void)this->destroy();
+        return (FT_FALSE);
+    }
 
     GLint swap = 1;
     [this->_state->gl_context setValues:&swap
@@ -201,7 +211,9 @@ int32_t ft_gpu_window_macos::destroy() noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
-    [NSOpenGLContext clearCurrentContext];
+    if (this->_state->gl_context != nil
+        && [NSOpenGLContext currentContext] == this->_state->gl_context)
+        [NSOpenGLContext clearCurrentContext];
     if (this->_state->window != nil)
         [this->_state->window close];
     delete this->_state;
@@ -279,7 +291,8 @@ void ft_gpu_window_macos::poll_events() noexcept
             [NSApp sendEvent:event];
         }
     }
-    if (this->_state->gl_context != nil)
+    if (this->_state->gl_context != nil
+        && [NSOpenGLContext currentContext] != this->_state->gl_context)
         [this->_state->gl_context makeCurrentContext];
 }
 

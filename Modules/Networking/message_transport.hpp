@@ -346,7 +346,9 @@ class networking_message_transport
         ft_deque<networking_received_message *> _received_messages;
         ft_deque<networking_message_event> _events;
         ft_deque<networking_message_event> _callback_events;
-        ft_deque<networking_message_command *> _commands;
+        networking_message_command *_command_head;
+        networking_message_command *_command_tail;
+        uint32_t _command_count;
         networking_message_event_callback _event_callback;
         void *_event_callback_user_data;
         ft_bool _containers_initialised;
@@ -446,6 +448,7 @@ class networking_message_transport
         void dispatch_event_callbacks() noexcept;
         ft_bool should_queue_commands() const noexcept;
         int32_t enqueue_command(networking_message_command &command) noexcept;
+        networking_message_command *dequeue_command() noexcept;
         void process_command_queue() noexcept;
         int32_t poll_waiting(int32_t timeout_milliseconds, ft_bool &wait_supported,
             const uint32_t *worker_epoch = ft_nullptr) noexcept;

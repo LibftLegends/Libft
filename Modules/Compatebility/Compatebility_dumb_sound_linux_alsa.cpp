@@ -10,42 +10,44 @@
 #include <alsa/asoundlib.h>
 #include <new>
 #include <pthread.h>
-#include <string.h>
 
 void *ft_sound_device_alsa::sound_thread(void *argument)
 {
-    ft_sound_device_alsa *sound_device;
-
-    sound_device = static_cast<ft_sound_device_alsa *>(argument);
-    while (sound_device->_is_running == FT_TRUE
-        && sound_device->_current_clip != ft_nullptr
-        && sound_device->_playback_pos < sound_device->_current_clip->get_size())
+    ft_sound_device_alsa *sound_device = static_cast<ft_sound_device_alsa *>(argument);
+    const ft_sound_clip &clip = *sound_device->_current_clip;
+    const uint8_t *data = clip.get_data();
+    const ft_size_t bytes_per_frame = sound_device->_bytes_per_frame;
+    ft_size_t remaining_frames = clip.get_size() / bytes_per_frame;
+    ft_bool recovered = FT_FALSE;
+    while (remaining_frames != 0U)
     {
-        ft_size_t bytes_to_copy;
-
-        bytes_to_copy = sound_device->_current_clip->get_size()
-            - sound_device->_playback_pos;
-        if (bytes_to_copy > static_cast<ft_size_t>(sound_device->_buffer_size))
-            bytes_to_copy = static_cast<ft_size_t>(sound_device->_buffer_size);
-        memcpy(sound_device->_buffer,
-            sound_device->_current_clip->get_data() + sound_device->_playback_pos,
-            bytes_to_copy);
-        snd_pcm_writei(sound_device->_pcm_handle, sound_device->_buffer,
-            bytes_to_copy / static_cast<ft_size_t>(sound_device->_spec.channels * 2));
-        sound_device->_playback_pos += bytes_to_copy;
+        snd_pcm_uframes_t requested = sound_device->_period_frames;
+        if (remaining_frames < requested)
+            requested = static_cast<snd_pcm_uframes_t>(remaining_frames);
+        const snd_pcm_sframes_t written = snd_pcm_writei(sound_device->_pcm_handle,
+            data, requested);
+        if (written < 0)
+        {
+            if (recovered || snd_pcm_recover(sound_device->_pcm_handle,
+                    static_cast<int32_t>(written), 1) < 0)
+                break ;
+            recovered = FT_TRUE;
+            continue ;
+        }
+        if (written == 0 || static_cast<snd_pcm_uframes_t>(written) > requested)
+            break ;
+        const ft_size_t completed_frames = static_cast<ft_size_t>(written);
+        data += completed_frames * bytes_per_frame;
+        remaining_frames -= completed_frames;
+        recovered = FT_FALSE;
     }
     return (ft_nullptr);
 }
 
 ft_sound_device_alsa::ft_sound_device_alsa(void)
+    : _pcm_handle(ft_nullptr), _period_frames(0U), _bytes_per_frame(0U),
+      _current_clip(ft_nullptr), _playback_thread()
 {
-    this->_pcm_handle = ft_nullptr;
-    this->_is_running = FT_FALSE;
-    this->_buffer = ft_nullptr;
-    this->_buffer_size = 0;
-    memset(&this->_spec, 0, sizeof(this->_spec));
-    this->_current_clip = ft_nullptr;
-    this->_playback_pos = 0;
     return ;
 }
 
@@ -57,71 +59,43 @@ ft_sound_device_alsa::~ft_sound_device_alsa(void)
 
 int32_t ft_sound_device_alsa::open(const ft_sound_spec *spec)
 {
-    snd_pcm_hw_params_t *hardware_parameters;
-    int32_t error_code;
-    uint32_t frequency;
-    snd_pcm_uframes_t buffer_size;
-
-    if (spec == ft_nullptr)
+    if (spec == ft_nullptr || spec->freq <= 0 || spec->channels <= 0 || spec->samples <= 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    this->_spec = *spec;
-    error_code = snd_pcm_open(&this->_pcm_handle, "default",
-        SND_PCM_STREAM_PLAYBACK, 0);
-    if (error_code < 0)
+    if (this->_pcm_handle != ft_nullptr)
+        return (FT_ERR_INVALID_STATE);
+    snd_pcm_t *handle = ft_nullptr;
+    if (snd_pcm_open(&handle, "default", SND_PCM_STREAM_PLAYBACK, 0) < 0)
         return (FT_ERR_IO);
-    hardware_parameters = ft_nullptr;
+    snd_pcm_hw_params_t *hardware_parameters;
     snd_pcm_hw_params_alloca(&hardware_parameters);
-    snd_pcm_hw_params_any(this->_pcm_handle, hardware_parameters);
-    snd_pcm_hw_params_set_access(this->_pcm_handle, hardware_parameters,
-        SND_PCM_ACCESS_RW_INTERLEAVED);
-    snd_pcm_hw_params_set_format(this->_pcm_handle, hardware_parameters,
-        SND_PCM_FORMAT_S16_LE);
-    snd_pcm_hw_params_set_channels(this->_pcm_handle, hardware_parameters,
-        this->_spec.channels);
-    frequency = this->_spec.freq;
-    snd_pcm_hw_params_set_rate_near(this->_pcm_handle, hardware_parameters,
-        &frequency, ft_nullptr);
-    this->_spec.freq = frequency;
-    buffer_size = this->_spec.samples;
-    snd_pcm_hw_params_set_period_size_near(this->_pcm_handle,
-        hardware_parameters, &buffer_size, ft_nullptr);
-    if (buffer_size > static_cast<snd_pcm_uframes_t>(FT_INT32_MAX))
+    uint32_t frequency = static_cast<uint32_t>(spec->freq);
+    snd_pcm_uframes_t period_frames = static_cast<snd_pcm_uframes_t>(spec->samples);
+    const uint32_t channels = static_cast<uint32_t>(spec->channels);
+    if (snd_pcm_hw_params_any(handle, hardware_parameters) < 0
+        || snd_pcm_hw_params_set_access(handle, hardware_parameters, SND_PCM_ACCESS_RW_INTERLEAVED) < 0
+        || snd_pcm_hw_params_set_format(handle, hardware_parameters, SND_PCM_FORMAT_S16_LE) < 0
+        || snd_pcm_hw_params_set_channels(handle, hardware_parameters, channels) < 0
+        || snd_pcm_hw_params_set_rate_near(handle, hardware_parameters, &frequency, ft_nullptr) < 0
+        || snd_pcm_hw_params_set_period_size_near(handle, hardware_parameters, &period_frames, ft_nullptr) < 0
+        || period_frames == 0U || period_frames > static_cast<snd_pcm_uframes_t>(FT_INT32_MAX)
+        || snd_pcm_hw_params(handle, hardware_parameters) < 0)
     {
-        snd_pcm_close(this->_pcm_handle);
+        (void)snd_pcm_close(handle);
         return (FT_ERR_IO);
     }
-    this->_spec.samples = static_cast<int32_t>(buffer_size);
-    error_code = snd_pcm_hw_params(this->_pcm_handle, hardware_parameters);
-    if (error_code < 0)
-    {
-        snd_pcm_close(this->_pcm_handle);
-        return (FT_ERR_IO);
-    }
-    this->_buffer_size = this->_spec.samples * this->_spec.channels * 2;
-    this->_buffer = new (std::nothrow) uint8_t[this->_buffer_size];
-    if (this->_buffer == ft_nullptr)
-    {
-        snd_pcm_close(this->_pcm_handle);
-        return (FT_ERR_NO_MEMORY);
-    }
-    this->_is_running = FT_TRUE;
+    this->_period_frames = period_frames;
+    this->_bytes_per_frame = static_cast<ft_size_t>(channels) * sizeof(int16_t);
+    this->_pcm_handle = handle;
     return (FT_ERR_SUCCESS);
 }
 
 void ft_sound_device_alsa::close(void)
 {
     this->stop();
-    if (this->_is_running == FT_TRUE)
-        this->_is_running = FT_FALSE;
     if (this->_pcm_handle != ft_nullptr)
     {
         snd_pcm_close(this->_pcm_handle);
         this->_pcm_handle = ft_nullptr;
-    }
-    if (this->_buffer != ft_nullptr)
-    {
-        delete[] this->_buffer;
-        this->_buffer = ft_nullptr;
     }
     return ;
 }
@@ -136,13 +110,13 @@ void ft_sound_device_alsa::pause(int32_t pause_on)
 
 void ft_sound_device_alsa::play(const ft_sound_clip *clip)
 {
-    if (clip == ft_nullptr || this->_is_running == FT_FALSE)
+    if (clip == ft_nullptr || this->_pcm_handle == ft_nullptr)
         return ;
     this->stop();
     this->_current_clip = clip;
-    this->_playback_pos = 0;
-    pthread_create(&this->_playback_thread, ft_nullptr,
-        ft_sound_device_alsa::sound_thread, this);
+    if (pthread_create(&this->_playback_thread, ft_nullptr,
+            ft_sound_device_alsa::sound_thread, this) != 0)
+        this->_current_clip = ft_nullptr;
     return ;
 }
 
@@ -152,7 +126,6 @@ void ft_sound_device_alsa::stop(void)
     {
         pthread_join(this->_playback_thread, ft_nullptr);
         this->_current_clip = ft_nullptr;
-        this->_playback_pos = 0;
     }
     return ;
 }

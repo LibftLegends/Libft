@@ -1,8 +1,10 @@
 #include "../../../Modules/Networking/message_transport.hpp"
+#include "../../../Modules/CMA/CMA.hpp"
 #include "../../../Modules/Errno/errno.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cinttypes>
 #include <cstdio>
 #include <thread>
 
@@ -76,6 +78,57 @@ int32_t networking_command_benchmark_io::wait_readable(int32_t timeout_milliseco
     return (FT_ERR_TIMEOUT);
 }
 
+static int32_t benchmark_contended_commands(networking_message_transport &transport)
+{
+    constexpr uint32_t PRODUCERS = 4U;
+    constexpr uint32_t COMMANDS_PER_PRODUCER = 512U;
+    std::atomic<ft_bool> started(FT_FALSE);
+    std::thread producers[PRODUCERS];
+    int32_t results[PRODUCERS] = {};
+    uint32_t producer = 0;
+    while (producer < PRODUCERS)
+    {
+        producers[producer] = std::thread([&, producer]()
+        {
+            while (!started.load(std::memory_order_acquire))
+                std::this_thread::yield();
+            uint32_t command = 0;
+            while (command < COMMANDS_PER_PRODUCER)
+            {
+                results[producer] = transport.set_event_callback(ft_nullptr, ft_nullptr);
+                if (results[producer] != FT_ERR_SUCCESS)
+                    break ;
+                ++command;
+            }
+            return ;
+        });
+        ++producer;
+    }
+    ft_size_t allocations_before = 0;
+    ft_size_t allocations_after = 0;
+    const int32_t before_status = cma_get_stats(&allocations_before, ft_nullptr);
+    const auto start = std::chrono::steady_clock::now();
+    started.store(FT_TRUE, std::memory_order_release);
+    producer = 0;
+    while (producer < PRODUCERS)
+        producers[producer++].join();
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    if (before_status != FT_ERR_SUCCESS
+        || cma_get_stats(&allocations_after, ft_nullptr) != FT_ERR_SUCCESS)
+        return (2);
+    producer = 0;
+    while (producer < PRODUCERS)
+    {
+        if (results[producer] != FT_ERR_SUCCESS)
+            return (2);
+        ++producer;
+    }
+    std::printf("contended worker time %.3f ms, CMA allocations %" PRIu64 "\n",
+        std::chrono::duration<double, std::milli>(elapsed).count(),
+        static_cast<uint64_t>(allocations_after - allocations_before));
+    return (0);
+}
+
 int main(int argument_count, char **arguments)
 {
     constexpr uint32_t MAX_ITERATIONS = 512;
@@ -109,6 +162,13 @@ int main(int argument_count, char **arguments)
     if (transport.initialize(config, *adapter) != FT_ERR_SUCCESS
         || transport.start_worker() != FT_ERR_SUCCESS)
         return (1);
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--contended") == 0)
+    {
+        const int32_t result = benchmark_contended_commands(transport);
+        if (transport.stop_worker() != FT_ERR_SUCCESS || transport.destroy() != FT_ERR_SUCCESS)
+            return (3);
+        return (result);
+    }
     if (poll_only)
     {
         const auto start = std::chrono::steady_clock::now();

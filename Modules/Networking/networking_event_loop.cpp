@@ -308,37 +308,45 @@ static int32_t backend_remove(event_loop *loop, int32_t file_descriptor)
 }
 
 #ifdef _WIN32
-static ft_bool event_loop_open_wakeup_sockets(event_loop *loop)
+static int32_t event_loop_bind_wakeup_socket(sockaddr_in &address)
 {
-    const int32_t listener = nw_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (listener < 0)
-        return (FT_FALSE);
-    sockaddr_in address{};
+    const int32_t descriptor = nw_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (descriptor < 0)
+        return (-1);
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     sockaddr *socket_address = reinterpret_cast<sockaddr *>(&address);
     socklen_t address_size = sizeof(address);
-    if (nw_bind(listener, socket_address, address_size) != 0 || nw_listen(listener, 1) != 0
-        || getsockname(static_cast<SOCKET>(listener), socket_address, &address_size) != 0)
+    if (nw_bind(descriptor, socket_address, address_size) != 0
+        || getsockname(static_cast<SOCKET>(descriptor), socket_address, &address_size) != 0
+        || nw_set_nonblocking(descriptor) != 0)
     {
-        nw_close(listener);
-        return (FT_FALSE);
+        (void)nw_close(descriptor);
+        return (-1);
     }
+    return (descriptor);
+}
 
-    const int32_t sender = nw_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    int32_t receiver = -1;
-    if (sender >= 0 && nw_connect(sender, socket_address, address_size) == 0)
-        receiver = nw_accept(listener, ft_nullptr, ft_nullptr);
-    nw_close(listener);
-    const int32_t no_delay = 1;
-    if (receiver < 0 || nw_set_nonblocking(sender) != 0 || nw_set_nonblocking(receiver) != 0
-        || setsockopt(static_cast<SOCKET>(sender), IPPROTO_TCP, TCP_NODELAY,
-            reinterpret_cast<const char *>(&no_delay), sizeof(no_delay)) != 0)
+static ft_bool event_loop_open_wakeup_sockets(event_loop *loop)
+{
+    // Wakeups only mark the receive socket readable. Use connected loopback
+    // datagrams to avoid stream delays and accept signals from this pair alone.
+    sockaddr_in receiver_address{};
+    const int32_t receiver = event_loop_bind_wakeup_socket(receiver_address);
+    if (receiver < 0)
+        return (FT_FALSE);
+
+    sockaddr_in sender_address{};
+    const int32_t sender = event_loop_bind_wakeup_socket(sender_address);
+    if (sender < 0
+        || nw_connect(sender, reinterpret_cast<sockaddr *>(&receiver_address),
+            sizeof(receiver_address)) != 0
+        || nw_connect(receiver, reinterpret_cast<sockaddr *>(&sender_address),
+            sizeof(sender_address)) != 0)
     {
-        if (receiver >= 0)
-            nw_close(receiver);
         if (sender >= 0)
-            nw_close(sender);
+            (void)nw_close(sender);
+        (void)nw_close(receiver);
         return (FT_FALSE);
     }
     loop->wakeup_read_descriptor = receiver;

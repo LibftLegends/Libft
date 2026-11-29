@@ -18,7 +18,8 @@ int main(int argument_count, char **arguments)
     ft_http_document_sink sink;
     ft_string output;
     if (source.initialize() != FT_ERR_SUCCESS || sink.initialize() != FT_ERR_SUCCESS
-        || source.enable_thread_safety() != FT_ERR_SUCCESS)
+        || source.enable_thread_safety() != FT_ERR_SUCCESS
+        || sink.enable_thread_safety() != FT_ERR_SUCCESS)
         return (2);
 
     const char expected[] = {'a', '\0', 'b'};

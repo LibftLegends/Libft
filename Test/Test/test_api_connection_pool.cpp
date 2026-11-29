@@ -23,6 +23,7 @@
 #ifdef _WIN32
 # include <windows.h>
 #else
+# include <sys/time.h>
 # include <unistd.h>
 #endif
 
@@ -319,6 +320,133 @@ FT_TEST(test_api_connection_pool_reuses_connections)
     return (1);
 }
 
+FT_TEST(test_api_connection_pool_idle_probe_checks_ready_data_without_waiting)
+{
+    if (!api_pool_local_sockets_available())
+        return (1);
+    SocketConfig configuration;
+    ft_socket listener;
+    api_connection_pool_handle connection;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, configuration.initialize());
+    configuration._type = SocketType::SERVER;
+    configuration._port = 0U;
+    ft_strlcpy(configuration._ip, "127.0.0.1", sizeof(configuration._ip));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, listener.initialize(configuration));
+    sockaddr_in address{};
+    socklen_t address_size = sizeof(address);
+    FT_ASSERT_EQ(0, getsockname(listener.get_file_descriptor(),
+        reinterpret_cast<sockaddr *>(&address), &address_size));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, connection.initialize());
+    int32_t error_code = FT_ERR_SUCCESS;
+    FT_ASSERT_EQ(FT_TRUE, api_http_prepare_plain_socket(connection, "127.0.0.1",
+        ntohs(address.sin_port), 1000, error_code));
+    const int32_t peer = nw_accept(listener.get_file_descriptor(), ft_nullptr, ft_nullptr);
+    FT_ASSERT(peer >= 0);
+
+    uint32_t idle_checks = 0U;
+    const int64_t start = time_monotonic();
+    while (idle_checks < 8U && api_http_plain_socket_is_alive(connection))
+        ++idle_checks;
+    const int64_t elapsed = time_monotonic() - start;
+
+    const ssize_t sent = nw_send(peer, "x", 1U, 0);
+    int32_t readable = connection.socket.get_file_descriptor();
+    const int32_t data_ready = nw_poll(&readable, 1, ft_nullptr, 0, 1000);
+    const ft_bool idle_with_data = api_http_plain_socket_is_alive(connection);
+    char byte = '\0';
+    ssize_t received = -1;
+    if (data_ready > 0 && readable >= 0)
+        received = connection.socket.receive_data(&byte, 1U, 0);
+    (void)nw_close(peer);
+    readable = connection.socket.get_file_descriptor();
+    const int32_t eof_ready = nw_poll(&readable, 1, ft_nullptr, 0, 1000);
+    const ft_bool idle_after_close = api_http_plain_socket_is_alive(connection);
+
+    FT_ASSERT_EQ(8U, idle_checks);
+    FT_ASSERT(elapsed < 250);
+    FT_ASSERT_EQ(1, sent);
+    FT_ASSERT_EQ(1, data_ready);
+    FT_ASSERT_EQ(FT_FALSE, idle_with_data);
+    FT_ASSERT_EQ(1, received);
+    FT_ASSERT_EQ('x', byte);
+    FT_ASSERT_EQ(1, eof_ready);
+    FT_ASSERT_EQ(FT_FALSE, idle_after_close);
+    return (1);
+}
+
+static int32_t api_pool_get_timeout(int32_t descriptor, int32_t option)
+{
+#ifdef _WIN32
+    int32_t timeout = 0;
+    socklen_t value_size = sizeof(timeout);
+    if (getsockopt(descriptor, SOL_SOCKET, option, reinterpret_cast<char *>(&timeout), &value_size) != 0)
+        return (-1);
+    return (timeout);
+#else
+    timeval timeout{};
+    socklen_t value_size = sizeof(timeout);
+    if (getsockopt(descriptor, SOL_SOCKET, option, &timeout, &value_size) != 0)
+        return (-1);
+    return (static_cast<int32_t>(timeout.tv_sec * 1000 + timeout.tv_usec / 1000));
+#endif
+}
+
+FT_TEST(test_api_connection_pool_keeps_native_timeouts_when_reusing_a_socket)
+{
+    if (!api_pool_local_sockets_available())
+        return (1);
+    SocketConfig configuration;
+    ft_socket listener;
+    api_connection_pool_handle connection;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, configuration.initialize());
+    configuration._type = SocketType::SERVER;
+    configuration._port = 0U;
+    ft_strlcpy(configuration._ip, "127.0.0.1", sizeof(configuration._ip));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, listener.initialize(configuration));
+    sockaddr_in address{};
+    socklen_t address_size = sizeof(address);
+    FT_ASSERT_EQ(0, getsockname(listener.get_file_descriptor(),
+        reinterpret_cast<sockaddr *>(&address), &address_size));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, connection.initialize());
+
+    constexpr int32_t INITIAL_TIMEOUT = 1000;
+    constexpr int32_t UPDATED_TIMEOUT = 2000;
+    const uint16_t port = ntohs(address.sin_port);
+    const ft_bool previously_enabled = api_connection_pool_is_enabled();
+    api_connection_pool_set_enabled(FT_TRUE);
+    int32_t error_code = FT_ERR_SUCCESS;
+    const ft_bool connected = api_http_prepare_plain_socket(connection, "127.0.0.1", port,
+        INITIAL_TIMEOUT, error_code);
+    const int32_t original_descriptor = connection.socket.get_file_descriptor();
+    if (connected)
+        api_connection_pool_mark_idle(connection);
+    const ft_bool reused = api_http_prepare_plain_socket(connection, "127.0.0.1", port, 0, error_code);
+    const int32_t reused_descriptor = connection.socket.get_file_descriptor();
+    const int32_t passive_receive_timeout = api_pool_get_timeout(reused_descriptor, SO_RCVTIMEO);
+    const int32_t passive_send_timeout = api_pool_get_timeout(reused_descriptor, SO_SNDTIMEO);
+    if (reused)
+        api_connection_pool_mark_idle(connection);
+    const ft_bool updated = api_http_prepare_plain_socket(connection, "127.0.0.1", port, UPDATED_TIMEOUT, error_code);
+    const int32_t updated_descriptor = connection.socket.get_file_descriptor();
+    const int32_t active_receive_timeout = api_pool_get_timeout(updated_descriptor, SO_RCVTIMEO);
+    const int32_t active_send_timeout = api_pool_get_timeout(updated_descriptor, SO_SNDTIMEO);
+    const ft_bool updated_from_pool = connection.from_pool;
+    api_connection_pool_evict(connection);
+    api_connection_pool_set_enabled(previously_enabled);
+
+    FT_ASSERT_EQ(FT_TRUE, connected);
+    FT_ASSERT_EQ(FT_TRUE, reused);
+    FT_ASSERT_EQ(original_descriptor, reused_descriptor);
+    FT_ASSERT_EQ(INITIAL_TIMEOUT, passive_receive_timeout);
+    FT_ASSERT_EQ(INITIAL_TIMEOUT, passive_send_timeout);
+    FT_ASSERT_EQ(FT_TRUE, updated);
+    FT_ASSERT_EQ(FT_TRUE, updated_from_pool);
+    FT_ASSERT_EQ(original_descriptor, updated_descriptor);
+    FT_ASSERT_EQ(UPDATED_TIMEOUT, active_receive_timeout);
+    FT_ASSERT_EQ(UPDATED_TIMEOUT, active_send_timeout);
+    return (1);
+}
+
 FT_TEST(test_api_connection_pool_disable_store_resets_http2_flag)
 {
     api_connection_pool_handle handle;
@@ -355,6 +483,36 @@ FT_TEST(test_api_connection_pool_formats_port_and_checks_key_allocation)
     return (1);
 }
 
+FT_TEST(test_api_connection_pool_builds_complete_key_with_one_cold_allocation)
+{
+    api_connection_pool_handle handle;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, handle.initialize());
+    ft_size_t allocations_before = 0U;
+    ft_size_t allocations_after = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocations_before, ft_nullptr));
+    FT_ASSERT_EQ(FT_FALSE, api_connection_pool_acquire(handle, "2001:db8::1", 65535U,
+        api_connection_security_mode::TLS, "test-identity"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocations_after, ft_nullptr));
+    FT_ASSERT_EQ(1U, allocations_after - allocations_before);
+    FT_ASSERT_STR_EQ("2001:db8::1:65535:tls:test-identity", handle.key.c_str());
+
+    char long_identity[192];
+    ft_memset(long_identity, 'x', sizeof(long_identity) - 1U);
+    long_identity[sizeof(long_identity) - 1U] = '\0';
+    cma_set_alloc_limit(1U);
+    const ft_bool acquired = api_connection_pool_acquire(handle, ft_nullptr, 0U,
+        api_connection_security_mode::TLS, long_identity);
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_FALSE, acquired);
+    FT_ASSERT(handle.key.empty());
+    FT_ASSERT_EQ(FT_FALSE, api_connection_pool_acquire(handle, ft_nullptr, 0U,
+        api_connection_security_mode::TLS, long_identity));
+    FT_ASSERT_EQ(sizeof(":0:tls:") - 1U + sizeof(long_identity) - 1U, handle.key.size());
+    FT_ASSERT_EQ(0, ft_memcmp(handle.key.c_str(), ":0:tls:", sizeof(":0:tls:") - 1U));
+    FT_ASSERT_STR_EQ(long_identity, handle.key.c_str() + sizeof(":0:tls:") - 1U);
+    return (1);
+}
+
 static int32_t api_pool_store_test_socket(const SocketConfig &configuration,
     uint16_t port, const char *identity)
 {
@@ -382,6 +540,7 @@ FT_TEST(test_api_connection_pool_unlinks_entries_in_idle_order)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, server_configuration.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, client_configuration.initialize());
     server_configuration._type = SocketType::SERVER;
+    server_configuration._port = 0U;
     ft_strlcpy(server_configuration._ip, "127.0.0.1", sizeof(server_configuration._ip));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, listener.initialize(server_configuration));
     sockaddr_in address{};
@@ -502,6 +661,7 @@ FT_TEST(test_api_pool_handle_move_transfers_live_socket_without_allocation)
     ft_socket listener;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, configuration.initialize());
     configuration._type = SocketType::SERVER;
+    configuration._port = 0U;
     ft_strlcpy(configuration._ip, "127.0.0.1", sizeof(configuration._ip));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, listener.initialize(configuration));
     sockaddr_in address{};

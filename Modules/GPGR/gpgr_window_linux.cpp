@@ -223,26 +223,14 @@ ft_bool ft_gpu_window_linux::initialize(const char *title, int32_t width,
 
     if (this->_ctx == nullptr)
     {
-        XDestroyWindow(this->_display, this->_window);
-        XCloseDisplay(this->_display);
-        this->_display = nullptr;
-        this->_window  = 0;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->destroy();
         return (FT_FALSE);
     }
 
-    glXMakeCurrent(this->_display, this->_window, this->_ctx);
-
-    if (gpgr_load_gl_functions() == FT_FALSE)
+    if (!glXMakeCurrent(this->_display, this->_window, this->_ctx)
+        || gpgr_load_gl_functions() == FT_FALSE)
     {
-        glXMakeCurrent(this->_display, None, nullptr);
-        glXDestroyContext(this->_display, this->_ctx);
-        XDestroyWindow(this->_display, this->_window);
-        XCloseDisplay(this->_display);
-        this->_display = nullptr;
-        this->_window  = 0;
-        this->_ctx     = nullptr;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->destroy();
         return (FT_FALSE);
     }
 
@@ -261,7 +249,7 @@ int32_t ft_gpu_window_linux::destroy() noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
-    if (this->_window != 0)
+    if (this->_window != 0 && this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         ft_dumb_controls_linux_unregister_window(
             this->_window);
     if (this->_grab_active)
@@ -274,9 +262,10 @@ int32_t ft_gpu_window_linux::destroy() noexcept
         XFreeCursor(this->_display, this->_invisible_cursor);
         this->_invisible_cursor = 0;
     }
-    glXMakeCurrent(this->_display, None, nullptr);
     if (this->_ctx != nullptr)
     {
+        if (glXGetCurrentContext() == this->_ctx)
+            glXMakeCurrent(this->_display, None, nullptr);
         glXDestroyContext(this->_display, this->_ctx);
         this->_ctx = nullptr;
     }
@@ -368,7 +357,8 @@ void ft_gpu_window_linux::poll_events() noexcept
 {
     this->_primary_presses = 0U;
     this->_settings_key  = FT_FALSE;
-    while (XPending(this->_display) > 0)
+    int32_t pending = XPending(this->_display);
+    while (pending > 0)
     {
         XEvent ev;
         XNextEvent(this->_display, &ev);
@@ -376,6 +366,12 @@ void ft_gpu_window_linux::poll_events() noexcept
         {
             if (static_cast<Atom>(ev.xclient.data.l[0]) == this->_wm_delete)
                 this->_close_flag = FT_TRUE;
+        }
+        else if (ev.type == ConfigureNotify && ev.xconfigure.window == this->_window
+            && ev.xconfigure.width > 0 && ev.xconfigure.height > 0)
+        {
+            this->_width = ev.xconfigure.width;
+            this->_height = ev.xconfigure.height;
         }
         else if (ev.type == ButtonPress && ev.xbutton.button == Button1)
         {
@@ -423,6 +419,9 @@ void ft_gpu_window_linux::poll_events() noexcept
                     this->_grab_active = FT_FALSE;
             }
         }
+        --pending;
+        if (pending == 0)
+            pending = XPending(this->_display);
     }
 }
 

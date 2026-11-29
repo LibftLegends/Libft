@@ -59,6 +59,8 @@ class api_connection_pool_handle
         ft_bool negotiated_http2;
         ft_bool plain_socket_timed_out;
         ft_bool plain_socket_validated;
+        // Positive when both native options are known to match this timeout.
+        int32_t socket_timeout_ms;
 
         api_connection_pool_handle();
         api_connection_pool_handle(const api_connection_pool_handle &other) noexcept = delete;

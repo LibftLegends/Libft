@@ -14,7 +14,7 @@ api_connection_pool_handle::api_connection_pool_handle()
       security_mode(api_connection_security_mode::PLAIN),
       has_socket(FT_FALSE), from_pool(FT_FALSE), should_store(FT_FALSE),
       negotiated_http2(FT_FALSE), plain_socket_timed_out(FT_FALSE),
-      plain_socket_validated(FT_FALSE)
+      plain_socket_validated(FT_FALSE), socket_timeout_ms(0)
 {
 #if NETWORKING_HAS_OPENSSL
     this->tls_session = ft_nullptr;
@@ -99,6 +99,7 @@ void api_connection_pool_handle::reset_connection_state() noexcept
     this->negotiated_http2 = FT_FALSE;
     this->plain_socket_timed_out = FT_FALSE;
     this->plain_socket_validated = FT_FALSE;
+    this->socket_timeout_ms = 0;
     return ;
 }
 
@@ -199,6 +200,7 @@ int32_t api_connection_pool_handle::initialize(
     this->negotiated_http2 = other.negotiated_http2;
     this->plain_socket_timed_out = other.plain_socket_timed_out;
     this->plain_socket_validated = other.plain_socket_validated;
+    this->socket_timeout_ms = other.socket_timeout_ms;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other.reset_connection_state();
     other.unlock(lock_acquired);
