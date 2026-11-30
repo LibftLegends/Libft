@@ -17,10 +17,20 @@ LIBFT_GLOBAL_CONFIG_FINGERPRINT := $(shell printf '%s\n' \
 	| cksum | awk '{print $$1}')
 LIBFT_GLOBAL_CONFIG ?= standalone$(BUILD_OUTPUT_SUFFIX)_cfg$(LIBFT_GLOBAL_CONFIG_FINGERPRINT)
 LIBFT_GLOBAL_ROOT ?= $(LIBFT_GLOBAL_GRAPH_PREFIX)build/libft/$(LIBFT_GLOBAL_CONFIG)
-LIBFT_GLOBAL_RELEASE_ROOT := $(LIBFT_GLOBAL_ROOT)/release
-LIBFT_GLOBAL_DEBUG_ROOT := $(LIBFT_GLOBAL_ROOT)/debug
-LIBFT_GLOBAL_TEST_ROOT := $(LIBFT_GLOBAL_ROOT)/test
-LIBFT_GLOBAL_TEST_DEBUG_ROOT := $(LIBFT_GLOBAL_ROOT)/test_debug
+LIBFT_GLOBAL_GRAPH_ROOT := $(LIBFT_GLOBAL_ROOT)
+# Make's list functions and static pattern rules split paths at whitespace.
+# Keep the caller's physical output directory for shell operations such as
+# clean and use a space-free directory alias for Make targets.
+ifneq ($(words $(LIBFT_GLOBAL_ROOT)),1)
+LIBFT_GLOBAL_GRAPH_ROOT := $(shell sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/resolve_global_build_root.sh '$(subst ','"'"',$(LIBFT_GLOBAL_ROOT))' '$(LIBFT_GLOBAL_GRAPH_PREFIX)build/libft-root-aliases')
+ifeq ($(LIBFT_GLOBAL_GRAPH_ROOT),)
+$(error Cannot resolve Libft build root '$(LIBFT_GLOBAL_ROOT)')
+endif
+endif
+LIBFT_GLOBAL_RELEASE_ROOT := $(LIBFT_GLOBAL_GRAPH_ROOT)/release
+LIBFT_GLOBAL_DEBUG_ROOT := $(LIBFT_GLOBAL_GRAPH_ROOT)/debug
+LIBFT_GLOBAL_TEST_ROOT := $(LIBFT_GLOBAL_GRAPH_ROOT)/test
+LIBFT_GLOBAL_TEST_DEBUG_ROOT := $(LIBFT_GLOBAL_GRAPH_ROOT)/test_debug
 LIBFT_GLOBAL_CC ?= gcc
 LIBFT_GLOBAL_MV ?= mv
 # Keep archive staging names stable across the recipe's separate shell
@@ -119,7 +129,7 @@ LIBFT_GLOBAL_$(1)_TEST_DEPS := $$(LIBFT_GLOBAL_$(1)_TEST_OBJECTS:.o=.d)
 LIBFT_GLOBAL_$(1)_TEST_DEBUG_DEPS := $$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_OBJECTS:.o=.d)
 LIBFT_GLOBAL_$(1)_MANIFEST := $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/modules/$(1).mk
 LIBFT_GLOBAL_$(1)_MANIFEST_FINGERPRINT := $(shell cksum $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/modules/$(1).mk | awk '{print $$1 "_" $$2}')
-LIBFT_GLOBAL_$(1)_MANIFEST_STAMP := $$(LIBFT_GLOBAL_ROOT)/manifests/$(1)-$$(LIBFT_GLOBAL_$(1)_MANIFEST_FINGERPRINT).stamp
+LIBFT_GLOBAL_$(1)_MANIFEST_STAMP := $$(LIBFT_GLOBAL_GRAPH_ROOT)/manifests/$(1)-$$(LIBFT_GLOBAL_$(1)_MANIFEST_FINGERPRINT).stamp
 
 # Keep manifest invalidation content-based rather than relying on filesystem
 # timestamp granularity.  A changed manifest selects a new stamp path, while
