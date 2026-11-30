@@ -76,7 +76,10 @@ The `Networking` module provides portable socket wrappers, DNS resolution, event
   flush, bulk receive, bounded polled events, close/abort reasons, wire-bound
   key epochs, and externally driven or socket-readiness-backed worker-driven
   operation.
-  Thread-safe operation is opt-in through the transport configuration.
+  Manual polling can opt in to thread safety through the transport configuration.
+  Starting a worker enables thread safety before launching it and retains that
+  protection after the worker stops. Start the first worker from the owning
+  thread if the transport has been used without thread safety.
   Connection count, per-connection reassembly bytes/messages, and aggregate
   reassembly bytes are capped by `maximum_connections`,
   `maximum_reassembly_bytes`, `maximum_reassembly_messages`, and

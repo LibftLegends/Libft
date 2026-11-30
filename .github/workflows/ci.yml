@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --yes build-essential clang cmake gdb pkg-config python3 python3-pip libssl-dev libsodium-dev libsqlite3-dev libx11-dev libxext-dev libxi-dev libgl-dev libasound2-dev
+          sudo apt-get install --yes build-essential clang cmake gdb pkg-config python3 python3-pip libssl-dev libsodium-dev libsqlite3-dev libx11-dev libxext-dev libxi-dev libxtst-dev libgl-dev libgl1-mesa-dri libasound2-dev xvfb xauth
 
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
@@ -368,6 +368,35 @@ jobs:
             Test/Full_Libft_test.a -o build/native-alsa/check \
             -pthread -ldl -lasound
           python3 Test/tools/verify_dumb_sound_linux_alsa.py build/native-alsa/check
+
+      - name: Verify native POSIX poll fallback
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-posix-poll
+          g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
+            Test/Efficiency/Standalone/check_networking_posix_poll.cpp \
+            Modules/Networking/networking_select.cpp Test/Full_Libft_test.a \
+            -o build/native-posix-poll/check -pthread -ldl
+          sh mk/ci_run_with_timeout.sh 15 build/native-posix-poll/check
+
+      - name: Verify native X11 render and input backends
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-x11
+          g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
+            Test/Efficiency/Standalone/check_linux_x11_backends.cpp \
+            Test/Full_Libft_test.a -o build/native-x11/check \
+            -pthread -ldl -lX11 -lXext -lXi -lXtst -lGL
+          sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
+            -s '-screen 0 800x600x24 +extension GLX +extension DOUBLE-BUFFER' build/native-x11/check
+          sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
+            -s '-screen 0 800x600x24 +extension GLX -extension DOUBLE-BUFFER' build/native-x11/check
 
       - name: Build release and analytics production archives
         shell: bash
@@ -771,11 +800,11 @@ jobs:
           fi
           exit "$test_status"
 
-      - name: Verify disjoint Map3D writes under ThreadSanitizer
+      - name: Verify Map3D and transport concurrency under ThreadSanitizer
         if: ${{ !cancelled() && steps.tsan_build.outcome == 'success' }}
         shell: bash
         env:
-          FT_TEST_NAME_FILTER: test_game_map3d_concurrent_set_operations
+          FT_TEST_NAME_FILTER: test_game_map3d_concurrent_set_operations,test_networking_message_transport_reinitialize_preserves_ids_and_rejects_stale_handles
           FT_TEST_HIDE_SUCCESSFUL: '0'
           TSAN_OPTIONS: 'log_path=../tsan_report:halt_on_error=1'
         run: cd Test && sh ../mk/ci_run_with_timeout.sh 60 ./libft_tests

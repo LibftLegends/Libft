@@ -2117,8 +2117,15 @@ FT_TEST(test_networking_named_failure_hooks_cover_worker_command_simulator_nat)
     FT_ASSERT_EQ(1U, networking_test_failure_attempt_count(
         NETWORKING_TEST_WORKER_CREATE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_end());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_begin());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_fail_next(
+        NETWORKING_TEST_MUTEX_ALLOCATE));
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, transport.start_worker());
+    FT_ASSERT_EQ(FT_FALSE, transport.is_worker_running());
+    FT_ASSERT_EQ(FT_FALSE, transport.is_thread_safe());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_end());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.start_worker());
+    FT_ASSERT_EQ(FT_TRUE, transport.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_begin());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_fail_next(
         NETWORKING_TEST_COMMAND_ENQUEUE));
@@ -2666,7 +2673,9 @@ FT_TEST(test_networking_message_transport_reinitialize_preserves_ids_and_rejects
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.open_connection(endpoint,
         current_connection));
     FT_ASSERT_EQ(stale_connection_id, current_connection.get_id());
+    FT_ASSERT_EQ(FT_FALSE, transport.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.start_worker());
+    FT_ASSERT_EQ(FT_TRUE, transport.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, stale_connection.send_message(
         &payload, sizeof(payload), options));
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, stale_connection.close());

@@ -189,7 +189,8 @@ int32_t game_behavior_tree_action::tick(game_behavior_context &context) noexcept
     int32_t status = -1;
     {
         ft_function<int32_t(game_behavior_context &)> retired_callback;
-        if (this->_active_callback == ft_nullptr)
+        const ft_bool owns_active_slot = this->_active_callback == ft_nullptr;
+        if (owns_active_slot)
             this->_active_callback = &retired_callback;
         try
         {
@@ -199,7 +200,7 @@ int32_t game_behavior_tree_action::tick(game_behavior_context &context) noexcept
         {
             status = -1;
         }
-        if (this->_active_callback == &retired_callback)
+        if (owns_active_slot)
             this->_active_callback = ft_nullptr;
     }
     if (status != FT_BEHAVIOR_STATUS_RUNNING

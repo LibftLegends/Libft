@@ -2459,6 +2459,15 @@ int32_t networking_message_transport::start_worker() noexcept
         this->unlock_transport();
         return (FT_ERR_NO_MEMORY);
     }
+    if (this->_mutex == ft_nullptr)
+    {
+        result = this->enable_thread_safety();
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+        lock_result = this->lock_transport();
+        if (lock_result != FT_ERR_SUCCESS)
+            return (lock_result);
+    }
     this->close_worker_read_loop();
     const int32_t read_descriptor = this->_io->worker_read_descriptor();
     if (read_descriptor >= 0)
