@@ -1,5 +1,7 @@
 #include "../../../Modules/PThread/condition.hpp"
+#include "../../../Modules/PThread/mutex.hpp"
 #include "../../../Modules/PThread/pthread.hpp"
+#include "../../../Modules/PThread/pthread_lock_tracking.hpp"
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -115,8 +117,40 @@ static int32_t benchmark_join_timeout()
 }
 #endif
 
-int main()
+static int32_t benchmark_mutex_tracking(ft_bool publish)
 {
+    constexpr uint32_t ITERATIONS = 500000U;
+    pt_mutex mutex;
+    if (mutex.initialize() != FT_ERR_SUCCESS)
+        return (1);
+    if (publish == FT_TRUE
+        && pt_lock_tracking::notify_thread_enter(THREAD_ID) != FT_ERR_SUCCESS)
+        return (1);
+    const auto started = benchmark_clock::now();
+    uint32_t index = 0U;
+    while (index < ITERATIONS)
+    {
+        if (mutex.lock() != FT_ERR_SUCCESS || mutex.unlock() != FT_ERR_SUCCESS)
+            return (1);
+        ++index;
+    }
+    if (publish == FT_TRUE)
+        print_average("mutex_published_tracking", started, ITERATIONS);
+    else
+        print_average("mutex_local_tracking", started, ITERATIONS);
+    return (mutex.destroy() != FT_ERR_SUCCESS);
+}
+
+int main(int argument_count, char **arguments)
+{
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--mutex-tracking") == 0)
+    {
+        if (benchmark_mutex_tracking(FT_FALSE) != 0)
+            return (1);
+        return (benchmark_mutex_tracking(FT_TRUE));
+    }
+    if (argument_count != 1)
+        return (1);
     if (benchmark_read_locks() || benchmark_condition())
         return (1);
 #if defined(_WIN32)

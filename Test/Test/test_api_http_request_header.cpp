@@ -47,6 +47,25 @@ FT_TEST(test_api_http_request_header_exact_allocation_preserves_output_on_failur
     return (1);
 }
 
+FT_TEST(test_api_http_request_header_accepts_target_from_output)
+{
+    ft_string output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize("/existing-target"));
+
+    cma_set_alloc_limit(1U);
+    const int32_t failed = api_http_build_request_header(output, "GET",
+        output.c_str(), "example.test", ft_nullptr, ft_nullptr, FT_TRUE);
+    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed);
+    FT_ASSERT(output == "/existing-target");
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, api_http_build_request_header(output, "GET",
+        output.c_str(), "example.test", ft_nullptr, ft_nullptr, FT_TRUE));
+    FT_ASSERT(output == "GET /existing-target HTTP/1.1\r\nHost: example.test"
+        "\r\nConnection: close\r\n\r\n");
+    return (1);
+}
+
 struct api_http_request_test_output
 {
     std::string bytes;

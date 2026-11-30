@@ -11,7 +11,6 @@
 #include "../Errno/errno.hpp"
 #include "../Basic/basic.hpp"
 #include "../Logger/logger.hpp"
-#include "../Printf/printf.hpp"
 #include "../Time/time.hpp"
 #include <errno.h>
 #include <cstdio>
@@ -627,18 +626,12 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
         }
 #endif
 #if NETWORKING_HAS_OPENSSL
-        int32_t max_attempts;
         int32_t attempt_index;
-        int32_t initial_delay;
         int32_t current_delay;
-        int32_t max_delay;
-        int32_t multiplier;
 
-        max_attempts = api_retry_get_max_attempts(retry_policy);
-        initial_delay = api_retry_get_initial_delay(retry_policy);
-        max_delay = api_retry_get_max_delay(retry_policy);
-        multiplier = api_retry_get_multiplier(retry_policy);
-        current_delay = api_retry_prepare_delay(initial_delay, max_delay);
+        const api_retry_attempt_settings retry_settings = api_retry_get_attempt_settings(retry_policy);
+        const int32_t max_attempts = retry_settings.max_attempts;
+        current_delay = retry_settings.initial_delay;
         attempt_index = 0;
         while (attempt_index < max_attempts)
         {
@@ -673,18 +666,7 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
             if (attempt_index >= max_attempts)
                 break ;
             if (current_delay > 0)
-            {
-                int32_t sleep_delay;
-
-                sleep_delay = api_retry_prepare_delay(current_delay, max_delay);
-                if (sleep_delay > 0)
-                    time_sleep_ms(static_cast<uint32_t>(sleep_delay));
-            }
-            current_delay = api_retry_next_delay(current_delay, max_delay,
-                    multiplier);
-            if (current_delay <= 0)
-                current_delay = api_retry_prepare_delay(initial_delay,
-                        max_delay);
+                current_delay = api_retry_wait_and_advance(current_delay, retry_settings);
         }
 #else
         error_code = FT_ERR_INVALID_OPERATION;
@@ -816,6 +798,16 @@ json_group *api_request_json_http2(const char *ip_address, uint16_t port,
     return (result);
 }
 
+static ft_bool api_request_resolve_host(const char *host, uint16_t port,
+    char (&ip_buffer)[INET6_ADDRSTRLEN]) noexcept
+{
+    char port_string[6];
+    api_http_format_service_port(port_string, port);
+    networking_resolved_address address;
+    return (networking_dns_resolve_first(host, port_string, AF_UNSPEC, SOCK_STREAM, 0, 0, address)
+        && networking_resolved_address_to_string(address, ip_buffer, sizeof(ip_buffer)));
+}
+
 ft_bool api_request_stream_host(const char *host, uint16_t port,
     const char *method, const char *path,
     const api_streaming_handler *streaming_handler, json_group *payload,
@@ -833,21 +825,9 @@ ft_bool api_request_stream_host(const char *host, uint16_t port,
                 streaming_handler, payload, headers, timeout, retry_policy,
                 hooks->user_data));
     }
-    networking_resolved_address resolved_address;
-    char port_string[6];
     char ip_buffer[INET6_ADDRSTRLEN];
-
-    pf_snprintf(port_string, sizeof(port_string), "%u", port);
-    if (!networking_dns_resolve_first(host, port_string, AF_UNSPEC,
-            SOCK_STREAM, 0, 0, resolved_address))
-    {
+    if (!api_request_resolve_host(host, port, ip_buffer))
         return (FT_FALSE);
-    }
-    if (!networking_resolved_address_to_string(resolved_address, ip_buffer,
-            sizeof(ip_buffer)))
-    {
-        return (FT_FALSE);
-    }
     return (api_request_stream(ip_buffer, port, method, path,
         streaming_handler, payload, headers, timeout, retry_policy));
 }
@@ -869,21 +849,9 @@ char *api_request_string_host(const char *host, uint16_t port,
                 hooks->user_data);
         return (hook_result);
     }
-    networking_resolved_address resolved_address;
-    char port_string[6];
     char ip_buffer[INET6_ADDRSTRLEN];
-
-    pf_snprintf(port_string, sizeof(port_string), "%u", port);
-    if (!networking_dns_resolve_first(host, port_string, AF_UNSPEC,
-            SOCK_STREAM, 0, 0, resolved_address))
-    {
+    if (!api_request_resolve_host(host, port, ip_buffer))
         return (ft_nullptr);
-    }
-    if (!networking_resolved_address_to_string(resolved_address, ip_buffer,
-            sizeof(ip_buffer)))
-    {
-        return (ft_nullptr);
-    }
     char *result = api_request_string(ip_buffer, port, method, path, payload,
             headers, status, timeout, retry_policy);
     return (result);
@@ -1090,10 +1058,17 @@ json_group *api_request_json_host_basic(const char *host, uint16_t port,
     return (result);
 }
 
-int32_t api_request_parse_url(const char *url, ft_string &host, const char *&path,
-    uint16_t &port, ft_bool &tls)
+struct api_request_url_parts
 {
-    constexpr char HTTPS_SCHEME[] = "https";
+    const char *host;
+    ft_size_t host_length;
+    const char *path;
+    ft_size_t scheme_length;
+    const char *port_text;
+};
+
+static int32_t api_request_split_url(const char *url, api_request_url_parts &parts) noexcept
+{
     if (url == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     const char *scheme_end = ft_strstr(url, "://");
@@ -1112,21 +1087,42 @@ int32_t api_request_parse_url(const char *url, ft_string &host, const char *&pat
     const char *host_end = authority_end;
     if (port_delimiter != ft_nullptr)
         host_end = port_delimiter;
-    const ft_size_t host_length = static_cast<ft_size_t>(host_end - authority_start);
-    const int32_t assign_error = host.assign(authority_start, host_length);
+    parts.host = authority_start;
+    parts.host_length = static_cast<ft_size_t>(host_end - authority_start);
+    parts.path = "/";
+    if (*authority_end == '/')
+        parts.path = authority_end;
+    parts.scheme_length = static_cast<ft_size_t>(scheme_end - url);
+    parts.port_text = port_delimiter;
+    return (FT_ERR_SUCCESS);
+}
+
+static void api_request_url_protocol(const char *url,
+    const api_request_url_parts &parts, uint16_t &port, ft_bool &tls) noexcept
+{
+    constexpr char HTTPS_SCHEME[] = "https";
+    tls = (parts.scheme_length == sizeof(HTTPS_SCHEME) - 1U
+        && ft_memcmp(url, HTTPS_SCHEME, sizeof(HTTPS_SCHEME) - 1U) == 0);
+    port = 80U;
+    if (tls)
+        port = 443U;
+    if (parts.port_text != ft_nullptr)
+        port = static_cast<uint16_t>(ft_atoi(parts.port_text + 1));
+    return ;
+}
+
+int32_t api_request_parse_url(const char *url, ft_string &host, const char *&path,
+    uint16_t &port, ft_bool &tls)
+{
+    api_request_url_parts parts;
+    const int32_t split_error = api_request_split_url(url, parts);
+    if (split_error != FT_ERR_SUCCESS)
+        return (split_error);
+    const int32_t assign_error = host.assign(parts.host, parts.host_length);
     if (assign_error != FT_ERR_SUCCESS)
         return (assign_error);
-
-    tls = (scheme_end - url == sizeof(HTTPS_SCHEME) - 1
-        && ft_memcmp(url, HTTPS_SCHEME, sizeof(HTTPS_SCHEME) - 1) == 0);
-    port = 80;
-    if (tls)
-        port = 443;
-    if (port_delimiter != ft_nullptr)
-        port = static_cast<uint16_t>(ft_atoi(port_delimiter + 1));
-    path = "/";
-    if (*authority_end == '/')
-        path = authority_end;
+    api_request_url_protocol(url, parts, port, tls);
+    path = parts.path;
     return (FT_ERR_SUCCESS);
 }
 
@@ -1151,19 +1147,34 @@ char *api_request_string_url(const char *url, const char *method,
         error_code = FT_ERR_INVALID_ARGUMENT;
         return (ft_nullptr);
     }
-    ft_bool tls;
-    ft_string host;
-    const char *path;
-    uint16_t port;
-    if (host.initialize() != FT_ERR_SUCCESS
-        || api_request_parse_url(url, host, path, port, tls) != FT_ERR_SUCCESS)
+    api_request_url_parts parts;
+    if (api_request_split_url(url, parts) != FT_ERR_SUCCESS)
         return (ft_nullptr);
+    char local_host[128];
+    ft_string long_host;
+    const char *host;
+    if (parts.host_length < sizeof(local_host))
+    {
+        ft_memcpy(local_host, parts.host, parts.host_length);
+        local_host[parts.host_length] = '\0';
+        host = local_host;
+    }
+    else
+    {
+        if (long_host.initialize() != FT_ERR_SUCCESS
+            || long_host.assign(parts.host, parts.host_length) != FT_ERR_SUCCESS)
+            return (ft_nullptr);
+        host = long_host.c_str();
+    }
+    ft_bool tls;
+    uint16_t port;
+    api_request_url_protocol(url, parts, port, tls);
     char *result;
     if (tls)
     {
 #if NETWORKING_HAS_OPENSSL
-        result = api_request_string_tls(host.c_str(), port, method,
-                path, payload, headers, status, timeout,
+        result = api_request_string_tls(host, port, method,
+                parts.path, payload, headers, status, timeout,
                 retry_policy);
 #else
         error_code = FT_ERR_INVALID_OPERATION;
@@ -1171,8 +1182,8 @@ char *api_request_string_url(const char *url, const char *method,
 #endif
     }
     else
-        result = api_request_string_host(host.c_str(), port, method,
-                path, payload, headers, status, timeout,
+        result = api_request_string_host(host, port, method,
+                parts.path, payload, headers, status, timeout,
                 retry_policy);
     if (!result)
     {

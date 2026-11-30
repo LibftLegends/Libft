@@ -229,7 +229,8 @@ FT_TEST(test_json_update_item_reuses_equal_values_and_preserves_failed_replaceme
     document.update_item(group, "value", FT_TRUE);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, document.get_error());
     FT_ASSERT_EQ(0, ft_strcmp(item->value, "true"));
-    document.update_item(group, "value", static_cast<int32_t>(-2147483647 - 1));
+    const int32_t minimum = INT32_MIN;
+    document.update_item(group, "value", minimum);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, document.get_error());
     FT_ASSERT_EQ(0, ft_strcmp(item->value, "-2147483648"));
     return (1);

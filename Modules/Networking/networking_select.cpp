@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cerrno>
 #ifdef _WIN32
+# include "networking_event_loop_internal.hpp"
 # include <winsock2.h>
 # include <io.h>
 #else
@@ -16,7 +17,7 @@
 #endif
 
 #ifdef _WIN32
-static ft_bool nw_windows_descriptor_is_pipe(int32_t file_descriptor)
+static HANDLE nw_windows_get_pipe_handle(int32_t file_descriptor)
 {
     HANDLE file_handle;
     DWORD file_type;
@@ -27,25 +28,24 @@ static ft_bool nw_windows_descriptor_is_pipe(int32_t file_descriptor)
     socket_type_length = sizeof(socket_type);
     if (getsockopt(static_cast<SOCKET>(file_descriptor), SOL_SOCKET, SO_TYPE,
         reinterpret_cast<char *>(&socket_type), &socket_type_length) == 0)
-        return (FT_FALSE);
+        return (INVALID_HANDLE_VALUE);
     file_handle = reinterpret_cast<HANDLE>(_get_osfhandle(file_descriptor));
     if (file_handle == INVALID_HANDLE_VALUE)
-        return (FT_FALSE);
+        return (INVALID_HANDLE_VALUE);
     file_type = GetFileType(file_handle);
     if (file_type == FILE_TYPE_PIPE)
-        return (FT_TRUE);
-    return (FT_FALSE);
+        return (file_handle);
+    return (INVALID_HANDLE_VALUE);
 }
 
 static int32_t nw_windows_scan_pipe_ready(int32_t *read_file_descriptors,
     int32_t read_count, int32_t *write_file_descriptors, int32_t write_count,
-    int32_t *read_ready_flags, int32_t *write_ready_flags)
+    ft_bool *read_ready_flags, ft_bool *write_ready_flags)
 {
     int32_t index;
     HANDLE file_handle;
     DWORD bytes_available;
     BOOL pipe_is_readable;
-    DWORD pipe_error;
     ft_bool has_ready_descriptor;
     fd_set read_set;
     fd_set write_set;
@@ -55,44 +55,27 @@ static int32_t nw_windows_scan_pipe_ready(int32_t *read_file_descriptors,
     has_ready_descriptor = FT_FALSE;
     FD_ZERO(&read_set);
     FD_ZERO(&write_set);
-    index = 0;
-    while (index < read_count)
-    {
-        if (read_ready_flags)
-            read_ready_flags[index] = 0;
-        index++;
-    }
-    index = 0;
-    while (index < write_count)
-    {
-        if (write_ready_flags)
-            write_ready_flags[index] = 0;
-        index++;
-    }
+    if (read_ready_flags)
+        ft_bzero(read_ready_flags, static_cast<ft_size_t>(read_count));
+    if (write_ready_flags)
+        ft_bzero(write_ready_flags, static_cast<ft_size_t>(write_count));
     index = 0;
     while (read_file_descriptors && index < read_count)
     {
         if (read_file_descriptors[index] >= 0)
         {
-            if (nw_windows_descriptor_is_pipe(read_file_descriptors[index])
-                == FT_TRUE)
+            file_handle = nw_windows_get_pipe_handle(read_file_descriptors[index]);
+            if (file_handle != INVALID_HANDLE_VALUE)
             {
-                file_handle = reinterpret_cast<HANDLE>(_get_osfhandle(
-                        read_file_descriptors[index]));
-                if (file_handle != INVALID_HANDLE_VALUE)
+                bytes_available = 0;
+                pipe_is_readable = PeekNamedPipe(file_handle, NULL, 0,
+                        NULL, &bytes_available, NULL);
+                if ((pipe_is_readable != 0 && bytes_available > 0)
+                    || (pipe_is_readable == 0 && GetLastError() == ERROR_BROKEN_PIPE))
                 {
-                    bytes_available = 0;
-                    pipe_is_readable = PeekNamedPipe(file_handle, NULL, 0,
-                            NULL, &bytes_available, NULL);
-                    pipe_error = GetLastError();
-                    if ((pipe_is_readable != 0 && bytes_available > 0)
-                        || (pipe_is_readable == 0
-                            && pipe_error == ERROR_BROKEN_PIPE))
-                    {
-                        if (read_ready_flags)
-                            read_ready_flags[index] = 1;
-                        has_ready_descriptor = FT_TRUE;
-                    }
+                    if (read_ready_flags)
+                        read_ready_flags[index] = FT_TRUE;
+                    has_ready_descriptor = FT_TRUE;
                 }
             }
             else
@@ -108,11 +91,10 @@ static int32_t nw_windows_scan_pipe_ready(int32_t *read_file_descriptors,
     {
         if (write_file_descriptors[index] >= 0)
         {
-            if (nw_windows_descriptor_is_pipe(write_file_descriptors[index])
-                == FT_TRUE)
+            if (nw_windows_get_pipe_handle(write_file_descriptors[index]) != INVALID_HANDLE_VALUE)
             {
                 if (write_ready_flags)
-                    write_ready_flags[index] = 1;
+                    write_ready_flags[index] = FT_TRUE;
                 has_ready_descriptor = FT_TRUE;
             }
             else
@@ -146,7 +128,7 @@ static int32_t nw_windows_scan_pipe_ready(int32_t *read_file_descriptors,
                         read_file_descriptors[index]), &read_set))
                 {
                     if (read_ready_flags)
-                        read_ready_flags[index] = 1;
+                        read_ready_flags[index] = FT_TRUE;
                     has_ready_descriptor = FT_TRUE;
                 }
                 index++;
@@ -159,7 +141,7 @@ static int32_t nw_windows_scan_pipe_ready(int32_t *read_file_descriptors,
                         write_file_descriptors[index]), &write_set))
                 {
                     if (write_ready_flags)
-                        write_ready_flags[index] = 1;
+                        write_ready_flags[index] = FT_TRUE;
                     has_ready_descriptor = FT_TRUE;
                 }
                 index++;
@@ -172,34 +154,33 @@ static int32_t nw_windows_scan_pipe_ready(int32_t *read_file_descriptors,
 static int32_t nw_windows_poll_pipes(int32_t *read_file_descriptors, int32_t read_count,
     int32_t *write_file_descriptors, int32_t write_count, int32_t timeout_milliseconds)
 {
+    constexpr ft_size_t STACK_READY_COUNT = static_cast<ft_size_t>(FD_SETSIZE) * 2U;
+    ft_bool stack_ready_flags[STACK_READY_COUNT];
+    ft_bool *ready_flags = stack_ready_flags;
+    ft_bool *read_ready_flags = ft_nullptr;
+    ft_bool *write_ready_flags = ft_nullptr;
+    ft_size_t read_slots = 0;
+    ft_size_t write_slots = 0;
+    uint64_t start_milliseconds = 0;
     int32_t pipe_ready_count;
-    int32_t *read_ready_flags;
-    int32_t *write_ready_flags;
-    int64_t elapsed_milliseconds;
-    int64_t start_milliseconds;
     int32_t readiness;
 
-    read_ready_flags = ft_nullptr;
-    write_ready_flags = ft_nullptr;
     if (read_count > 0 && read_file_descriptors != ft_nullptr)
-    {
-        read_ready_flags = static_cast<int32_t *>(cma_malloc(sizeof(int32_t)
-                    * static_cast<ft_size_t>(read_count)));
-        if (read_ready_flags == ft_nullptr)
-            return (-1);
-    }
+        read_slots = static_cast<ft_size_t>(read_count);
     if (write_count > 0 && write_file_descriptors != ft_nullptr)
+        write_slots = static_cast<ft_size_t>(write_count);
+    if (read_slots + write_slots > STACK_READY_COUNT)
     {
-        write_ready_flags = static_cast<int32_t *>(cma_malloc(sizeof(int32_t)
-                    * static_cast<ft_size_t>(write_count)));
-        if (write_ready_flags == ft_nullptr)
-        {
-            if (read_ready_flags)
-                cma_free(read_ready_flags);
+        ready_flags = static_cast<ft_bool *>(cma_malloc(read_slots + write_slots));
+        if (ready_flags == ft_nullptr)
             return (-1);
-        }
     }
-    start_milliseconds = static_cast<int64_t>(GetTickCount64());
+    if (read_slots > 0)
+        read_ready_flags = ready_flags;
+    if (write_slots > 0)
+        write_ready_flags = ready_flags + read_slots;
+    if (timeout_milliseconds > 0)
+        start_milliseconds = GetTickCount64();
     while (1)
     {
         readiness = nw_windows_scan_pipe_ready(
@@ -207,19 +188,15 @@ static int32_t nw_windows_poll_pipes(int32_t *read_file_descriptors, int32_t rea
             write_count, read_ready_flags, write_ready_flags);
         if (readiness != 0 || timeout_milliseconds == 0)
             break ;
-        elapsed_milliseconds = static_cast<int64_t>(GetTickCount64())
-            - start_milliseconds;
         if (timeout_milliseconds > 0
-            && elapsed_milliseconds >= timeout_milliseconds)
+            && GetTickCount64() - start_milliseconds >= static_cast<uint64_t>(timeout_milliseconds))
             break ;
         cmp_thread_sleep(1);
     }
     if (readiness < 0)
     {
-        if (read_ready_flags)
-            cma_free(read_ready_flags);
-        if (write_ready_flags)
-            cma_free(write_ready_flags);
+        if (ready_flags != stack_ready_flags)
+            cma_free(ready_flags);
         return (-1);
     }
     pipe_ready_count = 0;
@@ -266,10 +243,8 @@ static int32_t nw_windows_poll_pipes(int32_t *read_file_descriptors, int32_t rea
             write_file_descriptors[index] = -1;
         index++;
     }
-    if (read_ready_flags)
-        cma_free(read_ready_flags);
-    if (write_ready_flags)
-        cma_free(write_ready_flags);
+    if (ready_flags != stack_ready_flags)
+        cma_free(ready_flags);
     return (pipe_ready_count);
 }
 
@@ -347,8 +322,8 @@ static int32_t nw_poll_descriptor_list(int32_t *read_file_descriptors, int32_t r
     int32_t *write_file_descriptors, int32_t write_count, int32_t timeout_milliseconds)
 {
 #ifdef _WIN32
-    // Two standard Winsock sets can reach this path due to one wake socket.
-    constexpr int32_t STACK_REQUESTS = 2 * 64 + 1;
+    // Match the event-loop snapshots, including the wake socket.
+    constexpr int32_t STACK_REQUESTS = 2 * NW_WINDOWS_STACK_INTERESTS_PER_DIRECTION + 1;
 #else
     constexpr int32_t STACK_REQUESTS = 32;
 #endif
@@ -442,11 +417,30 @@ static int32_t nw_poll_descriptor_list(int32_t *read_file_descriptors, int32_t r
     return (ready);
 }
 
-int32_t nw_poll(int32_t *read_file_descriptors, int32_t read_count,
-            int32_t *write_file_descriptors, int32_t write_count,
-            int32_t timeout_milliseconds)
-{
 #ifdef _WIN32
+static void nw_windows_build_fd_set(fd_set &set, const int32_t *descriptors,
+    int32_t count, ft_bool unique)
+{
+    if (unique)
+    {
+        cmp_winsock_build_unique_fd_set(set, descriptors, count);
+        return ;
+    }
+    FD_ZERO(&set);
+    int32_t index = 0;
+    while (descriptors && index < count)
+    {
+        if (descriptors[index] >= 0)
+            FD_SET(static_cast<SOCKET>(descriptors[index]), &set);
+        ++index;
+    }
+    return ;
+}
+
+static int32_t nw_windows_poll_interests(int32_t *read_file_descriptors, int32_t read_count,
+    int32_t *write_file_descriptors, int32_t write_count, int32_t timeout_milliseconds,
+    ft_bool unique)
+{
     if ((read_file_descriptors && read_count > FD_SETSIZE)
         || (write_file_descriptors && write_count > FD_SETSIZE))
     {
@@ -462,23 +456,11 @@ int32_t nw_poll(int32_t *read_file_descriptors, int32_t read_count,
     }
     fd_set read_set;
     fd_set write_set;
-    FD_ZERO(&read_set);
-    FD_ZERO(&write_set);
-    int32_t index = 0;
-    while (read_file_descriptors && index < read_count)
-    {
-        if (read_file_descriptors[index] >= 0)
-            FD_SET(static_cast<SOCKET>(read_file_descriptors[index]), &read_set);
-        ++index;
-    }
-    index = 0;
-    while (write_file_descriptors && index < write_count)
-    {
-        if (write_file_descriptors[index] >= 0)
-            FD_SET(static_cast<SOCKET>(write_file_descriptors[index]), &write_set);
-        ++index;
-    }
-    if (read_set.fd_count == 0 && write_set.fd_count == 0)
+    nw_windows_build_fd_set(read_set, read_file_descriptors, read_count, unique);
+    nw_windows_build_fd_set(write_set, write_file_descriptors, write_count, unique);
+    const uint32_t requested_reads = read_set.fd_count;
+    const uint32_t requested_writes = write_set.fd_count;
+    if (requested_reads == 0U && requested_writes == 0U)
         return (nw_windows_poll_pipes(read_file_descriptors, read_count,
                 write_file_descriptors, write_count, timeout_milliseconds));
     timeval timeout;
@@ -507,12 +489,18 @@ int32_t nw_poll(int32_t *read_file_descriptors, int32_t read_count,
     }
     if (ready == 0)
         return (0);
+    // select returns subsets of the requested sets. Equal counts imply full readiness.
+    const ft_bool all_reads_ready = read_set.fd_count == requested_reads;
+    const ft_bool all_writes_ready = write_set.fd_count == requested_writes;
+    const ft_bool any_reads_ready = read_set.fd_count != 0U;
+    const ft_bool any_writes_ready = write_set.fd_count != 0U;
     int32_t unique_ready = 0;
-    index = 0;
+    int32_t index = 0;
     while (read_file_descriptors && index < read_count)
     {
         int32_t &descriptor = read_file_descriptors[index];
-        if (descriptor < 0 || !FD_ISSET(static_cast<SOCKET>(descriptor), &read_set))
+        if (descriptor < 0 || !any_reads_ready
+            || (!all_reads_ready && !FD_ISSET(static_cast<SOCKET>(descriptor), &read_set)))
             descriptor = -1;
         else
             ++unique_ready;
@@ -522,14 +510,30 @@ int32_t nw_poll(int32_t *read_file_descriptors, int32_t read_count,
     while (write_file_descriptors && index < write_count)
     {
         int32_t &descriptor = write_file_descriptors[index];
-        if (descriptor < 0 || !FD_ISSET(static_cast<SOCKET>(descriptor), &write_set))
+        if (descriptor < 0 || !any_writes_ready
+            || (!all_writes_ready && !FD_ISSET(static_cast<SOCKET>(descriptor), &write_set)))
             descriptor = -1;
-        else if (!FD_ISSET(static_cast<SOCKET>(descriptor), &read_set))
+        else if (!any_reads_ready || !FD_ISSET(static_cast<SOCKET>(descriptor), &read_set))
             ++unique_ready;
         ++index;
     }
     return (unique_ready);
+}
 
+int32_t nw_poll_unique_interests(int32_t *read_descriptors, int32_t read_count,
+    int32_t *write_descriptors, int32_t write_count, int32_t timeout_milliseconds)
+{
+    return (nw_windows_poll_interests(read_descriptors, read_count, write_descriptors,
+        write_count, timeout_milliseconds, FT_TRUE));
+}
+#endif
+
+int32_t nw_poll(int32_t *read_file_descriptors, int32_t read_count,
+    int32_t *write_file_descriptors, int32_t write_count, int32_t timeout_milliseconds)
+{
+#ifdef _WIN32
+    return (nw_windows_poll_interests(read_file_descriptors, read_count, write_file_descriptors,
+        write_count, timeout_milliseconds, FT_FALSE));
 #else
     return (nw_poll_descriptor_list(read_file_descriptors, read_count,
             write_file_descriptors, write_count, timeout_milliseconds));

@@ -50,6 +50,25 @@ FT_TEST(test_su_environment_snapshot_failed_recapture_preserves_previous_values)
     return (1);
 }
 
+FT_TEST(test_su_environment_thread_safe_snapshot_reuses_unchanged_entries)
+{
+    t_su_environment_snapshot snapshot;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_environment_snapshot_capture(&snapshot));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, snapshot.entries.enable_thread_safety());
+    const ft_size_t count = snapshot.entries.size();
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t capture = su_environment_snapshot_capture(&snapshot);
+    const int32_t restore = su_environment_snapshot_restore(&snapshot);
+    (void)cma_set_alloc_limit(0U);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, capture);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restore);
+    FT_ASSERT_EQ(count, snapshot.entries.size());
+    FT_ASSERT_EQ(FT_TRUE, snapshot.entries.is_thread_safe());
+    return (1);
+}
+
 FT_TEST(test_su_environment_snapshot_restore_rejects_uninitialized_snapshot)
 {
     t_su_environment_snapshot snapshot;
@@ -76,6 +95,54 @@ FT_TEST(test_su_environment_snapshot_restore_does_not_unset_matching_variables)
     (void)su_unsetenv(name);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
     FT_ASSERT_EQ(FT_TRUE, restored);
+    return (1);
+}
+
+FT_TEST(test_su_environment_duplicate_snapshot_uses_last_saved_value)
+{
+    constexpr char NAME[] = "LIBFT_SNAPSHOT_DUPLICATE_TEST";
+#if defined(_WIN32) || defined(_WIN64)
+    constexpr char LAST_ENTRY[] = "libft_snapshot_duplicate_test=last";
+#else
+    constexpr char LAST_ENTRY[] = "LIBFT_SNAPSHOT_DUPLICATE_TEST=last";
+#endif
+    t_su_environment_snapshot snapshot;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_setenv(NAME, "first", 1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_environment_snapshot_capture(&snapshot));
+    ft_string duplicate;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.initialize(LAST_ENTRY));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, snapshot.entries.push_back(ft_move(duplicate)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_setenv(NAME, "changed", 1));
+
+    const int32_t status = su_environment_snapshot_restore(&snapshot);
+    const char *value = su_getenv(NAME);
+    const ft_bool matched = value != ft_nullptr && ft_strcmp(value, "last") == 0;
+    (void)su_unsetenv(NAME);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
+    FT_ASSERT_EQ(FT_TRUE, matched);
+    return (1);
+}
+
+FT_TEST(test_su_environment_invalid_first_entry_is_rejected_before_allocation)
+{
+    constexpr char NAME[] = "LIBFT_SNAPSHOT_INVALID_TEST";
+    constexpr char ENTRY[] = "MALFORMED=part\0tail";
+    t_su_environment_snapshot snapshot;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, snapshot.entries.initialize());
+    ft_string invalid;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, invalid.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, invalid.assign(ENTRY, sizeof(ENTRY) - 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, snapshot.entries.push_back(ft_move(invalid)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_setenv(NAME, "present", 1));
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t status = su_environment_snapshot_restore(&snapshot);
+    (void)cma_set_alloc_limit(0U);
+    const char *value = su_getenv(NAME);
+    const ft_bool preserved = value != ft_nullptr && ft_strcmp(value, "present") == 0;
+    (void)su_unsetenv(NAME);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, status);
+    FT_ASSERT_EQ(FT_TRUE, preserved);
     return (1);
 }
 

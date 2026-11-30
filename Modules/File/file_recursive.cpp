@@ -168,29 +168,52 @@ static ft_bool file_recursive_should_include(const file_recursive_transfer_optio
 }
 
 static int32_t file_recursive_transfer_directory(const char *source_path,
-    const char *destination_path, file_recursive_transfer_options &options);
+    const char *destination_path, file_recursive_transfer_options &options,
+    ft_bool destination_created);
 
-static int32_t file_recursive_prepare_destination_directory(const char *path)
+static int32_t file_recursive_prepare_destination_directory(const char *path,
+    ft_bool parent_created, ft_bool &created)
 {
+    created = FT_FALSE;
+    int32_t create_error = FT_ERR_SUCCESS;
+    // A freshly created destination usually has no children.
+    if (parent_created)
+    {
+        create_error = file_create_directory(path, 0755);
+        if (create_error == FT_ERR_SUCCESS)
+        {
+            created = FT_TRUE;
+            return (FT_ERR_SUCCESS);
+        }
+    }
     const file_type type = file_get_type(path);
     if (type == FILE_TYPE_DIRECTORY)
         return (FT_ERR_SUCCESS);
     if (type == FILE_TYPE_UNKNOWN)
         return (FT_ERR_IO);
-    if (type == FILE_TYPE_MISSING)
-        return (file_recursive_ensure_directory(path, 0755, FT_FALSE));
-    return (FT_ERR_ALREADY_EXISTS);
+    if (type != FILE_TYPE_MISSING)
+        return (FT_ERR_ALREADY_EXISTS);
+    if (!parent_created)
+    {
+        create_error = file_create_directory(path, 0755);
+        if (create_error == FT_ERR_ALREADY_EXISTS && file_get_type(path) == FILE_TYPE_DIRECTORY)
+            return (FT_ERR_SUCCESS);
+    }
+    created = create_error == FT_ERR_SUCCESS;
+    return (create_error);
 }
 
 static int32_t file_recursive_transfer_child(const char *source, const char *destination,
-    file_type type, file_recursive_transfer_options &options)
+    file_type type, file_recursive_transfer_options &options, ft_bool parent_created)
 {
     if (type == FILE_TYPE_DIRECTORY)
     {
-        const int32_t error_code = file_recursive_prepare_destination_directory(destination);
+        ft_bool created;
+        const int32_t error_code = file_recursive_prepare_destination_directory(destination,
+            parent_created, created);
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
-        return (file_recursive_transfer_directory(source, destination, options));
+        return (file_recursive_transfer_directory(source, destination, options, created));
     }
     if (type == FILE_TYPE_SYMLINK && options.move_sources == FT_TRUE)
         return (file_move(source, destination));
@@ -208,7 +231,8 @@ static int32_t file_recursive_transfer_child(const char *source, const char *des
 }
 
 static int32_t file_recursive_transfer_entries(file_dir *stream, const char *source_path,
-    const char *destination_path, file_recursive_transfer_options &options)
+    const char *destination_path, file_recursive_transfer_options &options,
+    ft_bool destination_created)
 {
     ft_string source_child;
     ft_string destination_child;
@@ -226,6 +250,9 @@ static int32_t file_recursive_transfer_entries(file_dir *stream, const char *sou
         delete source_prefix;
         return (FT_ERR_NO_MEMORY);
     }
+    const ft_bool source_prefix_matches = file_directory_prefix_matches(source_path, *source_prefix);
+    const ft_bool new_destination_prefix = destination_created
+        && file_directory_prefix_matches(destination_path, *destination_prefix);
     const file_dirent *entry;
     while ((error_code = file_directory_read_entry(stream, &entry)) == FT_ERR_SUCCESS)
     {
@@ -236,7 +263,11 @@ static int32_t file_recursive_transfer_entries(file_dir *stream, const char *sou
             entry->d_name, source_child, direct_entry);
         if (error_code != FT_ERR_SUCCESS)
             break ;
-        const file_type type = file_get_type(source_child.c_str());
+        file_type type = FILE_TYPE_UNKNOWN;
+        if (direct_entry == FT_TRUE && source_prefix_matches == FT_TRUE)
+            type = file_directory_entry_type(*entry);
+        if (type == FILE_TYPE_UNKNOWN)
+            type = file_get_type(source_child.c_str());
         if (type == FILE_TYPE_UNKNOWN)
         {
             error_code = FT_ERR_IO;
@@ -249,7 +280,7 @@ static int32_t file_recursive_transfer_entries(file_dir *stream, const char *sou
             entry->d_name, destination_child, direct_entry);
         if (error_code == FT_ERR_SUCCESS)
             error_code = file_recursive_transfer_child(source_child.c_str(),
-                destination_child.c_str(), type, options);
+                destination_child.c_str(), type, options, direct_entry && new_destination_prefix);
         if (error_code != FT_ERR_SUCCESS)
             break ;
     }
@@ -261,13 +292,14 @@ static int32_t file_recursive_transfer_entries(file_dir *stream, const char *sou
 }
 
 static int32_t file_recursive_transfer_directory(const char *source_path,
-    const char *destination_path, file_recursive_transfer_options &options)
+    const char *destination_path, file_recursive_transfer_options &options,
+    ft_bool destination_created)
 {
     file_dir *stream = file_opendir(source_path);
     if (stream == ft_nullptr)
         return (FT_ERR_FILE_OPEN_FAILED);
     const int32_t error_code = file_recursive_transfer_entries(stream, source_path,
-        destination_path, options);
+        destination_path, options, destination_created);
     const int32_t close_error = file_closedir(stream);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -291,10 +323,13 @@ static int32_t file_recursive_transfer(const char *source_path, const char *dest
         return (FT_ERR_SUCCESS);
     if (file_path_is_inside_root(source_path, destination_path) == FT_TRUE)
         return (FT_ERR_INVALID_ARGUMENT);
-    const int32_t prepare_error = file_recursive_prepare_destination_directory(destination_path);
+    ft_bool destination_created;
+    const int32_t prepare_error = file_recursive_prepare_destination_directory(destination_path,
+        FT_FALSE, destination_created);
     if (prepare_error != FT_ERR_SUCCESS)
         return (prepare_error);
-    const int32_t result = file_recursive_transfer_directory(source_path, destination_path, options);
+    const int32_t result = file_recursive_transfer_directory(source_path, destination_path,
+        options, destination_created);
     cma_free(options.buffer);
     return (result);
 }

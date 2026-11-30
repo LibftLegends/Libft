@@ -248,7 +248,7 @@ static double test_math_polynomial_counting_square(double value, void *user_data
 static double test_math_polynomial_nan_at_left(double value, void *user_data)
 {
     (void)user_data;
-    if (value == 0.0)
+    if (std::fpclassify(value) == FP_ZERO)
         return (std::numeric_limits<double>::quiet_NaN());
     return (value);
 }

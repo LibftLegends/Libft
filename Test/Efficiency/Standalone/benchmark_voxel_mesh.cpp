@@ -3,6 +3,7 @@
 #include "../../../Modules/Voxel/voxel_api.hpp"
 #include "../../../Modules/Voxel/voxel_mesh.hpp"
 #include <chrono>
+#include <cinttypes>
 #include <cstdio>
 
 using benchmark_clock = std::chrono::steady_clock;
@@ -182,11 +183,126 @@ static int32_t benchmark_local_mesh_replacement()
     return (0);
 }
 
-int main()
+static uint64_t mesh_checksum(const chunk_mesh &mesh)
+{
+    uint64_t checksum = 14695981039346656037ULL;
+    ft_size_t index = 0;
+    while (index < mesh.vertices.size())
+    {
+        const chunk_mesh_vertex &vertex = mesh.vertices[index++];
+        const uint32_t fields[] = {vertex.coordinate_x, vertex.coordinate_y, vertex.coordinate_z,
+            vertex.texture_u, vertex.texture_v, vertex.face, vertex.packed_light, vertex.block_id};
+        ft_size_t field = 0;
+        while (field < sizeof(fields) / sizeof(fields[0]))
+            checksum = (checksum ^ fields[field++]) * 1099511628211ULL;
+    }
+    const ft_vector<uint32_t> *partitions[] = {&mesh.indices, &mesh.solid_indices, &mesh.water_indices};
+    ft_size_t partition = 0;
+    while (partition < sizeof(partitions) / sizeof(partitions[0]))
+    {
+        const auto &indices = *partitions[partition++];
+        checksum = (checksum ^ indices.size()) * 1099511628211ULL;
+        index = 0;
+        while (index < indices.size())
+            checksum = (checksum ^ indices[index++]) * 1099511628211ULL;
+    }
+    return (checksum);
+}
+
+static int32_t benchmark_neighbor_block(void *, int32_t world_x, int32_t world_y,
+    int32_t world_z, uint32_t *block) noexcept
+{
+    *block = GAME_VOXEL_AIR_BLOCK;
+    if (world_y < 30 + ((world_x + world_z) & 7))
+        *block = VOXEL_GENERATOR_STONE_BLOCK;
+    return (FT_ERR_SUCCESS);
+}
+
+static int32_t benchmark_neighbor_light(void *, int32_t world_x, int32_t world_y,
+    int32_t world_z, uint8_t *light) noexcept
+{
+    *light = static_cast<uint8_t>((world_x + world_y + world_z) & 15);
+    return (FT_ERR_SUCCESS);
+}
+
+static int32_t benchmark_mixed_mesh(game_voxel_chunk &chunk, chunk_mesh &mesh)
+{
+    voxel_light_chunk light;
+    if (light.initialize(voxel_light_pack(15U, 0U)) != FT_ERR_SUCCESS)
+        return (1);
+    int32_t position = 0;
+    while (position < 16 * 16)
+    {
+        const int32_t local_x = position % 16;
+        const int32_t local_z = position / 16;
+        const int32_t surface = 30 + ((local_x * 3 + local_z) & 7);
+        int32_t local_y = 0;
+        while (local_y < 37)
+        {
+            uint32_t block = VOXEL_GENERATOR_WATER_BLOCK;
+            if (local_y < surface - 1)
+                block = VOXEL_GENERATOR_STONE_BLOCK;
+            else if (local_y < surface)
+                block = VOXEL_GENERATOR_DIRT_BLOCK;
+            if (chunk.write_generated_block(local_x, local_y, local_z, block) != FT_ERR_SUCCESS)
+                return (1);
+            ++local_y;
+        }
+        if (light.set(local_x, 37, local_z, static_cast<uint8_t>(position & 15)) != FT_ERR_SUCCESS)
+            return (1);
+        ++position;
+    }
+    if (chunk.write_block(3, 32, 6, GAME_VOXEL_AIR_BLOCK) != FT_ERR_SUCCESS
+        || chunk.write_block(5, 38, 5, VOXEL_GENERATOR_LADDER_BLOCK) != FT_ERR_SUCCESS)
+        return (1);
+    constexpr uint32_t ITERATIONS = 32U;
+    const chunk_mesh_bounds bounds = {0, 28, 1, 9, 40, 10};
+    const auto measure = [&](const char *fixture, auto build) -> int32_t
+    {
+        if (build() != FT_ERR_SUCCESS)
+            return (1);
+        uint32_t iteration = 0;
+        const auto started = benchmark_clock::now();
+        while (iteration < ITERATIONS)
+        {
+            if (build() != FT_ERR_SUCCESS)
+                return (1);
+            ++iteration;
+        }
+        print_average(fixture, started, ITERATIONS);
+        std::printf("%s checksum=%" PRIu64 "\n", fixture, mesh_checksum(mesh));
+        return (mesh.solid_indices.empty() || mesh.water_indices.empty());
+    };
+    if (measure("mixed_full", [&] { return (chunk_mesh_generate_from_chunk_with_light(mesh, chunk, light)); }))
+        return (1);
+    if (measure("mixed_neighbors", [&]
+        {
+            return (chunk_mesh_generate_from_chunk_with_neighbors_and_light_lookup(
+                mesh, chunk, -1, 2, benchmark_neighbor_block, nullptr, &light,
+                benchmark_neighbor_light, nullptr));
+        }))
+        return (1);
+    return (measure("mixed_patch", [&]
+        {
+            return (chunk_mesh_generate_from_chunk_with_neighbors_and_light_lookup_in_bounds(
+                mesh, chunk, -1, 2, benchmark_neighbor_block, nullptr, &light,
+                benchmark_neighbor_light, nullptr, bounds));
+        }));
+}
+
+int main(int argument_count, char **arguments)
 {
     game_voxel_chunk chunk;
     chunk_mesh mesh;
     if (chunk.initialize() || chunk_mesh_initialize(mesh))
+        return (1);
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--mixed") == 0)
+    {
+        const int32_t status = benchmark_mixed_mesh(chunk, mesh);
+        const int32_t mesh_error = chunk_mesh_destroy(mesh);
+        return (status || mesh_error);
+    }
+    if (argument_count != 1)
         return (1);
     const ft_bool failed = benchmark_chunk_copy(chunk)
         || benchmark_frustum(mesh, FT_FALSE) || benchmark_frustum(mesh, FT_TRUE)

@@ -70,6 +70,11 @@ class ft_vector
         void    destroy_elements_unlocked(ft_size_t from, ft_size_t to);
         int32_t reserve_internal_unlocked(ft_size_t new_capacity);
         int32_t grow_internal_unlocked();
+        ft_size_t live_element_index_unlocked(const ElementType *source) const noexcept;
+        template <typename SourceType>
+        int32_t append_with_growth_unlocked(SourceType &&value);
+        template <typename SourceType>
+        int32_t push_back_value(SourceType &&value);
         ElementType    *small_data();
         const ElementType  *small_data() const;
         ft_bool using_small_buffer() const;
@@ -722,81 +727,67 @@ ft_bool ft_vector<ElementType>::empty() const
 }
 
 template <typename ElementType>
+ft_size_t ft_vector<ElementType>::live_element_index_unlocked(const ElementType *source) const noexcept
+{
+    const uintptr_t data_address = reinterpret_cast<uintptr_t>(this->_data);
+    const uintptr_t source_address = reinterpret_cast<uintptr_t>(source);
+    if (source_address >= data_address)
+    {
+        const uintptr_t byte_offset = source_address - data_address;
+        if (byte_offset < this->_size * sizeof(ElementType) && byte_offset % sizeof(ElementType) == 0U)
+            return (byte_offset / sizeof(ElementType));
+    }
+    return (this->_size);
+}
+
+template <typename ElementType>
+template <typename SourceType>
+int32_t ft_vector<ElementType>::append_with_growth_unlocked(SourceType &&value)
+{
+    auto *source = std::addressof(value);
+    const ft_size_t source_index = this->live_element_index_unlocked(source);
+    const int32_t error_code = this->grow_internal_unlocked();
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    if (source_index < this->_size)
+        source = this->_data + source_index;
+    return (this->construct_element_unlocked(&this->_data[this->_size],
+        std::forward<SourceType>(*source)));
+}
+
+template <typename ElementType>
+template <typename SourceType>
+int32_t ft_vector<ElementType>::push_back_value(SourceType &&value)
+{
+    ft_bool lock_acquired = FT_FALSE;
+    const int32_t lock_error = this->lock_internal(&lock_acquired);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (lock_error);
+
+    int32_t error_code;
+    if (this->_size >= this->_capacity)
+        error_code = this->append_with_growth_unlocked(std::forward<SourceType>(value));
+    else
+        error_code = this->construct_element_unlocked(&this->_data[this->_size],
+            std::forward<SourceType>(value));
+    if (error_code == FT_ERR_SUCCESS)
+        ++this->_size;
+    (void)this->unlock_internal(lock_acquired);
+    return (ft_vector<ElementType>::set_error(error_code));
+}
+
+template <typename ElementType>
 int32_t ft_vector<ElementType>::push_back(const ElementType &value)
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-    int32_t reserve_error;
-
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_vector::push_back(copy)");
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        ft_vector<ElementType>::set_error(lock_error);
-        return (lock_error);
-    }
-    if (this->_size >= this->_capacity)
-    {
-        reserve_error = this->grow_internal_unlocked();
-        if (reserve_error != FT_ERR_SUCCESS)
-        {
-            this->unlock_internal(lock_acquired);
-            ft_vector<ElementType>::set_error(reserve_error);
-            return (reserve_error);
-        }
-    }
-    if (this->construct_element_unlocked(&this->_data[this->_size], value)
-        != FT_ERR_SUCCESS)
-    {
-        reserve_error = ft_vector<ElementType>::_last_error;
-        this->unlock_internal(lock_acquired);
-        ft_vector<ElementType>::set_error(reserve_error);
-        return (reserve_error);
-    }
-    this->_size += 1;
-    this->unlock_internal(lock_acquired);
-    ft_vector<ElementType>::set_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    return (this->push_back_value(value));
 }
 
 template <typename ElementType>
 int32_t ft_vector<ElementType>::push_back(ElementType &&value)
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-    int32_t reserve_error;
-
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_vector::push_back(move)");
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        ft_vector<ElementType>::set_error(lock_error);
-        return (lock_error);
-    }
-    if (this->_size >= this->_capacity)
-    {
-        reserve_error = this->grow_internal_unlocked();
-        if (reserve_error != FT_ERR_SUCCESS)
-        {
-            this->unlock_internal(lock_acquired);
-            ft_vector<ElementType>::set_error(reserve_error);
-            return (reserve_error);
-        }
-    }
-    if (this->construct_element_unlocked(&this->_data[this->_size], ft_move(value))
-        != FT_ERR_SUCCESS)
-    {
-        reserve_error = ft_vector<ElementType>::_last_error;
-        this->unlock_internal(lock_acquired);
-        ft_vector<ElementType>::set_error(reserve_error);
-        return (reserve_error);
-    }
-    this->_size += 1;
-    this->unlock_internal(lock_acquired);
-    ft_vector<ElementType>::set_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    return (this->push_back_value(ft_move(value)));
 }
 
 template <typename ElementType>
@@ -1063,6 +1054,16 @@ typename ft_vector<ElementType>::iterator ft_vector<ElementType>::insert(iterato
         ft_vector<ElementType>::set_error(FT_ERR_OUT_OF_RANGE);
         return (end_iterator);
     }
+    constexpr ft_bool SCALAR_ELEMENT = std::is_scalar_v<ElementType>;
+    std::conditional_t<SCALAR_ELEMENT, std::remove_cv_t<ElementType>, const ElementType *> source;
+    ft_size_t source_index = this->_size;
+    if constexpr (SCALAR_ELEMENT)
+        source = value;
+    else
+    {
+        source = std::addressof(value);
+        source_index = this->live_element_index_unlocked(source);
+    }
     if (this->_size >= this->_capacity)
     {
         reserve_error = this->grow_internal_unlocked();
@@ -1073,7 +1074,6 @@ typename ft_vector<ElementType>::iterator ft_vector<ElementType>::insert(iterato
             ft_vector<ElementType>::set_error(reserve_error);
             return (end_iterator);
         }
-        pos = this->_data + index;
     }
     move_index = this->_size;
     while (move_index > index)
@@ -1088,7 +1088,23 @@ typename ft_vector<ElementType>::iterator ft_vector<ElementType>::insert(iterato
         ::destroy_at(&this->_data[move_index - 1]);
         move_index -= 1;
     }
-    if (this->construct_element_unlocked(&this->_data[index], value)
+    if constexpr (!SCALAR_ELEMENT)
+    {
+        if (source_index < this->_size)
+        {
+            if (source_index >= index)
+                ++source_index;
+            source = this->_data + source_index;
+        }
+    }
+    const ElementType &inserted_value = [&]() -> const ElementType &
+    {
+        if constexpr (SCALAR_ELEMENT)
+            return (source);
+        else
+            return (*source);
+    }();
+    if (this->construct_element_unlocked(&this->_data[index], inserted_value)
         != FT_ERR_SUCCESS)
     {
         this->unlock_internal(lock_acquired);
@@ -1107,6 +1123,16 @@ int32_t ft_vector<ElementType>::erase_at_unlocked(ft_size_t index)
 {
     if (index >= this->_size)
         return (FT_ERR_OUT_OF_RANGE);
+    if constexpr (std::is_scalar_v<ElementType> && !std::is_const_v<ElementType>
+        && !std::is_volatile_v<ElementType>)
+    {
+        const ft_size_t remaining = this->_size - index - 1U;
+        if (remaining != 0U)
+            ft_memmove(this->_data + index, this->_data + index + 1U,
+                remaining * sizeof(ElementType));
+        --this->_size;
+        return (FT_ERR_SUCCESS);
+    }
     ::destroy_at(&this->_data[index]);
     while (index + 1U < this->_size)
     {

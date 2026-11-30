@@ -32,6 +32,31 @@ FT_TEST(test_big_number_addition_large_values)
     return (1);
 }
 
+FT_TEST(test_big_number_addition_handles_unequal_width_carry_chains)
+{
+    ft_big_number wide;
+    ft_big_number narrow;
+    ft_big_number result;
+    INIT_BIG_NUMBER(wide);
+    INIT_BIG_NUMBER(narrow);
+    INIT_BIG_NUMBER(result);
+
+    wide.assign("246824682468246824682468999");
+    narrow.assign("7");
+    result = wide + narrow;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_STR_EQ("246824682468246824682469006", result.c_str());
+    result = narrow + wide;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_STR_EQ("246824682468246824682469006", result.c_str());
+    wide.assign("999999999999999999999999999");
+    narrow.assign("1");
+    result = wide + narrow;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_STR_EQ("1000000000000000000000000000", result.c_str());
+    return (1);
+}
+
 FT_TEST(test_big_number_signed_addition)
 {
     ft_big_number negative_five_hundred;
@@ -90,6 +115,71 @@ FT_TEST(test_big_number_subtraction_basic)
     FT_ASSERT_EQ(0, std::strcmp(difference_number.c_str(), "999"));
     FT_ASSERT(!difference_number.is_negative());
     FT_ASSERT(difference_number.is_positive());
+    return (1);
+}
+
+FT_TEST(test_big_number_subtraction_trims_zero_batches_and_keeps_the_suffix)
+{
+    constexpr ft_size_t WIDTH = 80U;
+    constexpr ft_size_t FIRST_DIFFERENCES[] = {7U, 8U, 9U, 64U, WIDTH - 1U};
+    char left_digits[WIDTH + 1U];
+    char right_digits[WIDTH + 1U];
+    ft_big_number left;
+    ft_big_number right;
+    ft_big_number result;
+    INIT_BIG_NUMBER(left);
+    INIT_BIG_NUMBER(right);
+    INIT_BIG_NUMBER(result);
+    std::memset(right_digits, '4', WIDTH);
+    right_digits[WIDTH] = '\0';
+    right.assign(right_digits);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+
+    ft_size_t fixture = 0U;
+    while (fixture < sizeof(FIRST_DIFFERENCES) / sizeof(FIRST_DIFFERENCES[0]))
+    {
+        const ft_size_t first_difference = FIRST_DIFFERENCES[fixture++];
+        std::memcpy(left_digits, right_digits, sizeof(left_digits));
+        left_digits[first_difference] = '5';
+        left.assign(left_digits);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+        result = left - right;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+        const ft_size_t expected_size = WIDTH - first_difference;
+        FT_ASSERT_EQ(expected_size, result.size());
+        const char *digits = result.c_str();
+        FT_ASSERT_EQ('1', digits[0]);
+        ft_size_t index = 1U;
+        while (index < expected_size)
+            FT_ASSERT_EQ('0', digits[index++]);
+        FT_ASSERT_EQ('\0', digits[expected_size]);
+    }
+
+    std::memset(left_digits, '7', WIDTH);
+    left.assign(left_digits);
+    right.assign("85");
+    result = left - right;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(WIDTH, result.size());
+    const char *digits = result.c_str();
+    ft_size_t prefix_index = 0U;
+    while (prefix_index < WIDTH - 3U)
+        FT_ASSERT_EQ('7', digits[prefix_index++]);
+    FT_ASSERT_EQ(0, std::strcmp(digits + prefix_index, "692"));
+
+    std::memset(left_digits, '0', WIDTH);
+    left_digits[0] = '9';
+    left.assign(left_digits);
+    right.assign("1");
+    result = left - right;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(WIDTH, result.size());
+    digits = result.c_str();
+    FT_ASSERT_EQ('8', digits[0]);
+    ft_size_t borrow_index = 1U;
+    while (borrow_index < WIDTH)
+        FT_ASSERT_EQ('9', digits[borrow_index++]);
+    FT_ASSERT_EQ('\0', digits[WIDTH]);
     return (1);
 }
 
@@ -221,31 +311,49 @@ FT_TEST(test_big_number_grouped_multiply_handles_sparse_digits_and_allocation_fa
     FT_ASSERT_EQ(0, std::strcmp(result.c_str(),
         "90000000001200006030004648181634611169787530110345561580386521234415"));
 
-    char operand[161];
+    constexpr ft_size_t OPERAND_DIGITS = 320U;
+    char operand[OPERAND_DIGITS + 1U];
     std::memset(operand, '0', sizeof(operand) - 1U);
     operand[0] = '1';
-    operand[159] = '1';
-    operand[160] = '\0';
+    operand[OPERAND_DIGITS - 1U] = '1';
+    operand[OPERAND_DIGITS] = '\0';
     left.assign(operand);
-    cma_set_alloc_limit(400U);
-    const ft_big_number_proxy failed_scratch = left * left;
+    result.clear();
+    result.reserve(2U * OPERAND_DIGITS + 1U);
+    FT_ASSERT(result._capacity > 2U * OPERAND_DIGITS);
+    cma_set_alloc_limit(500U);
+    const int32_t scratch_status = left.multiply_magnitude(left, result);
     cma_set_alloc_limit(0U);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_scratch.get_error());
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, scratch_status);
+    FT_ASSERT_EQ(0U, result.size());
 
     result = left * left;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
-    char expected[320];
+    char expected[2U * OPERAND_DIGITS];
     std::memset(expected, '0', sizeof(expected) - 1U);
     expected[0] = '1';
-    expected[159] = '2';
-    expected[318] = '1';
-    expected[319] = '\0';
+    expected[OPERAND_DIGITS - 1U] = '2';
+    expected[2U * OPERAND_DIGITS - 2U] = '1';
+    expected[2U * OPERAND_DIGITS - 1U] = '\0';
     FT_ASSERT_EQ(FT_FALSE, result.is_negative());
     FT_ASSERT_EQ(0, std::strcmp(expected, result.c_str()));
     right.assign("-1");
     result = right * left;
     FT_ASSERT_EQ(FT_TRUE, result.is_negative());
     FT_ASSERT_EQ(0, std::strcmp(operand, result.c_str()));
+
+    constexpr ft_size_t CARRY_DIGITS = 36U;
+    std::memset(operand, '9', CARRY_DIGITS);
+    operand[CARRY_DIGITS] = '\0';
+    left.assign(operand);
+    result = left * left;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    std::memset(expected, '9', CARRY_DIGITS - 1U);
+    expected[CARRY_DIGITS - 1U] = '8';
+    std::memset(expected + CARRY_DIGITS, '0', CARRY_DIGITS - 1U);
+    expected[2U * CARRY_DIGITS - 1U] = '1';
+    expected[2U * CARRY_DIGITS] = '\0';
+    FT_ASSERT_EQ(0, std::strcmp(expected, result.c_str()));
     return (1);
 }
 

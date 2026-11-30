@@ -46,20 +46,20 @@ FT_TEST(test_ft_graph_traversals_keep_order_with_cycles_and_cross_edges)
 
 FT_TEST(test_ft_graph_dense_dfs_visits_each_vertex_once)
 {
-    constexpr uint32_t SIZE = 24U;
+    constexpr uint32_t NODE_COUNT = 24U;
     ft_graph<uint32_t> graph(1U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, graph.initialize());
     uint32_t from = 0U;
-    while (from < SIZE)
+    while (from < NODE_COUNT)
     {
         FT_ASSERT_EQ(from, graph.add_vertex(from));
         ++from;
     }
     from = 0U;
-    while (from < SIZE)
+    while (from < NODE_COUNT)
     {
         uint32_t to = 0U;
-        while (to < SIZE)
+        while (to < NODE_COUNT)
         {
             graph.add_edge(from, to);
             graph.add_edge(from, to);
@@ -78,7 +78,7 @@ FT_TEST(test_ft_graph_dense_dfs_visits_each_vertex_once)
         return ;
     });
     FT_ASSERT_EQ(FT_ERR_SUCCESS, graph.get_error());
-    FT_ASSERT_EQ(SIZE, count);
+    FT_ASSERT_EQ(NODE_COUNT, count);
     FT_ASSERT_EQ(FT_TRUE, in_order);
 
     ft_graph<uint32_t> oversized(FT_SYSTEM_SIZE_MAX);

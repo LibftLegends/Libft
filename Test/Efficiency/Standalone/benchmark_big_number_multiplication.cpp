@@ -5,18 +5,24 @@
 #include <cstdio>
 
 static int32_t measure_multiplication(const char *label, uint32_t left_size,
-    uint32_t right_size, uint32_t iterations)
+    uint32_t right_size, uint32_t iterations, ft_bool sparse = FT_FALSE)
 {
     ft_big_number left;
     ft_big_number right;
     ft_big_number product;
-    char left_digits[161];
-    char right_digits[161];
+    char left_digits[321];
+    char right_digits[321];
     uint32_t index = 0U;
     while (index < left_size)
     {
         left_digits[index] = static_cast<char>('0' + ((index * 7U + 8U) % 10U));
         index += 1U;
+    }
+    if (sparse)
+    {
+        ft_memset(left_digits, '0', left_size);
+        left_digits[0] = '1';
+        left_digits[left_size - 1U] = '1';
     }
     left_digits[left_size] = '\0';
     index = 0U;
@@ -64,9 +70,12 @@ static int32_t measure_multiplication(const char *label, uint32_t left_size,
 
 int main()
 {
-    if (measure_multiplication("single-digit multiplier", 80U, 1U, 4000U)
-        || measure_multiplication("short product", 20U, 20U, 4000U)
-        || measure_multiplication("grouped product", 64U, 64U, 1600U))
+    if (measure_multiplication("single-digit multiplier", 80U, 1U, 12000U)
+        || measure_multiplication("short product", 20U, 20U, 12000U)
+        || measure_multiplication("grouped product", 64U, 64U, 6000U)
+        || measure_multiplication("medium product", 160U, 160U, 6000U)
+        || measure_multiplication("sparse product", 320U, 320U, 4000U, FT_TRUE)
+        || measure_multiplication("unequal product", 320U, 33U, 4000U))
         return (1);
-    return (measure_multiplication("heap-scratch product", 160U, 160U, 640U));
+    return (measure_multiplication("heap-scratch product", 320U, 320U, 4000U));
 }

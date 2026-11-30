@@ -1,5 +1,11 @@
+#include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/Game/game_character.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+
+static ft_bool same_multiplier(double expected, double actual)
+{
+    return (ft_memcmp(&expected, &actual, sizeof(expected)) == 0);
+}
 
 FT_TEST(test_game_character_armor_multiplier_matches_repeated_rounding)
 {
@@ -7,8 +13,8 @@ FT_TEST(test_game_character_armor_multiplier_matches_repeated_rounding)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     character.set_physical_armor(-1);
     character.set_magic_armor(-1);
-    FT_ASSERT(character._physical_damage_multiplier == 1.0);
-    FT_ASSERT(character._magic_damage_multiplier == 1.0);
+    FT_ASSERT(same_multiplier(1.0, character._physical_damage_multiplier));
+    FT_ASSERT(same_multiplier(1.0, character._magic_damage_multiplier));
 
     double expected = 1.0;
     int32_t armor = 0;
@@ -16,8 +22,8 @@ FT_TEST(test_game_character_armor_multiplier_matches_repeated_rounding)
     {
         character.set_physical_armor(armor);
         character.set_magic_armor(armor);
-        FT_ASSERT(character._physical_damage_multiplier == expected);
-        FT_ASSERT(character._magic_damage_multiplier == expected);
+        FT_ASSERT(same_multiplier(expected, character._physical_damage_multiplier));
+        FT_ASSERT(same_multiplier(expected, character._magic_damage_multiplier));
         expected *= FT_ARMOR_POINT_REDUCTION;
         ++armor;
     }
@@ -26,11 +32,11 @@ FT_TEST(test_game_character_armor_multiplier_matches_repeated_rounding)
         expected *= FT_ARMOR_POINT_REDUCTION;
         ++armor;
     }
-    FT_ASSERT(expected * FT_ARMOR_POINT_REDUCTION == expected);
+    FT_ASSERT(same_multiplier(expected, expected * FT_ARMOR_POINT_REDUCTION));
     character.set_physical_armor(INT32_MAX);
     character.set_magic_armor(INT32_MAX);
-    FT_ASSERT(character._physical_damage_multiplier == expected);
-    FT_ASSERT(character._magic_damage_multiplier == expected);
+    FT_ASSERT(same_multiplier(expected, character._physical_damage_multiplier));
+    FT_ASSERT(same_multiplier(expected, character._magic_damage_multiplier));
     FT_ASSERT_EQ(INT32_MAX, character.get_current_physical_armor());
     FT_ASSERT_EQ(INT32_MAX, character.get_current_magic_armor());
     return (1);

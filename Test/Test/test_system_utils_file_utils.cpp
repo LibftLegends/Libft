@@ -3,6 +3,7 @@
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/CPP_class/class_string.hpp"
 #include "../../Modules/Errno/errno.hpp"
+#include "../../Modules/File/file_utils.hpp"
 #include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <array>
@@ -11,6 +12,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <sys/stat.h>
+#include <vector>
 
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
@@ -143,6 +145,47 @@ FT_TEST(test_su_copy_file_copies_contents)
     return (1);
 }
 
+FT_TEST(test_su_copy_file_preserves_payload_across_large_buffer_boundary)
+{
+    constexpr char SOURCE[] = "su_copy_binary_source.bin";
+    constexpr char TARGET[] = "su_copy_binary_target.bin";
+    constexpr ft_size_t BYTE_COUNT = 128U * 1024U + 257U;
+    std::vector<char> payload(FT_UINT64_TO_NATIVE_SIZE_CAST(BYTE_COUNT + 32U));
+    for (ft_size_t index = 0U; index < BYTE_COUNT + 32U; ++index)
+        payload[FT_UINT64_TO_NATIVE_SIZE_CAST(index)] = static_cast<char>(index % 251U);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(SOURCE, payload.data(), BYTE_COUNT));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(TARGET, payload.data(), BYTE_COUNT + 32U));
+    const int32_t copied = su_copy_file(SOURCE, TARGET);
+    ft_string destination;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
+    const int32_t loaded = file_read_all(TARGET, destination);
+    (void)file_delete(TARGET);
+    (void)file_delete(SOURCE);
+
+    FT_ASSERT_EQ(0, copied);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, loaded);
+    FT_ASSERT_EQ(BYTE_COUNT, destination.size());
+    FT_ASSERT_EQ(0, ft_memcmp(destination.c_str(), payload.data(), BYTE_COUNT));
+    return (1);
+}
+
+FT_TEST(test_su_copy_file_to_null_device_uses_stream_copy)
+{
+    constexpr char SOURCE[] = "su_copy_null_device_source.bin";
+    constexpr char PAYLOAD[] = "left\0right";
+#if defined(_WIN32) || defined(_WIN64)
+    constexpr char TARGET[] = "NUL";
+#else
+    constexpr char TARGET[] = "/dev/null";
+#endif
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(SOURCE, PAYLOAD, sizeof(PAYLOAD) - 1U));
+    const int32_t copied = su_copy_file(SOURCE, TARGET);
+    (void)file_delete(SOURCE);
+    FT_ASSERT_EQ(0, copied);
+    return (1);
+}
+
 FT_TEST(test_su_copy_file_refuses_source_and_hard_link_destinations)
 {
     const char *source = "su_copy_alias_source.txt";
@@ -247,6 +290,58 @@ FT_TEST(test_su_copy_directory_handles_invalid_arguments)
 {
     FT_ASSERT_EQ(-1, su_copy_directory_recursive(ft_nullptr, "target"));
     FT_ASSERT_EQ(-1, su_copy_directory_recursive("missing", "target"));
+    return (1);
+}
+
+FT_TEST(test_su_copy_directory_reuses_and_creates_destination_subtrees)
+{
+    constexpr char SOURCE[] = "su_copy_merge_source";
+    constexpr char TARGET[] = "su_copy_merge_target";
+    constexpr char PAYLOAD[] = "tree\0payload";
+    constexpr char KEEP[] = "existing file";
+    int32_t error_code = FT_ERR_SUCCESS;
+    const char *const directories[] = {
+        SOURCE, "su_copy_merge_source/reused", "su_copy_merge_source/fresh",
+        "su_copy_merge_source/fresh/nested", TARGET, "su_copy_merge_target/reused"
+    };
+    for (const char *directory : directories)
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_create_directory(directory, 0755, &error_code));
+    const char *const source_files[] = {
+        "su_copy_merge_source/reused/copied.bin", "su_copy_merge_source/fresh/nested/copied.bin"
+    };
+    for (const char *file : source_files)
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(file, PAYLOAD, sizeof(PAYLOAD) - 1U));
+    constexpr char KEEP_PATH[] = "su_copy_merge_target/reused/keep.bin";
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(KEEP_PATH, KEEP, sizeof(KEEP) - 1U));
+
+    const int32_t status = su_copy_directory_recursive(SOURCE, TARGET);
+    const char *const outputs[] = {
+        "su_copy_merge_target/reused/copied.bin", "su_copy_merge_target/fresh/nested/copied.bin"
+    };
+    ft_string content;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, content.initialize());
+    ft_bool copied = FT_TRUE;
+    for (const char *file : outputs)
+    {
+        if (file_read_all(file, content) != FT_ERR_SUCCESS || content.size() != sizeof(PAYLOAD) - 1U
+            || ft_memcmp(content.c_str(), PAYLOAD, sizeof(PAYLOAD) - 1U) != 0)
+            copied = FT_FALSE;
+        (void)file_delete(file);
+    }
+    const ft_bool preserved = file_read_all(KEEP_PATH, content) == FT_ERR_SUCCESS && content == KEEP;
+
+    (void)file_delete(KEEP_PATH);
+    for (const char *file : source_files)
+        (void)file_delete(file);
+    su_remove_directory("su_copy_merge_target/fresh/nested");
+    su_remove_directory("su_copy_merge_target/fresh");
+    ft_size_t index = sizeof(directories) / sizeof(directories[0]);
+    while (index != 0U)
+        su_remove_directory(directories[--index]);
+
+    FT_ASSERT_EQ(0, status);
+    FT_ASSERT_EQ(FT_TRUE, copied);
+    FT_ASSERT_EQ(FT_TRUE, preserved);
     return (1);
 }
 

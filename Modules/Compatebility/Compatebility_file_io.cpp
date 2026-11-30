@@ -1,4 +1,5 @@
 #include "compatebility_internal.hpp"
+#include "../Basic/basic.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Errno/errno.hpp"
@@ -386,17 +387,73 @@ void cmp_initialize_standard_file_descriptors()
 
 #endif
 
-int32_t cmp_file_stream_size(FILE *stream, ft_size_t *size_out) noexcept
+#if defined(_WIN32) || defined(_WIN64)
+static ft_bool cmp_distinct_disk_files(HANDLE source, HANDLE destination)
+{
+    FILE_ID_INFO source_id;
+    FILE_ID_INFO destination_id;
+    if (GetFileInformationByHandleEx(source, FileIdInfo, &source_id, sizeof(source_id)) != 0
+        && GetFileInformationByHandleEx(destination, FileIdInfo, &destination_id,
+            sizeof(destination_id)) != 0)
+    {
+        return (source_id.VolumeSerialNumber != destination_id.VolumeSerialNumber
+            || ft_memcmp(source_id.FileId.Identifier, destination_id.FileId.Identifier,
+                sizeof(source_id.FileId.Identifier)) != 0);
+    }
+    BY_HANDLE_FILE_INFORMATION source_info;
+    BY_HANDLE_FILE_INFORMATION destination_info;
+    if (GetFileInformationByHandle(source, &source_info) == 0
+        || GetFileInformationByHandle(destination, &destination_info) == 0)
+        return (FT_FALSE);
+    return (source_info.dwVolumeSerialNumber != destination_info.dwVolumeSerialNumber
+        || source_info.nFileIndexHigh != destination_info.nFileIndexHigh
+        || source_info.nFileIndexLow != destination_info.nFileIndexLow);
+}
+#endif
+
+int32_t cmp_prepare_file_copy_destination(int32_t source, int32_t destination,
+    ft_bool &regular_file_pair) noexcept
+{
+    regular_file_pair = FT_FALSE;
+#if defined(_WIN32) || defined(_WIN64)
+    const HANDLE output = reinterpret_cast<HANDLE>(_get_osfhandle(destination));
+    const DWORD output_type = GetFileType(output);
+    if (output_type == FILE_TYPE_PIPE || output_type == FILE_TYPE_CHAR)
+        return (0);
+    if (output_type != FILE_TYPE_DISK)
+        return (-1);
+    const HANDLE input = reinterpret_cast<HANDLE>(_get_osfhandle(source));
+    const ft_bool regular_input = GetFileType(input) == FILE_TYPE_DISK;
+    if (regular_input && cmp_distinct_disk_files(input, output) == FT_FALSE)
+        return (-1);
+    if (SetEndOfFile(output) == 0)
+        return (-1);
+    regular_file_pair = regular_input;
+#else
+    struct stat output;
+    if (fstat(destination, &output) != 0)
+        return (-1);
+    if (!S_ISREG(output.st_mode))
+        return (0);
+    struct stat input;
+    if (fstat(source, &input) != 0
+        || (input.st_dev == output.st_dev && input.st_ino == output.st_ino))
+        return (-1);
+    if (ftruncate(destination, 0) != 0)
+        return (-1);
+    regular_file_pair = S_ISREG(input.st_mode);
+#endif
+    return (0);
+}
+
+int32_t cmp_file_descriptor_size(int32_t descriptor, ft_size_t *size_out) noexcept
 {
     if (size_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *size_out = 0U;
-    if (stream == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-#if defined(_WIN32) || defined(_WIN64)
-    const int32_t descriptor = _fileno(stream);
     if (descriptor < 0)
         return (FT_ERR_IO);
+#if defined(_WIN32) || defined(_WIN64)
     const HANDLE handle = reinterpret_cast<HANDLE>(_get_osfhandle(descriptor));
     LARGE_INTEGER length;
     if (GetFileSizeEx(handle, &length) == 0 || length.QuadPart < 0)
@@ -404,11 +461,26 @@ int32_t cmp_file_stream_size(FILE *stream, ft_size_t *size_out) noexcept
     *size_out = static_cast<ft_size_t>(length.QuadPart);
 #else
     struct stat status;
-    if (fstat(fileno(stream), &status) != 0 || !S_ISREG(status.st_mode) || status.st_size < 0)
+    if (fstat(descriptor, &status) != 0 || !S_ISREG(status.st_mode) || status.st_size < 0)
         return (FT_ERR_IO);
     *size_out = static_cast<ft_size_t>(status.st_size);
 #endif
     return (FT_ERR_SUCCESS);
+}
+
+int32_t cmp_file_stream_size(FILE *stream, ft_size_t *size_out) noexcept
+{
+    if (stream == ft_nullptr)
+    {
+        if (size_out != ft_nullptr)
+            *size_out = 0U;
+        return (FT_ERR_INVALID_ARGUMENT);
+    }
+#if defined(_WIN32) || defined(_WIN64)
+    return (cmp_file_descriptor_size(_fileno(stream), size_out));
+#else
+    return (cmp_file_descriptor_size(fileno(stream), size_out));
+#endif
 }
 
 int32_t cmp_file_stream_seek_absolute(FILE *stream, ft_size_t position) noexcept
@@ -427,6 +499,27 @@ int32_t cmp_file_stream_seek_absolute(FILE *stream, ft_size_t position) noexcept
         return (FT_ERR_IO);
 #endif
     return (FT_ERR_SUCCESS);
+}
+
+#if !defined(_WIN32) && !defined(_WIN64)
+template <typename NativeOffset>
+static int64_t cmp_file_seek_native(int32_t file_descriptor, int64_t offset,
+    int32_t origin) noexcept
+{
+    if (offset < std::numeric_limits<NativeOffset>::min()
+        || offset > std::numeric_limits<NativeOffset>::max())
+        return (-1);
+    return (lseek(file_descriptor, static_cast<NativeOffset>(offset), origin));
+}
+#endif
+
+int64_t cmp_file_seek(int32_t file_descriptor, int64_t offset, int32_t origin) noexcept
+{
+#if defined(_WIN32) || defined(_WIN64)
+    return (_lseeki64(file_descriptor, offset, origin));
+#else
+    return (cmp_file_seek_native<off_t>(file_descriptor, offset, origin));
+#endif
 }
 
 off_t cmp_lseek(int32_t file_descriptor, off_t offset, int32_t whence)

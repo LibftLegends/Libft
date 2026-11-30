@@ -77,20 +77,44 @@ ft_bool api_http_stream_process_chunked_buffer(ft_string &buffer,
     int64_t &chunk_remaining, ft_bool &trailers_pending,
     ft_bool &final_chunk_sent,
     const api_streaming_handler *streaming_handler, int32_t &error_code);
+struct api_http_stream_body_state
+{
+    ft_size_t delivered = 0U;
+    int64_t chunk_remaining = -1;
+    ft_bool trailers_pending = FT_FALSE;
+    ft_bool final_sent = FT_FALSE;
+};
+
+ft_bool api_http_stream_flush_buffer(ft_string &buffer, ft_bool has_length,
+    int64_t content_length, ft_bool chunked_encoding, api_http_stream_body_state &state,
+    const api_streaming_handler *handler, int32_t &error_code);
+ft_bool api_http_stream_receive_span(ft_string &buffer, const char *data, ft_size_t size,
+    ft_bool has_length, int64_t content_length, ft_bool chunked_encoding,
+    api_http_stream_body_state &state, const api_streaming_handler *handler,
+    int32_t &error_code);
 int32_t api_request_set_resolve_error(int32_t resolver_status);
 #if NETWORKING_HAS_OPENSSL
 void api_request_set_ssl_error(SSL *ssl_session, int32_t operation_result);
 #endif
 
-int32_t api_retry_get_max_attempts(const api_retry_policy *retry_policy);
-int32_t api_retry_get_initial_delay(const api_retry_policy *retry_policy);
-int32_t api_retry_get_max_delay(const api_retry_policy *retry_policy);
-int32_t api_retry_get_multiplier(const api_retry_policy *retry_policy);
+struct api_retry_attempt_settings
+{
+    int32_t max_attempts = 1;
+    int32_t initial_delay = 0;
+    int32_t max_delay = 0;
+    int32_t multiplier = 2;
+};
+
+api_retry_attempt_settings api_retry_get_attempt_settings(
+    const api_retry_policy *policy) noexcept;
 int32_t api_retry_get_circuit_threshold(const api_retry_policy *retry_policy);
 int32_t api_retry_get_circuit_cooldown(const api_retry_policy *retry_policy);
 int32_t api_retry_get_half_open_successes(const api_retry_policy *retry_policy);
 int32_t api_retry_prepare_delay(int32_t delay, int32_t max_delay);
 int32_t api_retry_next_delay(int32_t current_delay, int32_t max_delay,
     int32_t multiplier);
+// The delay is positive and has already been clamped to the settings.
+int32_t api_retry_wait_and_advance(int32_t current_delay,
+    const api_retry_attempt_settings &settings);
 
 #endif

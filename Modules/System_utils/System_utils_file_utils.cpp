@@ -8,9 +8,6 @@
 #include <filesystem>
 #include <utility>
 #include "../Basic/limits.hpp"
-#if defined(_WIN32) || defined(_WIN64)
-# include <io.h>
-#endif
 
 static ft_bool su_should_skip_directory_entry(const char *entry_name)
 {
@@ -42,9 +39,10 @@ static int32_t su_set_child_path(ft_string &path, ft_size_t prefix_length, const
     return (path.append(name));
 }
 
+template <ft_size_t BufferSize>
 static int32_t su_copy_file_descriptors(int32_t source, int32_t destination)
 {
-    char buffer[32U * 1024U];
+    char buffer[BufferSize];
     while (1)
     {
         const int64_t bytes_read = su_read(source, buffer, sizeof(buffer));
@@ -55,60 +53,6 @@ static int32_t su_copy_file_descriptors(int32_t source, int32_t destination)
         if (su_write(destination, buffer, static_cast<ft_size_t>(bytes_read)) != bytes_read)
             return (-1);
     }
-}
-
-#if defined(_WIN32) || defined(_WIN64)
-static ft_bool su_distinct_disk_files(HANDLE source, HANDLE destination)
-{
-    FILE_ID_INFO source_id;
-    FILE_ID_INFO destination_id;
-    if (GetFileInformationByHandleEx(source, FileIdInfo, &source_id, sizeof(source_id)) != 0
-        && GetFileInformationByHandleEx(destination, FileIdInfo, &destination_id,
-            sizeof(destination_id)) != 0)
-    {
-        return (source_id.VolumeSerialNumber != destination_id.VolumeSerialNumber
-            || ft_memcmp(source_id.FileId.Identifier, destination_id.FileId.Identifier,
-                sizeof(source_id.FileId.Identifier)) != 0);
-    }
-    BY_HANDLE_FILE_INFORMATION source_info;
-    BY_HANDLE_FILE_INFORMATION destination_info;
-    if (GetFileInformationByHandle(source, &source_info) == 0
-        || GetFileInformationByHandle(destination, &destination_info) == 0)
-        return (FT_FALSE);
-    return (source_info.dwVolumeSerialNumber != destination_info.dwVolumeSerialNumber
-        || source_info.nFileIndexHigh != destination_info.nFileIndexHigh
-        || source_info.nFileIndexLow != destination_info.nFileIndexLow);
-}
-#endif
-
-static int32_t su_prepare_copy_destination(int32_t source, int32_t destination)
-{
-#if defined(_WIN32) || defined(_WIN64)
-    const HANDLE output = reinterpret_cast<HANDLE>(_get_osfhandle(destination));
-    const DWORD output_type = GetFileType(output);
-    if (output_type == FILE_TYPE_PIPE || output_type == FILE_TYPE_CHAR)
-        return (0);
-    if (output_type != FILE_TYPE_DISK)
-        return (-1);
-    const HANDLE input = reinterpret_cast<HANDLE>(_get_osfhandle(source));
-    if (GetFileType(input) == FILE_TYPE_DISK && su_distinct_disk_files(input, output) == FT_FALSE)
-        return (-1);
-    if (SetEndOfFile(output) == 0)
-        return (-1);
-#else
-    struct stat output;
-    if (fstat(destination, &output) != 0)
-        return (-1);
-    if (!S_ISREG(output.st_mode))
-        return (0);
-    struct stat input;
-    if (fstat(source, &input) != 0
-        || (input.st_dev == output.st_dev && input.st_ino == output.st_ino))
-        return (-1);
-    if (ftruncate(destination, 0) != 0)
-        return (-1);
-#endif
-    return (0);
 }
 
 int32_t su_copy_file(const char *source_path, const char *destination_path)
@@ -124,9 +68,15 @@ int32_t su_copy_file(const char *source_path, const char *destination_path)
         (void)su_close(source);
         return (-1);
     }
-    int32_t result = su_prepare_copy_destination(source, destination);
+    ft_bool regular_file_pair = FT_FALSE;
+    int32_t result = cmp_prepare_file_copy_destination(source, destination, regular_file_pair);
     if (result == 0)
-        result = su_copy_file_descriptors(source, destination);
+    {
+        if (regular_file_pair)
+            result = su_copy_file_descriptors<128U * 1024U>(source, destination);
+        else
+            result = su_copy_file_descriptors<32U * 1024U>(source, destination);
+    }
     if (su_close(source) != 0)
         result = -1;
     if (su_close(destination) != 0)
@@ -134,22 +84,29 @@ int32_t su_copy_file(const char *source_path, const char *destination_path)
     return (result);
 }
 
-static int32_t su_ensure_directory_exists(const char *path)
+static int32_t su_ensure_directory_exists(const char *path, ft_bool parent_created,
+    ft_bool &created)
 {
-    int32_t directory_status;
-    int32_t directory_exists;
+    created = FT_FALSE;
     int32_t error_code;
-
-    directory_exists = 0;
-    directory_status = cmp_directory_exists(path, &directory_exists, &error_code);
-    if (directory_status == FT_ERR_SUCCESS && directory_exists == 1)
+    // A directory created by this copy usually has no existing children.
+    if (parent_created && cmp_file_create_directory(path, 0755, &error_code) == FT_ERR_SUCCESS)
+    {
+        created = FT_TRUE;
         return (0);
-    if (cmp_file_create_directory(path, 0755, &error_code) != 0)
+    }
+
+    int32_t exists = 0;
+    if (cmp_directory_exists(path, &exists, &error_code) == FT_ERR_SUCCESS && exists == 1)
+        return (0);
+    if (parent_created || cmp_file_create_directory(path, 0755, &error_code) != FT_ERR_SUCCESS)
         return (-1);
+    created = FT_TRUE;
     return (0);
 }
 
-static int32_t su_copy_directory_contents(const char *source_path, const char *destination_path)
+static int32_t su_copy_directory_contents(const char *source_path, const char *destination_path,
+    ft_bool destination_created)
 {
     file_dirent  *directory_entry;
     int32_t          error_code;
@@ -185,9 +142,10 @@ static int32_t su_copy_directory_contents(const char *source_path, const char *d
             break ;
         if (child_is_directory == 1)
         {
-            if (su_ensure_directory_exists(destination_child.c_str()) != 0)
+            ft_bool child_created;
+            if (su_ensure_directory_exists(destination_child.c_str(), destination_created, child_created) != 0)
                 break ;
-            if (su_copy_directory_contents(source_child.c_str(), destination_child.c_str()) != 0)
+            if (su_copy_directory_contents(source_child.c_str(), destination_child.c_str(), child_created) != 0)
                 break ;
         }
         else
@@ -249,9 +207,10 @@ int32_t su_copy_directory_recursive(const char *source_path, const char *destina
         return (-1);
     if (su_valid_copy_tree_destination(source_path, destination_path) == FT_FALSE)
         return (-1);
-    if (su_ensure_directory_exists(destination_path) != 0)
+    ft_bool destination_created;
+    if (su_ensure_directory_exists(destination_path, FT_FALSE, destination_created) != 0)
         return (-1);
-    if (su_copy_directory_contents(source_path, destination_path) != 0)
+    if (su_copy_directory_contents(source_path, destination_path, destination_created) != 0)
         return (-1);
     return (0);
 }

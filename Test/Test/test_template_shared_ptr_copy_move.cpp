@@ -121,7 +121,8 @@ FT_TEST(test_ft_sharedptr_proxies_and_concurrent_release_preserve_lifetime)
     s_shared_lifetime_probe &value = *first;
     value.destructions = &destructions;
     const ft_sharedptr<s_shared_lifetime_probe> &const_second = second;
-    const s_shared_lifetime_probe &const_value = *const_second;
+    const auto const_reference = *const_second;
+    const s_shared_lifetime_probe &const_value = const_reference;
     FT_ASSERT_EQ(&value, &const_value);
     FT_ASSERT_EQ(constructions, s_shared_lifetime_probe::constructions);
     std::thread first_release([&first]()

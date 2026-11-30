@@ -14,7 +14,6 @@
 #include "../Errno/errno.hpp"
 #include "../Basic/basic.hpp"
 #include "../Logger/logger.hpp"
-#include "../Printf/printf.hpp"
 #include "../Time/time.hpp"
 #include <errno.h>
 #ifndef _WIN32
@@ -63,11 +62,28 @@ static const char *api_request_tls_pool_identity(ft_string &storage, ft_bool ver
         return (TLS_UNVERIFIED_IDENTITY);
     if (!ca_certificate || ca_certificate[0] == '\0')
         return (TLS_DEFAULT_CA_IDENTITY);
-    error_code = storage.initialize("verify:1:");
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = storage.append(ca_certificate);
-    if (error_code != FT_ERR_SUCCESS)
+    constexpr char PREFIX[] = "verify:1:";
+    const ft_size_t certificate_length = ft_strlen_size_t(ca_certificate);
+    if (certificate_length > FT_SYSTEM_SIZE_MAX - sizeof(PREFIX))
+    {
+        error_code = FT_ERR_OUT_OF_RANGE;
         return (ft_nullptr);
+    }
+    char *buffer = static_cast<char *>(cma_malloc(certificate_length + sizeof(PREFIX)));
+    if (!buffer)
+    {
+        error_code = FT_ERR_NO_MEMORY;
+        return (ft_nullptr);
+    }
+    ft_memcpy_fixed<sizeof(PREFIX) - 1U>(buffer, PREFIX);
+    ft_memcpy(buffer + sizeof(PREFIX) - 1U, ca_certificate, certificate_length + 1U);
+    error_code = ft_string_take_owned_buffer(storage, buffer,
+        certificate_length + sizeof(PREFIX) - 1U);
+    if (error_code != FT_ERR_SUCCESS)
+    {
+        cma_free(buffer);
+        return (ft_nullptr);
+    }
     return (storage.c_str());
 }
 
@@ -966,7 +982,7 @@ static int32_t api_tls_async_open_socket(const api_async_request &data)
     if (addresses.initialize() != FT_ERR_SUCCESS)
         return (-1);
     char port_string[6];
-    pf_snprintf(port_string, sizeof(port_string), "%u", data.port);
+    api_http_format_service_port(port_string, data.port);
 #ifdef _WIN32
     if (ft_socket_runtime_acquire() != FT_ERR_SUCCESS)
         return (-1);
@@ -996,6 +1012,7 @@ struct api_tls_async_response
 {
     ft_size_t header_search_offset = 0;
     ft_size_t header_length = 0;
+    ft_size_t decoded_size = 0;
     int64_t content_length = -1;
     int32_t status = -1;
     ft_bool chunked = FT_FALSE;
@@ -1056,7 +1073,7 @@ static int32_t api_tls_async_scan_response(ft_string &response,
     if (state.chunked)
     {
         state.complete = api_http_chunked_body_complete(response.c_str() + state.header_length,
-            body_size, state.chunk_scan);
+            body_size, state.chunk_scan, state.decoded_size);
         if (state.chunk_scan.invalid)
             return (FT_ERR_IO);
     }
@@ -1071,17 +1088,9 @@ static char *api_tls_async_copy_body(const ft_string &response,
 {
     const char *body = response.c_str() + state.header_length;
     ft_size_t body_size = response.size() - state.header_length;
-    ft_string decoded;
     if (state.chunked)
-    {
-        ft_size_t consumed_length;
-        if (decoded.initialize() != FT_ERR_SUCCESS
-            || !api_http_decode_chunked(body, body_size, decoded, consumed_length))
-            return (ft_nullptr);
-        body = decoded.c_str();
-        body_size = decoded.size();
-    }
-    else if (state.content_length >= 0)
+        return (api_http_copy_chunked_body(body, state.chunk_scan.position, state.decoded_size));
+    if (state.content_length >= 0)
         body_size = static_cast<ft_size_t>(state.content_length);
     if (body_size == FT_SYSTEM_SIZE_MAX)
         return (ft_nullptr);

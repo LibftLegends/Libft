@@ -89,3 +89,43 @@ FT_TEST(test_game_progress_tracker_move_transfers_both_maps_without_allocating)
     FT_ASSERT_EQ(0U, source.get_quests().size());
     return (1);
 }
+
+FT_TEST(test_game_progress_tracker_busy_move_and_destroy_preserve_entries)
+{
+    game_progress_tracker source;
+    game_progress_tracker target;
+    game_quest quest;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_quests().enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, quest.initialize());
+    quest.set_id(11);
+    quest.set_phases(2);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.register_quest(quest));
+    quest.set_id(9);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.register_quest(quest));
+
+    ft_bool acquired = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.lock(&acquired));
+    const int32_t tracker_move = target.move(source);
+    const int32_t tracker_destroy = source.destroy();
+    source.unlock(acquired);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, tracker_move);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, tracker_destroy);
+
+    auto &quests = source.get_quests();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, quests.lock(&acquired));
+    const int32_t map_move = target.move(source);
+    const int32_t map_destroy = source.destroy();
+    (void)quests.unlock(acquired);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, map_move);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, map_destroy);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.advance_quest_phase(9));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.advance_quest_phase(11));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.move(source));
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, target.advance_quest_phase(9));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.advance_quest_phase(11));
+    FT_ASSERT_EQ(FT_TRUE, target.is_quest_complete(11));
+    return (1);
+}

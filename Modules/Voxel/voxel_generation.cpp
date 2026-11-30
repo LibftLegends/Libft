@@ -68,8 +68,6 @@ struct voxel_column_cache
     uint8_t surface_water_kind;
     uint64_t surface_water_feature_id;
     int32_t surface_water_level;
-    uint32_t surface_water_depth;
-    uint32_t surface_water_bank_distance;
     uint32_t deep_block_id;
     ft_bool can_place_shrubs;
     ft_bool can_place_trees;
@@ -77,6 +75,27 @@ struct voxel_column_cache
     ft_bool can_place_mountain_ridges;
     uint32_t shrub_chance_percent;
     uint32_t tree_chance_percent;
+};
+
+struct voxel_biome_site
+{
+    int32_t x;
+    int32_t z;
+    uint32_t biome;
+};
+
+// Each axis covers the height samples (including their halo) plus one site on each side.
+static constexpr int32_t VOXEL_BIOME_SITE_GRID_WIDTH =
+    3 + (GAME_VOXEL_CHUNK_WIDTH + VOXEL_BIOME_SIZE_MINIMUM) / VOXEL_BIOME_SIZE_MINIMUM;
+static constexpr int32_t VOXEL_BIOME_SITE_GRID_DEPTH =
+    3 + (GAME_VOXEL_CHUNK_DEPTH + VOXEL_BIOME_SIZE_MINIMUM) / VOXEL_BIOME_SIZE_MINIMUM;
+
+struct voxel_biome_site_cache
+{
+    int32_t first_site_x;
+    int32_t first_site_z;
+    int32_t zone_width;
+    voxel_biome_site sites[VOXEL_BIOME_SITE_GRID_DEPTH][VOXEL_BIOME_SITE_GRID_WIDTH];
 };
 
 struct voxel_cross_chunk_callbacks
@@ -102,9 +121,10 @@ static int32_t voxel_sample_height(uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_z,
     const voxel_generation_config &config) noexcept;
 
+template <ft_bool CacheSites = FT_FALSE>
 static void voxel_sample_biomes(const voxel_generation_config &config,
     uint64_t seed_value, int32_t world_block_x, int32_t world_block_z,
-    voxel_biome_sample *sample) noexcept;
+    voxel_biome_sample *sample, const voxel_biome_site_cache *site_cache = ft_nullptr) noexcept;
 
 static void voxel_prepare_height_samples(uint64_t seed_value,
     int32_t origin_x, int32_t origin_z, const voxel_generation_config &config,
@@ -125,9 +145,10 @@ static int32_t voxel_estimate_slope(uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_z,
     const voxel_generation_config &config) noexcept;
 
+template <ft_bool ReuseHeights = FT_FALSE>
 static int32_t voxel_smooth_heightfield(uint64_t seed_value,
-    int32_t world_block_x, int32_t world_block_z,
-    const voxel_generation_config &config) noexcept;
+    int32_t world_block_x, int32_t world_block_z, const voxel_generation_config &config,
+    const int32_t *heights = ft_nullptr, int32_t local_x = 0, int32_t local_z = 0) noexcept;
 
 static uint8_t voxel_surface_water_kind(uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_z,
@@ -139,16 +160,13 @@ static int32_t voxel_surface_water_level(uint8_t water_kind,
 static uint32_t voxel_surface_water_max_depth(uint8_t water_kind,
     const voxel_generation_config &config) noexcept;
 
-static ft_bool voxel_surface_water_candidate_is_valid(uint64_t seed_value,
-    int32_t world_block_x, int32_t world_block_z,
-    const voxel_generation_config &config, uint8_t *water_kind,
-    uint64_t *feature_id) noexcept;
+static inline uint64_t voxel_surface_water_feature_id(uint64_t seed_value, int32_t world_block_x,
+    int32_t world_block_z, uint8_t kind, const voxel_generation_config &config) noexcept;
 
-static ft_bool voxel_surface_water_neighbor_matches(uint64_t seed_value,
-    int32_t world_block_origin_x, int32_t world_block_origin_z,
-    int32_t local_x, int32_t local_z, int32_t offset_x, int32_t offset_z,
-    const voxel_generation_config &config, voxel_column_cache *column_cache,
-    uint8_t expected_kind, uint64_t expected_feature_id) noexcept;
+static ft_bool voxel_surface_water_has_neighbor(uint64_t seed_value,
+    int32_t origin_x, int32_t origin_z, int32_t local_x, int32_t local_z,
+    const voxel_generation_config &config, const voxel_column_cache *columns,
+    const int32_t *heights) noexcept;
 
 static ft_bool voxel_stage_dependencies_are_met(uint32_t requested_mask,
     uint32_t previous_mask) noexcept;
@@ -364,6 +382,9 @@ static void voxel_stage_prepare_columns(uint64_t seed_value,
      * can cross a chunk boundary without creating a floating one-column
      * fragment when the neighboring chunk is generated later. */
 
+    const int32_t *water_heights = ft_nullptr;
+    if (cache_heights == FT_TRUE)
+        water_heights = heights;
     local_z = 0;
     while (local_z < GAME_VOXEL_CHUNK_DEPTH)
     {
@@ -432,7 +453,6 @@ static void voxel_stage_prepare_columns(uint64_t seed_value,
                 column_cache[column_index].surface_water_kind
                     != VOXEL_SURFACE_WATER_NONE ? FT_TRUE : FT_FALSE;
             column_cache[column_index].surface_water_feature_id = 0U;
-            column_cache[column_index].surface_water_bank_distance = 0U;
             column_cache[column_index].surface_water_level =
                 voxel_surface_water_level(column_cache[column_index]
                     .surface_water_kind, config.sea_level);
@@ -454,35 +474,9 @@ static void voxel_stage_prepare_columns(uint64_t seed_value,
             }
             if (column_cache[column_index].has_surface_water == FT_TRUE)
             {
-                const int32_t feature_cell_size =
-                    column_cache[column_index].surface_water_kind
-                        == VOXEL_SURFACE_WATER_RIVER
-                        ? config.fluids.river_noise_scale
-                        : config.fluids.lake_noise_scale;
-                const int32_t feature_cell_x = feature_cell_size > 0
-                    ? voxel_floor_division(world_block_x,
-                        feature_cell_size) * feature_cell_size
-                    : world_block_x;
-                const int32_t feature_cell_z = feature_cell_size > 0
-                    ? voxel_floor_division(world_block_z,
-                        feature_cell_size) * feature_cell_size
-                    : world_block_z;
                 column_cache[column_index].surface_water_feature_id =
-                    voxel_feature_seed(seed_value, feature_cell_x,
-                        feature_cell_z, VOXEL_FEATURE_WATER_SALT
-                            ^ static_cast<uint64_t>(column_cache[column_index]
-                                .surface_water_kind));
-                column_cache[column_index].surface_water_depth =
-                    static_cast<uint32_t>(column_cache[column_index]
-                        .surface_water_level
-                        - column_cache[column_index].column_height);
-                column_cache[column_index].surface_water_bank_distance =
-                    column_cache[column_index].surface_water_kind
-                        == VOXEL_SURFACE_WATER_RIVER ? 1U : 2U;
-            }
-            else
-            {
-                column_cache[column_index].surface_water_depth = 0U;
+                    voxel_surface_water_feature_id(seed_value, world_block_x, world_block_z,
+                        column_cache[column_index].surface_water_kind, config);
             }
             if (cache_heights == FT_FALSE)
                 column_cache[column_index].slope_height = voxel_estimate_slope(
@@ -528,49 +522,15 @@ static void voxel_stage_prepare_columns(uint64_t seed_value,
         local_x = 0;
         while (local_x < GAME_VOXEL_CHUNK_WIDTH)
         {
-            ft_bool has_compatible_neighbor;
-
             column_index = (local_z * GAME_VOXEL_CHUNK_WIDTH) + local_x;
-            has_compatible_neighbor = FT_FALSE;
-            if (column_cache[column_index].has_surface_water == FT_TRUE)
+            voxel_column_cache &column = column_cache[column_index];
+            if (column.has_surface_water == FT_TRUE
+                && voxel_surface_water_has_neighbor(seed_value, world_block_origin_x,
+                    world_block_origin_z, local_x, local_z, config, column_cache,
+                    water_heights) == FT_FALSE)
             {
-                if (voxel_surface_water_neighbor_matches(seed_value,
-                        world_block_origin_x, world_block_origin_z, local_x,
-                        local_z, -1, 0, config, column_cache,
-                        column_cache[column_index].surface_water_kind,
-                        column_cache[column_index].surface_water_feature_id)
-                        == FT_TRUE)
-                    has_compatible_neighbor = FT_TRUE;
-                if (has_compatible_neighbor == FT_FALSE
-                    && voxel_surface_water_neighbor_matches(seed_value,
-                        world_block_origin_x, world_block_origin_z, local_x,
-                        local_z, 1, 0, config, column_cache,
-                        column_cache[column_index].surface_water_kind,
-                        column_cache[column_index].surface_water_feature_id)
-                        == FT_TRUE)
-                    has_compatible_neighbor = FT_TRUE;
-                if (has_compatible_neighbor == FT_FALSE
-                    && voxel_surface_water_neighbor_matches(seed_value,
-                        world_block_origin_x, world_block_origin_z, local_x,
-                        local_z, 0, -1, config, column_cache,
-                        column_cache[column_index].surface_water_kind,
-                        column_cache[column_index].surface_water_feature_id)
-                        == FT_TRUE)
-                    has_compatible_neighbor = FT_TRUE;
-                if (has_compatible_neighbor == FT_FALSE
-                    && voxel_surface_water_neighbor_matches(seed_value,
-                        world_block_origin_x, world_block_origin_z, local_x,
-                        local_z, 0, 1, config, column_cache,
-                        column_cache[column_index].surface_water_kind,
-                        column_cache[column_index].surface_water_feature_id)
-                        == FT_TRUE)
-                    has_compatible_neighbor = FT_TRUE;
-                if (has_compatible_neighbor == FT_FALSE)
-                {
-                    column_cache[column_index].has_surface_water = FT_FALSE;
-                    column_cache[column_index].surface_water_depth = 0U;
-                    column_cache[column_index].surface_water_feature_id = 0U;
-                }
+                column.has_surface_water = FT_FALSE;
+                column.surface_water_feature_id = 0U;
             }
             local_x += 1;
         }
@@ -726,111 +686,80 @@ static int32_t voxel_region_cross_chunk_block_reader(int32_t world_block_x,
         block_id));
 }
 
-static int32_t voxel_column_height(uint64_t seed_value,
+struct voxel_mountain_height_adjustment
+{
+    double region_mask;
+    double ridge_shape;
+    double valley_shape;
+};
+
+static voxel_mountain_height_adjustment voxel_mountain_height_noise(uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_z,
-    const voxel_biome_profile &biome_profile,
-    ft_bool allow_mountain_ridges,
     const voxel_generation_config &config) noexcept
 {
-    double large_noise;
-    double detail_noise;
-    double total_noise;
-    int32_t surface_height;
-    int32_t variation;
+    int32_t mountain_region_scale;
+    int32_t mountain_detail_scale;
+    int32_t warped_x;
+    int32_t warped_z;
+    int32_t warp_scale;
+    int32_t warp_offset_x;
+    int32_t warp_offset_z;
+    double region_noise;
+    double region_mask;
+    double ridge_noise;
+    double detail_ridge_noise;
+    double valley_noise;
+    double ridge_shape;
+    double valley_shape;
 
-    large_noise = voxel_value_noise(seed_value, world_block_x, world_block_z,
-        config.large_noise_scale > 0 ? config.large_noise_scale : VOXEL_HEIGHTMAP_LARGE_SCALE);
-    detail_noise = voxel_value_noise(seed_value ^ UINT64_C(0xA5A5A5A5A5A5A5A5),
-        world_block_x, world_block_z,
-        config.detail_noise_scale > 0 ? config.detail_noise_scale : VOXEL_HEIGHTMAP_DETAIL_SCALE);
-    variation = biome_profile.height_variation;
-    total_noise = (large_noise * static_cast<double>(variation))
-        + (detail_noise * static_cast<double>(variation)
-            * static_cast<double>(config.detail_noise_percent) / 100.0);
-    if (config.enable_mountain_ridges == FT_TRUE
-        && allow_mountain_ridges == FT_TRUE)
-    {
-        int32_t mountain_region_scale;
-        int32_t mountain_detail_scale;
-        int32_t warped_x;
-        int32_t warped_z;
-        int32_t warp_scale;
-        int32_t warp_offset_x;
-        int32_t warp_offset_z;
-        double region_noise;
-        double region_mask;
-        double ridge_noise;
-        double detail_ridge_noise;
-        double valley_noise;
-        double ridge_shape;
-        double valley_shape;
-        double mountain_strength;
-
-        mountain_region_scale = config.mountain_ridge_scale * 4;
-        if (mountain_region_scale < config.mountain_ridge_scale)
-            mountain_region_scale = config.mountain_ridge_scale;
-        mountain_detail_scale = config.mountain_ridge_scale / 2;
-        if (mountain_detail_scale < 1)
-            mountain_detail_scale = 1;
-        warp_scale = mountain_region_scale / 2;
-        if (warp_scale < 1)
-            warp_scale = 1;
-        warp_offset_x = static_cast<int32_t>(voxel_value_noise(
-            seed_value ^ UINT64_C(0x243F6A8885A308D3), world_block_x,
-            world_block_z, warp_scale) * static_cast<double>(warp_scale * 2));
-        warp_offset_z = static_cast<int32_t>(voxel_value_noise(
-            seed_value ^ UINT64_C(0x13198A2E03707344), world_block_x,
-            world_block_z, warp_scale) * static_cast<double>(warp_scale * 2));
-        warped_x = world_block_x + warp_offset_x;
-        warped_z = world_block_z + warp_offset_z;
-        region_noise = voxel_value_noise(seed_value ^ UINT64_C(
-            0x510E527FADE682D1), warped_x, warped_z,
-            mountain_region_scale);
-        region_noise = (region_noise + 1.0) * 0.5;
-        region_mask = (region_noise - 0.35) / 0.4;
-        if (region_mask < 0.0)
-            region_mask = 0.0;
-        if (region_mask > 1.0)
-            region_mask = 1.0;
-        region_mask = voxel_smooth_factor(region_mask);
-        ridge_noise = voxel_value_noise(seed_value ^ UINT64_C(
-            0x6A09E667F3BCC909), warped_x, warped_z,
-            config.mountain_ridge_scale);
-        detail_ridge_noise = voxel_value_noise(seed_value ^ UINT64_C(
-            0x3C6EF372FE94F82B), warped_x, warped_z,
-            mountain_detail_scale);
-        valley_noise = voxel_value_noise(seed_value ^ UINT64_C(
-            0x1D6F80B3C9274A55), warped_x, warped_z,
-            config.mountain_ridge_scale * 2);
-        if (ridge_noise < 0.0)
-            ridge_noise = -ridge_noise;
-        if (detail_ridge_noise < 0.0)
-            detail_ridge_noise = -detail_ridge_noise;
-        if (valley_noise < 0.0)
-            valley_noise = -valley_noise;
-        ridge_shape = ((1.0 - ridge_noise) * 0.65)
-            + ((1.0 - detail_ridge_noise) * 0.35);
-        valley_shape = (1.0 - valley_noise) * region_mask;
-        mountain_strength = static_cast<double>(
-            config.mountain_ridge_strength);
-        total_noise += region_mask * mountain_strength
-            * (1.5 + (ridge_shape * 1.5));
-        total_noise -= valley_shape * mountain_strength * 0.65;
-    }
-    if (config.enable_erosion == FT_TRUE)
-    {
-        double erosion_noise;
-
-        erosion_noise = voxel_value_noise(seed_value ^ UINT64_C(
-            0xBB67AE8584CAA73B), world_block_x, world_block_z,
-            config.erosion_noise_scale);
-        if (erosion_noise > 0.0)
-            total_noise -= erosion_noise
-                * static_cast<double>(config.erosion_strength);
-    }
-    surface_height = biome_profile.surface_height
-        + static_cast<int32_t>(total_noise);
-    return (surface_height);
+    mountain_region_scale = config.mountain_ridge_scale * 4;
+    if (mountain_region_scale < config.mountain_ridge_scale)
+        mountain_region_scale = config.mountain_ridge_scale;
+    mountain_detail_scale = config.mountain_ridge_scale / 2;
+    if (mountain_detail_scale < 1)
+        mountain_detail_scale = 1;
+    warp_scale = mountain_region_scale / 2;
+    if (warp_scale < 1)
+        warp_scale = 1;
+    warp_offset_x = static_cast<int32_t>(voxel_value_noise(
+        seed_value ^ UINT64_C(0x243F6A8885A308D3), world_block_x,
+        world_block_z, warp_scale) * static_cast<double>(warp_scale * 2));
+    warp_offset_z = static_cast<int32_t>(voxel_value_noise(
+        seed_value ^ UINT64_C(0x13198A2E03707344), world_block_x,
+        world_block_z, warp_scale) * static_cast<double>(warp_scale * 2));
+    warped_x = world_block_x + warp_offset_x;
+    warped_z = world_block_z + warp_offset_z;
+    region_noise = voxel_value_noise(seed_value ^ UINT64_C(
+        0x510E527FADE682D1), warped_x, warped_z,
+        mountain_region_scale);
+    region_noise = (region_noise + 1.0) * 0.5;
+    region_mask = (region_noise - 0.35) / 0.4;
+    if (region_mask <= 0.0)
+        return (voxel_mountain_height_adjustment{0.0, 0.0, 0.0});
+    if (region_mask > 1.0)
+        region_mask = 1.0;
+    region_mask = voxel_smooth_factor(region_mask);
+    ridge_noise = voxel_value_noise(seed_value ^ UINT64_C(
+        0x6A09E667F3BCC909), warped_x, warped_z,
+        config.mountain_ridge_scale);
+    detail_ridge_noise = voxel_value_noise(seed_value ^ UINT64_C(
+        0x3C6EF372FE94F82B), warped_x, warped_z,
+        mountain_detail_scale);
+    valley_noise = voxel_value_noise(seed_value ^ UINT64_C(
+        0x1D6F80B3C9274A55), warped_x, warped_z,
+        config.mountain_ridge_scale * 2);
+    if (ridge_noise < 0.0)
+        ridge_noise = -ridge_noise;
+    if (detail_ridge_noise < 0.0)
+        detail_ridge_noise = -detail_ridge_noise;
+    if (valley_noise < 0.0)
+        valley_noise = -valley_noise;
+    ridge_shape = ((1.0 - ridge_noise) * 0.65)
+        + ((1.0 - detail_ridge_noise) * 0.35);
+    valley_shape = (1.0 - valley_noise) * region_mask;
+    return (voxel_mountain_height_adjustment{
+        region_mask, ridge_shape, valley_shape
+    });
 }
 
 static void voxel_add_biome_sample(voxel_biome_sample *sample,
@@ -858,20 +787,57 @@ static void voxel_add_biome_sample(voxel_biome_sample *sample,
     return ;
 }
 
+static inline voxel_biome_site voxel_biome_site_position(uint64_t seed_value, int32_t cell_x,
+    int32_t cell_z, int32_t zone_width) noexcept
+{
+    const int32_t center_x = cell_x * zone_width + zone_width / 2;
+    const int32_t center_z = cell_z * zone_width + zone_width / 2;
+    const int32_t site_x = center_x + static_cast<int32_t>(voxel_signed_unit_noise(
+        seed_value ^ UINT64_C(0xA24BAED4963EE407), cell_x, cell_z)
+        * static_cast<double>(zone_width) * 0.35);
+    const int32_t site_z = center_z + static_cast<int32_t>(voxel_signed_unit_noise(
+        seed_value ^ UINT64_C(0x9FB21C651E98DF25), cell_x, cell_z)
+        * static_cast<double>(zone_width) * 0.35);
+    return (voxel_biome_site{site_x, site_z, 0U});
+}
+
+static void voxel_prepare_biome_sites(voxel_biome_site_cache &cache,
+    const voxel_generation_config &config, uint64_t seed_value,
+    int32_t origin_x, int32_t origin_z) noexcept
+{
+    const int32_t zone_width = voxel_get_biome_zone_width(config, seed_value);
+    cache.zone_width = zone_width;
+    cache.first_site_x = voxel_floor_div(origin_x - 1, zone_width) - 1;
+    cache.first_site_z = voxel_floor_div(origin_z - 1, zone_width) - 1;
+    const int32_t last_site_x = voxel_floor_div(origin_x + GAME_VOXEL_CHUNK_WIDTH, zone_width) + 1;
+    const int32_t last_site_z = voxel_floor_div(origin_z + GAME_VOXEL_CHUNK_DEPTH, zone_width) + 1;
+    int32_t site_z = cache.first_site_z;
+    while (site_z <= last_site_z)
+    {
+        int32_t site_x = cache.first_site_x;
+        while (site_x <= last_site_x)
+        {
+            voxel_biome_site site = voxel_biome_site_position(seed_value, site_x, site_z, zone_width);
+            site.biome = voxel_select_biome(config, seed_value, site_x * zone_width,
+                site_z * zone_width);
+            cache.sites[site_z - cache.first_site_z][site_x - cache.first_site_x] = site;
+            ++site_x;
+        }
+        ++site_z;
+    }
+    return ;
+}
+
+template <ft_bool CacheSites>
 static void voxel_sample_biomes(const voxel_generation_config &config,
     uint64_t seed_value, int32_t world_block_x, int32_t world_block_z,
-    voxel_biome_sample *sample) noexcept
+    voxel_biome_sample *sample, const voxel_biome_site_cache *site_cache) noexcept
 {
     int32_t cell_x;
     int32_t cell_z;
     int32_t neighbour_x;
     int32_t neighbour_z;
-    int32_t cell_origin_x;
-    int32_t cell_origin_z;
     int32_t biome_zone_width;
-    int32_t site_x;
-    int32_t site_z;
-    uint32_t site_biome;
     uint32_t candidate_index;
     uint32_t selected_index;
     uint32_t selected_count;
@@ -889,11 +855,6 @@ static void voxel_sample_biomes(const voxel_generation_config &config,
     sample->count = 0U;
     if (config.biome_count == 0U)
         return ;
-    biome_zone_width = voxel_get_biome_zone_width(config, seed_value);
-    cell_x = voxel_floor_div(world_block_x,
-        biome_zone_width);
-    cell_z = voxel_floor_div(world_block_z,
-        biome_zone_width);
     if (config.enable_biome_transitions == FT_FALSE
         || config.biome_transition_noise_strength == 0U)
     {
@@ -901,6 +862,12 @@ static void voxel_sample_biomes(const voxel_generation_config &config,
             seed_value, world_block_x, world_block_z), 1.0);
         return ;
     }
+    if constexpr (CacheSites == FT_TRUE)
+        biome_zone_width = site_cache->zone_width;
+    else
+        biome_zone_width = voxel_get_biome_zone_width(config, seed_value);
+    cell_x = voxel_floor_div(world_block_x, biome_zone_width);
+    cell_z = voxel_floor_div(world_block_z, biome_zone_width);
     selected_count = 0U;
     neighbour_z = -1;
     while (neighbour_z <= 1)
@@ -908,27 +875,22 @@ static void voxel_sample_biomes(const voxel_generation_config &config,
         neighbour_x = -1;
         while (neighbour_x <= 1)
         {
-            cell_origin_x = (cell_x + neighbour_x)
-                * biome_zone_width;
-            cell_origin_z = (cell_z + neighbour_z)
-                * biome_zone_width;
-            site_x = cell_origin_x + biome_zone_width / 2
-                + static_cast<int32_t>(voxel_signed_unit_noise(
-                    seed_value ^ UINT64_C(0xA24BAED4963EE407),
-                    cell_x + neighbour_x, cell_z + neighbour_z)
-                    * static_cast<double>(biome_zone_width) * 0.35);
-            site_z = cell_origin_z + biome_zone_width / 2
-                + static_cast<int32_t>(voxel_signed_unit_noise(
-                    seed_value ^ UINT64_C(0x9FB21C651E98DF25),
-                    cell_x + neighbour_x, cell_z + neighbour_z)
-                    * static_cast<double>(biome_zone_width) * 0.35);
-            distance_x = static_cast<double>(world_block_x - site_x);
-            distance_z = static_cast<double>(world_block_z - site_z);
+            const int32_t site_x = cell_x + neighbour_x;
+            const int32_t site_z = cell_z + neighbour_z;
+            voxel_biome_site site;
+            if constexpr (CacheSites == FT_TRUE)
+                site = site_cache->sites[site_z - site_cache->first_site_z]
+                    [site_x - site_cache->first_site_x];
+            else
+                site = voxel_biome_site_position(seed_value, site_x, site_z, biome_zone_width);
+            distance_x = static_cast<double>(world_block_x - site.x);
+            distance_z = static_cast<double>(world_block_z - site.z);
             distance_squared = (distance_x * distance_x)
                 + (distance_z * distance_z);
             site_weight = 1.0 / (distance_squared + 64.0);
-            site_biome = voxel_select_biome(config, seed_value,
-                cell_origin_x, cell_origin_z);
+            if constexpr (CacheSites == FT_FALSE)
+                site.biome = voxel_select_biome(config, seed_value, site_x * biome_zone_width,
+                    site_z * biome_zone_width);
             candidate_index = 0U;
             while (candidate_index < selected_count
                 && site_weight <= selected_weights[candidate_index])
@@ -947,7 +909,7 @@ static void voxel_sample_biomes(const voxel_generation_config &config,
                     selected_index -= 1U;
                 }
                 selected_weights[candidate_index] = site_weight;
-                selected_biomes[candidate_index] = site_biome;
+                selected_biomes[candidate_index] = site.biome;
             }
             neighbour_x += 1;
         }
@@ -1082,19 +1044,50 @@ static int32_t voxel_height_from_biomes(uint64_t seed_value,
     const voxel_biome_sample &sample,
     const voxel_generation_config &config) noexcept
 {
-    int32_t height;
-    uint32_t index;
-
-    height = 0;
-    index = 0U;
+    if (sample.count == 0U)
+        return (0);
+    int32_t large_scale = config.large_noise_scale;
+    if (large_scale <= 0)
+        large_scale = VOXEL_HEIGHTMAP_LARGE_SCALE;
+    int32_t detail_scale = config.detail_noise_scale;
+    if (detail_scale <= 0)
+        detail_scale = VOXEL_HEIGHTMAP_DETAIL_SCALE;
+    const double large_noise = voxel_value_noise(seed_value, world_block_x, world_block_z,
+        large_scale);
+    const double detail_noise = voxel_value_noise(seed_value ^ UINT64_C(0xA5A5A5A5A5A5A5A5),
+        world_block_x, world_block_z, detail_scale);
+    double erosion_noise = 0.0;
+    if (config.enable_erosion == FT_TRUE)
+        erosion_noise = voxel_value_noise(seed_value ^ UINT64_C(0xBB67AE8584CAA73B),
+            world_block_x, world_block_z, config.erosion_noise_scale);
+    ft_bool have_mountain_noise = FT_FALSE;
+    voxel_mountain_height_adjustment mountain = {};
+    int32_t height = 0;
+    uint32_t index = 0U;
     while (index < sample.count)
     {
-        height += static_cast<int32_t>(voxel_column_height(seed_value,
-            world_block_x, world_block_z,
-            config.biomes[sample.biome_indices[index]].profile,
-            config.biomes[sample.biome_indices[index]].allow_mountain_ridges,
-            config) * sample.weights[index]);
-        index += 1U;
+        const voxel_biome_definition &biome = config.biomes[sample.biome_indices[index]];
+        const double variation = static_cast<double>(biome.profile.height_variation);
+        double total_noise = (large_noise * variation)
+            + (detail_noise * variation * static_cast<double>(config.detail_noise_percent) / 100.0);
+        if (config.enable_mountain_ridges == FT_TRUE && biome.allow_mountain_ridges == FT_TRUE)
+        {
+            if (have_mountain_noise == FT_FALSE)
+            {
+                mountain = voxel_mountain_height_noise(seed_value, world_block_x, world_block_z,
+                    config);
+                have_mountain_noise = FT_TRUE;
+            }
+            const double mountain_strength = static_cast<double>(config.mountain_ridge_strength);
+            total_noise += mountain.region_mask * mountain_strength
+                * (1.5 + (mountain.ridge_shape * 1.5));
+            total_noise -= mountain.valley_shape * mountain_strength * 0.65;
+        }
+        if (erosion_noise > 0.0)
+            total_noise -= erosion_noise * static_cast<double>(config.erosion_strength);
+        const int32_t biome_height = biome.profile.surface_height + static_cast<int32_t>(total_noise);
+        height += static_cast<int32_t>(biome_height * sample.weights[index]);
+        ++index;
     }
     return (height);
 }
@@ -1183,6 +1176,14 @@ static void voxel_prepare_height_samples(uint64_t seed_value,
     voxel_column_cache *columns, int32_t *heights) noexcept
 {
     const voxel_height_range range = voxel_height_range_for_config(config);
+    // Only the built-in selector uses this grid and can reuse site selections.
+    voxel_biome_site_cache site_cache;
+    const ft_bool cache_sites = config.enable_biome_transitions != FT_FALSE
+        && config.biome_transition_noise_strength != 0U
+        && origin_x > INT32_MIN && origin_x <= INT32_MAX - GAME_VOXEL_CHUNK_WIDTH
+        && origin_z > INT32_MIN && origin_z <= INT32_MAX - GAME_VOXEL_CHUNK_DEPTH;
+    if (cache_sites == FT_TRUE)
+        voxel_prepare_biome_sites(site_cache, config, seed_value, origin_x, origin_z);
     int32_t z = -1;
     while (z <= GAME_VOXEL_CHUNK_DEPTH)
     {
@@ -1193,7 +1194,11 @@ static void voxel_prepare_height_samples(uint64_t seed_value,
             voxel_biome_sample *sample = &border_sample;
             if (x >= 0 && x < GAME_VOXEL_CHUNK_WIDTH && z >= 0 && z < GAME_VOXEL_CHUNK_DEPTH)
                 sample = &columns[z * GAME_VOXEL_CHUNK_WIDTH + x].biome_sample;
-            voxel_sample_biomes(config, seed_value, origin_x + x, origin_z + z, sample);
+            if (cache_sites == FT_TRUE)
+                voxel_sample_biomes<FT_TRUE>(config, seed_value, origin_x + x, origin_z + z,
+                    sample, &site_cache);
+            else
+                voxel_sample_biomes(config, seed_value, origin_x + x, origin_z + z, sample);
             const int32_t height = voxel_height_from_biomes(seed_value, origin_x + x,
                 origin_z + z, *sample, config);
             heights[(z + 1) * VOXEL_HEIGHT_SAMPLE_WIDTH + x + 1]
@@ -1205,9 +1210,10 @@ static void voxel_prepare_height_samples(uint64_t seed_value,
     return ;
 }
 
+template <ft_bool ReuseHeights>
 static int32_t voxel_smooth_heightfield(uint64_t seed_value,
-    int32_t world_block_x, int32_t world_block_z,
-    const voxel_generation_config &config) noexcept
+    int32_t world_block_x, int32_t world_block_z, const voxel_generation_config &config,
+    const int32_t *heights, int32_t local_x, int32_t local_z) noexcept
 {
     int32_t offset_x;
     int32_t offset_z;
@@ -1224,8 +1230,20 @@ static int32_t voxel_smooth_heightfield(uint64_t seed_value,
         offset_x = -VOXEL_HEIGHTMAP_SMOOTH_RADIUS;
         while (offset_x <= VOXEL_HEIGHTMAP_SMOOTH_RADIUS)
         {
-            sample_height = voxel_sample_height(seed_value,
-                world_block_x + offset_x, world_block_z + offset_z, config);
+            if constexpr (ReuseHeights == FT_TRUE)
+            {
+                const int32_t sample_x = local_x + offset_x + 1;
+                const int32_t sample_z = local_z + offset_z + 1;
+                if (static_cast<uint32_t>(sample_x) < VOXEL_HEIGHT_SAMPLE_WIDTH
+                    && static_cast<uint32_t>(sample_z) < VOXEL_HEIGHT_SAMPLE_DEPTH)
+                    sample_height = heights[sample_z * VOXEL_HEIGHT_SAMPLE_WIDTH + sample_x];
+                else
+                    sample_height = voxel_sample_height(seed_value, world_block_x + offset_x,
+                        world_block_z + offset_z, config);
+            }
+            else
+                sample_height = voxel_sample_height(seed_value, world_block_x + offset_x,
+                    world_block_z + offset_z, config);
             if (offset_x == 0 && offset_z == 0)
                 sample_weight = 4;
             else if (offset_x == 0 || offset_z == 0)
@@ -1587,85 +1605,111 @@ static ft_bool voxel_surface_water_accepts_block(int32_t y, uint32_t block_id,
     return (block_id == VOXEL_GENERATOR_AIR_BLOCK || voxel_block_is_liquid(block_id) == FT_TRUE);
 }
 
-static ft_bool voxel_surface_water_candidate_is_valid(uint64_t seed_value,
-    int32_t world_block_x, int32_t world_block_z,
-    const voxel_generation_config &config, uint8_t *water_kind,
-    uint64_t *feature_id) noexcept
+static inline uint64_t voxel_surface_water_feature_id(uint64_t seed_value, int32_t world_block_x,
+    int32_t world_block_z, uint8_t kind, const voxel_generation_config &config) noexcept
 {
-    uint8_t kind;
-    int32_t level;
-    int32_t column_height;
-    int32_t feature_cell_size;
-    int32_t feature_cell_x;
-    int32_t feature_cell_z;
-
-    kind = voxel_surface_water_kind(seed_value, world_block_x,
-        world_block_z, config);
-    if (kind == VOXEL_SURFACE_WATER_NONE)
-        return (FT_FALSE);
-    level = voxel_surface_water_level(kind, config.sea_level);
-    column_height = voxel_smooth_heightfield(seed_value, world_block_x,
-        world_block_z, config);
-    if (column_height >= level)
-        return (FT_FALSE);
-    if (level - column_height <= 0
-        || static_cast<uint32_t>(level - column_height)
-            > voxel_surface_water_max_depth(kind, config))
-        return (FT_FALSE);
+    int32_t feature_cell_size = config.fluids.lake_noise_scale;
     if (kind == VOXEL_SURFACE_WATER_RIVER)
         feature_cell_size = config.fluids.river_noise_scale;
-    else
-        feature_cell_size = config.fluids.lake_noise_scale;
     if (feature_cell_size > 0)
     {
-        feature_cell_x = voxel_floor_division(world_block_x,
-            feature_cell_size) * feature_cell_size;
-        feature_cell_z = voxel_floor_division(world_block_z,
-            feature_cell_size) * feature_cell_size;
+        world_block_x = voxel_floor_division(world_block_x, feature_cell_size) * feature_cell_size;
+        world_block_z = voxel_floor_division(world_block_z, feature_cell_size) * feature_cell_size;
     }
-    else
-    {
-        feature_cell_x = world_block_x;
-        feature_cell_z = world_block_z;
-    }
-    *water_kind = kind;
-    *feature_id = voxel_feature_seed(seed_value, feature_cell_x,
-        feature_cell_z, VOXEL_FEATURE_WATER_SALT
-            ^ static_cast<uint64_t>(kind));
-    return (FT_TRUE);
+    return (voxel_feature_seed(seed_value, world_block_x, world_block_z,
+        VOXEL_FEATURE_WATER_SALT ^ static_cast<uint64_t>(kind)));
+}
+
+static inline ft_bool voxel_surface_water_matches(const voxel_column_cache &column,
+    uint8_t expected_kind, uint64_t expected_feature_id) noexcept
+{
+    return (column.has_surface_water == FT_TRUE && column.surface_water_kind == expected_kind
+        && column.surface_water_feature_id == expected_feature_id);
 }
 
 static ft_bool voxel_surface_water_neighbor_matches(uint64_t seed_value,
     int32_t world_block_origin_x, int32_t world_block_origin_z,
     int32_t local_x, int32_t local_z, int32_t offset_x, int32_t offset_z,
-    const voxel_generation_config &config, voxel_column_cache *column_cache,
-    uint8_t expected_kind, uint64_t expected_feature_id) noexcept
+    const voxel_generation_config &config, const voxel_column_cache *column_cache,
+    const int32_t *heights, uint8_t expected_kind, uint64_t expected_feature_id) noexcept
 {
-    int32_t neighbor_x;
-    int32_t neighbor_z;
-    int32_t neighbor_index;
-    uint8_t neighbor_kind;
-    uint64_t neighbor_feature_id;
-
-    neighbor_x = local_x + offset_x;
-    neighbor_z = local_z + offset_z;
+    const int32_t neighbor_x = local_x + offset_x;
+    const int32_t neighbor_z = local_z + offset_z;
     if (neighbor_x >= 0 && neighbor_x < GAME_VOXEL_CHUNK_WIDTH
         && neighbor_z >= 0 && neighbor_z < GAME_VOXEL_CHUNK_DEPTH)
     {
-        neighbor_index = neighbor_z * GAME_VOXEL_CHUNK_WIDTH + neighbor_x;
-        return (column_cache[neighbor_index].has_surface_water == FT_TRUE
-            && column_cache[neighbor_index].surface_water_kind
-                == expected_kind
-            && column_cache[neighbor_index].surface_water_feature_id
-                == expected_feature_id);
+        const voxel_column_cache &neighbor = column_cache[
+            neighbor_z * GAME_VOXEL_CHUNK_WIDTH + neighbor_x];
+        return (voxel_surface_water_matches(neighbor, expected_kind, expected_feature_id));
     }
-    if (voxel_surface_water_candidate_is_valid(seed_value,
-            world_block_origin_x + neighbor_x,
-            world_block_origin_z + neighbor_z, config, &neighbor_kind,
-            &neighbor_feature_id) == FT_FALSE)
+    const int32_t world_x = world_block_origin_x + neighbor_x;
+    const int32_t world_z = world_block_origin_z + neighbor_z;
+    const uint8_t kind = voxel_surface_water_kind(seed_value, world_x, world_z, config);
+    if (kind == VOXEL_SURFACE_WATER_NONE)
         return (FT_FALSE);
-    return (neighbor_kind == expected_kind
-        && neighbor_feature_id == expected_feature_id);
+    const int32_t level = voxel_surface_water_level(kind, config.sea_level);
+    int32_t column_height;
+    if (heights != ft_nullptr)
+    {
+        if (kind != expected_kind || voxel_surface_water_feature_id(seed_value, world_x,
+                world_z, kind, config) != expected_feature_id)
+            return (FT_FALSE);
+        column_height = voxel_smooth_heightfield<FT_TRUE>(seed_value, world_x,
+            world_z, config, heights, neighbor_x, neighbor_z);
+    }
+    else
+    {
+        // Custom selectors still observe the height samples before feature matching.
+        column_height = voxel_smooth_heightfield(seed_value, world_x, world_z, config);
+    }
+    if (column_height >= level)
+        return (FT_FALSE);
+    const int32_t depth = level - column_height;
+    if (depth <= 0 || static_cast<uint32_t>(depth) > voxel_surface_water_max_depth(kind, config))
+        return (FT_FALSE);
+    if (heights != ft_nullptr)
+        return (FT_TRUE);
+    return (kind == expected_kind && voxel_surface_water_feature_id(seed_value, world_x,
+        world_z, kind, config) == expected_feature_id);
+}
+
+static ft_bool voxel_surface_water_has_neighbor(uint64_t seed_value,
+    int32_t origin_x, int32_t origin_z, int32_t local_x, int32_t local_z,
+    const voxel_generation_config &config, const voxel_column_cache *columns,
+    const int32_t *heights) noexcept
+{
+    const voxel_column_cache *column = columns + local_z * GAME_VOXEL_CHUNK_WIDTH + local_x;
+    const uint8_t kind = column->surface_water_kind;
+    const uint64_t feature_id = column->surface_water_feature_id;
+    const ft_bool at_left = local_x == 0;
+    const ft_bool at_right = local_x == GAME_VOXEL_CHUNK_WIDTH - 1;
+    const ft_bool at_top = local_z == 0;
+    const ft_bool at_bottom = local_z == GAME_VOXEL_CHUNK_DEPTH - 1;
+    const ft_bool custom_selector = heights == ft_nullptr;
+    if (custom_selector == FT_FALSE)
+    {
+        // Check already sampled columns before reading heights outside the chunk.
+        if ((!at_left && voxel_surface_water_matches(column[-1], kind, feature_id))
+            || (!at_right && voxel_surface_water_matches(column[1], kind, feature_id))
+            || (!at_top && voxel_surface_water_matches(column[-GAME_VOXEL_CHUNK_WIDTH],
+                kind, feature_id))
+            || (!at_bottom && voxel_surface_water_matches(column[GAME_VOXEL_CHUNK_WIDTH],
+                kind, feature_id)))
+            return (FT_TRUE);
+    }
+    // A custom selector can observe the original order of exterior samples.
+    return (((at_left || custom_selector) && voxel_surface_water_neighbor_matches(seed_value,
+                origin_x, origin_z, local_x, local_z, -1, 0, config, columns, heights,
+                kind, feature_id))
+        || ((at_right || custom_selector) && voxel_surface_water_neighbor_matches(seed_value,
+                origin_x, origin_z, local_x, local_z, 1, 0, config, columns, heights,
+                kind, feature_id))
+        || ((at_top || custom_selector) && voxel_surface_water_neighbor_matches(seed_value,
+                origin_x, origin_z, local_x, local_z, 0, -1, config, columns, heights,
+                kind, feature_id))
+        || ((at_bottom || custom_selector) && voxel_surface_water_neighbor_matches(seed_value,
+                origin_x, origin_z, local_x, local_z, 0, 1, config, columns, heights,
+                kind, feature_id)));
 }
 
 static ft_bool voxel_stage_dependencies_are_met(uint32_t requested_mask,
@@ -1743,25 +1787,16 @@ static ft_bool voxel_block_is_ore_host(uint32_t block_id,
 static int32_t voxel_find_surface_height(const game_voxel_chunk &chunk,
     int32_t local_x, int32_t local_z) noexcept
 {
-    uint32_t column[GAME_VOXEL_CHUNK_HEIGHT];
-    if (chunk.copy_region(column, GAME_VOXEL_CHUNK_HEIGHT,
-            static_cast<uint32_t>(local_x), static_cast<uint32_t>(local_z),
-            1U, 1U) != FT_ERR_SUCCESS)
+    int32_t height;
+    if (chunk.find_highest_column_block(local_x, local_z, voxel_block_is_solid,
+            &height) != FT_ERR_SUCCESS)
         return (-1);
-    int32_t local_y = GAME_VOXEL_CHUNK_HEIGHT - 1;
-
-    while (local_y >= 0)
-    {
-        if (voxel_block_is_solid(column[local_y]) == FT_TRUE)
-            return (local_y);
-        local_y -= 1;
-    }
-    return (-1);
+    return (height);
 }
 
 static int32_t voxel_place_ore_vein(game_voxel_chunk &chunk,
-    uint64_t seed_value, int32_t world_block_x, int32_t world_block_y,
-    int32_t world_block_z, int32_t local_x, int32_t local_y, int32_t local_z,
+    uint64_t seed_value, int32_t world_block_x, int32_t world_block_z,
+    int32_t local_x, int32_t local_y, int32_t local_z,
     const voxel_ore_rule &ore_rule, uint32_t vein_size,
     const voxel_generation_config &config) noexcept
 {
@@ -1775,14 +1810,13 @@ static int32_t voxel_place_ore_vein(game_voxel_chunk &chunk,
     int32_t target_depth;
     int32_t error_code;
 
+    const uint64_t vein_key = seed_value ^ static_cast<uint64_t>(world_block_x)
+        ^ (static_cast<uint64_t>(local_y) << 21)
+        ^ (static_cast<uint64_t>(world_block_z) << 42);
     vein_index = 0U;
     while (vein_index < vein_size)
     {
-        vein_seed = voxel_mix_u64(seed_value
-            ^ static_cast<uint64_t>(world_block_x)
-            ^ (static_cast<uint64_t>(world_block_y) << 21)
-            ^ (static_cast<uint64_t>(world_block_z) << 42)
-            ^ static_cast<uint64_t>(vein_index));
+        vein_seed = voxel_mix_u64(vein_key ^ static_cast<uint64_t>(vein_index));
         target_x = local_x + static_cast<int32_t>((vein_seed >> 3) % 3U) - 1;
         target_y = local_y + static_cast<int32_t>((vein_seed >> 7) % 3U) - 1;
         target_z = local_z + static_cast<int32_t>((vein_seed >> 11) % 3U) - 1;
@@ -1845,7 +1879,8 @@ static int32_t voxel_generate_ores(game_voxel_chunk &chunk,
             if (config.ores[ore_index].vein_size_min == 0U
                 || config.ores[ore_index].vein_size_max == 0U
                 || config.ores[ore_index].veins_per_chunk_max == 0U
-                || config.ores[ore_index].minimum_depth < 1)
+                || config.ores[ore_index].minimum_depth < 1
+                || config.ores[ore_index].minimum_depth > GAME_VOXEL_CHUNK_HEIGHT)
             {
                 ore_index += 1U;
                 continue ;
@@ -1879,6 +1914,12 @@ static int32_t voxel_generate_ores(game_voxel_chunk &chunk,
                         local_y -= static_cast<int32_t>((vein_seed >> 40)
                             % (config.ores[ore_index].maximum_depth
                                 - config.ores[ore_index].minimum_depth + 1U));
+                    // Vein blocks can reach only one row above the seed.
+                    if (local_y < -1)
+                    {
+                        ++vein_index;
+                        continue ;
+                    }
                     vein_size = config.ores[ore_index].vein_size_min;
                     if (config.ores[ore_index].vein_size_max
                         > config.ores[ore_index].vein_size_min)
@@ -1886,8 +1927,8 @@ static int32_t voxel_generate_ores(game_voxel_chunk &chunk,
                             % (config.ores[ore_index].vein_size_max
                                 - config.ores[ore_index].vein_size_min + 1U));
                     error_code = voxel_place_ore_vein(chunk, seed_value,
-                        world_block_origin_x + local_x, local_y,
-                        world_block_origin_z + local_z, local_x, local_y,
+                        world_block_origin_x + local_x, world_block_origin_z + local_z,
+                        local_x, local_y,
                         local_z, config.ores[ore_index], vein_size, config);
                     if (error_code != FT_ERR_SUCCESS)
                         return (error_code);
@@ -1953,7 +1994,10 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
     /* Stage: base voxel, caves, voxel-aware layers, and fluids. */
     game_voxel_generated_column_block column_blocks[2U * GAME_VOXEL_CHUNK_HEIGHT];
     const auto &underground = config.underground_structures;
+    const ft_bool write_terrain = (requested_stage_mask & VOXEL_STAGE_BASE_TERRAIN) != 0U;
     const ft_bool carve_caves = (requested_stage_mask & VOXEL_STAGE_CAVES) != 0U;
+    const ft_bool can_carve_ravines = carve_caves == FT_TRUE
+        && underground.enable_ravines == FT_TRUE && underground.ravine_chance_percent != 0U;
     voxel_cave_room_cache cave_rooms;
     const voxel_cave_room_cache *room_cache = ft_nullptr;
     if (carve_caves == FT_TRUE && underground.enable_cave_rooms == FT_TRUE
@@ -1964,7 +2008,8 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
         room_cache = &cave_rooms;
     }
     local_z = 0;
-    while (local_z < GAME_VOXEL_CHUNK_DEPTH)
+    while ((write_terrain == FT_TRUE || can_carve_ravines == FT_TRUE || room_cache != ft_nullptr)
+        && local_z < GAME_VOXEL_CHUNK_DEPTH)
     {
         world_block_z = world_block_origin_z + local_z;
         local_x = 0;
@@ -1975,7 +2020,6 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
             biome = column_cache[column_index].biome;
             biome_profile = column_cache[column_index].biome_profile;
             deep_block_id = column_cache[column_index].deep_block_id;
-            place_shrub = column_cache[column_index].can_place_shrubs;
             column_height = column_cache[column_index].column_height;
             if (column_height < 0)
                 column_height = 0;
@@ -1988,7 +2032,7 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
                     + biome_profile.height_variation + 4)
                 mountain_active = FT_TRUE;
             uint32_t column_count = 0U;
-            const ft_bool ravine_column = carve_caves == FT_TRUE && underground.enable_ravines == FT_TRUE
+            const ft_bool ravine_column = can_carve_ravines == FT_TRUE
                 && voxel_should_place_feature(seed_value, world_block_x, world_block_z,
                     UINT64_C(0xD1CEB00C), underground.ravine_chance_percent) == FT_TRUE;
             ft_bool cave_column[GAME_VOXEL_CHUNK_HEIGHT];
@@ -2011,7 +2055,7 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
                     local_y += 1;
                     continue ;
                 }
-                if ((requested_stage_mask & VOXEL_STAGE_BASE_TERRAIN) == 0U)
+                if (write_terrain == FT_FALSE)
                 {
                     local_y += 1;
                     continue ;
@@ -2039,7 +2083,7 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
                 column_blocks[column_count++] = {local_y, block_id};
                 local_y += 1;
             }
-            if ((requested_stage_mask & VOXEL_STAGE_BASE_TERRAIN) != 0U
+            if (write_terrain == FT_TRUE
                 && config.layers.enable_beaches == FT_TRUE
                 && column_cache[column_index].has_surface_water == FT_FALSE
                 && column_height < config.sea_level)
@@ -2507,8 +2551,7 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
     }
-    chunk.clear_dirty();
-    return (chunk.set_generation_metadata(generation_metadata));
+    return (FT_ERR_SUCCESS);
 }
 
 static int32_t voxel_generate_chunk_from_config(game_voxel_chunk &chunk,
@@ -2521,7 +2564,12 @@ static int32_t voxel_generate_chunk_from_config(game_voxel_chunk &chunk,
     constexpr uint32_t ALL_STAGES = VOXEL_STAGE_BASE_TERRAIN
         | VOXEL_STAGE_CAVES | VOXEL_STAGE_FLUIDS | VOXEL_STAGE_DECORATION
         | VOXEL_STAGE_STRUCTURES | VOXEL_STAGE_ORES;
-    if (chunk.is_generation_protected() == FT_TRUE)
+    game_voxel_generation_state state = {};
+    const ft_bool have_state = configuration_validated == FT_TRUE
+        && chunk.get_generation_state(state) == FT_TRUE;
+    if (have_state == FT_FALSE)
+        state.generation_protected = chunk.is_generation_protected();
+    if (state.generation_protected == FT_TRUE)
         return (FT_ERR_SUCCESS);
     if (requested_stage_mask == 0U || (requested_stage_mask & ~ALL_STAGES) != 0U)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -2536,14 +2584,21 @@ static int32_t voxel_generate_chunk_from_config(game_voxel_chunk &chunk,
     if (configuration_validated == FT_FALSE)
         configuration_signature = voxel_generation_config_signature(config);
     uint32_t previous_stage_mask = 0U;
-    if (chunk.generation_metadata_matches(seed_value, world_block_origin_x,
-            world_block_origin_z, configuration_signature) == FT_TRUE
-        && chunk.get_generation_metadata().generator_version == VOXEL_GENERATOR_VERSION)
+    ft_bool metadata_matches;
+    if (have_state == FT_TRUE)
+        metadata_matches = game_voxel_generation_identity_matches(state.metadata,
+            seed_value, world_block_origin_x, world_block_origin_z, configuration_signature);
+    else
+        metadata_matches = chunk.generation_metadata_matches(seed_value, world_block_origin_x,
+            world_block_origin_z, configuration_signature, &state.metadata, &state.dirty);
+    if (metadata_matches == FT_TRUE
+        && state.metadata.generator_version == VOXEL_GENERATOR_VERSION)
     {
-        previous_stage_mask = chunk.get_generation_metadata().completed_stage_mask;
+        previous_stage_mask = state.metadata.completed_stage_mask;
         if ((previous_stage_mask & requested_stage_mask) == requested_stage_mask)
         {
-            chunk.clear_dirty();
+            if (state.dirty == FT_TRUE)
+                chunk.clear_dirty();
             return (FT_ERR_SUCCESS);
         }
     }
@@ -2561,8 +2616,18 @@ static int32_t voxel_generate_chunk_from_config(game_voxel_chunk &chunk,
         configuration_signature, previous_stage_mask | requested_stage_mask,
         VOXEL_GENERATOR_VERSION, FT_TRUE
     };
-    return (voxel_generate_chunk_stages(chunk, config, callbacks, generation_metadata,
-        requested_stage_mask));
+    int32_t error_code;
+    // Custom selectors keep their existing calls even when only ore placement is requested.
+    if (requested_stage_mask == VOXEL_STAGE_ORES && config.biome_selector == ft_nullptr)
+        error_code = voxel_generate_ores(chunk, seed_value, world_block_origin_x,
+            world_block_origin_z, config);
+    else
+        error_code = voxel_generate_chunk_stages(chunk, config, callbacks,
+            generation_metadata, requested_stage_mask);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    chunk.clear_dirty();
+    return (chunk.set_generation_metadata(generation_metadata));
 }
 
 static int32_t voxel_generate_chunk_snapshot(game_voxel_chunk &chunk,

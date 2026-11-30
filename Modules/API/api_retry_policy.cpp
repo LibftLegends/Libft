@@ -1,4 +1,5 @@
 #include "api.hpp"
+#include "api_http_internal.hpp"
 #include "../Errno/errno_internal.hpp"
 #include "../Template/move.hpp"
 #include "../PThread/pthread_internal.hpp"
@@ -259,6 +260,36 @@ int32_t api_retry_policy::get_max_delay_ms() const noexcept
 int32_t api_retry_policy::get_backoff_multiplier() const noexcept
 {
     return (this->read_value(this->_backoff_multiplier));
+}
+
+int32_t api_retry_prepare_delay(int32_t delay, int32_t max_delay)
+{
+    if (delay <= 0)
+        return (0);
+    if (max_delay > 0 && delay > max_delay)
+        return (max_delay);
+    return (delay);
+}
+
+api_retry_attempt_settings api_retry_get_attempt_settings(
+    const api_retry_policy *policy) noexcept
+{
+    api_retry_attempt_settings settings;
+    if (!policy)
+        return (settings);
+    pt_recursive_mutex *mutex_pointer = policy->_mutex;
+    if (pt_recursive_mutex_lock_if_not_null(mutex_pointer) != FT_ERR_SUCCESS)
+        return (settings);
+    if (policy->_max_attempts > 0)
+        settings.max_attempts = policy->_max_attempts;
+    settings.initial_delay = policy->_initial_delay_ms;
+    if (policy->_max_delay_ms > 0)
+        settings.max_delay = policy->_max_delay_ms;
+    if (policy->_backoff_multiplier > 0)
+        settings.multiplier = policy->_backoff_multiplier;
+    (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
+    settings.initial_delay = api_retry_prepare_delay(settings.initial_delay, settings.max_delay);
+    return (settings);
 }
 
 int32_t api_retry_policy::get_circuit_breaker_threshold() const noexcept

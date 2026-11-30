@@ -10,6 +10,7 @@
 #include "../Game/game_voxel_chunk.hpp"
 #include "voxel_internal.hpp"
 #include "voxel_block_registry.hpp"
+#include <array>
 
 static int32_t voxel_apply_default_generation_config(
     voxel_generation_config &config) noexcept;
@@ -1124,7 +1125,7 @@ static void voxel_abort_unknown_block_id(uint32_t block_id,
     return ;
 }
 
-static const voxel_block_metadata VOXEL_BLOCK_REGISTRY[] =
+static constexpr voxel_block_metadata VOXEL_BLOCK_REGISTRY[] =
 {
     {FT_FALSE, FT_TRUE, FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
     {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 1U, FT_TRUE},
@@ -1215,6 +1216,48 @@ static_assert(sizeof(VOXEL_BLOCK_REGISTRY)
         / sizeof(VOXEL_BLOCK_REGISTRY[0])
         == static_cast<uint32_t>(VOXEL_BUILTIN_BLOCK_COUNT),
     "voxel metadata must cover every built-in block ID");
+
+static constexpr ft_bool voxel_builtin_can_host_ore_legacy(uint32_t block_id) noexcept
+{
+    return (block_id == VOXEL_GENERATOR_STONE_BLOCK
+        || block_id == VOXEL_GENERATOR_GRANITE_BLOCK
+        || block_id == VOXEL_GENERATOR_ANDESITE_BLOCK
+        || block_id == VOXEL_GENERATOR_DIORITE_BLOCK
+        || block_id == VOXEL_GENERATOR_LIMESTONE_BLOCK
+        || block_id == VOXEL_GENERATOR_BASALT_BLOCK);
+}
+
+static constexpr ft_bool voxel_builtin_is_ore_legacy(uint32_t block_id) noexcept
+{
+    return (block_id == VOXEL_GENERATOR_COAL_ORE_BLOCK
+        || block_id == VOXEL_GENERATOR_IRON_ORE_BLOCK
+        || block_id == VOXEL_GENERATOR_GOLD_ORE_BLOCK
+        || block_id == VOXEL_GENERATOR_DIAMOND_ORE_BLOCK
+        || block_id == VOXEL_GENERATOR_EMERALD_ORE_BLOCK
+        || block_id == VOXEL_GENERATOR_COPPER_ORE_BLOCK);
+}
+
+static constexpr uint8_t VOXEL_ORE_HOST_FLAG = 1U;
+static constexpr uint8_t VOXEL_ORE_FLAG = 2U;
+
+static constexpr std::array<uint8_t, VOXEL_BUILTIN_BLOCK_COUNT>
+voxel_make_builtin_ore_flags() noexcept
+{
+    std::array<uint8_t, VOXEL_BUILTIN_BLOCK_COUNT> flags{};
+    uint32_t block_id = 0U;
+    while (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
+    {
+        const voxel_block_metadata &metadata = VOXEL_BLOCK_REGISTRY[block_id];
+        if (metadata.can_host_ore == FT_TRUE || voxel_builtin_can_host_ore_legacy(block_id))
+            flags[block_id] |= VOXEL_ORE_HOST_FLAG;
+        if (metadata.is_ore == FT_TRUE || voxel_builtin_is_ore_legacy(block_id))
+            flags[block_id] |= VOXEL_ORE_FLAG;
+        ++block_id;
+    }
+    return (flags);
+}
+
+static constexpr auto VOXEL_BUILTIN_ORE_FLAGS = voxel_make_builtin_ore_flags();
 
 static const voxel_tree_template_block VOXEL_SMALL_OAK_TREE_BLOCKS[] =
 {
@@ -1641,41 +1684,38 @@ static uint32_t voxel_pick_biome_with_individual_sizes(
             config, seed_value, biome_index);
         const int32_t cell_x = voxel_floor_div(world_block_x, width);
         const int32_t cell_z = voxel_floor_div(world_block_z, width);
+        const int64_t local_x = world_block_x - static_cast<int64_t>(cell_x) * width;
+        const int64_t local_z = world_block_z - static_cast<int64_t>(cell_z) * width;
+        const uint64_t site_seed_x = seed_value ^ UINT64_C(0xA24BAED4963EE407)
+            ^ ((biome_index + 1U) * UINT64_C(0xD6E8FEB86659FD93));
+        const uint64_t site_seed_z = seed_value ^ UINT64_C(0x9FB21C651E98DF25)
+            ^ ((biome_index + 1U) * UINT64_C(0x94D049BB133111EB));
+        const uint64_t tie_seed = seed_value ^ UINT64_C(0xC6BC279692B5CC83);
+        const uint64_t tie_offset_x = biome_index * VOXEL_NOISE_X_MULTIPLIER;
+        const uint64_t tie_offset_z = biome_index * VOXEL_NOISE_Z_MULTIPLIER;
+        const double normaliser = static_cast<double>(width) * static_cast<double>(width);
+        const uint64_t first_product_x = static_cast<uint64_t>(cell_x - 1)
+            * VOXEL_NOISE_X_MULTIPLIER;
+        uint64_t product_z = static_cast<uint64_t>(cell_z - 1) * VOXEL_NOISE_Z_MULTIPLIER;
+        // Use local distances so a neighboring site can extend past the world coordinate limit.
+        int64_t center_distance_z = local_z + width - width / 2;
         int32_t neighbour_z = -1;
         while (neighbour_z <= 1)
         {
+            uint64_t product_x = first_product_x;
+            int64_t center_distance_x = local_x + width - width / 2;
             int32_t neighbour_x = -1;
             while (neighbour_x <= 1)
             {
-                const int32_t candidate_cell_x = cell_x + neighbour_x;
-                const int32_t candidate_cell_z = cell_z + neighbour_z;
-                const int32_t origin_x = candidate_cell_x * width;
-                const int32_t origin_z = candidate_cell_z * width;
-                const int32_t site_x = origin_x + width / 2
-                    + static_cast<int32_t>(voxel_signed_unit_noise(
-                        seed_value ^ UINT64_C(0xA24BAED4963EE407)
-                            ^ (static_cast<uint64_t>(biome_index + 1U)
-                                * UINT64_C(0xD6E8FEB86659FD93)),
-                        candidate_cell_x, candidate_cell_z)
-                        * static_cast<double>(width) * 0.35);
-                const int32_t site_z = origin_z + width / 2
-                    + static_cast<int32_t>(voxel_signed_unit_noise(
-                        seed_value ^ UINT64_C(0x9FB21C651E98DF25)
-                            ^ (static_cast<uint64_t>(biome_index + 1U)
-                                * UINT64_C(0x94D049BB133111EB)),
-                        candidate_cell_x, candidate_cell_z)
-                        * static_cast<double>(width) * 0.35);
-                const double distance_x = static_cast<double>(world_block_x
-                    - site_x);
-                const double distance_z = static_cast<double>(world_block_z
-                    - site_z);
-                const double normaliser = static_cast<double>(width)
-                    * static_cast<double>(width);
-                const double tie_break = (voxel_signed_unit_noise(
-                    seed_value ^ UINT64_C(0xC6BC279692B5CC83),
-                    candidate_cell_x + static_cast<int32_t>(biome_index),
-                    candidate_cell_z - static_cast<int32_t>(biome_index))
-                    + 1.0) * 1.0e-6;
+                const uint64_t site_key = product_x ^ product_z;
+                const int32_t jitter_x = static_cast<int32_t>(voxel_signed_unit_noise_from_key(
+                    site_seed_x ^ site_key) * static_cast<double>(width) * 0.35);
+                const int32_t jitter_z = static_cast<int32_t>(voxel_signed_unit_noise_from_key(
+                    site_seed_z ^ site_key) * static_cast<double>(width) * 0.35);
+                const double distance_x = static_cast<double>(center_distance_x - jitter_x);
+                const double distance_z = static_cast<double>(center_distance_z - jitter_z);
+                const double tie_break = (voxel_signed_unit_noise_from_key(tie_seed
+                    ^ (product_x + tie_offset_x) ^ (product_z - tie_offset_z)) + 1.0) * 1.0e-6;
                 const double score = ((distance_x * distance_x)
                     + (distance_z * distance_z)) / normaliser + tie_break;
                 if (score < best_score)
@@ -1683,8 +1723,12 @@ static uint32_t voxel_pick_biome_with_individual_sizes(
                     best_score = score;
                     best_biome = biome_index;
                 }
+                product_x += VOXEL_NOISE_X_MULTIPLIER;
+                center_distance_x -= width;
                 neighbour_x += 1;
             }
+            product_z += VOXEL_NOISE_Z_MULTIPLIER;
+            center_distance_z -= width;
             neighbour_z += 1;
         }
         biome_index += 1U;
@@ -1819,16 +1863,9 @@ ft_bool voxel_block_is_replaceable(uint32_t block_id) noexcept
 
 ft_bool voxel_block_can_host_ore(uint32_t block_id) noexcept
 {
-    if (voxel_get_block_metadata(block_id).can_host_ore == FT_TRUE)
-        return (FT_TRUE);
-    if (block_id == VOXEL_GENERATOR_STONE_BLOCK
-        || block_id == VOXEL_GENERATOR_GRANITE_BLOCK
-        || block_id == VOXEL_GENERATOR_ANDESITE_BLOCK
-        || block_id == VOXEL_GENERATOR_DIORITE_BLOCK
-        || block_id == VOXEL_GENERATOR_LIMESTONE_BLOCK
-        || block_id == VOXEL_GENERATOR_BASALT_BLOCK)
-        return (FT_TRUE);
-    return (FT_FALSE);
+    if (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
+        return ((VOXEL_BUILTIN_ORE_FLAGS[block_id] & VOXEL_ORE_HOST_FLAG) != 0U);
+    return (voxel_get_block_metadata(block_id).can_host_ore == FT_TRUE);
 }
 
 int32_t voxel_get_biome_zone_width(
@@ -1881,16 +1918,9 @@ int32_t voxel_get_biome_zone_width_for_biome(
 
 ft_bool voxel_block_is_ore(uint32_t block_id) noexcept
 {
-    if (voxel_get_block_metadata(block_id).is_ore == FT_TRUE)
-        return (FT_TRUE);
-    if (block_id == VOXEL_GENERATOR_COAL_ORE_BLOCK
-        || block_id == VOXEL_GENERATOR_IRON_ORE_BLOCK
-        || block_id == VOXEL_GENERATOR_GOLD_ORE_BLOCK
-        || block_id == VOXEL_GENERATOR_DIAMOND_ORE_BLOCK
-        || block_id == VOXEL_GENERATOR_EMERALD_ORE_BLOCK
-        || block_id == VOXEL_GENERATOR_COPPER_ORE_BLOCK)
-        return (FT_TRUE);
-    return (FT_FALSE);
+    if (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
+        return ((VOXEL_BUILTIN_ORE_FLAGS[block_id] & VOXEL_ORE_FLAG) != 0U);
+    return (voxel_get_block_metadata(block_id).is_ore == FT_TRUE);
 }
 
 ft_bool voxel_block_emits_light(uint32_t block_id) noexcept
@@ -2148,6 +2178,21 @@ int32_t voxel_generation_config::initialize() noexcept
     return (FT_ERR_SUCCESS);
 }
 
+static void voxel_rebase_copied_template(
+    const voxel_generation_config &source, const voxel_generation_config &destination,
+    const voxel_tree_template *source_reference,
+    const voxel_tree_template *&destination_reference) noexcept
+{
+    if (source_reference == ft_nullptr)
+        return ;
+    const uintptr_t offset = reinterpret_cast<uintptr_t>(source_reference)
+        - reinterpret_cast<uintptr_t>(source.tree_templates);
+    const uintptr_t index = offset / sizeof(voxel_tree_template);
+    if (index < source.tree_template_count && source_reference == &source.tree_templates[index])
+        destination_reference = &destination.tree_templates[index];
+    return ;
+}
+
 int32_t voxel_generation_config::initialize(
     const voxel_generation_config &other) noexcept
 {
@@ -2204,6 +2249,8 @@ int32_t voxel_generation_config::initialize(
     while (index < VOXEL_MAX_CUSTOM_BIOMES)
     {
         this->biomes[index].initialize(other.biomes[index]);
+        voxel_rebase_copied_template(other, *this, other.biomes[index].tree_template,
+            this->biomes[index].tree_template);
         index += 1U;
     }
     ft_memcpy(this->tree_templates, other.tree_templates,
@@ -2218,41 +2265,11 @@ int32_t voxel_generation_config::initialize(
         index += 1U;
     }
     index = 0U;
-    while (index < VOXEL_MAX_CUSTOM_BIOMES)
-    {
-        uint32_t template_index;
-
-        template_index = 0U;
-        while (template_index < this->tree_template_count)
-        {
-            if (other.biomes[index].tree_template
-                == &other.tree_templates[template_index])
-            {
-                this->biomes[index].tree_template =
-                    &this->tree_templates[template_index];
-                break ;
-            }
-            template_index += 1U;
-        }
-        index += 1U;
-    }
-    index = 0U;
     while (index < VOXEL_MAX_FEATURE_RULES)
     {
         this->features[index].initialize(other.features[index]);
-        if (other.features[index].template_data != ft_nullptr)
-        {
-            uint32_t template_index = 0U;
-            while (template_index < this->tree_template_count)
-            {
-                if (other.features[index].template_data == &other.tree_templates[template_index])
-                {
-                    this->features[index].template_data = &this->tree_templates[template_index];
-                    break ;
-                }
-                ++template_index;
-            }
-        }
+        voxel_rebase_copied_template(other, *this, other.features[index].template_data,
+            this->features[index].template_data);
         index += 1U;
     }
     index = 0U;
@@ -2586,55 +2603,43 @@ static int32_t voxel_config_require_initialised(
     return (FT_ERR_SUCCESS);
 }
 
-static uint32_t voxel_generation_config_count_template_references(
-    const voxel_generation_config &config,
-    const voxel_tree_template *tree_template) noexcept
+template <uint32_t RequiredReferences>
+static ft_bool voxel_generation_config_has_template_references(
+    const voxel_generation_config &config, uint32_t template_index) noexcept
 {
-    uint32_t reference_count;
-    uint32_t index;
-    uint32_t template_index;
-    uint32_t biome_template_index;
-
-    reference_count = 0U;
-    template_index = 0U;
-    while (template_index < config.tree_template_count)
-    {
-        if (&config.tree_templates[template_index] == tree_template)
-            break ;
-        template_index += 1U;
-    }
-    index = 0U;
+    const voxel_tree_template *const tree_template = &config.tree_templates[template_index];
+    uint32_t reference_count = 0U;
+    uint32_t index = 0U;
     while (index < VOXEL_MAX_CUSTOM_BIOMES)
     {
-        if (config.biomes[index].tree_template == tree_template)
-            reference_count += 1U;
+        if (config.biomes[index].tree_template == tree_template
+            && ++reference_count == RequiredReferences)
+            return (FT_TRUE);
         index += 1U;
     }
     index = 0U;
     while (index < VOXEL_MAX_FEATURE_RULES)
     {
-        if (config.features[index].template_data == tree_template)
-            reference_count += 1U;
+        if (config.features[index].template_data == tree_template
+            && ++reference_count == RequiredReferences)
+            return (FT_TRUE);
         index += 1U;
     }
-    if (template_index < config.tree_template_count)
+    index = 0U;
+    while (index < VOXEL_MAX_CUSTOM_BIOMES)
     {
-        index = 0U;
-        while (index < VOXEL_MAX_CUSTOM_BIOMES)
+        uint32_t biome_template_index = 0U;
+        while (biome_template_index < config.biomes[index].tree_template_count)
         {
-            biome_template_index = 0U;
-            while (biome_template_index
-                < config.biomes[index].tree_template_count)
-            {
-                if (config.biomes[index].tree_template_indices[
-                        biome_template_index] == template_index)
-                    reference_count += 1U;
-                biome_template_index += 1U;
-            }
-            index += 1U;
+            if (config.biomes[index].tree_template_indices[
+                    biome_template_index] == template_index
+                && ++reference_count == RequiredReferences)
+                return (FT_TRUE);
+            biome_template_index += 1U;
         }
+        index += 1U;
     }
-    return (reference_count);
+    return (FT_FALSE);
 }
 
 int32_t voxel_generation_config::set_sea_level(int32_t value) noexcept
@@ -2872,8 +2877,8 @@ int32_t voxel_generation_config::set_biome_tree_template_override(
             if (this->biomes[biome_index].tree_template
                 == &this->tree_templates[template_index])
             {
-                if (voxel_generation_config_count_template_references(*this,
-                        &this->tree_templates[template_index]) <= 1U)
+                if (!voxel_generation_config_has_template_references<2U>(
+                        *this, template_index))
                     return (voxel_generation_config_remove_tree_template(
                         *this, template_index));
                 return (this->biomes[biome_index]
@@ -2893,8 +2898,7 @@ int32_t voxel_generation_config::set_biome_tree_template_override(
         {
             if (voxel_tree_templates_equal(*value, this->tree_templates[template_index]) == FT_TRUE)
                 return (FT_ERR_SUCCESS);
-            if (voxel_generation_config_count_template_references(*this,
-                    &this->tree_templates[template_index]) > 1U)
+            if (voxel_generation_config_has_template_references<2U>(*this, template_index))
                 break ;
             error_code = voxel_copy_tree_template(*value,
                     this->tree_template_blocks[template_index],
@@ -2947,8 +2951,7 @@ int32_t voxel_generation_config::set_feature(uint32_t feature_index,
         if (template_index < this->tree_template_count)
         {
             this->features[feature_index].template_data = ft_nullptr;
-            if (voxel_generation_config_count_template_references(*this,
-                    old_template) == 0U)
+            if (!voxel_generation_config_has_template_references<1U>(*this, template_index))
             {
                 error_code = voxel_generation_config_remove_tree_template(
                     *this, template_index);
@@ -2973,7 +2976,8 @@ int32_t voxel_generation_config::set_feature(uint32_t feature_index,
         {
             if (voxel_tree_templates_equal(*feature.template_data, this->tree_templates[template_index]) == FT_TRUE)
                 copy_template = FT_FALSE;
-            else if (voxel_generation_config_count_template_references(*this, old_template) > 1U)
+            else if (voxel_generation_config_has_template_references<2U>(
+                    *this, template_index))
                 template_index = this->tree_template_count;
         }
         if (template_index >= this->tree_template_count)
@@ -3573,21 +3577,14 @@ int32_t voxel_generation_config_clear_tree_templates(
     {
         config.tree_templates[index].blocks = ft_nullptr;
         config.tree_templates[index].block_count = 0U;
-        ft_memset(config.tree_template_blocks[index], 0,
-            sizeof(config.tree_template_blocks[index]));
         index += 1U;
     }
+    ft_memset(config.tree_template_blocks, 0, sizeof(config.tree_template_blocks));
     index = 0U;
     while (index < VOXEL_MAX_CUSTOM_BIOMES)
     {
         config.biomes[index].tree_template_count = 0U;
         config.biomes[index].tree_template = ft_nullptr;
-        index += 1U;
-    }
-    index = 0U;
-    while (index < VOXEL_MAX_FEATURE_RULES)
-    {
-        config.features[index].template_data = ft_nullptr;
         index += 1U;
     }
     return (FT_ERR_SUCCESS);
@@ -3657,6 +3654,20 @@ const voxel_tree_template *voxel_generation_config_get_tree_template(
     if (template_index >= config.tree_template_count)
         return (ft_nullptr);
     return (&config.tree_templates[template_index]);
+}
+
+static ft_bool voxel_config_template_reference_is_valid(
+    const voxel_generation_config &config, const voxel_tree_template *reference) noexcept
+{
+    if (reference == ft_nullptr)
+        return (FT_TRUE);
+    const uintptr_t offset = reinterpret_cast<uintptr_t>(reference)
+        - reinterpret_cast<uintptr_t>(config.tree_templates);
+    const uintptr_t index = offset / sizeof(voxel_tree_template);
+    // The caller has already validated each active owned template.
+    if (index < config.tree_template_count && reference == &config.tree_templates[index])
+        return (FT_TRUE);
+    return (voxel_template_is_valid(reference));
 }
 
 ft_bool voxel_generation_config_is_valid(
@@ -3766,7 +3777,8 @@ ft_bool voxel_generation_config_is_valid(
                 == FT_FALSE
             || voxel_block_is_known(config.biomes[index].deep_block_id)
                 == FT_FALSE
-            || voxel_template_is_valid(config.biomes[index].tree_template)
+            || voxel_config_template_reference_is_valid(config,
+                config.biomes[index].tree_template)
                 == FT_FALSE)
             return (FT_FALSE);
         biome_template_index = 0U;
@@ -3810,7 +3822,8 @@ ft_bool voxel_generation_config_is_valid(
                 static_cast<int32_t>(config.biome_count)
             || config.features[index].minimum_height
                 > config.features[index].maximum_height
-            || voxel_template_is_valid(config.features[index].template_data)
+            || voxel_config_template_reference_is_valid(config,
+                config.features[index].template_data)
                 == FT_FALSE)
             return (FT_FALSE);
         index += 1U;
@@ -3959,64 +3972,95 @@ ft_bool voxel_can_place_tree_template(game_voxel_chunk &chunk,
     int32_t local_origin_x, int32_t local_origin_y, int32_t local_origin_z,
     const voxel_tree_template &tree_template) noexcept
 {
-    uint32_t block_index;
-    int32_t target_x;
-    int32_t target_y;
-    int32_t target_z;
-    uint32_t block_id;
-
     if (tree_template.blocks == ft_nullptr)
         return (FT_FALSE);
-    block_index = 0;
+    ft_bool locked = FT_FALSE;
+    ft_bool can_place = FT_TRUE;
+    uint32_t block_index = 0U;
     while (block_index < tree_template.block_count)
     {
-        target_x = local_origin_x + tree_template.blocks[block_index].offset_x;
-        target_y = local_origin_y + tree_template.blocks[block_index].offset_y;
-        target_z = local_origin_z + tree_template.blocks[block_index].offset_z;
-        if (target_x < 0 || target_x >= GAME_VOXEL_CHUNK_WIDTH
-            || target_y < 0 || target_y >= GAME_VOXEL_CHUNK_HEIGHT
-            || target_z < 0 || target_z >= GAME_VOXEL_CHUNK_DEPTH)
-            return (FT_FALSE);
-        if (chunk.read_block(target_x, target_y, target_z, &block_id)
-            != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-        if (voxel_block_is_replaceable(block_id) == FT_FALSE)
-            return (FT_FALSE);
+        const voxel_tree_template_block &block = tree_template.blocks[block_index];
+        const int64_t target_x = static_cast<int64_t>(local_origin_x) + block.offset_x;
+        const int64_t target_y = static_cast<int64_t>(local_origin_y) + block.offset_y;
+        const int64_t target_z = static_cast<int64_t>(local_origin_z) + block.offset_z;
+        if (static_cast<uint64_t>(target_x) >= GAME_VOXEL_CHUNK_WIDTH
+            || static_cast<uint64_t>(target_y) >= GAME_VOXEL_CHUNK_HEIGHT
+            || static_cast<uint64_t>(target_z) >= GAME_VOXEL_CHUNK_DEPTH)
+        {
+            can_place = FT_FALSE;
+            break ;
+        }
+        if (!locked)
+        {
+            errno_abort_if_uninitialised_or_destroyed(chunk._initialised_state,
+                "game_voxel_chunk::read_block");
+            if (chunk._access_lock == ft_nullptr)
+            {
+                game_voxel_chunk::set_error(FT_ERR_INVALID_STATE);
+                return (FT_FALSE);
+            }
+            const int32_t lock_error = pt_rwlock_strategy_rdlock(chunk._access_lock);
+            if (lock_error != FT_ERR_SUCCESS)
+            {
+                game_voxel_chunk::set_error(lock_error);
+                return (FT_FALSE);
+            }
+            locked = FT_TRUE;
+        }
+        uint32_t block_id;
+        if (chunk.read_block_locked(static_cast<int32_t>(target_x), static_cast<int32_t>(target_y),
+                static_cast<int32_t>(target_z), &block_id) != FT_ERR_SUCCESS
+            || voxel_block_is_replaceable(block_id) == FT_FALSE)
+        {
+            can_place = FT_FALSE;
+            break ;
+        }
         block_index += 1;
     }
-    return (FT_TRUE);
+    if (locked)
+        (void)pt_rwlock_strategy_rdunlock(chunk._access_lock);
+    return (can_place);
 }
 
 int32_t voxel_place_tree_template(game_voxel_chunk &chunk,
     int32_t local_origin_x, int32_t local_origin_y, int32_t local_origin_z,
     const voxel_tree_template &tree_template) noexcept
 {
+    if (tree_template.blocks == ft_nullptr)
+        return (FT_ERR_INVALID_OPERATION);
+    if (tree_template.block_count == 0U)
+        return (FT_ERR_SUCCESS);
+    if (tree_template.block_count <= VOXEL_MAX_TREE_TEMPLATE_BLOCKS)
+    {
+        game_voxel_generated_block blocks[VOXEL_MAX_TREE_TEMPLATE_BLOCKS];
+        for (uint32_t index = 0U; index < tree_template.block_count; ++index)
+        {
+            const voxel_tree_template_block &block = tree_template.blocks[index];
+            const int64_t x = static_cast<int64_t>(local_origin_x) + block.offset_x;
+            const int64_t y = static_cast<int64_t>(local_origin_y) + block.offset_y;
+            const int64_t z = static_cast<int64_t>(local_origin_z) + block.offset_z;
+            if (static_cast<uint64_t>(x) >= GAME_VOXEL_CHUNK_WIDTH
+                || static_cast<uint64_t>(y) >= GAME_VOXEL_CHUNK_HEIGHT
+                || static_cast<uint64_t>(z) >= GAME_VOXEL_CHUNK_DEPTH)
+                return (FT_ERR_INVALID_OPERATION);
+            blocks[index] = {static_cast<int32_t>(x), static_cast<int32_t>(y),
+                static_cast<int32_t>(z), block.block_id};
+        }
+        return (chunk.apply_player_blocks_if(blocks, tree_template.block_count,
+            voxel_block_is_replaceable));
+    }
     if (voxel_can_place_tree_template(chunk, local_origin_x, local_origin_y,
             local_origin_z, tree_template) == FT_FALSE)
         return (FT_ERR_INVALID_OPERATION);
     uint32_t block_index;
-    int32_t target_x;
-    int32_t target_y;
-    int32_t target_z;
-    int32_t error_code;
-
-    if (tree_template.blocks == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
     block_index = 0;
     while (block_index < tree_template.block_count)
     {
-        target_x = local_origin_x + tree_template.blocks[block_index].offset_x;
-        target_y = local_origin_y + tree_template.blocks[block_index].offset_y;
-        target_z = local_origin_z + tree_template.blocks[block_index].offset_z;
-        if (target_x >= 0 && target_x < GAME_VOXEL_CHUNK_WIDTH
-            && target_y >= 0 && target_y < GAME_VOXEL_CHUNK_HEIGHT
-            && target_z >= 0 && target_z < GAME_VOXEL_CHUNK_DEPTH)
-        {
-            error_code = chunk.write_block(target_x, target_y, target_z,
-                tree_template.blocks[block_index].block_id);
-            if (error_code != FT_ERR_SUCCESS)
-                return (error_code);
-        }
+        const voxel_tree_template_block &block = tree_template.blocks[block_index];
+        const int32_t error_code = chunk.write_block(local_origin_x + block.offset_x,
+            local_origin_y + block.offset_y, local_origin_z + block.offset_z, block.block_id);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
         block_index += 1;
     }
     return (FT_ERR_SUCCESS);

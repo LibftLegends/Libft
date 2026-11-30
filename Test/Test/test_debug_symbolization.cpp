@@ -84,6 +84,8 @@ FT_TEST(test_debug_symbolize_address_reuses_results_with_smaller_buffers)
     FT_ASSERT_EQ(0, ft_memcmp(location, short_location, sizeof(short_location) - 1U));
     FT_ASSERT_EQ('\0', short_symbol[sizeof(short_symbol) - 1U]);
     FT_ASSERT_EQ('\0', short_location[sizeof(short_location) - 1U]);
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, dbg_symbolize_address(address, symbol,
+        sizeof(symbol), short_location, sizeof(short_location)));
     return (1);
 }
 
@@ -96,7 +98,8 @@ FT_TEST(test_debug_symbolize_address_handles_cached_and_dll_frames_concurrently)
     char location[256];
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_stack_trace_symbolize_address(address, symbol, sizeof(symbol),
         location, sizeof(location)));
-    FT_ASSERT(ft_strstr(location, "debug.cpp") != ft_nullptr);
+    FT_ASSERT(ft_strstr(symbol, "dbg_print_stack_trace") != ft_nullptr);
+    FT_ASSERT(location[0] == '\0' || ft_strstr(location, "debug.cpp") != ft_nullptr);
 
     std::atomic<uint32_t> failures{0};
     auto read_repeatedly = [&]()

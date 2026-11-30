@@ -9,6 +9,7 @@
 #include "../Networking/openssl_support.hpp"
 #include "../Networking/networking_ssl_compat.hpp"
 #include "../Basic/basic.hpp"
+#include "../Basic/limits.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
 #include "../Logger/logger.hpp"
@@ -171,10 +172,10 @@ static void tls_log_handshake_diagnostics(
     if (!ft_log_get_api_logging())
         return ;
     ft_log_info("api_tls_client::handshake host=%s protocol=%s cipher=%s "
-                "certificate_count=%llu",
+                "certificate_count=%" FT_PRIu64,
         host.c_str(), diagnostics.protocol.c_str(),
         diagnostics.cipher.c_str(),
-        static_cast<unsigned long long>(diagnostics.certificates.size()));
+        diagnostics.certificates.size());
     certificate_index = 0;
     certificate_count = diagnostics.certificates.size();
     while (certificate_index < certificate_count)
@@ -280,7 +281,8 @@ int32_t api_tls_client::configure_session_verification() noexcept
             return (FT_ERR_CONFIGURATION);
     }
     else if (X509_VERIFY_PARAM_set1_host(verification, host, 0) != 1
-        || SSL_set_tlsext_host_name(this->_ssl, host) != 1)
+        || SSL_ctrl(this->_ssl, SSL_CTRL_SET_TLSEXT_HOSTNAME,
+            TLSEXT_NAMETYPE_host_name, const_cast<char *>(host)) != 1)
         return (FT_ERR_CONFIGURATION);
     return (FT_ERR_SUCCESS);
 }
@@ -317,8 +319,7 @@ int32_t api_tls_client::connect_session() noexcept
     if (status != FT_ERR_SUCCESS)
         return (status);
     char port[6];
-    if (std::snprintf(port, sizeof(port), "%u", static_cast<uint32_t>(this->_port)) <= 0)
-        return (FT_ERR_CONFIGURATION);
+    api_http_format_service_port(port, this->_port);
     if (!networking_dns_resolve(this->_host.c_str(), port, AF_UNSPEC, SOCK_STREAM,
             IPPROTO_TCP, 0, addresses))
         return (FT_ERR_SOCKET_RESOLVE_FAILED);
@@ -584,10 +585,10 @@ ft_bool api_tls_client::is_valid() const
     return (is_valid_value);
 }
 
-static ssize_t tls_client_read_response_bytes(SSL *session, ft_string &response)
+static ssize_t tls_client_read_response_bytes(SSL *session, ft_string &response,
+    char *buffer, ft_size_t capacity)
 {
-    char buffer[1024];
-    const ssize_t received = nw_ssl_read(session, buffer, sizeof(buffer));
+    const ssize_t received = nw_ssl_read(session, buffer, capacity);
     if (received > 0 && response.append(buffer, static_cast<ft_size_t>(received)) != FT_ERR_SUCCESS)
         return (-1);
     return (received);
@@ -604,6 +605,31 @@ static char *tls_client_copy_body(const char *body, ft_size_t length)
         (void)ft_memcpy(result, body, length);
     result[length] = '\0';
     return (result);
+}
+
+static char *tls_client_read_fixed_body(SSL *session, const char *prefix,
+    ft_size_t received, ft_size_t required, ft_size_t read_limit)
+{
+    char *body = static_cast<char *>(cma_malloc(required + 1U));
+    if (body == ft_nullptr)
+        return (ft_nullptr);
+    if (received != 0U)
+        ft_memcpy(body, prefix, received);
+    while (received < required)
+    {
+        ft_size_t read_size = required - received;
+        if (read_size > read_limit)
+            read_size = read_limit;
+        const ssize_t count = nw_ssl_read(session, body + received, read_size);
+        if (count <= 0)
+        {
+            cma_free(body);
+            return (ft_nullptr);
+        }
+        received += static_cast<ft_size_t>(count);
+    }
+    body[required] = '\0';
+    return (body);
 }
 
 static ft_bool tls_client_equal_token(const char *start, const char *end,
@@ -673,6 +699,12 @@ static ft_bool tls_client_read_framing(const char *response_start,
 static char *tls_client_receive_response(SSL *session, const char *method,
     int32_t *status_output)
 {
+    // OpenSSL returns at most one TLS record per read.
+    constexpr ft_size_t TLS_RECORD_SIZE = 16U * 1024U;
+    constexpr ft_size_t HEADER_READ_SIZE = 1024U;
+    // Bound allocation driven by the peer's Content-Length before reading the body.
+    constexpr ft_size_t DIRECT_BODY_LIMIT = 2U * TLS_RECORD_SIZE;
+    char buffer[TLS_RECORD_SIZE];
     ft_string response;
     if (response.initialize() != FT_ERR_SUCCESS)
         return (ft_nullptr);
@@ -680,7 +712,7 @@ static char *tls_client_receive_response(SSL *session, const char *method,
     ft_size_t search_start = 0;
     while (header_end == ft_nullptr)
     {
-        if (tls_client_read_response_bytes(session, response) <= 0)
+        if (tls_client_read_response_bytes(session, response, buffer, HEADER_READ_SIZE) <= 0)
             return (ft_nullptr);
         header_end = ft_strstr(response.c_str() + search_start, "\r\n\r\n");
         const ft_size_t received_length = response.size();
@@ -707,27 +739,34 @@ static char *tls_client_receive_response(SSL *session, const char *method,
     if (chunked)
     {
         api_http_chunk_scan scan;
+        ft_size_t decoded_size = 0U;
         while (!api_http_chunked_body_complete(response.c_str() + header_length,
-                response.size() - header_length, scan))
+                response.size() - header_length, scan, decoded_size))
         {
-            if (scan.invalid || tls_client_read_response_bytes(session, response) <= 0)
+            if (scan.invalid
+                || tls_client_read_response_bytes(session, response, buffer, sizeof(buffer)) <= 0)
                 return (ft_nullptr);
         }
-        ft_string body;
-        ft_size_t consumed;
-        if (body.initialize() != FT_ERR_SUCCESS
-            || !api_http_decode_chunked(response.c_str() + header_length,
-                scan.position, body, consumed))
-            return (ft_nullptr);
-        return (tls_client_copy_body(body.c_str(), body.size()));
+        return (api_http_copy_chunked_body(response.c_str() + header_length,
+            scan.position, decoded_size));
     }
     if (content_length >= 0)
     {
         const ft_size_t required = static_cast<ft_size_t>(content_length);
-        while (response.size() - header_length < required)
+        ft_size_t body_received = response.size() - header_length;
+        if (body_received < required && required <= DIRECT_BODY_LIMIT)
+            return (tls_client_read_fixed_body(session, response.c_str() + header_length,
+                body_received, required, TLS_RECORD_SIZE));
+        while (body_received < required)
         {
-            if (tls_client_read_response_bytes(session, response) <= 0)
+            ft_size_t read_size = required - body_received;
+            if (read_size > sizeof(buffer))
+                read_size = sizeof(buffer);
+            const ssize_t received = tls_client_read_response_bytes(session, response,
+                buffer, read_size);
+            if (received <= 0)
                 return (ft_nullptr);
+            body_received += static_cast<ft_size_t>(received);
         }
         return (tls_client_copy_body(response.c_str() + header_length, required));
     }
@@ -735,7 +774,7 @@ static char *tls_client_receive_response(SSL *session, const char *method,
     ssize_t received;
     do
     {
-        received = tls_client_read_response_bytes(session, response);
+        received = tls_client_read_response_bytes(session, response, buffer, sizeof(buffer));
     }
     while (received > 0);
     if (received < 0)

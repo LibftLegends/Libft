@@ -1,4 +1,4 @@
-#include "byte_buffer.hpp"
+#include "byte_buffer_internal.hpp"
 #include "buffer_endian.hpp"
 #include "../Basic/basic.hpp"
 #include "../CMA/CMA.hpp"
@@ -163,28 +163,28 @@ void ft_byte_buffer::unlock_internal(void) const noexcept
     return ;
 }
 
-int32_t ft_byte_buffer::reserve_internal(ft_size_t required_capacity) noexcept
+static ft_size_t buffer_growth_capacity(ft_size_t new_capacity,
+    ft_size_t required_capacity) noexcept
 {
-    uint8_t *new_data;
-    ft_size_t new_capacity;
-
-    if (required_capacity <= this->_capacity)
-        return (FT_ERR_SUCCESS);
-    if (this->_fixed_capacity == FT_TRUE)
-        return (FT_ERR_FULL);
-    new_capacity = this->_capacity;
     if (new_capacity == 0)
         new_capacity = 16;
     while (new_capacity < required_capacity)
     {
         if (new_capacity > FT_SYSTEM_SIZE_MAX / 2)
-        {
-            new_capacity = required_capacity;
-            break ;
-        }
+            return (required_capacity);
         new_capacity = new_capacity * 2;
     }
-    new_data = static_cast<uint8_t *>(cma_realloc(this->_data, new_capacity));
+    return (new_capacity);
+}
+
+int32_t ft_byte_buffer::reserve_internal(ft_size_t required_capacity) noexcept
+{
+    if (required_capacity <= this->_capacity)
+        return (FT_ERR_SUCCESS);
+    if (this->_fixed_capacity == FT_TRUE)
+        return (FT_ERR_FULL);
+    const ft_size_t new_capacity = buffer_growth_capacity(this->_capacity, required_capacity);
+    auto *new_data = static_cast<uint8_t *>(cma_realloc(this->_data, new_capacity));
     if (new_data == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     this->_data = new_data;
@@ -221,6 +221,68 @@ int32_t ft_byte_buffer::append_internal(const void *data, ft_size_t length) noex
     ft_memcpy(this->_data + this->_size, data, length);
     this->_size += length;
     return (FT_ERR_SUCCESS);
+}
+
+int32_t ft_byte_buffer_append_sized(ft_byte_buffer &buffer, ft_size_t length,
+    int32_t (*writer)(ft_byte_buffer &tail, void *context) noexcept,
+    void *context) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(buffer._initialised_state,
+        "ft_byte_buffer_append_sized");
+    if (writer == ft_nullptr)
+        return (ft_byte_buffer::set_error(FT_ERR_INVALID_ARGUMENT));
+    if (length == 0U)
+        return (ft_byte_buffer::set_error(FT_ERR_SUCCESS));
+    const int32_t lock_error = buffer.lock_internal();
+    if (lock_error != FT_ERR_SUCCESS)
+        return (ft_byte_buffer::set_error(lock_error));
+    if (buffer_add_overflows(buffer._size, length))
+    {
+        buffer.unlock_internal();
+        return (ft_byte_buffer::set_error(FT_ERR_OUT_OF_RANGE));
+    }
+    const ft_size_t required_capacity = buffer._size + length;
+    ft_size_t capacity = buffer._capacity;
+    uint8_t *storage = buffer._data;
+    if (required_capacity > capacity)
+    {
+        if (buffer._fixed_capacity)
+        {
+            buffer.unlock_internal();
+            return (ft_byte_buffer::set_error(FT_ERR_FULL));
+        }
+        capacity = buffer_growth_capacity(capacity, required_capacity);
+        storage = static_cast<uint8_t *>(cma_malloc(capacity));
+        if (storage == ft_nullptr)
+        {
+            buffer.unlock_internal();
+            return (ft_byte_buffer::set_error(FT_ERR_NO_MEMORY));
+        }
+        if (buffer._size != 0U)
+            ft_memcpy(storage, buffer._data, buffer._size);
+    }
+    ft_byte_buffer tail;
+    tail._data = storage + buffer._size;
+    tail._capacity = length;
+    tail._fixed_capacity = FT_TRUE;
+    tail._initialised_state = FT_CLASS_STATE_INITIALISED;
+    int32_t result = writer(tail, context);
+    if (result == FT_ERR_SUCCESS && tail._size != length)
+        result = FT_ERR_INVALID_STATE;
+    tail.reset_fields();
+    tail._initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (result == FT_ERR_SUCCESS)
+    {
+        if (storage != buffer._data)
+            cma_free(buffer._data);
+        buffer._data = storage;
+        buffer._capacity = capacity;
+        buffer._size = required_capacity;
+    }
+    else if (storage != buffer._data)
+        cma_free(storage);
+    buffer.unlock_internal();
+    return (ft_byte_buffer::set_error(result));
 }
 
 int32_t ft_byte_buffer::read_internal(void *data, ft_size_t length) noexcept

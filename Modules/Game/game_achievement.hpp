@@ -74,6 +74,8 @@ class game_achievement
         static int32_t set_error(int32_t error_code) noexcept;
         int32_t lock_internal(ft_bool *lock_acquired) const noexcept;
         int32_t unlock_internal(ft_bool lock_acquired) const noexcept;
+        int32_t copy_goals(const ft_map<int32_t, game_goal> &goals) noexcept;
+        int32_t try_replace_single_goal(const ft_map<int32_t, game_goal> &goals) noexcept;
 
     public:
         game_achievement() noexcept;
@@ -99,6 +101,7 @@ class game_achievement
 
         ft_map<int32_t, game_goal>       &get_goals() noexcept;
         const ft_map<int32_t, game_goal> &get_goals() const noexcept;
+        // Keeps the existing goals if replacement fails.
         void set_goals(const ft_map<int32_t, game_goal> &goals) noexcept;
         int32_t get_goal(int32_t id) const noexcept;
         void set_goal(int32_t id, int32_t goal) noexcept;

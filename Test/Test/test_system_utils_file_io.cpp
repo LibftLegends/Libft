@@ -98,6 +98,14 @@ FT_TEST(test_cmp_file_stream_size_preserves_position)
     FT_ASSERT_EQ(0, closed);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, cmp_file_stream_size(ft_nullptr, &size));
     FT_ASSERT_EQ(0U, size);
+
+    const int32_t descriptor = cmp_open("build_logs/test_cmp_system_io.txt");
+    FT_ASSERT(descriptor >= 0);
+    FT_ASSERT_EQ(2, cmp_file_seek(descriptor, 2, SEEK_SET));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_descriptor_size(descriptor, &size));
+    FT_ASSERT_EQ(4U, size);
+    FT_ASSERT_EQ(2, cmp_file_seek(descriptor, 0, SEEK_CUR));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_close(descriptor));
     return (1);
 }
 
@@ -265,11 +273,11 @@ FT_TEST(test_su_write_reports_zero_progress)
 
 FT_TEST(test_su_write_limits_would_block_retries)
 {
-    const char byte = 'a';
+    const char test_byte = 'a';
     int32_t error = FT_ERR_SUCCESS;
     g_su_write_hook_calls = 0;
     su_set_write_syscall_hook(su_write_would_block_hook);
-    const int64_t written = su_write_with_error(42, &byte, 1U, &error);
+    const int64_t written = su_write_with_error(42, &test_byte, 1U, &error);
     su_reset_write_syscall_hook();
     FT_ASSERT_EQ(-1, written);
     FT_ASSERT_EQ(11, g_su_write_hook_calls);

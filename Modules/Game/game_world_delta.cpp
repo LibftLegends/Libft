@@ -1,7 +1,9 @@
 #include "game_world_delta.hpp"
 #include "game_voxel_chunk.hpp"
 #include "../Buffer/buffer_endian.hpp"
+#include "../Buffer/byte_buffer_internal.hpp"
 #include "../Errno/errno_internal.hpp"
+#include "../PThread/pthread.hpp"
 
 static uint32_t game_world_delta_snapshot_checksum(const uint8_t *data,
     ft_size_t size) noexcept
@@ -219,32 +221,69 @@ int32_t game_world_delta_snapshot_serialize(const game_voxel_chunk &chunk,
     errno_abort_if_uninitialised(chunk._initialised_state, "game_voxel_chunk::serialize");
     if (chunk._access_lock == ft_nullptr)
         return (chunk.set_error(FT_ERR_INVALID_STATE));
+    struct snapshot_context
+    {
+        const game_voxel_chunk &source;
+        uint32_t payload_size;
+        ft_bool chunk_locked;
+    } context = {chunk, 0U, FT_FALSE};
+    const auto write_frame = [](ft_byte_buffer &destination, void *opaque_context) noexcept -> int32_t
+    {
+        auto &state = *static_cast<snapshot_context *>(opaque_context);
+        const ft_bool size_known = state.chunk_locked;
+        const ft_size_t frame_start = destination.size();
+        int32_t error_code = destination.append_u32_le(state.payload_size);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+        const ft_size_t payload_start = destination.size();
+        if (size_known)
+        {
+            error_code = state.source.serialize_internal(destination);
+            // The checksum only reads the encoded bytes.
+            (void)pt_rwlock_strategy_rdunlock(state.source._access_lock);
+            state.chunk_locked = FT_FALSE;
+        }
+        else
+            error_code = state.source.serialize_locked(destination, sizeof(uint32_t));
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+        const ft_size_t payload_size = destination.size() - payload_start;
+        if (payload_size > UINT32_MAX)
+            return (FT_ERR_OUT_OF_RANGE);
+        if (!size_known)
+            error_code = destination.overwrite_u32_le(frame_start, static_cast<uint32_t>(payload_size));
+        const uint8_t *payload_data;
+        if (error_code == FT_ERR_SUCCESS)
+            error_code = destination.view(payload_start, payload_size, &payload_data);
+        if (error_code == FT_ERR_SUCCESS)
+            error_code = destination.append_u32_le(
+                game_world_delta_snapshot_checksum(payload_data, payload_size));
+        return (error_code);
+    };
+    if (buffer.is_initialised() && !buffer.is_thread_safe())
+    {
+        const int32_t lock_error = pt_rwlock_strategy_rdlock(chunk._access_lock);
+        if (lock_error != FT_ERR_SUCCESS)
+            return (lock_error);
+        const ft_size_t payload_size = chunk.serialized_size_locked();
+        if (payload_size > UINT32_MAX)
+        {
+            (void)pt_rwlock_strategy_rdunlock(chunk._access_lock);
+            return (FT_ERR_OUT_OF_RANGE);
+        }
+        context.payload_size = static_cast<uint32_t>(payload_size);
+        context.chunk_locked = FT_TRUE;
+        const int32_t append_result = ft_byte_buffer_append_sized(buffer,
+            payload_size + 2U * sizeof(uint32_t), write_frame, &context);
+        if (context.chunk_locked)
+            (void)pt_rwlock_strategy_rdunlock(chunk._access_lock);
+        return (append_result);
+    }
     ft_byte_buffer temporary_buffer;
     int32_t error_code = temporary_buffer.initialize(buffer);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    const ft_size_t frame_start = temporary_buffer.size();
-    error_code = temporary_buffer.append_u32_le(0U);
-    if (error_code == FT_ERR_SUCCESS)
-    {
-        const ft_size_t payload_start = temporary_buffer.size();
-        error_code = chunk.serialize_locked(temporary_buffer);
-        if (error_code == FT_ERR_SUCCESS)
-        {
-            const ft_size_t payload_size = temporary_buffer.size() - payload_start;
-            if (payload_size > UINT32_MAX)
-                error_code = FT_ERR_OUT_OF_RANGE;
-            else
-                error_code = temporary_buffer.overwrite_u32_le(frame_start,
-                    static_cast<uint32_t>(payload_size));
-            const uint8_t *payload_data;
-            if (error_code == FT_ERR_SUCCESS)
-                error_code = temporary_buffer.view(payload_start, payload_size, &payload_data);
-            if (error_code == FT_ERR_SUCCESS)
-                error_code = temporary_buffer.append_u32_le(
-                    game_world_delta_snapshot_checksum(payload_data, payload_size));
-        }
-    }
+    error_code = write_frame(temporary_buffer, &context);
     if (error_code == FT_ERR_SUCCESS)
         error_code = buffer.destroy();
     if (error_code == FT_ERR_SUCCESS)

@@ -3,6 +3,7 @@
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/File/file_utils.hpp"
+#include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <string>
 
@@ -114,6 +115,17 @@ FT_TEST(test_parser_file_document_backend_adopts_binary_data_and_preserves_outpu
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, read_error);
     FT_ASSERT_EQ(payload, std::string(output.c_str(), output.size()));
+
+#ifdef LIBFT_TEST_BUILD
+    payload[7] = 'y';
+    su_force_file_stream_allocation_failure(FT_TRUE);
+    const int32_t descriptor_write = sink.write_all(payload.data(), payload.size());
+    const int32_t descriptor_read = source.read_all(output);
+    su_force_file_stream_allocation_failure(FT_FALSE);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, descriptor_write);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, descriptor_read);
+    FT_ASSERT_EQ(payload, std::string(output.c_str(), output.size()));
+#endif
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, sink.write_all(ft_nullptr, 0));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.read_all(output));

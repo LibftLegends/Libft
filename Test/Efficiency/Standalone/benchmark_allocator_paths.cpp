@@ -2,8 +2,10 @@
 #include "../../../Modules/SCMA/SCMA.hpp"
 #include "../../../Modules/SCMA/scma_internal.hpp"
 #include "../../../Modules/Errno/errno.hpp"
+#include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <thread>
 
 using benchmark_clock = std::chrono::steady_clock;
 
@@ -273,8 +275,61 @@ static int32_t benchmark_scma_tail_resize()
     return (error_code);
 }
 
-int main()
+static int32_t benchmark_cma_concurrent()
 {
+    constexpr uint32_t WORKER_COUNT = 4U;
+    constexpr uint32_t ITERATIONS = 12000U;
+    std::atomic<uint32_t> ready_count{0U};
+    std::atomic<ft_bool> start{FT_FALSE};
+    std::atomic<ft_bool> failed{FT_FALSE};
+    std::thread workers[WORKER_COUNT];
+    uint32_t worker = 0U;
+    while (worker < WORKER_COUNT)
+    {
+        workers[worker] = std::thread([&, worker]()
+        {
+            ready_count.fetch_add(1U, std::memory_order_release);
+            while (start.load(std::memory_order_acquire) == FT_FALSE)
+                std::this_thread::yield();
+            uint32_t iteration = 0U;
+            while (iteration < ITERATIONS)
+            {
+                const ft_size_t size = 32U + ((worker + iteration) & 3U) * 32U;
+                auto *block = static_cast<uint8_t *>(cma_malloc(size));
+                if (block == ft_nullptr)
+                {
+                    failed.store(FT_TRUE, std::memory_order_relaxed);
+                    return ;
+                }
+                block[0] = static_cast<uint8_t>(iteration);
+                block[size - 1U] = static_cast<uint8_t>(worker);
+                cma_free(block);
+                ++iteration;
+            }
+            return ;
+        });
+        ++worker;
+    }
+    while (ready_count.load(std::memory_order_acquire) != WORKER_COUNT)
+        std::this_thread::yield();
+    const auto started = benchmark_clock::now();
+    start.store(FT_TRUE, std::memory_order_release);
+    worker = 0U;
+    while (worker < WORKER_COUNT)
+        workers[worker++].join();
+    if (failed.load(std::memory_order_relaxed) != FT_FALSE)
+        return (1);
+    print_average("cma_concurrent_mixed_allocate_free", started,
+        WORKER_COUNT * ITERATIONS);
+    return (0);
+}
+
+int main(int argument_count, char **arguments)
+{
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--cma-concurrent") == 0)
+        return (benchmark_cma_concurrent());
+    if (argument_count != 1)
+        return (1);
     if (benchmark_cma() != FT_ERR_SUCCESS
         || benchmark_cma_resize_with_live_blocks() != FT_ERR_SUCCESS
         || benchmark_scma() != FT_ERR_SUCCESS

@@ -47,10 +47,10 @@ FT_TEST(test_rng_batched_samplers_preserve_seeded_mixed_sequence)
     const float exponential = ft_random_exponential(2.0f);
     const int32_t next = ft_random_int();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, rng_disable_random_engine_thread_safety());
-    FT_ASSERT(normal_reference == normal);
+    FT_ASSERT_EQ(normal, normal_reference);
     FT_ASSERT_EQ(0, empty);
     FT_ASSERT_EQ(binomial_reference, binomial);
-    FT_ASSERT(exponential_reference == exponential);
+    FT_ASSERT_EQ(exponential, exponential_reference);
     FT_ASSERT_EQ(next_reference, next);
     return (1);
 }

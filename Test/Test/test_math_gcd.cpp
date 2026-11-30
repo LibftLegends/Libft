@@ -66,7 +66,7 @@ FT_TEST(test_math_gcd_signed_minimum_inputs)
     const int64_t minimum = INT64_MIN;
     FT_ASSERT_EQ(static_cast<int64_t>(4), math_gcd(minimum, static_cast<int64_t>(12)));
     FT_ASSERT_EQ(static_cast<int64_t>(4), math_gcd(static_cast<int64_t>(-12), minimum));
-    FT_ASSERT_EQ(static_cast<int64_t>(INT64_MAX), math_gcd(static_cast<int64_t>(0), minimum));
-    FT_ASSERT_EQ(static_cast<int64_t>(INT64_MAX), math_gcd(minimum, minimum));
+    FT_ASSERT_EQ(INT64_MAX, math_gcd(static_cast<int64_t>(0), minimum));
+    FT_ASSERT_EQ(INT64_MAX, math_gcd(minimum, minimum));
     return (1);
 }

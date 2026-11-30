@@ -43,35 +43,23 @@ int32_t game_experience_table::initialize() noexcept
 
 int32_t game_experience_table::destroy() noexcept
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-    int32_t disable_error;
-    int32_t first_error;
-
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->set_error(FT_ERR_SUCCESS);
-        return (FT_ERR_SUCCESS);
-    }
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock_internal(&lock_acquired);
-    first_error = FT_ERR_SUCCESS;
+        return (this->set_error(FT_ERR_SUCCESS));
+    if (this->_mutex != ft_nullptr && this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
+    ft_bool lock_acquired = FT_FALSE;
+    const int32_t lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
-    {
-        first_error = lock_error;
-    }
-    if (lock_error == FT_ERR_SUCCESS && this->_levels)
+        return (this->set_error(lock_error));
+    if (this->_levels != ft_nullptr)
         cma_free(this->_levels);
     this->_levels = ft_nullptr;
     this->_count = 0;
     this->_invalid_pairs = 0;
     this->unlock_internal(lock_acquired);
-    disable_error = this->disable_thread_safety();
-    if (first_error == FT_ERR_SUCCESS && disable_error != FT_ERR_SUCCESS)
-        first_error = disable_error;
+    const int32_t disable_error = this->disable_thread_safety();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    this->set_error(first_error);
-    return (first_error);
+    return (this->set_error(disable_error));
 }
 
 int32_t game_experience_table::move(game_experience_table &other) noexcept
@@ -79,7 +67,6 @@ int32_t game_experience_table::move(game_experience_table &other) noexcept
     int32_t destroy_error;
     int32_t initialize_error;
     int32_t source_error;
-    int32_t source_disable_error;
 
     if (&other == this)
         return (FT_ERR_SUCCESS);
@@ -90,6 +77,8 @@ int32_t game_experience_table::move(game_experience_table &other) noexcept
         this->set_error(FT_ERR_INVALID_STATE);
         return (FT_ERR_INVALID_STATE);
     }
+    if (other._mutex != ft_nullptr && other._mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     destroy_error = this->destroy();
     if (destroy_error != FT_ERR_SUCCESS)
         return (destroy_error);
@@ -99,22 +88,19 @@ int32_t game_experience_table::move(game_experience_table &other) noexcept
         this->set_error(other.get_error());
         return (FT_ERR_SUCCESS);
     }
+    source_error = other.get_error();
+    const int32_t source_disable_error = other.disable_thread_safety();
+    if (source_disable_error != FT_ERR_SUCCESS)
+        return (this->set_error(source_disable_error));
     initialize_error = this->initialize();
     if (initialize_error != FT_ERR_SUCCESS)
         return (initialize_error);
     this->_levels = other._levels;
     this->_count = other._count;
     this->_invalid_pairs = other._invalid_pairs;
-    source_error = other.get_error();
     other._levels = ft_nullptr;
     other._count = 0;
     other._invalid_pairs = 0;
-    source_disable_error = other.disable_thread_safety();
-    if (source_disable_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(source_disable_error);
-        return (source_disable_error);
-    }
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
     other.set_error(source_error);
     this->set_error(source_error);

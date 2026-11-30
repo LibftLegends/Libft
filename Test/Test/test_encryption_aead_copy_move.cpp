@@ -44,7 +44,7 @@ static void wait_for_lock(std::atomic<bool> &flag)
     return ;
 }
 
-static long encrypt_small_message(encryption_aead_context &context,
+static int64_t encrypt_small_message(encryption_aead_context &context,
         unsigned char *ciphertext, unsigned char *authentication_tag,
         size_t &output_length)
 {
@@ -80,7 +80,7 @@ FT_TEST(test_encryption_aead_thread_safe_contexts_have_independent_mutexes)
     unsigned char ciphertext[8];
     unsigned char authentication_tag[16];
     size_t output_length;
-    long duration_ms;
+    int64_t duration_ms;
 
     fill_sequence(key, 16);
     fill_sequence(iv, 12);
@@ -120,7 +120,7 @@ FT_TEST(test_encryption_aead_thread_safety_toggle_round_trip)
     unsigned char ciphertext[8];
     unsigned char authentication_tag[16];
     size_t output_length;
-    long duration_ms;
+    int64_t duration_ms;
 
     fill_sequence(key, 16);
     fill_sequence(iv, 12);

@@ -99,6 +99,13 @@ ft_bool game_event_compare_ptr::operator()(const ft_sharedptr<game_event> *left,
         return (FT_FALSE);
     if (right_pointer == ft_nullptr)
         return (FT_TRUE);
+    if (left_pointer->_mutex == ft_nullptr && right_pointer->_mutex == ft_nullptr
+        && left_pointer->_initialised_state == FT_CLASS_STATE_INITIALISED
+        && right_pointer->_initialised_state == FT_CLASS_STATE_INITIALISED)
+    {
+        game_event::set_error(FT_ERR_SUCCESS);
+        return (left_pointer->_duration > right_pointer->_duration);
+    }
     return (left_pointer->get_duration() > right_pointer->get_duration());
 }
 

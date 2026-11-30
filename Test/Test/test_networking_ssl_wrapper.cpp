@@ -21,17 +21,17 @@ FT_TEST(test_networking_ssl_wrapper_preserves_retry_and_length_errors)
     SSL_set_connect_state(session.get());
 
     int32_t ssl_error = SSL_ERROR_NONE;
-    char byte = 'x';
+    char test_byte = 'x';
     constexpr ft_size_t UNREPRESENTABLE_LENGTH = static_cast<ft_size_t>(INT32_MAX) + 1U;
-    FT_ASSERT_EQ(-1, networking_ssl_write_with_status(session.get(), &byte,
+    FT_ASSERT_EQ(-1, networking_ssl_write_with_status(session.get(), &test_byte,
         UNREPRESENTABLE_LENGTH, ssl_error));
     FT_ASSERT_EQ(SSL_ERROR_SSL, ssl_error);
-    FT_ASSERT_EQ(-1, networking_ssl_read_with_status(session.get(), &byte,
+    FT_ASSERT_EQ(-1, networking_ssl_read_with_status(session.get(), &test_byte,
         UNREPRESENTABLE_LENGTH, ssl_error));
     FT_ASSERT_EQ(SSL_ERROR_SSL, ssl_error);
-    FT_ASSERT_EQ(0, nw_ssl_write(session.get(), &byte, sizeof(byte)));
-    FT_ASSERT_EQ(0, networking_ssl_write_with_status(session.get(), &byte,
-        sizeof(byte), ssl_error));
+    FT_ASSERT_EQ(0, nw_ssl_write(session.get(), &test_byte, sizeof(test_byte)));
+    FT_ASSERT_EQ(0, networking_ssl_write_with_status(session.get(), &test_byte,
+        sizeof(test_byte), ssl_error));
     FT_ASSERT_EQ(SSL_ERROR_WANT_WRITE, ssl_error);
     return (1);
 }

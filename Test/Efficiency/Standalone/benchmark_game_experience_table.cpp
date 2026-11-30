@@ -4,7 +4,7 @@
 #include <cinttypes>
 #include <cstdio>
 
-static int32_t measure_table(int32_t count, uint32_t samples)
+static int32_t measure_table(int32_t count, uint32_t samples, ft_bool locked)
 {
     constexpr int32_t MAX_LEVELS = 2048;
     int32_t levels[MAX_LEVELS];
@@ -17,6 +17,8 @@ static int32_t measure_table(int32_t count, uint32_t samples)
     game_experience_table table;
     if (table.initialize() != FT_ERR_SUCCESS
         || table.set_levels(levels, count) != FT_ERR_SUCCESS)
+        return (1);
+    if (locked && table.enable_thread_safety() != FT_ERR_SUCCESS)
         return (1);
     uint32_t seed = 1U;
     uint64_t checksum = 0U;
@@ -45,8 +47,8 @@ static int32_t measure_table(int32_t count, uint32_t samples)
         lookup_end - lookup_start).count() / samples;
     const double edit_ns = std::chrono::duration<double, std::nano>(
         edit_end - lookup_end).count() / samples;
-    std::printf("levels=%" PRId32 " lookup=%.3f edit=%.3f checksum=%" PRIu64
-        " threshold=%" PRId32 "\n", count, lookup_ns, edit_ns, checksum,
+    std::printf("levels=%" PRId32 " locked=%u lookup=%.3f edit=%.3f checksum=%" PRIu64
+        " threshold=%" PRId32 "\n", count, static_cast<uint32_t>(locked), lookup_ns, edit_ns, checksum,
         table.get_value(count / 2));
     return (0);
 }
@@ -103,7 +105,9 @@ int main(int argument_count, char **arguments)
             return (1);
         return (measure_generation(2));
     }
-    if (measure_table(8, 500000U) != 0)
+    if (measure_table(8, 500000U, FT_FALSE) != 0
+        || measure_table(2048, 200000U, FT_FALSE) != 0
+        || measure_table(8, 500000U, FT_TRUE) != 0)
         return (1);
-    return (measure_table(2048, 200000U));
+    return (measure_table(2048, 200000U, FT_TRUE));
 }

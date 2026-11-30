@@ -1203,9 +1203,22 @@ static int32_t http_client_prepare_buffer_adapter(ft_string *response,
     return (FT_ERR_SUCCESS);
 }
 
+struct http_client_request_timing
+{
+    t_monotonic_time_point start_time;
+    ft_bool enabled;
+};
+
+static http_client_request_timing http_client_begin_metrics() noexcept
+{
+    if (!observability_networking_metrics_is_active())
+        return (http_client_request_timing{});
+    return (http_client_request_timing{time_monotonic_point_now(), FT_TRUE});
+}
+
 static int32_t http_client_finish_with_metrics(const char *method, const char *host,
     const char *path, ft_size_t request_bytes, int32_t result,
-    t_monotonic_time_point start_time)
+    const http_client_request_timing &timing)
 {
     ft_networking_observability_sample sample;
     t_monotonic_time_point finish_time;
@@ -1217,13 +1230,13 @@ static int32_t http_client_finish_with_metrics(const char *method, const char *h
     if (result == FT_ERR_SUCCESS && g_http_buffer_adapter_state.require_success_status
         && !http_client_status_success(g_http_buffer_adapter_state.status_code))
         result = FT_ERR_INVALID_OPERATION;
-    if (!observability_networking_metrics_is_active())
+    if (!timing.enabled || !observability_networking_metrics_is_active())
     {
         http_client_reset_buffer_adapter_state();
         return (result);
     }
     finish_time = time_monotonic_point_now();
-    duration_ms = time_monotonic_point_diff_ms(start_time, finish_time);
+    duration_ms = time_monotonic_point_diff_ms(timing.start_time, finish_time);
     if (duration_ms < 0)
         duration_ms = 0;
     error_code = FT_ERR_SUCCESS;
@@ -1376,11 +1389,11 @@ int32_t http_get_stream(const char *host, const char *path, http_response_handle
 static int32_t http_client_get_buffered(const char *host, const char *path, ft_string &response,
     ft_bool use_ssl, const char *custom_port, ft_bool document_body)
 {
-    const t_monotonic_time_point start_time = time_monotonic_point_now();
+    const http_client_request_timing timing = http_client_begin_metrics();
     int32_t status = http_client_prepare_buffer_adapter(&response, !document_body, document_body);
     if (status == FT_ERR_SUCCESS)
         status = http_get_stream(host, path, http_client_buffering_adapter, use_ssl, custom_port);
-    return (http_client_finish_with_metrics("GET", host, path, 0, status, start_time));
+    return (http_client_finish_with_metrics("GET", host, path, 0, status, timing));
 }
 
 int32_t http_get(const char *host, const char *path, ft_string &response, ft_bool use_ssl, const char *custom_port)
@@ -1395,11 +1408,12 @@ int32_t http_get_body(const char *host, const char *path, ft_string &response,
 }
 
 static int32_t http_client_post_span(const char *host, const char *path, const char *body,
-    ft_size_t body_length, ft_bool use_ssl, const char *custom_port, t_monotonic_time_point start_time)
+    ft_size_t body_length, ft_bool use_ssl, const char *custom_port,
+    const http_client_request_timing &timing)
 {
     if (!body && body_length)
         return (http_client_finish_with_metrics("POST", host, path, body_length,
-            FT_ERR_INVALID_ARGUMENT, start_time));
+            FT_ERR_INVALID_ARGUMENT, timing));
     const char *port_string;
     if (custom_port != NULL && custom_port[0] != '\0')
         port_string = custom_port;
@@ -1419,7 +1433,7 @@ static int32_t http_client_post_span(const char *host, const char *path, const c
         build_error = request.append(body, body_length);
     if (build_error != FT_ERR_SUCCESS)
         return (http_client_finish_with_metrics("POST", host, path, body_length,
-            build_error, start_time));
+            build_error, timing));
     http_client_pool_reset_active(connection);
     attempt = 0;
     while (attempt < 2)
@@ -1430,7 +1444,7 @@ static int32_t http_client_post_span(const char *host, const char *path, const c
 
         if (http_client_pool_acquire_connection(host, port_string, use_ssl,
             connection, reused_connection) != FT_ERR_SUCCESS)
-            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, start_time));
+            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, timing));
         if (http_client_establish_connection(host, port_string, use_ssl, connection) != FT_ERR_SUCCESS)
         {
             http_client_pool_release_connection(connection, FT_FALSE);
@@ -1439,7 +1453,7 @@ static int32_t http_client_post_span(const char *host, const char *path, const c
                 attempt++;
                 continue ;
             }
-            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, start_time));
+            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, timing));
         }
         ft_bool write_started = FT_FALSE;
         send_result = http_client_send_span(connection, request.c_str(), request.size(),
@@ -1456,7 +1470,7 @@ static int32_t http_client_post_span(const char *host, const char *path, const c
                 attempt++;
                 continue ;
             }
-            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, start_time));
+            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, timing));
         }
         ft_bool response_started = FT_FALSE;
         receive_result = http_client_receive_stream(connection, http_client_buffering_adapter,
@@ -1465,19 +1479,19 @@ static int32_t http_client_post_span(const char *host, const char *path, const c
         {
             http_client_pool_disable_store(connection);
             http_client_pool_release_connection(connection, FT_FALSE);
-            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, start_time));
+            return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, timing));
         }
         http_client_pool_release_connection(connection, allow_keep_alive);
-        return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_SUCCESS, start_time));
+        return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_SUCCESS, timing));
     }
-    return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, start_time));
+    return (http_client_finish_with_metrics("POST", host, path, body_length, FT_ERR_INVALID_OPERATION, timing));
 }
 
 
 int32_t http_post(const char *host, const char *path, const ft_string &body, ft_string &response,
     ft_bool use_ssl, const char *custom_port)
 {
-    const t_monotonic_time_point start_time = time_monotonic_point_now();
+    const http_client_request_timing timing = http_client_begin_metrics();
     int32_t status = http_client_prepare_buffer_adapter(&response, FT_TRUE, FT_FALSE);
     ft_string snapshot;
     const ft_string *source = &body;
@@ -1487,16 +1501,16 @@ int32_t http_post(const char *host, const char *path, const ft_string &body, ft_
         source = &snapshot;
     }
     if (status != FT_ERR_SUCCESS)
-        return (http_client_finish_with_metrics("POST", host, path, 0, status, start_time));
-    return (http_client_post_span(host, path, source->c_str(), source->size(), use_ssl, custom_port, start_time));
+        return (http_client_finish_with_metrics("POST", host, path, 0, status, timing));
+    return (http_client_post_span(host, path, source->c_str(), source->size(), use_ssl, custom_port, timing));
 }
 
 int32_t http_post_body(const char *host, const char *path, const char *body, ft_size_t body_length,
     ft_bool use_ssl, const char *custom_port)
 {
-    const t_monotonic_time_point start_time = time_monotonic_point_now();
+    const http_client_request_timing timing = http_client_begin_metrics();
     (void)http_client_prepare_buffer_adapter(ft_nullptr, FT_FALSE, FT_TRUE);
-    return (http_client_post_span(host, path, body, body_length, use_ssl, custom_port, start_time));
+    return (http_client_post_span(host, path, body, body_length, use_ssl, custom_port, timing));
 }
 
 

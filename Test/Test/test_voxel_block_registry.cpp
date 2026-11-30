@@ -266,6 +266,22 @@ FT_TEST(test_voxel_block_names_require_stable_namespace_format)
         FT_TRUE, FT_FALSE);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, voxel_register_block(registration,
         &block_id));
+    uint32_t resolved_block_id = UINT32_MAX;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        voxel_find_block_id_by_name("voxe", &resolved_block_id));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        voxel_find_block_id_by_name("voxel:", &resolved_block_id));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        voxel_find_block_id_by_name("voxel:Stone", &resolved_block_id));
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND,
+        voxel_find_block_id_by_name("voxel:stone_extended", &resolved_block_id));
+    FT_ASSERT_EQ(UINT32_MAX, resolved_block_id);
+    voxel_test_set_registration(registration,
+        "voxel:runtime_name_longer_than_any_builtin_suffix", FT_TRUE, FT_FALSE);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_register_block(registration, &block_id));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        voxel_find_block_id_by_name(registration.name, &resolved_block_id));
+    FT_ASSERT_EQ(block_id, resolved_block_id);
     voxel_runtime_reset_for_tests();
     return (1);
 }
@@ -308,6 +324,11 @@ FT_TEST(test_voxel_ore_metadata_rejects_ore_hosts_by_default)
     registration.name = "test:invalid_ore";
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, voxel_register_block(
         registration, &block_id));
+    registration.metadata.is_ore = FT_FALSE;
+    registration.name = "test:runtime_ore_host";
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_register_block(registration, &block_id));
+    FT_ASSERT_EQ(FT_TRUE, voxel_block_can_host_ore(block_id));
+    FT_ASSERT_EQ(FT_FALSE, voxel_block_is_ore(block_id));
     voxel_runtime_reset_for_tests();
     return (1);
 }

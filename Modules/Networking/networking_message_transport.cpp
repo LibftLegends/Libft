@@ -2175,18 +2175,15 @@ int32_t networking_message_transport::emit_event(
     return (FT_ERR_SUCCESS);
 }
 
-void networking_message_transport::dispatch_event_callbacks() noexcept
+void networking_message_transport::dispatch_event_callbacks(ft_bool lock_held) noexcept
 {
     networking_message_event_callback callback;
     void *user_data;
     networking_message_event event;
-    int32_t lock_result;
-
+    if (!lock_held && this->lock_transport() != FT_ERR_SUCCESS)
+        return ;
     while (true)
     {
-        lock_result = this->lock_transport();
-        if (lock_result != FT_ERR_SUCCESS)
-            return ;
         callback = this->_event_callback;
         user_data = this->_event_callback_user_data;
         if (callback == ft_nullptr || this->_callback_events.empty())
@@ -2202,7 +2199,10 @@ void networking_message_transport::dispatch_event_callbacks() noexcept
         }
         this->unlock_transport();
         callback(event, user_data);
+        if (this->lock_transport() != FT_ERR_SUCCESS)
+            return ;
     }
+    return ;
 }
 
 void networking_message_transport::wake_worker() noexcept
@@ -2239,7 +2239,7 @@ int32_t networking_message_transport::dispatch_callbacks() noexcept
         && this->_worker_native_id.load(std::memory_order_acquire)
             == pt_thread_self())
         return (FT_ERR_THREAD_BUSY);
-    this->dispatch_event_callbacks();
+    this->dispatch_event_callbacks(FT_FALSE);
     return (FT_ERR_SUCCESS);
 }
 
@@ -4550,34 +4550,31 @@ int32_t networking_message_transport::get_connection_statistics(uint64_t connect
     statistics.bytes_in_flight = connection->bytes_in_flight;
     statistics.congestion_window_bytes = connection->congestion_window;
     queue_depth = connection->sent.size();
+    statistics.last_receive_milliseconds = connection->last_receive;
+    statistics.last_send_milliseconds = connection->last_send;
+    now_milliseconds = 0U;
+    if ((connection->lanes[0].window_started | connection->lanes[1].window_started
+        | connection->lanes[2].window_started | connection->lanes[3].window_started) != 0U)
+        now_milliseconds = this->_io->now_milliseconds();
     lane = 0U;
     while (lane < 4U)
     {
+        const auto &lane_state = connection->lanes[lane];
+
         queue_depth += connection->pending_lanes[lane].size();
+        statistics.lane_priority_weight[lane] = lane_state.priority_weight;
+        statistics.lane_reserved_bandwidth_bytes_per_second[lane] =
+            lane_state.reserved_bandwidth_bytes_per_second;
+        statistics.lane_sent_bytes_window[lane] = lane_state.sent_bytes_window;
+        if (lane_state.window_started != 0U
+            && now_milliseconds > lane_state.window_started)
+            statistics.lane_rate_bytes_per_second[lane] =
+                networking_message_saturating_multiply_divide(
+                    lane_state.sent_bytes_window, 1000U,
+                    now_milliseconds - lane_state.window_started);
         lane += 1U;
     }
     statistics.queue_depth = queue_depth;
-    statistics.last_receive_milliseconds = connection->last_receive;
-    statistics.last_send_milliseconds = connection->last_send;
-    now_milliseconds = this->_io->now_milliseconds();
-    lane = 0U;
-    while (lane < 4U)
-    {
-        statistics.lane_priority_weight[lane] =
-            connection->lanes[lane].priority_weight;
-        statistics.lane_reserved_bandwidth_bytes_per_second[lane] =
-            connection->lanes[lane].reserved_bandwidth_bytes_per_second;
-        statistics.lane_sent_bytes_window[lane] =
-            connection->lanes[lane].sent_bytes_window;
-        if (connection->lanes[lane].window_started != 0U
-            && now_milliseconds >= connection->lanes[lane].window_started
-            && now_milliseconds - connection->lanes[lane].window_started != 0U)
-            statistics.lane_rate_bytes_per_second[lane] =
-                networking_message_saturating_multiply_divide(
-                    connection->lanes[lane].sent_bytes_window, 1000U,
-                    now_milliseconds - connection->lanes[lane].window_started);
-        lane += 1U;
-    }
     if (connection->smoothed_rtt != 0U)
         statistics.pacing_rate_bytes_per_second =
             networking_message_saturating_multiply_divide(
@@ -4769,50 +4766,63 @@ static int32_t networking_message_encode_ack(uint64_t connection_id, uint64_t pa
     const networking_ack_range *received_ranges, uint32_t received_range_count,
     ft_vector<uint8_t> &packet) noexcept
 {
-    uint32_t encoded_range_count;
-
+    constexpr uint32_t PACKET_SIZE = 4U + 4U * sizeof(uint64_t) + NETWORKING_MESSAGE_ACK_RANGE_BYTES;
     if (received_range_count > NETWORKING_MESSAGE_ACK_RANGE_LIMIT)
         return (FT_ERR_OUT_OF_RANGE);
     if ((received_range_count != 0U && received_ranges == ft_nullptr)
         || packet.is_initialised() != FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_INVALID_ARGUMENT);
-    encoded_range_count = networking_message_encodable_ack_range_count(
+    const uint32_t encoded_range_count = networking_message_encodable_ack_range_count(
         largest_received, received_ranges, received_range_count);
-    packet.clear();
-    packet.push_back(NETWORKING_MESSAGE_MAGIC);
-    packet.push_back(NETWORKING_MESSAGE_VERSION);
-    packet.push_back(NETWORKING_MESSAGE_ACK);
-    packet.push_back(0U);
-    write_u64(packet, connection_id);
-    write_u64(packet, packet_number);
-    write_u64(packet, key_epoch);
-    write_u64(packet, largest_received);
-    packet.push_back(static_cast<uint8_t>(encoded_range_count));
+    packet.resize(PACKET_SIZE);
+    if (packet.get_error() != FT_ERR_SUCCESS)
+        return (FT_ERR_NO_MEMORY);
+    uint8_t *output = packet.begin();
+    *output++ = NETWORKING_MESSAGE_MAGIC;
+    *output++ = NETWORKING_MESSAGE_VERSION;
+    *output++ = NETWORKING_MESSAGE_ACK;
+    *output++ = 0U;
+    networking_message_write_frame_integer(output, connection_id);
+    networking_message_write_frame_integer(output, packet_number);
+    networking_message_write_frame_integer(output, key_epoch);
+    networking_message_write_frame_integer(output, largest_received);
+    *output++ = static_cast<uint8_t>(encoded_range_count);
     uint32_t range_index = 0U;
     while (range_index < NETWORKING_MESSAGE_ACK_RANGE_LIMIT)
     {
         uint16_t start_delta = 0U;
         uint16_t end_delta = 0U;
 
-        if (range_index < encoded_range_count
-            && received_ranges != ft_nullptr
-            && received_ranges[range_index].start <= largest_received
-            && largest_received - received_ranges[range_index].start <= 65535U
-            && received_ranges[range_index].end <= largest_received
-            && largest_received - received_ranges[range_index].end <= 65535U)
+        if (range_index < encoded_range_count)
         {
             start_delta = static_cast<uint16_t>(largest_received
                 - received_ranges[range_index].start);
             end_delta = static_cast<uint16_t>(largest_received
                 - received_ranges[range_index].end);
         }
-        write_u16(packet, start_delta);
-        write_u16(packet, end_delta);
+        networking_message_write_frame_integer(output, start_delta);
+        networking_message_write_frame_integer(output, end_delta);
         range_index += 1U;
     }
-    if (packet.get_error() != FT_ERR_SUCCESS)
-        return (FT_ERR_NO_MEMORY);
     return (FT_ERR_SUCCESS);
+}
+
+static uint8_t *networking_message_prepare_control_packet(ft_vector<uint8_t> &packet,
+    ft_size_t packet_size, uint8_t frame_type, uint64_t connection_id,
+    uint64_t packet_number, uint64_t key_epoch) noexcept
+{
+    packet.resize(packet_size);
+    if (packet.get_error() != FT_ERR_SUCCESS)
+        return (ft_nullptr);
+    uint8_t *output = packet.begin();
+    *output++ = NETWORKING_MESSAGE_MAGIC;
+    *output++ = NETWORKING_MESSAGE_VERSION;
+    *output++ = frame_type;
+    *output++ = 0U;
+    networking_message_write_frame_integer(output, connection_id);
+    networking_message_write_frame_integer(output, packet_number);
+    networking_message_write_frame_integer(output, key_epoch);
+    return (output);
 }
 
 static ft_bool networking_message_encode_path(uint8_t frame_type,
@@ -4820,29 +4830,15 @@ static ft_bool networking_message_encode_path(uint8_t frame_type,
     const uint8_t token[NETWORKING_MESSAGE_PATH_TOKEN_SIZE],
     ft_vector<uint8_t> &packet, uint32_t maximum_size) noexcept
 {
-    ft_size_t index;
-
     if ((frame_type != NETWORKING_MESSAGE_PATH_CHALLENGE
             && frame_type != NETWORKING_MESSAGE_PATH_RESPONSE)
         || token == ft_nullptr || maximum_size < 36U)
         return (FT_FALSE);
-    packet.clear();
-    packet.reserve(36U);
-    packet.push_back(NETWORKING_MESSAGE_MAGIC);
-    packet.push_back(NETWORKING_MESSAGE_VERSION);
-    packet.push_back(frame_type);
-    packet.push_back(0U);
-    write_u64(packet, connection_id);
-    write_u64(packet, packet_number);
-    write_u64(packet, key_epoch);
-    index = 0U;
-    while (index < NETWORKING_MESSAGE_PATH_TOKEN_SIZE)
-    {
-        packet.push_back(token[index]);
-        index += 1U;
-    }
-    if (packet.get_error() != FT_ERR_SUCCESS || packet.size() > maximum_size)
+    uint8_t *output = networking_message_prepare_control_packet(packet, 36U, frame_type,
+        connection_id, packet_number, key_epoch);
+    if (output == ft_nullptr)
         return (FT_FALSE);
+    ft_memcpy(output, token, NETWORKING_MESSAGE_PATH_TOKEN_SIZE);
     return (FT_TRUE);
 }
 
@@ -4853,18 +4849,11 @@ static ft_bool networking_message_encode_flow_control(
 {
     if (maximum_size < 36U)
         return (FT_FALSE);
-    packet.clear();
-    packet.reserve(36U);
-    packet.push_back(NETWORKING_MESSAGE_MAGIC);
-    packet.push_back(NETWORKING_MESSAGE_VERSION);
-    packet.push_back(NETWORKING_MESSAGE_FLOW_CONTROL);
-    packet.push_back(0U);
-    write_u64(packet, connection_id);
-    write_u64(packet, packet_number);
-    write_u64(packet, key_epoch);
-    write_u64(packet, receive_credit);
-    if (packet.get_error() != FT_ERR_SUCCESS || packet.size() > maximum_size)
+    uint8_t *output = networking_message_prepare_control_packet(packet, 36U,
+        NETWORKING_MESSAGE_FLOW_CONTROL, connection_id, packet_number, key_epoch);
+    if (output == ft_nullptr)
         return (FT_FALSE);
+    networking_message_write_frame_integer(output, receive_credit);
     return (FT_TRUE);
 }
 
@@ -4875,18 +4864,11 @@ static ft_bool networking_message_encode_key_update(
 {
     if (maximum_size < 36U || next_epoch <= key_epoch)
         return (FT_FALSE);
-    packet.clear();
-    packet.reserve(36U);
-    packet.push_back(NETWORKING_MESSAGE_MAGIC);
-    packet.push_back(NETWORKING_MESSAGE_VERSION);
-    packet.push_back(NETWORKING_MESSAGE_KEY_UPDATE);
-    packet.push_back(0U);
-    write_u64(packet, connection_id);
-    write_u64(packet, packet_number);
-    write_u64(packet, key_epoch);
-    write_u64(packet, next_epoch);
-    if (packet.get_error() != FT_ERR_SUCCESS || packet.size() > maximum_size)
+    uint8_t *output = networking_message_prepare_control_packet(packet, 36U,
+        NETWORKING_MESSAGE_KEY_UPDATE, connection_id, packet_number, key_epoch);
+    if (output == ft_nullptr)
         return (FT_FALSE);
+    networking_message_write_frame_integer(output, next_epoch);
     return (FT_TRUE);
 }
 
@@ -4897,18 +4879,11 @@ static ft_bool networking_message_encode_key_update_ack(
 {
     if (maximum_size < 36U || acknowledged_epoch == 0U)
         return (FT_FALSE);
-    packet.clear();
-    packet.reserve(36U);
-    packet.push_back(NETWORKING_MESSAGE_MAGIC);
-    packet.push_back(NETWORKING_MESSAGE_VERSION);
-    packet.push_back(NETWORKING_MESSAGE_KEY_UPDATE_ACK);
-    packet.push_back(0U);
-    write_u64(packet, connection_id);
-    write_u64(packet, packet_number);
-    write_u64(packet, key_epoch);
-    write_u64(packet, acknowledged_epoch);
-    if (packet.get_error() != FT_ERR_SUCCESS || packet.size() > maximum_size)
+    uint8_t *output = networking_message_prepare_control_packet(packet, 36U,
+        NETWORKING_MESSAGE_KEY_UPDATE_ACK, connection_id, packet_number, key_epoch);
+    if (output == ft_nullptr)
         return (FT_FALSE);
+    networking_message_write_frame_integer(output, acknowledged_epoch);
     return (FT_TRUE);
 }
 
@@ -4925,28 +4900,17 @@ static ft_bool networking_message_encode_close(
         while (debug_length < 95U && debug_text[debug_length] != '\0')
             debug_length += 1U;
     }
-    packet.clear();
-    packet.reserve(31U + debug_length);
-    packet.push_back(NETWORKING_MESSAGE_MAGIC);
-    packet.push_back(NETWORKING_MESSAGE_VERSION);
-    packet.push_back(NETWORKING_MESSAGE_CLOSE);
-    packet.push_back(0U);
-    write_u64(packet, connection_id);
-    write_u64(packet, packet_number);
-    write_u64(packet, key_epoch);
-    write_u16(packet, static_cast<uint16_t>(reason));
-    packet.push_back(static_cast<uint8_t>(debug_length));
-    if (debug_length != 0U)
-    {
-        ft_size_t index = 0U;
-        while (index < debug_length)
-        {
-            packet.push_back(static_cast<uint8_t>(debug_text[index]));
-            index += 1U;
-        }
-    }
-    if (packet.get_error() != FT_ERR_SUCCESS || packet.size() > maximum_size)
+    const ft_size_t packet_size = 31U + debug_length;
+    if (packet_size > maximum_size)
         return (FT_FALSE);
+    uint8_t *output = networking_message_prepare_control_packet(packet, packet_size,
+        NETWORKING_MESSAGE_CLOSE, connection_id, packet_number, key_epoch);
+    if (output == ft_nullptr)
+        return (FT_FALSE);
+    networking_message_write_frame_integer(output, static_cast<uint16_t>(reason));
+    *output++ = static_cast<uint8_t>(debug_length);
+    if (debug_length != 0U)
+        ft_memcpy(output, debug_text, debug_length);
     return (FT_TRUE);
 }
 
@@ -5039,7 +5003,6 @@ int32_t networking_message_transport::advance_connection(connection_record &conn
     uint64_t now_milliseconds) noexcept
 {
     ft_vector<uint8_t> packet;
-    ft_size_t reassembly_index;
     ft_size_t sent_index;
     ft_size_t sent_payload_size;
     uint32_t lane_index;
@@ -5239,36 +5202,57 @@ int32_t networking_message_transport::advance_connection(connection_record &conn
     if (packet.initialize() != FT_ERR_SUCCESS)
         return (FT_ERR_NO_MEMORY);
 
-    reassembly_index = 0U;
-    while (reassembly_index < connection.reassembly.size())
+    const ft_size_t reassembly_count = connection.reassembly.size();
+    if (reassembly_count != 0U)
     {
-        reassembly_record *record = connection.reassembly[reassembly_index];
-        if (record->expires_at <= now_milliseconds)
+        reassembly_record **const records = connection.reassembly.begin();
+        ft_size_t reassembly_index = 0U;
+        ft_size_t retained_count = 0U;
+        while (reassembly_index < reassembly_count)
         {
-            event_result = this->emit_event(
-                networking_message_event_type::DELIVERY_FAILED,
-                connection.id, FT_ERR_TIMEOUT, "reassembly expired");
-            if (event_result != FT_ERR_SUCCESS)
-                return (event_result);
-            connection.statistics.fragments_dropped = networking_message_saturating_add(
-            connection.statistics.fragments_dropped, 1U);
-            connection.statistics.reassembly_bytes -= std::min<uint64_t>(
-                connection.statistics.reassembly_bytes,
-                record->total_size);
-            connection.reassembly_allocated_bytes -= std::min<uint64_t>(
-                connection.reassembly_allocated_bytes,
-                record->allocated_size);
-            if (connection.receive_flow_credit <= UINT64_MAX - record->total_size)
-                connection.receive_flow_credit += record->total_size;
+            reassembly_record *const record = records[reassembly_index];
+            if (record->expires_at <= now_milliseconds)
+            {
+                event_result = this->emit_event(
+                    networking_message_event_type::DELIVERY_FAILED,
+                    connection.id, FT_ERR_TIMEOUT, "reassembly expired");
+                if (event_result != FT_ERR_SUCCESS)
+                    break ;
+                connection.statistics.fragments_dropped = networking_message_saturating_add(
+                connection.statistics.fragments_dropped, 1U);
+                connection.statistics.reassembly_bytes -= std::min<uint64_t>(
+                    connection.statistics.reassembly_bytes,
+                    record->total_size);
+                connection.reassembly_allocated_bytes -= std::min<uint64_t>(
+                    connection.reassembly_allocated_bytes,
+                    record->allocated_size);
+                if (connection.receive_flow_credit <= UINT64_MAX - record->total_size)
+                    connection.receive_flow_credit += record->total_size;
+                else
+                    connection.receive_flow_credit = UINT64_MAX;
+                if (connection.statistics.reassembly_messages != 0U)
+                    connection.statistics.reassembly_messages -= 1U;
+                delete record;
+            }
             else
-                connection.receive_flow_credit = UINT64_MAX;
-            if (connection.statistics.reassembly_messages != 0U)
-                connection.statistics.reassembly_messages -= 1U;
-            delete record;
-            connection.reassembly.erase(connection.reassembly.begin() + reassembly_index);
-            continue ;
+            {
+                if (retained_count != reassembly_index)
+                    records[retained_count] = record;
+                retained_count += 1U;
+            }
+            reassembly_index += 1U;
         }
-        reassembly_index += 1U;
+        if (retained_count != reassembly_index)
+        {
+            // Keep the untouched suffix if reporting an expiry failed.
+            const ft_size_t unprocessed_count = reassembly_count - reassembly_index;
+            if (unprocessed_count != 0U)
+                ft_memmove(records + retained_count, records + reassembly_index,
+                    unprocessed_count * sizeof(records[0]));
+            connection.reassembly.resize(retained_count + unprocessed_count);
+        }
+        if (reassembly_index < reassembly_count)
+            return (event_result);
     }
 
     sent_index = 0U;
@@ -5960,19 +5944,27 @@ int32_t networking_message_transport::process_datagram(
     const networking_message_endpoint &source, const uint8_t *data,
     ft_size_t size) noexcept
 {
+    const int32_t lock_result = this->lock_transport();
+    if (lock_result != FT_ERR_SUCCESS)
+        return (lock_result);
+    const int32_t result = this->process_datagram_locked(source, data, size);
+    this->unlock_transport();
+    return (result);
+}
+
+int32_t networking_message_transport::process_datagram_locked(
+    const networking_message_endpoint &source, const uint8_t *data,
+    ft_size_t size) noexcept
+{
     uint64_t connection_id;
     uint32_t index;
     int32_t result;
-    int32_t lock_result;
     connection_record *connection;
     ft_size_t packet_offset;
     uint8_t frame_type;
     uint64_t packet_number;
     uint64_t key_epoch;
 
-    lock_result = this->lock_transport();
-    if (lock_result != FT_ERR_SUCCESS)
-        return (lock_result);
     result = this->process_datagram_impl(source, data, size);
     if (result == FT_ERR_SUCCESS
         && this->_configuration.enable_encryption != FT_FALSE
@@ -6031,7 +6023,6 @@ int32_t networking_message_transport::process_datagram(
                         connection->statistics.malformed_packets, 1U);
         }
     }
-    this->unlock_transport();
     return (result);
 }
 
@@ -6653,15 +6644,20 @@ int32_t networking_message_transport::process_datagram_impl(
     new_fragment_bytes = payload_size;
     record_pointer = ft_nullptr;
     reassembly_index = 0U;
-    while (reassembly_index < connection->reassembly.size())
+    const ft_size_t reassembly_count = connection->reassembly.size();
+    if (reassembly_count != 0U)
     {
-        if (connection->reassembly[reassembly_index]->message_id
-            == message_id)
+        reassembly_record *const *const records = connection->reassembly.begin();
+        while (reassembly_index < reassembly_count)
         {
-            record_pointer = connection->reassembly[reassembly_index];
-            break ;
+            reassembly_record *const record = records[reassembly_index];
+            if (record->message_id == message_id)
+            {
+                record_pointer = record;
+                break ;
+            }
+            reassembly_index += 1U;
         }
-        reassembly_index += 1U;
     }
     if (record_pointer != ft_nullptr)
     {
@@ -6679,8 +6675,7 @@ int32_t networking_message_transport::process_datagram_impl(
     }
     else if (fragment_count != 1U)
     {
-        if (connection->reassembly.size()
-                >= this->_configuration.maximum_reassembly_messages
+        if (reassembly_count >= this->_configuration.maximum_reassembly_messages
             || connection->reassembly_allocated_bytes
                 > this->_configuration.maximum_reassembly_bytes
             || allocation_size > this->_configuration.maximum_reassembly_bytes
@@ -7039,7 +7034,7 @@ int32_t networking_message_transport::poll() noexcept
         }
         if (received_size != 0U)
         {
-            process_result = this->process_datagram(source, buffer, received_size);
+            process_result = this->process_datagram_locked(source, buffer, received_size);
             if (process_result == FT_ERR_INVALID_HANDLE)
             {
                 /* A delayed control packet can outlive its connection. */
@@ -7053,22 +7048,23 @@ int32_t networking_message_transport::poll() noexcept
     index = 0U;
     while (index < this->_connections.size())
     {
-        if (this->_connections[index]->state == networking_message_connection_state::CONNECTED
-            || this->_connections[index]->state
-                == networking_message_connection_state::HANDSHAKING
-            || this->_connections[index]->state
-                == networking_message_connection_state::DRAINING)
+        connection_record &connection = *this->_connections[index];
+        const auto state = connection.state;
+        if (state == networking_message_connection_state::CONNECTED
+            || state == networking_message_connection_state::HANDSHAKING
+            || state == networking_message_connection_state::DRAINING)
         {
-            advance_result = this->advance_connection(*this->_connections[index], now);
+            advance_result = this->advance_connection(connection, now);
             if (advance_result != FT_ERR_SUCCESS && first_error == FT_ERR_SUCCESS)
                 first_error = advance_result;
         }
         index += 1U;
     }
-    this->unlock_transport();
-    if (this->_worker_native_id.load(std::memory_order_acquire)
-        != pt_thread_self())
-        this->dispatch_event_callbacks();
+    if (this->_event_callback != ft_nullptr
+        && this->_worker_native_id.load(std::memory_order_acquire) != pt_thread_self())
+        this->dispatch_event_callbacks(FT_TRUE);
+    else
+        this->unlock_transport();
     return (first_error);
 }
 

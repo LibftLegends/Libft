@@ -141,6 +141,8 @@ int32_t game_progress_tracker::move(game_progress_tracker &other) noexcept
             "source object is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (other.has_active_locks())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
 
     const int32_t source_error = other.get_error();
     int32_t result = this->destroy();
@@ -185,7 +187,7 @@ int32_t game_progress_tracker::move(game_progress_tracker &other) noexcept
     this->_mutex = other._mutex;
     other._mutex = ft_nullptr;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    result = other.destroy();
+    result = other.destroy_storage();
     if (result == FT_ERR_SUCCESS)
         this->set_error(source_error);
     else
@@ -193,11 +195,26 @@ int32_t game_progress_tracker::move(game_progress_tracker &other) noexcept
     return (result);
 }
 
+ft_bool game_progress_tracker::has_active_locks() const noexcept
+{
+    return ((this->_mutex != ft_nullptr && this->_mutex->lockState())
+        || this->_achievements.has_active_lock() || this->_quests.has_active_lock());
+}
+
 int32_t game_progress_tracker::destroy() noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (this->set_error(FT_ERR_SUCCESS));
-    int32_t result = this->disable_thread_safety();
+    if (this->has_active_locks())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
+    return (this->destroy_storage());
+}
+
+int32_t game_progress_tracker::destroy_storage() noexcept
+{
+    int32_t result = FT_ERR_SUCCESS;
+    if (this->_mutex != ft_nullptr)
+        result = this->disable_thread_safety();
     const int32_t achievement_error = this->_achievements.destroy();
     if (result == FT_ERR_SUCCESS)
         result = achievement_error;
@@ -268,39 +285,30 @@ int32_t game_progress_tracker::lock_internal(ft_bool *lock_acquired) const noexc
         *lock_acquired = FT_FALSE;
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(lock_error);
         return (lock_error);
-    }
     if (lock_acquired != ft_nullptr)
         *lock_acquired = FT_TRUE;
-    this->set_error(FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
 }
 
 int32_t game_progress_tracker::unlock_internal(ft_bool lock_acquired) const noexcept
 {
-    if (lock_acquired == FT_FALSE)
-    {
-        this->set_error(FT_ERR_SUCCESS);
-        return (FT_ERR_SUCCESS);
-    }
-
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        this->set_error(FT_ERR_SUCCESS);
+    if (lock_acquired)
+        (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (FT_ERR_SUCCESS);
 }
 
 int32_t game_progress_tracker::lock(ft_bool *lock_acquired) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_progress_tracker::lock");
-    return (this->lock_internal(lock_acquired));
+    return (this->set_error(this->lock_internal(lock_acquired)));
 }
 
 void game_progress_tracker::unlock(ft_bool lock_acquired) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_progress_tracker::unlock");
     (void)this->unlock_internal(lock_acquired);
+    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -416,8 +424,9 @@ int32_t game_progress_tracker::visit_live(Map &map, int32_t id, Visit visit) con
 int32_t game_progress_tracker::update_goal_target(int32_t achievement_id, int32_t goal_id,
     int32_t target) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::update_goal_target");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::update_goal_target");
     return (this->visit_live(this->_achievements, achievement_id,
         [goal_id, target](game_achievement &achievement) noexcept
         {
@@ -429,8 +438,9 @@ int32_t game_progress_tracker::update_goal_target(int32_t achievement_id, int32_
 int32_t game_progress_tracker::update_goal_progress(int32_t achievement_id, int32_t goal_id,
     int32_t progress) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::update_goal_progress");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::update_goal_progress");
     return (this->visit_live(this->_achievements, achievement_id,
         [goal_id, progress](game_achievement &achievement) noexcept
         {
@@ -442,8 +452,9 @@ int32_t game_progress_tracker::update_goal_progress(int32_t achievement_id, int3
 int32_t game_progress_tracker::add_goal_progress(int32_t achievement_id, int32_t goal_id,
     int32_t value) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::add_goal_progress");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::add_goal_progress");
     return (this->visit_live(this->_achievements, achievement_id,
         [goal_id, value](game_achievement &achievement) noexcept
         {
@@ -454,8 +465,9 @@ int32_t game_progress_tracker::add_goal_progress(int32_t achievement_id, int32_t
 
 ft_bool game_progress_tracker::is_achievement_complete(int32_t achievement_id) const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::is_achievement_complete");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::is_achievement_complete");
     ft_bool completed = FT_FALSE;
     (void)this->visit_live(this->_achievements, achievement_id,
         [&completed](const game_achievement &achievement) noexcept
@@ -468,8 +480,9 @@ ft_bool game_progress_tracker::is_achievement_complete(int32_t achievement_id) c
 
 int32_t game_progress_tracker::set_quest_phase(int32_t quest_id, int32_t phase) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::set_quest_phase");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::set_quest_phase");
     return (this->visit_live(this->_quests, quest_id,
         [phase](game_quest &quest) noexcept
         {
@@ -480,8 +493,9 @@ int32_t game_progress_tracker::set_quest_phase(int32_t quest_id, int32_t phase) 
 
 int32_t game_progress_tracker::advance_quest_phase(int32_t quest_id) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::advance_quest_phase");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::advance_quest_phase");
     return (this->visit_live(this->_quests, quest_id,
         [](game_quest &quest) noexcept
         {
@@ -491,8 +505,9 @@ int32_t game_progress_tracker::advance_quest_phase(int32_t quest_id) noexcept
 
 ft_bool game_progress_tracker::is_quest_complete(int32_t quest_id) const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_progress_tracker::is_quest_complete");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_progress_tracker::is_quest_complete");
     ft_bool completed = FT_FALSE;
     (void)this->visit_live(this->_quests, quest_id,
         [&completed](const game_quest &quest) noexcept

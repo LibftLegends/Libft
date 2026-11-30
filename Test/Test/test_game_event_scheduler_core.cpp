@@ -251,6 +251,36 @@ FT_TEST(test_game_event_scheduler_load_reports_queue_growth_failure)
     return (1);
 }
 
+FT_TEST(test_game_event_scheduler_comparison_keeps_live_durations_and_status)
+{
+    ft_sharedptr<game_event> left(new (std::nothrow) game_event());
+    ft_sharedptr<game_event> right(new (std::nothrow) game_event());
+    FT_ASSERT(left && right);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, left->initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, right->initialize());
+    left->set_duration(20);
+    right->set_duration(10);
+
+    game_event_compare_ptr compare;
+    left->set_duration(-1);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, left->get_error());
+    FT_ASSERT_EQ(FT_TRUE, compare(&left, &right));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, left->get_error());
+    FT_ASSERT_EQ(FT_FALSE, compare(&right, &left));
+
+    right->set_duration(20);
+    FT_ASSERT_EQ(FT_FALSE, compare(&left, &right));
+    FT_ASSERT_EQ(FT_FALSE, compare(&right, &left));
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, right->enable_thread_safety());
+    right->set_duration(30);
+    left->set_duration(-1);
+    FT_ASSERT_EQ(FT_FALSE, compare(&left, &right));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, left->get_error());
+    FT_ASSERT_EQ(FT_TRUE, compare(&right, &left));
+    return (1);
+}
+
 FT_TEST(test_game_event_scheduler_processes_ready_events)
 {
     game_event_scheduler scheduler;

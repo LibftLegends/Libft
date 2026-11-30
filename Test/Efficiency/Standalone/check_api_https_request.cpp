@@ -2,6 +2,8 @@
 #include "../../../Modules/Basic/basic.hpp"
 #include "../../../Modules/CMA/CMA.hpp"
 #include "../../../Modules/Networking/openssl_support.hpp"
+#include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 
@@ -30,6 +32,39 @@ static ft_bool receive_body(const char *data, ft_size_t length, ft_bool final, v
     response.complete = final;
     return (FT_TRUE);
 }
+
+static int32_t measure_buffered_response(uint16_t port, ft_size_t size)
+{
+    int32_t status = -1;
+    ft_size_t allocations_before = 0U;
+    ft_size_t allocations_after = 0U;
+    if (cma_get_stats(&allocations_before, ft_nullptr) != FT_ERR_SUCCESS)
+        return (2);
+    const auto start = std::chrono::steady_clock::now();
+    char *body = api_request_https("127.0.0.1", port, "GET", "/verify", ft_nullptr,
+        ft_nullptr, &status, 3000, ft_nullptr, FT_FALSE);
+    const double elapsed = std::chrono::duration<double, std::micro>(
+        std::chrono::steady_clock::now() - start).count();
+    ft_bool matches = cma_get_stats(&allocations_after, ft_nullptr) == FT_ERR_SUCCESS
+        && status == 200 && body != ft_nullptr;
+    if (matches && size == 0U)
+        matches = ft_strcmp(body, "OK") == 0;
+    else if (matches && cma_alloc_size(body) > size)
+    {
+        ft_size_t index = 0U;
+        while (index < size && static_cast<uint8_t>(body[index]) == index % 251U)
+            ++index;
+        matches = index == size && body[index] == '\0';
+    }
+    else
+        matches = FT_FALSE;
+    cma_free(body);
+    if (!matches)
+        return (3);
+    std::printf("HTTPS body %" FT_PRIu64 " time=%.3f us allocations=%" FT_PRIu64 "\n",
+        size, elapsed, allocations_after - allocations_before);
+    return (0);
+}
 #endif
 
 int main(int argument_count, char **arguments)
@@ -44,6 +79,8 @@ int main(int argument_count, char **arguments)
     const auto length = std::strtoul(arguments[2], &end, 10);
     if (end == arguments[2] || *end != '\0' || length > 65536U)
         return (1);
+    if (ft_strcmp(arguments[3], "response") == 0)
+        return (measure_buffered_response(static_cast<uint16_t>(port), length));
     const ft_bool streaming = ft_strcmp(arguments[3], "streaming") == 0;
     if (!streaming && ft_strcmp(arguments[3], "buffered") != 0)
         return (1);

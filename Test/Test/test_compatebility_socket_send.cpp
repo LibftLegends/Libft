@@ -5,15 +5,15 @@
 
 FT_TEST(test_cmp_socket_send_all_validates_length_and_reports_progress)
 {
-    const char byte = 'x';
+    const char payload = 'x';
     int64_t sent = 19;
     FT_ASSERT_EQ(FT_ERR_INVALID_POINTER, cmp_socket_send_all(-1, ft_nullptr, 0, 0, &sent));
     FT_ASSERT_EQ(0, sent);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_socket_send_all(-1, &byte, 0, 0, &sent));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_socket_send_all(-1, &payload, 0, 0, &sent));
     FT_ASSERT_EQ(0, sent);
-    FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, cmp_socket_send_all(-1, &byte, 1, 0, &sent));
+    FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, cmp_socket_send_all(-1, &payload, 1, 0, &sent));
     FT_ASSERT_EQ(0, sent);
-    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, cmp_socket_send_all(-1, &byte, UINT64_MAX, 0, &sent));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, cmp_socket_send_all(-1, &payload, UINT64_MAX, 0, &sent));
     FT_ASSERT_EQ(0, sent);
     return (1);
 }

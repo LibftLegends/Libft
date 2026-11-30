@@ -14,7 +14,8 @@ FT_TEST(test_ft_set_insert_remove_preserves_sorted_lookup_across_growth)
     uint32_t iteration = 0U;
     while (iteration < 1536U)
     {
-        const uint32_t key = static_cast<uint32_t>(random() % 97U);
+        const uint64_t random_value = random();
+        const uint32_t key = static_cast<uint32_t>(random_value % 97U);
         if (random() % 2U == 0U)
         {
             const ft_bool existed = expected.erase(key) != 0U;

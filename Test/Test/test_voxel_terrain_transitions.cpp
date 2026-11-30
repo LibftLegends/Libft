@@ -62,20 +62,22 @@ FT_TEST(test_voxel_transition_border_is_generation_order_independent)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     voxel_transition_disable_decorations(config);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_range(
+        VOXEL_BIOME_SIZE_MINIMUM, VOXEL_BIOME_SIZE_MINIMUM));
     config.enable_mountain_ridges = FT_TRUE;
     config.mountain_ridge_strength = 18U;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, left_chunk.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, right_chunk.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, reversed_left_chunk.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, reversed_right_chunk.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(left_chunk, 0, 0,
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(left_chunk, -16, 0,
         "transition-order-seed", config));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(right_chunk, 16, 0,
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(right_chunk, 0, 0,
         "transition-order-seed", config));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(reversed_right_chunk,
-        16, 0, "transition-order-seed", config));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(reversed_left_chunk,
         0, 0, "transition-order-seed", config));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(reversed_left_chunk,
+        -16, 0, "transition-order-seed", config));
     local_z = 0;
     while (local_z < GAME_VOXEL_CHUNK_DEPTH)
     {

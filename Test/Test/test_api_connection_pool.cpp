@@ -342,6 +342,9 @@ FT_TEST(test_api_connection_pool_idle_probe_checks_ready_data_without_waiting)
         ntohs(address.sin_port), 1000, error_code));
     const int32_t peer = nw_accept(listener.get_file_descriptor(), ft_nullptr, ft_nullptr);
     FT_ASSERT(peer >= 0);
+    const uint16_t port = ntohs(address.sin_port);
+    const ft_bool prepared_fresh = api_http_prepare_plain_socket(connection,
+        "127.0.0.1", port, 1000, error_code);
 
     uint32_t idle_checks = 0U;
     const int64_t start = time_monotonic();
@@ -353,10 +356,10 @@ FT_TEST(test_api_connection_pool_idle_probe_checks_ready_data_without_waiting)
     int32_t readable = connection.socket.get_file_descriptor();
     const int32_t data_ready = nw_poll(&readable, 1, ft_nullptr, 0, 1000);
     const ft_bool idle_with_data = api_http_plain_socket_is_alive(connection);
-    char byte = '\0';
+    char received_byte = '\0';
     ssize_t received = -1;
     if (data_ready > 0 && readable >= 0)
-        received = connection.socket.receive_data(&byte, 1U, 0);
+        received = connection.socket.receive_data(&received_byte, 1U, 0);
     (void)nw_close(peer);
     readable = connection.socket.get_file_descriptor();
     const int32_t eof_ready = nw_poll(&readable, 1, ft_nullptr, 0, 1000);
@@ -368,9 +371,32 @@ FT_TEST(test_api_connection_pool_idle_probe_checks_ready_data_without_waiting)
     FT_ASSERT_EQ(1, data_ready);
     FT_ASSERT_EQ(FT_FALSE, idle_with_data);
     FT_ASSERT_EQ(1, received);
-    FT_ASSERT_EQ('x', byte);
+    FT_ASSERT_EQ('x', received_byte);
     FT_ASSERT_EQ(1, eof_ready);
     FT_ASSERT_EQ(FT_FALSE, idle_after_close);
+    FT_ASSERT_EQ(FT_TRUE, prepared_fresh);
+
+    FT_ASSERT_EQ(FT_TRUE, api_http_prepare_plain_socket(connection, "127.0.0.1",
+        port, 1000, error_code));
+    int32_t listener_descriptor = listener.get_file_descriptor();
+    FT_ASSERT_EQ(1, nw_poll(&listener_descriptor, 1, ft_nullptr, 0, 1000));
+    const int32_t replacement_peer = nw_accept(listener_descriptor, ft_nullptr, ft_nullptr);
+    FT_ASSERT(replacement_peer >= 0);
+    connection.plain_socket_timed_out = FT_TRUE;
+    const ft_bool reconnected_after_timeout = api_http_prepare_plain_socket(connection,
+        "127.0.0.1", port, 1000, error_code);
+    int32_t closed_peer = replacement_peer;
+    const int32_t old_socket_readiness = nw_poll(&closed_peer, 1, ft_nullptr, 0, 1000);
+    ssize_t old_socket_bytes = -1;
+    if (old_socket_readiness == 1)
+        old_socket_bytes = nw_recv(closed_peer, &received_byte, 1U, 0);
+    (void)nw_close(replacement_peer);
+    listener_descriptor = listener.get_file_descriptor();
+    FT_ASSERT_EQ(FT_TRUE, reconnected_after_timeout);
+    FT_ASSERT_EQ(FT_FALSE, connection.plain_socket_timed_out);
+    FT_ASSERT_EQ(1, old_socket_readiness);
+    FT_ASSERT_EQ(0, old_socket_bytes);
+    FT_ASSERT_EQ(1, nw_poll(&listener_descriptor, 1, ft_nullptr, 0, 1000));
     return (1);
 }
 

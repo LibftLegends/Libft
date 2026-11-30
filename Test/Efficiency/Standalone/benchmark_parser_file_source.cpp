@@ -6,11 +6,24 @@
 #include <inttypes.h>
 #include <string>
 
-int main()
+int main(int argument_count, char **arguments)
 {
-    constexpr ft_size_t ITERATIONS = 64;
     constexpr char PATH[] = "benchmark-parser-file-source.tmp";
-    const std::string payload(2 * 1024 * 1024, 'p');
+    ft_size_t iterations = 64U;
+    ft_size_t payload_size = 2U * 1024U * 1024U;
+    if (argument_count != 1)
+    {
+        if (argument_count != 2)
+            return (1);
+        iterations = 512U;
+        if (ft_strcmp(arguments[1], "--small") == 0)
+            payload_size = 4096U;
+        else if (ft_strcmp(arguments[1], "--empty") == 0)
+            payload_size = 0U;
+        else
+            return (1);
+    }
+    const std::string payload(payload_size, 'p');
     ft_file_document_source source;
     ft_file_document_sink sink;
     if (source.initialize() != FT_ERR_SUCCESS || sink.initialize() != FT_ERR_SUCCESS)
@@ -28,14 +41,14 @@ int main()
     const auto start = std::chrono::steady_clock::now();
     ft_size_t index = 0;
     int32_t status = FT_ERR_SUCCESS;
-    while (index < ITERATIONS && status == FT_ERR_SUCCESS)
+    while (index < iterations && status == FT_ERR_SUCCESS)
     {
         status = output.initialize();
         if (status == FT_ERR_SUCCESS)
             status = source.read_all(output);
         if (status == FT_ERR_SUCCESS && output.size() != payload.size())
             status = FT_ERR_IO;
-        if (status == FT_ERR_SUCCESS && index + 1 != ITERATIONS)
+        if (status == FT_ERR_SUCCESS && index + 1 != iterations)
             status = output.destroy();
         ++index;
     }
@@ -46,7 +59,7 @@ int main()
         || payload != output.c_str())
         return (1);
     std::printf("read=%.3f us allocations=%" PRIu64 "\n",
-        std::chrono::duration<double, std::micro>(elapsed).count() / ITERATIONS,
-        static_cast<uint64_t>((allocations_after - allocations_before) / ITERATIONS));
+        std::chrono::duration<double, std::micro>(elapsed).count() / static_cast<double>(iterations),
+        static_cast<uint64_t>((allocations_after - allocations_before) / iterations));
     return (0);
 }

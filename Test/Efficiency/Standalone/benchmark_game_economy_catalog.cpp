@@ -108,8 +108,51 @@ static int32_t measure_catalog(ft_bool map_locked)
     return (0);
 }
 
-int main()
+static int32_t measure_price_records(ft_bool locked)
 {
+    constexpr uint32_t SAMPLES = 500000U;
+    game_price_definition source;
+    game_price_definition output;
+    if (source.initialize(7, 2, 150, 110, 200) != FT_ERR_SUCCESS
+        || output.initialize() != FT_ERR_SUCCESS)
+        return (1);
+    if (locked && source.enable_thread_safety() != FT_ERR_SUCCESS)
+        return (1);
+    uint32_t sample = 0U;
+    const auto started = std::chrono::steady_clock::now();
+    while (sample < SAMPLES)
+    {
+        if (output.initialize(source) != FT_ERR_SUCCESS)
+            return (1);
+        ++sample;
+    }
+    const auto copied = std::chrono::steady_clock::now();
+    uint64_t checksum = 0U;
+    sample = 0U;
+    while (sample < SAMPLES)
+    {
+        checksum += output.get_item_id() + output.get_rarity() + output.get_base_value()
+            + output.get_minimum_value() + output.get_maximum_value();
+        ++sample;
+    }
+    const auto read = std::chrono::steady_clock::now();
+    std::printf("record_lock=%u copy_ns=%.3f read_ns=%.3f checksum=%" PRIu64 "\n",
+        static_cast<uint32_t>(locked),
+        std::chrono::duration<double, std::nano>(copied - started).count() / SAMPLES,
+        std::chrono::duration<double, std::nano>(read - copied).count() / SAMPLES, checksum);
+    return (checksum != SAMPLES * UINT64_C(469));
+}
+
+int main(int argument_count, char **arguments)
+{
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--records") == 0)
+    {
+        if (measure_price_records(FT_FALSE) != 0)
+            return (1);
+        return (measure_price_records(FT_TRUE));
+    }
+    if (argument_count != 1)
+        return (1);
     if (measure_catalog(FT_FALSE) != 0)
         return (1);
     return (measure_catalog(FT_TRUE));

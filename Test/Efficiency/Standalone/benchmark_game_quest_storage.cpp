@@ -41,8 +41,7 @@ static int32_t measure_text_replacement()
         || ft_strcmp(quest.get_description().c_str(), second.c_str()) != 0)
         return (1);
     std::printf("text_ns=%.3f allocations=%" PRIu64 " size=%" PRIu64 "\n", elapsed / SAMPLES,
-        static_cast<uint64_t>(allocations_after - allocations_before),
-        static_cast<uint64_t>(quest.get_description().size()));
+        allocations_after - allocations_before, quest.get_description().size());
     return (0);
 }
 
@@ -81,13 +80,63 @@ static int32_t measure_reward_replacement(ft_size_t source_capacity)
     if (rewards.size() != REWARDS || rewards[REWARDS - 1U].get() != item.get())
         return (1);
     std::printf("source=%" PRIu64 " reward_us=%.3f destination=%" PRIu64 " items=%" PRIu64 "\n",
-        static_cast<uint64_t>(source_capacity), elapsed / SAMPLES,
-        static_cast<uint64_t>(rewards.capacity()), static_cast<uint64_t>(rewards.size()));
+        source_capacity, elapsed / SAMPLES, rewards.capacity(), rewards.size());
+    return (0);
+}
+
+static int32_t measure_reward_copy(ft_size_t reward_count, ft_size_t reserved)
+{
+    constexpr uint32_t SAMPLES = 1500U;
+    game_quest source;
+    game_quest copy;
+    ft_sharedptr<game_item> reward(new game_item());
+    if (source.initialize() != FT_ERR_SUCCESS || !reward || reward->initialize() != FT_ERR_SUCCESS)
+        return (1);
+    auto &rewards = source.get_reward_items();
+    rewards.reserve(reserved);
+    if (rewards.get_error() != FT_ERR_SUCCESS)
+        return (1);
+    ft_size_t index = 0U;
+    while (index < reward_count)
+    {
+        if (rewards.push_back(reward) != FT_ERR_SUCCESS)
+            return (1);
+        ++index;
+    }
+    uint32_t sample = 0U;
+    const auto started = std::chrono::steady_clock::now();
+    while (sample < SAMPLES)
+    {
+        if (copy.initialize(source) != FT_ERR_SUCCESS)
+            return (1);
+        ++sample;
+    }
+    const double elapsed = std::chrono::duration<double, std::micro>(
+        std::chrono::steady_clock::now() - started).count();
+    const auto &copied_rewards = copy.get_reward_items();
+    if (copied_rewards.size() != reward_count)
+        return (1);
+    index = 0U;
+    while (index < reward_count)
+    {
+        if (copied_rewards[index].get() != reward.get())
+            return (1);
+        ++index;
+    }
+    std::printf("rewards=%" PRIu64 " reserve=%" PRIu64 " copy_us=%.3f capacity=%" PRIu64 "\n",
+        reward_count, reserved, elapsed / SAMPLES, copied_rewards.capacity());
     return (0);
 }
 
 int main(int argument_count, char **arguments)
 {
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--copy-rewards") == 0)
+    {
+        if (measure_reward_copy(0U, 32768U) != 0 || measure_reward_copy(1U, 32768U) != 0
+            || measure_reward_copy(32U, 32U) != 0 || measure_reward_copy(33U, 64U) != 0)
+            return (1);
+        return (measure_reward_copy(32U, 32768U));
+    }
     if (argument_count == 2 && ft_strcmp(arguments[1], "--replace-text") == 0)
         return (measure_text_replacement());
     if (argument_count == 2 && ft_strcmp(arguments[1], "--replace-rewards") == 0)

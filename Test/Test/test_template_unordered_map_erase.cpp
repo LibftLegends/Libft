@@ -38,7 +38,8 @@ FT_TEST(test_unordered_map_erase_preserves_lookup_in_wrapped_and_mixed_clusters)
     uint32_t step = 1U;
     while (step <= 3072U)
     {
-        const uint32_t key = static_cast<uint32_t>(random() % KEY_COUNT);
+        const uint64_t random_value = random();
+        const uint32_t key = static_cast<uint32_t>(random_value % KEY_COUNT);
         if (random() % 3U == 0U)
         {
             values.erase({key});

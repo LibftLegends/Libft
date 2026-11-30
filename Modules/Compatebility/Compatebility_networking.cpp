@@ -17,6 +17,22 @@
 # include <unistd.h>
 #endif
 
+#if defined(_WIN32) || defined(_WIN64)
+void cmp_winsock_build_unique_fd_set(fd_set &set, const int32_t *descriptors,
+    int32_t count) noexcept
+{
+    FD_ZERO(&set);
+    int32_t index = 0;
+    while (descriptors != ft_nullptr && index < count && set.fd_count < FD_SETSIZE)
+    {
+        if (descriptors[index] >= 0)
+            set.fd_array[set.fd_count++] = static_cast<SOCKET>(descriptors[index]);
+        ++index;
+    }
+    return ;
+}
+#endif
+
 int32_t cmp_socket_set_io_timeout(intptr_t socket_handle, int32_t milliseconds)
 {
     if (milliseconds < 0)

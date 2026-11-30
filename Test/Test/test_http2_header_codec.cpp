@@ -7,7 +7,7 @@
 
 FT_TEST(test_http2_header_codec_preserves_exact_bytes)
 {
-    constexpr unsigned char INPUT[] = {
+    constexpr unsigned char WIRE_BYTES[] = {
         0, 2, 0, 3, 'a', 0, 'b', 0, 2, 0xFF, 0x80, 0, 0, 0, 0
     };
     ft_string wire;
@@ -16,15 +16,15 @@ FT_TEST(test_http2_header_codec_preserves_exact_bytes)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, encoded.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, headers.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.assign(reinterpret_cast<const char *>(INPUT), sizeof(INPUT)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.assign(reinterpret_cast<const char *>(WIRE_BYTES), sizeof(WIRE_BYTES)));
     int32_t error_code = FT_ERR_SUCCESS;
     FT_ASSERT_EQ(FT_TRUE, http2_decompress_headers(wire, headers, error_code));
     FT_ASSERT_EQ(2U, headers.size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, headers[0].enable_thread_safety());
     FT_ASSERT_EQ(FT_TRUE, http2_compress_headers(headers, encoded, error_code));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
-    FT_ASSERT_EQ(sizeof(INPUT), encoded.size());
-    FT_ASSERT_EQ(0, ft_memcmp(INPUT, encoded.c_str(), sizeof(INPUT)));
+    FT_ASSERT_EQ(sizeof(WIRE_BYTES), encoded.size());
+    FT_ASSERT_EQ(0, ft_memcmp(WIRE_BYTES, encoded.c_str(), sizeof(WIRE_BYTES)));
     return (1);
 }
 
@@ -58,12 +58,12 @@ FT_TEST(test_http2_header_codec_rejects_impossible_count_and_truncated_lengths)
 FT_TEST(test_http2_header_codec_reports_vector_allocation_failure)
 {
     constexpr uint32_t HEADER_COUNT = 64;
-    constexpr char INPUT[2U + HEADER_COUNT * 4U] = {0, HEADER_COUNT};
+    constexpr char WIRE_BYTES[2U + HEADER_COUNT * 4U] = {0, HEADER_COUNT};
     ft_string wire;
     ft_vector<http2_header_field> headers;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, headers.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.assign(INPUT, sizeof(INPUT)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.assign(WIRE_BYTES, sizeof(WIRE_BYTES)));
     int32_t error_code = FT_ERR_SUCCESS;
     cma_set_alloc_limit(1U);
     const ft_bool success = http2_decompress_headers(wire, headers, error_code);

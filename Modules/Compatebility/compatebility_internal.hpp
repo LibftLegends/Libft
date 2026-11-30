@@ -129,8 +129,12 @@ struct cmp_file_metadata
 int32_t cmp_file_read_metadata(const char *path, cmp_file_metadata &metadata);
 int32_t cmp_file_get_size(const char *path, ft_size_t *size_out, int32_t *error_code_out);
 // Query the open file without changing the stream position.
+int32_t cmp_prepare_file_copy_destination(int32_t source, int32_t destination,
+    ft_bool &regular_file_pair) noexcept;
+int32_t cmp_file_descriptor_size(int32_t descriptor, ft_size_t *size_out) noexcept;
 int32_t cmp_file_stream_size(FILE *stream, ft_size_t *size_out) noexcept;
 int32_t cmp_file_stream_seek_absolute(FILE *stream, ft_size_t position) noexcept;
+int64_t cmp_file_seek(int32_t file_descriptor, int64_t offset, int32_t origin) noexcept;
 int32_t cmp_file_get_size_and_mtime(const char *path, ft_size_t *size_out,
     t_time *modification_time_out, int32_t *error_code_out);
 int32_t cmp_file_get_modification_time(const char *path, t_time *modification_time_out,
@@ -201,6 +205,11 @@ void cmp_service_clear_signal_handlers(void);
 
 int32_t cmp_su_write(int32_t file_descriptor, const char *buffer,
     ft_size_t length, int64_t *bytes_written_out);
+#if defined(_WIN32) || defined(_WIN64)
+struct fd_set;
+void cmp_winsock_build_unique_fd_set(fd_set &set, const int32_t *descriptors,
+    int32_t count) noexcept;
+#endif
 int32_t cmp_socket_set_io_timeout(intptr_t socket_handle, int32_t milliseconds);
 int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
                             ft_size_t length, int32_t flags,

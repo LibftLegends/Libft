@@ -105,15 +105,27 @@ static void event_loop_insert_interest(const event_loop *loop, int32_t *descript
     int32_t &count, uint32_t registration_index, uint32_t mask, int32_t file_descriptor)
 {
     int32_t index = count;
-    if (registration_index != loop->registration_count)
+    if (registration_index < loop->registration_count && count != 0)
     {
-        index = 0;
-        uint32_t previous = 0;
-        while (previous < registration_index)
+        const uint32_t following_count = loop->registration_count - registration_index - 1U;
+        if (registration_index <= following_count)
         {
-            if ((loop->registrations[previous].interest_mask & mask) != 0U)
-                ++index;
-            ++previous;
+            index = 0;
+            uint32_t previous = 0;
+            while (previous < registration_index)
+            {
+                index += (loop->registrations[previous].interest_mask & mask) != 0U;
+                ++previous;
+            }
+        }
+        else
+        {
+            uint32_t following = registration_index + 1U;
+            while (following < loop->registration_count)
+            {
+                index -= (loop->registrations[following].interest_mask & mask) != 0U;
+                ++following;
+            }
         }
         if (index < count)
             ft_memmove(descriptors + index + 1, descriptors + index,
@@ -825,7 +837,7 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
 #else
 #ifdef _WIN32
     // Cover a standard Winsock descriptor set and the extra read wake socket.
-    constexpr uint32_t STACK_WRITE_INTERESTS = 64U;
+    constexpr uint32_t STACK_WRITE_INTERESTS = NW_WINDOWS_STACK_INTERESTS_PER_DIRECTION;
     constexpr uint32_t STACK_READ_INTERESTS = STACK_WRITE_INTERESTS + 1U;
 #else
     constexpr uint32_t STACK_READ_INTERESTS = 32U;
@@ -893,7 +905,9 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
     drain_loop_signal(loop);
 #endif
     loop->wait_active = FT_TRUE;
+#if defined(NETWORKING_USE_EPOLL) || defined(NETWORKING_USE_KQUEUE)
     event_loop_unlock(loop, FT_TRUE);
+#endif
     local_count = 0U;
 #ifdef NETWORKING_USE_EPOLL
     if (registration_count == 0U)
@@ -1024,7 +1038,6 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
         }
         index += 1U;
     }
-    event_loop_unlock(loop, FT_TRUE);
 #elif defined(NETWORKING_USE_KQUEUE)
     if (registration_count == 0U)
         registration_count = 1U;
@@ -1103,8 +1116,7 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
             drain_loop_signal(loop);
         else
         {
-            token = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
-                backend_events[index].udata));
+            token = reinterpret_cast<uintptr_t>(backend_events[index].udata);
             generation = token >> 32U;
             file_descriptor = static_cast<int32_t>(token & UINT32_MAX);
             registration_index = find_registration(loop, file_descriptor);
@@ -1162,13 +1174,7 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
         }
         index += 1U;
     }
-    event_loop_unlock(loop, FT_TRUE);
 #else
-    if (event_loop_lock(loop, ft_nullptr) != FT_ERR_SUCCESS)
-    {
-        (void)pt_mutex_unlock_if_not_null(loop->wait_mutex);
-        return (FT_ERR_THREAD_BUSY);
-    }
     const uint64_t snapshot_generation = loop->next_generation;
     read_count = static_cast<uint32_t>(loop->read_count);
     write_count = static_cast<uint32_t>(loop->write_count);
@@ -1179,8 +1185,9 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
         heap_snapshot = static_cast<int32_t *>(cma_malloc(sizeof(int32_t) * interest_count));
         if (!heap_snapshot)
         {
+            loop->wait_active = FT_FALSE;
             event_loop_unlock(loop, FT_TRUE);
-            release_event_loop_wait(loop);
+            (void)pt_mutex_unlock_if_not_null(loop->wait_mutex);
             return (FT_ERR_NO_MEMORY);
         }
         read_snapshot = heap_snapshot;
@@ -1193,7 +1200,21 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
     read_snapshot[read_count] = loop->wakeup_read_descriptor;
     event_loop_unlock(loop, FT_TRUE);
 
-    poll_result = nw_poll(read_snapshot, static_cast<int32_t>(poll_read_count), write_snapshot,
+#ifdef _WIN32
+    ft_bool unique_interests = FT_FALSE;
+    if (poll_read_count <= FD_SETSIZE && write_count <= FD_SETSIZE)
+    {
+        uint32_t wakeup_index = 0U;
+        while (wakeup_index < read_count && read_snapshot[wakeup_index] != read_snapshot[read_count])
+            ++wakeup_index;
+        unique_interests = wakeup_index == read_count;
+    }
+    if (unique_interests)
+        poll_result = nw_poll_unique_interests(read_snapshot, static_cast<int32_t>(poll_read_count),
+            write_snapshot, static_cast<int32_t>(write_count), timeout_milliseconds);
+    else
+#endif
+        poll_result = nw_poll(read_snapshot, static_cast<int32_t>(poll_read_count), write_snapshot,
             static_cast<int32_t>(write_count), timeout_milliseconds);
     if (event_loop_lock(loop, ft_nullptr) != FT_ERR_SUCCESS)
     {
@@ -1262,12 +1283,15 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
                 FT_ERR_SUCCESS, read_event_count);
         index += 1U;
     }
+#endif
+    *event_count = local_count;
+    loop->wait_active = FT_FALSE;
     event_loop_unlock(loop, FT_TRUE);
+#if !defined(NETWORKING_USE_EPOLL) && !defined(NETWORKING_USE_KQUEUE)
     if (heap_snapshot)
         cma_free(heap_snapshot);
 #endif
-    *event_count = local_count;
-    release_event_loop_wait(loop);
+    (void)pt_mutex_unlock_if_not_null(loop->wait_mutex);
     return (FT_ERR_SUCCESS);
 }
 

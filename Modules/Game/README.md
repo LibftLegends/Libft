@@ -127,13 +127,17 @@ Equipment changes apply the net adjustment to each affected stat. A swap or remo
   `game_world_delta_snapshot_deserialize(...)` - Length-bounded, checksummed
   full-snapshot envelope helpers.
 - `game_voxel_chunk::is_generation_protected()` - Reports whether a manual block edit protects the chunk from automatic regeneration.
+- `game_voxel_chunk::get_generation_state(...)` - Copies generation metadata,
+  protection, and dirty state under one read lock. It leaves the output
+  untouched when a snapshot is unavailable.
 - `game_voxel_generation_metadata` - Persisted seed, world origin, generator
   version, configuration signature, and completed-stage mask for validating
   cached generated chunks.
 - `game_voxel_chunk::set_generation_metadata(...)`,
   `get_generation_metadata()`, `has_generation_metadata()`, and
   `generation_metadata_matches(...)` - Manage and query generation cache
-  identity.
+  identity. The matching overloads copy metadata and optionally dirty state
+  under the same read lock. A miss leaves the outputs untouched.
 - `game_voxel_chunk` uses a heap-owned writer-priority, non-recursive RW lock
   for public block, metadata, override, revision, serialization, and lifecycle
   operations. `get_generation_metadata()` returns a thread-local snapshot;

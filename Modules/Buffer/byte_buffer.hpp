@@ -29,6 +29,9 @@ class ft_byte_buffer
         int32_t lock_internal(void) const noexcept;
         void unlock_internal(void) const noexcept;
         void reset_fields(void) noexcept;
+        friend int32_t ft_byte_buffer_append_sized(ft_byte_buffer &buffer, ft_size_t length,
+            int32_t (*writer)(ft_byte_buffer &tail, void *context) noexcept,
+            void *context) noexcept;
 
     public:
         ft_byte_buffer() noexcept;

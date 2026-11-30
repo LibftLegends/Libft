@@ -70,8 +70,10 @@ FT_TEST(test_xml_document_write_to_file_failures)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, document.load_from_string("<root/>"));
     result = document.write_to_file("Test");
     FT_ASSERT(result != FT_ERR_SUCCESS);
+#if defined(__linux__)
     result = document.write_to_file("/dev/full");
     FT_ASSERT(result != FT_ERR_SUCCESS);
+#endif
     return (1);
 }
 

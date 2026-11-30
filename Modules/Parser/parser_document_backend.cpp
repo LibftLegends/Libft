@@ -1,5 +1,6 @@
 #include "document_backend.hpp"
 #include "../System_utils/system_utils.hpp"
+#include "../Compatebility/compatebility_internal.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Networking/http_client.hpp"
 #include "../Basic/class_nullptr.hpp"
@@ -333,18 +334,21 @@ int32_t ft_file_document_source::read_all(ft_string &output)
     int32_t status = this->lock_internal(&lock_acquired);
     if (status != FT_ERR_SUCCESS)
         return (status);
-    su_file *stream = su_fopen(this->_path.c_str());
+    const int32_t descriptor = su_open(this->_path.c_str());
     (void)this->unlock_internal(lock_acquired);
-    if (!stream)
+    if (descriptor < 0)
         return (FT_ERR_IO);
 
-    int64_t stream_size = -1;
-    if (su_fseek(stream, 0, SEEK_END) == 0)
-        stream_size = su_ftell(stream);
-    if (stream_size < 0 || su_fseek(stream, 0, SEEK_SET) != 0)
-        status = FT_ERR_IO;
+    ft_size_t size = 0U;
+    if (cmp_file_descriptor_size(descriptor, &size) != FT_ERR_SUCCESS || size == 0U)
+    {
+        const int64_t seek_size = cmp_file_seek(descriptor, 0, SEEK_END);
+        if (seek_size < 0 || cmp_file_seek(descriptor, 0, SEEK_SET) != 0)
+            status = FT_ERR_IO;
+        else
+            size = static_cast<ft_size_t>(seek_size);
+    }
 
-    const ft_size_t size = static_cast<ft_size_t>(stream_size);
     char *buffer = ft_nullptr;
     if (status == FT_ERR_SUCCESS && size >= SIZE_MAX)
         status = FT_ERR_OUT_OF_RANGE;
@@ -353,10 +357,23 @@ int32_t ft_file_document_source::read_all(ft_string &output)
         buffer = static_cast<char *>(cma_malloc(size + 1));
         if (!buffer)
             status = FT_ERR_NO_MEMORY;
-        else if (su_fread(buffer, 1, size, stream) != size)
-            status = FT_ERR_IO;
+        else
+        {
+            ft_size_t received = 0U;
+            while (received < size)
+            {
+                const int64_t read_size = su_read(descriptor, buffer + received,
+                    size - received);
+                if (read_size <= 0)
+                {
+                    status = FT_ERR_IO;
+                    break ;
+                }
+                received += static_cast<ft_size_t>(read_size);
+            }
+        }
     }
-    if (su_fclose(stream) != 0 && status == FT_ERR_SUCCESS)
+    if (su_close(descriptor) != 0 && status == FT_ERR_SUCCESS)
         status = FT_ERR_IO;
     if (status == FT_ERR_SUCCESS)
     {
@@ -446,14 +463,18 @@ int32_t ft_file_document_sink::write_all(const char *data_pointer, ft_size_t dat
     int32_t status = this->lock_internal(&lock_acquired);
     if (status != FT_ERR_SUCCESS)
         return (status);
-    su_file *stream = su_fopen(this->_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    const int32_t descriptor = su_open(this->_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
     (void)this->unlock_internal(lock_acquired);
-    if (!stream)
+    if (descriptor < 0)
         return (FT_ERR_IO);
 
-    if (data_length != 0 && su_fwrite(data_pointer, 1, data_length, stream) != data_length)
-        status = FT_ERR_IO;
-    if (su_fclose(stream) != 0 && status == FT_ERR_SUCCESS)
+    if (data_length != 0)
+    {
+        const int64_t written = su_write(descriptor, data_pointer, data_length);
+        if (written < 0 || static_cast<ft_size_t>(written) != data_length)
+            status = FT_ERR_IO;
+    }
+    if (su_close(descriptor) != 0 && status == FT_ERR_SUCCESS)
         status = FT_ERR_IO;
     return (status);
 }

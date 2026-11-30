@@ -50,8 +50,73 @@ static int32_t measure_achievement(ft_bool locked_goals, ft_bool locked_map)
     return (0);
 }
 
-int main()
+static int32_t measure_goal_copy(int32_t goal_count, ft_bool locked)
 {
+    constexpr uint32_t SAMPLES = 512U;
+    game_achievement source;
+    game_achievement replacement;
+    if (source.initialize() != FT_ERR_SUCCESS || replacement.initialize() != FT_ERR_SUCCESS)
+        return (1);
+    source.set_id(17);
+    auto &goals = source.get_goals();
+    if (locked && (source.enable_thread_safety() != FT_ERR_SUCCESS
+            || goals.enable_thread_safety() != FT_ERR_SUCCESS))
+        return (1);
+    int32_t id = 0;
+    while (id < goal_count)
+    {
+        source.set_goal(id, id + 3);
+        source.set_progress(id, id + 1);
+        if (locked && goals.at(id).enable_thread_safety() != FT_ERR_SUCCESS)
+            return (1);
+        ++id;
+    }
+    uint32_t sample = 0U;
+    const auto started = std::chrono::steady_clock::now();
+    while (sample < SAMPLES)
+    {
+        game_achievement copy;
+        if (copy.initialize(source) != FT_ERR_SUCCESS || copy.get_id() != 17)
+            return (1);
+        ++sample;
+    }
+    const auto after_copy = std::chrono::steady_clock::now();
+    sample = 0U;
+    while (sample < SAMPLES)
+    {
+        replacement.set_goals(goals);
+        if (replacement.get_error() != FT_ERR_SUCCESS)
+            return (1);
+        ++sample;
+    }
+    const auto after_replacement = std::chrono::steady_clock::now();
+    if (replacement.get_goals().size() != static_cast<ft_size_t>(goal_count))
+        return (1);
+    id = 0;
+    while (id < goal_count)
+    {
+        if (replacement.get_goal(id) != id + 3 || replacement.get_progress(id) != id + 1)
+            return (1);
+        ++id;
+    }
+    std::printf("goals=%" PRId32 " locked=%u copy=%.3f replacement=%.3f\n",
+        goal_count, static_cast<uint32_t>(locked),
+        std::chrono::duration<double, std::micro>(after_copy - started).count() / SAMPLES,
+        std::chrono::duration<double, std::micro>(after_replacement - after_copy).count() / SAMPLES);
+    return (0);
+}
+
+int main(int argument_count, char **arguments)
+{
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--copy") == 0)
+    {
+        if (measure_goal_copy(0, FT_FALSE) != 0 || measure_goal_copy(1, FT_FALSE) != 0
+            || measure_goal_copy(128, FT_FALSE) != 0)
+            return (1);
+        return (measure_goal_copy(128, FT_TRUE));
+    }
+    if (argument_count != 1)
+        return (1);
     if (measure_achievement(FT_FALSE, FT_FALSE) != 0
         || measure_achievement(FT_TRUE, FT_FALSE) != 0)
         return (1);

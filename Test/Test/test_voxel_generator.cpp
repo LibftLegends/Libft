@@ -709,6 +709,109 @@ FT_TEST(test_voxel_default_config_owns_tree_templates_in_saved_order)
     return (1);
 }
 
+FT_TEST(test_voxel_select_single_biome_preserves_custom_selector)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_count(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_control_enabled(FT_TRUE));
+    FT_ASSERT_EQ(0U, voxel_select_biome(config, 17U, -37, 125));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_control_enabled(FT_FALSE));
+    FT_ASSERT_EQ(0U, voxel_select_biome(config, 17U, -37, 125));
+
+    uint32_t call_count = 0U;
+    const auto selector = [](uint64_t seed, int32_t world_x, int32_t world_z,
+        uint32_t biome_count, void *context) noexcept -> uint32_t
+    {
+        auto *calls = static_cast<uint32_t *>(context);
+        if (seed == 17U && world_x == -37 && world_z == 125 && biome_count == 1U)
+            ++(*calls);
+        return (99U);
+    };
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_selector(selector, &call_count));
+    FT_ASSERT_EQ(0U, voxel_select_biome(config, 17U, -37, 125));
+    FT_ASSERT_EQ(1U, call_count);
+    return (1);
+}
+
+FT_TEST(test_voxel_select_biome_with_size_ranges_at_coordinate_limits)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_control_enabled(FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_range(96, 96));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_range_for_biome(0U, 17, 17));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_range_for_biome(4U, 1025, 1025));
+    FT_ASSERT_EQ(2U, voxel_select_biome(config, 11U, INT32_MIN, INT32_MIN));
+    FT_ASSERT_EQ(3U, voxel_select_biome(config, 11U, INT32_MAX, INT32_MAX));
+    FT_ASSERT_EQ(2U, voxel_select_biome(config, 42U, INT32_MIN, INT32_MAX));
+    FT_ASSERT_EQ(0U, voxel_select_biome(config, 42U, INT32_MAX, INT32_MIN));
+    FT_ASSERT_EQ(3U, voxel_select_biome(config, 42U, -150, 50));
+    FT_ASSERT_EQ(0U, voxel_select_biome(config, 42U, 0, 0));
+    return (1);
+}
+
+FT_TEST(test_voxel_ore_stage_resume_preserves_terrain_and_selector_calls)
+{
+    constexpr uint32_t BASE_STAGES = VOXEL_STAGE_BASE_TERRAIN | VOXEL_STAGE_CAVES;
+    constexpr uint32_t COMPLETED_STAGES = BASE_STAGES | VOXEL_STAGE_ORES;
+    constexpr uint32_t BLOCK_COUNT = GAME_VOXEL_CHUNK_WIDTH * GAME_VOXEL_CHUNK_HEIGHT
+        * GAME_VOXEL_CHUNK_DEPTH;
+    game_voxel_chunk staged_chunk;
+    game_voxel_chunk complete_chunk;
+    voxel_generation_config config;
+    uint32_t staged_blocks[BLOCK_COUNT];
+    uint32_t complete_blocks[BLOCK_COUNT];
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, staged_chunk.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, complete_chunk.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(staged_chunk,
+        -64, -64, "terrain-benchmark", config, BASE_STAGES));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(complete_chunk,
+        -64, -64, "terrain-benchmark", config, COMPLETED_STAGES));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, staged_chunk.copy_blocks(staged_blocks, BLOCK_COUNT));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, complete_chunk.copy_blocks(complete_blocks, BLOCK_COUNT));
+    FT_ASSERT_NEQ(0, ft_memcmp(staged_blocks, complete_blocks, sizeof(staged_blocks)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(staged_chunk,
+        -64, -64, "terrain-benchmark", config, VOXEL_STAGE_ORES));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, staged_chunk.copy_blocks(staged_blocks, BLOCK_COUNT));
+    FT_ASSERT_EQ(0, ft_memcmp(staged_blocks, complete_blocks, sizeof(staged_blocks)));
+    FT_ASSERT_EQ(COMPLETED_STAGES, staged_chunk.get_generation_metadata().completed_stage_mask);
+    FT_ASSERT_EQ(complete_chunk.get_generation_metadata().configuration_signature,
+        staged_chunk.get_generation_metadata().configuration_signature);
+    FT_ASSERT_EQ(FT_FALSE, staged_chunk.is_dirty());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_count(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_height_profile(0U, 40, 0, 0));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_ore_rule_count(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.ores[0].set_depth_range(80, 120));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(staged_chunk,
+        0, -64, "terrain-benchmark", config, BASE_STAGES));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, staged_chunk.copy_blocks(staged_blocks, BLOCK_COUNT));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(staged_chunk,
+        0, -64, "terrain-benchmark", config, VOXEL_STAGE_ORES));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, staged_chunk.copy_blocks(complete_blocks, BLOCK_COUNT));
+    FT_ASSERT_EQ(0, ft_memcmp(staged_blocks, complete_blocks, sizeof(staged_blocks)));
+    FT_ASSERT_EQ(COMPLETED_STAGES, staged_chunk.get_generation_metadata().completed_stage_mask);
+
+    uint32_t selector_calls = 0U;
+    const auto selector = [](uint64_t, int32_t, int32_t, uint32_t,
+        void *context) noexcept -> uint32_t
+    {
+        ++*static_cast<uint32_t *>(context);
+        return (0U);
+    };
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_selector(selector, &selector_calls));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(staged_chunk,
+        16, -64, "terrain-benchmark", config, BASE_STAGES));
+    const uint32_t calls_after_base = selector_calls;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(staged_chunk,
+        16, -64, "terrain-benchmark", config, VOXEL_STAGE_ORES));
+    FT_ASSERT(selector_calls > calls_after_base);
+    return (1);
+}
+
 FT_TEST(test_voxel_place_tree_template_writes_small_oak_tree)
 {
     game_voxel_chunk chunk;
@@ -724,6 +827,35 @@ FT_TEST(test_voxel_place_tree_template_writes_small_oak_tree)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(8, 16, 8, &block_id));
     FT_ASSERT_EQ(VOXEL_GENERATOR_OAK_LEAVES_BLOCK, block_id);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
+    return (1);
+}
+
+FT_TEST(test_voxel_tree_placement_rejects_wrapped_coordinates)
+{
+    game_voxel_chunk chunk;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+    const voxel_tree_template_block blocks[] = {
+        {8 - INT32_MAX, 12, 8, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+        {INT32_MAX, 12, 9, VOXEL_GENERATOR_OAK_LOG_BLOCK}
+    };
+    const voxel_tree_template valid{blocks, 1U};
+    const voxel_tree_template out_of_range{blocks, 2U};
+    FT_ASSERT_EQ(FT_TRUE, voxel_can_place_tree_template(chunk, INT32_MAX, 0, 0, valid));
+    FT_ASSERT_EQ(FT_FALSE, voxel_can_place_tree_template(chunk, INT32_MAX, 0, 0, out_of_range));
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION,
+        voxel_place_tree_template(chunk, INT32_MAX, 0, 0, out_of_range));
+    uint32_t block_id = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(8, 12, 8, &block_id));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_AIR_BLOCK, block_id);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_place_tree_template(chunk, INT32_MAX, 0, 0, valid));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(8, 12, 8, &block_id));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_OAK_LOG_BLOCK, block_id);
+
+    const voxel_tree_template_block wrapped{INT32_MIN, 12, 8, VOXEL_GENERATOR_OAK_LOG_BLOCK};
+    const voxel_tree_template wrapped_template{&wrapped, 1U};
+    FT_ASSERT_EQ(FT_FALSE, voxel_can_place_tree_template(chunk, INT32_MIN, 0, 0, wrapped_template));
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION,
+        voxel_place_tree_template(chunk, INT32_MIN, 0, 0, wrapped_template));
     return (1);
 }
 
@@ -777,6 +909,67 @@ FT_TEST(test_voxel_can_place_tree_template_rejects_occupied_space)
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, voxel_place_tree_template(chunk,
         8, 12, 8, oak_tree_template));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
+    return (1);
+}
+
+FT_TEST(test_voxel_place_tree_template_late_collision_keeps_chunk_unchanged)
+{
+    const voxel_tree_template_block blocks[] = {
+        {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+        {0, 1, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+        {0, 2, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK}
+    };
+    const voxel_tree_template tree{blocks, 3U};
+    game_voxel_chunk chunk;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_generated_block(8, 14, 8, VOXEL_GENERATOR_STONE_BLOCK));
+    chunk.clear_dirty();
+
+    FT_ASSERT_EQ(FT_FALSE, voxel_can_place_tree_template(chunk, 8, 12, 8, tree));
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, voxel_place_tree_template(chunk, 8, 12, 8, tree));
+    FT_ASSERT_EQ(0U, chunk.get_revision());
+    FT_ASSERT_EQ(0U, chunk.get_player_override_count());
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_dirty());
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_generation_protected());
+    uint32_t block_id = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(8, 12, 8, &block_id));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_AIR_BLOCK, block_id);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(8, 14, 8, &block_id));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_STONE_BLOCK, block_id);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_generated_block(8, 14, 8, VOXEL_GENERATOR_AIR_BLOCK));
+    FT_ASSERT_EQ(FT_TRUE, voxel_can_place_tree_template(chunk, 8, 12, 8, tree));
+    return (1);
+}
+
+FT_TEST(test_voxel_place_tree_template_preserves_order_and_allocation_failure)
+{
+    const voxel_tree_template_block blocks[] = {
+        {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+        {1, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+        {0, 0, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK}
+    };
+    const voxel_tree_template tree{blocks, 3U};
+    game_voxel_chunk chunk;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+
+    cma_set_alloc_limit(1U);
+    const int32_t failed = voxel_place_tree_template(chunk, 8, 12, 8, tree);
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed);
+    FT_ASSERT_EQ(0U, chunk.get_revision());
+    FT_ASSERT_EQ(0U, chunk.get_player_override_count());
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_dirty());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_place_tree_template(chunk, 8, 12, 8, tree));
+    FT_ASSERT_EQ(3U, chunk.get_revision());
+    FT_ASSERT_EQ(2U, chunk.get_player_override_count());
+    FT_ASSERT_EQ(FT_TRUE, chunk.is_dirty());
+    FT_ASSERT_EQ(FT_TRUE, chunk.is_generation_protected());
+    game_voxel_block_override entry;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.get_player_override(0U, &entry));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_OAK_LEAVES_BLOCK, entry.current_block_id);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.get_player_override(1U, &entry));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_OAK_LOG_BLOCK, entry.current_block_id);
     return (1);
 }
 
@@ -907,12 +1100,16 @@ FT_TEST(test_voxel_generate_chunk_accepts_random_seed_placeholder)
 FT_TEST(test_voxel_generation_metadata_identifies_cached_chunk)
 {
     game_voxel_chunk chunk;
+    game_voxel_generation_state state = {};
     voxel_generation_config config;
     voxel_default_generation_config(config);
     uint64_t seed_value;
     uint32_t configuration_signature;
     const game_voxel_generation_metadata *metadata;
 
+    state.dirty = FT_TRUE;
+    FT_ASSERT_EQ(FT_FALSE, chunk.get_generation_state(state));
+    FT_ASSERT_EQ(FT_TRUE, state.dirty);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
     FT_ASSERT_EQ(FT_FALSE, chunk.has_generation_metadata());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(chunk, 32, 64,
@@ -926,6 +1123,11 @@ FT_TEST(test_voxel_generation_metadata_identifies_cached_chunk)
     FT_ASSERT_EQ(64, metadata->world_block_origin_z);
     FT_ASSERT_EQ(configuration_signature, metadata->configuration_signature);
     FT_ASSERT_EQ(VOXEL_GENERATOR_VERSION, metadata->generator_version);
+    FT_ASSERT_EQ(FT_TRUE, chunk.get_generation_state(state));
+    FT_ASSERT_EQ(metadata->configuration_signature, state.metadata.configuration_signature);
+    FT_ASSERT_EQ(metadata->completed_stage_mask, state.metadata.completed_stage_mask);
+    FT_ASSERT_EQ(FT_FALSE, state.generation_protected);
+    FT_ASSERT_EQ(FT_FALSE, state.dirty);
     FT_ASSERT_EQ(VOXEL_STAGE_BASE_TERRAIN | VOXEL_STAGE_CAVES
         | VOXEL_STAGE_FLUIDS | VOXEL_STAGE_DECORATION
         | VOXEL_STAGE_STRUCTURES | VOXEL_STAGE_ORES,
@@ -934,6 +1136,38 @@ FT_TEST(test_voxel_generation_metadata_identifies_cached_chunk)
         64, configuration_signature));
     FT_ASSERT_EQ(FT_FALSE, chunk.generation_metadata_matches(seed_value, 33,
         64, configuration_signature));
+    game_voxel_generation_metadata matched = {};
+    FT_ASSERT_EQ(FT_FALSE, chunk.generation_metadata_matches(seed_value, 33,
+        64, configuration_signature, &matched));
+    FT_ASSERT_EQ(FT_FALSE, matched.valid);
+    FT_ASSERT_EQ(FT_TRUE, chunk.generation_metadata_matches(seed_value, 32,
+        64, configuration_signature, &matched));
+    FT_ASSERT_EQ(metadata->generator_version, matched.generator_version);
+    FT_ASSERT_EQ(metadata->completed_stage_mask, matched.completed_stage_mask);
+    game_voxel_generation_metadata stale = matched;
+    stale.generator_version = VOXEL_GENERATOR_VERSION + 1U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.set_generation_metadata(stale));
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, voxel_generate_chunk_with_stage_mask(
+        chunk, 32, 64, "metadata-seed", config, VOXEL_STAGE_ORES));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.set_generation_metadata(matched));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(
+        chunk, 32, 64, "metadata-seed", config, VOXEL_STAGE_ORES));
+    ft_bool dirty = FT_TRUE;
+    FT_ASSERT_EQ(FT_FALSE, chunk.generation_metadata_matches(seed_value, 33,
+        64, configuration_signature, ft_nullptr, &dirty));
+    FT_ASSERT_EQ(FT_TRUE, dirty);
+    FT_ASSERT_EQ(FT_TRUE, chunk.generation_metadata_matches(seed_value, 32,
+        64, configuration_signature, ft_nullptr, &dirty));
+    FT_ASSERT_EQ(FT_FALSE, dirty);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_generated_block(0, GAME_VOXEL_CHUNK_HEIGHT - 1,
+        0, VOXEL_GENERATOR_STONE_BLOCK));
+    FT_ASSERT_EQ(FT_TRUE, chunk.is_dirty());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(
+        chunk, 32, 64, "metadata-seed", config, VOXEL_STAGE_ORES));
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_dirty());
+    uint32_t cached_block;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(0, GAME_VOXEL_CHUNK_HEIGHT - 1, 0, &cached_block));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_STONE_BLOCK, cached_block);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(0, 0, 0,
         GAME_VOXEL_AIR_BLOCK));
     FT_ASSERT_EQ(FT_TRUE, chunk.has_generation_metadata());
@@ -1030,6 +1264,7 @@ FT_TEST(test_voxel_generation_metadata_survives_chunk_serialization)
 FT_TEST(test_voxel_generation_preserves_player_protected_chunk)
 {
     voxel_generation_config config;
+    voxel_generation_context context;
     game_voxel_chunk chunk;
     game_voxel_chunk restored_chunk;
     ft_byte_buffer buffer;
@@ -1050,6 +1285,9 @@ FT_TEST(test_voxel_generation_preserves_player_protected_chunk)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(restored_chunk, 1000,
         1000,
         "different-world", config));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize(config));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_context(restored_chunk,
+        1000, 1000, "different-context", context));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, restored_chunk.read_block(0, 0, 0,
         &block_id));
     FT_ASSERT_EQ(VOXEL_GENERATOR_BEDROCK_BLOCK, block_id);
@@ -1515,6 +1753,38 @@ FT_TEST(test_voxel_generation_config_deserializes_standalone_override_owned)
     return (1);
 }
 
+FT_TEST(test_voxel_generation_config_validates_owned_and_external_template_references)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
+    const uint32_t block_id = config.biomes[0].surface_block_id;
+    voxel_tree_template_block block = {0, 0, 0, block_id};
+    const voxel_tree_template external = {&block, 1U};
+    uint32_t slot = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_config_add_tree_template(config, external, &slot));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_feature_count(1U));
+    config.biomes[0].tree_template = &config.tree_templates[slot];
+    config.features[0].template_data = &config.tree_templates[slot];
+    FT_ASSERT_EQ(FT_TRUE, voxel_generation_config_is_valid(config));
+    config.tree_template_blocks[slot][0].block_id = UINT32_MAX;
+    FT_ASSERT_EQ(FT_FALSE, voxel_generation_config_is_valid(config));
+    config.tree_template_blocks[slot][0].block_id = block_id;
+
+    config.biomes[0].tree_template = &external;
+    config.features[0].template_data = &external;
+    FT_ASSERT_EQ(FT_TRUE, voxel_generation_config_is_valid(config));
+    block.block_id = UINT32_MAX;
+    FT_ASSERT_EQ(FT_FALSE, voxel_generation_config_is_valid(config));
+
+    config.biomes[0].tree_template = ft_nullptr;
+    const uint32_t inactive_slot = config.tree_template_count;
+    FT_ASSERT(inactive_slot < VOXEL_MAX_TREE_TEMPLATES);
+    config.tree_templates[inactive_slot] = external;
+    config.features[0].template_data = &config.tree_templates[inactive_slot];
+    FT_ASSERT_EQ(FT_FALSE, voxel_generation_config_is_valid(config));
+    return (1);
+}
+
 FT_TEST(test_voxel_generation_config_template_removal_repairs_features)
 {
     voxel_generation_config config;
@@ -1541,12 +1811,37 @@ FT_TEST(test_voxel_generation_config_template_removal_repairs_features)
         config.features[0].template_data->blocks[0].block_id);
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION,
         voxel_generation_config_remove_tree_template(config, first_index));
+    const uint32_t template_count_before = config.tree_template_count;
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION,
+        voxel_generation_config_clear_tree_templates(config));
+    FT_ASSERT_EQ(template_count_before, config.tree_template_count);
+    FT_ASSERT_EQ(&config.tree_templates[first_index],
+        config.features[0].template_data);
     voxel_feature_rule cleared_feature;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cleared_feature.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_feature(0U, cleared_feature));
+    uint32_t slot = 0U;
+    while (config.tree_template_count < VOXEL_MAX_TREE_TEMPLATES)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_config_add_tree_template(
+            config, second_template, &slot));
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        voxel_generation_config_assign_tree_template_to_biome(config, 0U, slot));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_config_clear_tree_templates(
         config));
+    FT_ASSERT_EQ(0U, config.tree_template_count);
+    FT_ASSERT_EQ(0U, config.biomes[0].tree_template_count);
+    FT_ASSERT_EQ(ft_nullptr, config.biomes[0].tree_template);
+    FT_ASSERT_EQ(ft_nullptr, config.tree_templates[slot].blocks);
+    FT_ASSERT_EQ(0U, config.tree_templates[slot].block_count);
+    FT_ASSERT_EQ(0U, config.tree_template_blocks[slot][0].block_id);
     FT_ASSERT_EQ(ft_nullptr, config.features[0].template_data);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_config_add_tree_template(
+        config, first_template, &slot));
+    FT_ASSERT_EQ(0U, slot);
+    FT_ASSERT_EQ(FT_TRUE, voxel_tree_templates_equal(
+        first_template, config.tree_templates[slot]));
     return (1);
 }
 
@@ -1672,6 +1967,20 @@ FT_TEST(test_voxel_generation_config_clearing_shared_templates_detaches_only)
     FT_ASSERT_EQ(ft_nullptr, config.biomes[1].tree_template);
     FT_ASSERT_EQ(&config.tree_templates[initial_template_count - 1U],
         config.features[0].template_data);
+
+    const uint32_t template_index = initial_template_count - 1U;
+    const uint32_t indexed_biome = VOXEL_MAX_CUSTOM_BIOMES - 1U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_config_assign_tree_template_to_biome(
+        config, indexed_biome, template_index));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_feature(0U, cleared_feature));
+    FT_ASSERT_EQ(initial_template_count, config.tree_template_count);
+    FT_ASSERT_EQ(template_index, config.biomes[indexed_biome].tree_template_indices[0]);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.features[0].set_template(&config.tree_templates[template_index]));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_config_remove_tree_template_from_biome(
+        config, indexed_biome, template_index));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_feature(0U, cleared_feature));
+    FT_ASSERT_EQ(template_index, config.tree_template_count);
     return (1);
 }
 
@@ -1987,6 +2296,7 @@ static int32_t test_voxel_unused_region_writer(int32_t, int32_t, int32_t,
 
 FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
 {
+    constexpr uint32_t SAVED_SIGNATURES[] = {99760242U, 2516897832U, 4099961194U, 670754166U};
     voxel_generation_config config;
     voxel_generation_context context;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
@@ -1999,6 +2309,7 @@ FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_cross_chunk_writer(
         test_voxel_unused_region_writer, ft_nullptr));
     const uint32_t region_signature = voxel_generation_config_signature(config);
+    FT_ASSERT_EQ(SAVED_SIGNATURES[3], region_signature);
     uint32_t policy = 0U;
     while (policy < 4U)
     {
@@ -2009,6 +2320,7 @@ FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
             static_cast<ft_bool>(policy & 1U)));
         FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_cross_chunk_writer(writer, ft_nullptr));
         const uint32_t direct_signature = voxel_generation_config_signature(config);
+        FT_ASSERT_EQ(SAVED_SIGNATURES[policy], direct_signature);
         FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize(config));
         FT_ASSERT_EQ(direct_signature, context.configuration_signature());
         FT_ASSERT_EQ(region_signature, context.region_configuration_signature());
@@ -2412,7 +2724,7 @@ FT_TEST(test_voxel_generation_config_invalid_header_keeps_destination)
     return (1);
 }
 
-FT_TEST(test_voxel_generation_config_template_index_errors_keep_field_cursor)
+FT_TEST(test_voxel_generation_config_template_errors_keep_field_cursor)
 {
     voxel_generation_config config;
     ft_byte_buffer encoded;
@@ -2446,6 +2758,34 @@ FT_TEST(test_voxel_generation_config_template_index_errors_keep_field_cursor)
     uint32_t templates;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, encoded.read_u32_le(&templates));
     FT_ASSERT_EQ(config.tree_template_count, templates);
+    constexpr ft_size_t OFFSET_BYTES = 3U * sizeof(uint32_t);
+    constexpr ft_size_t PREFIX_BYTES = OFFSET_BYTES + sizeof(uint32_t);
+    const ft_size_t first_block = encoded.read_position() + sizeof(uint32_t);
+    const uint32_t signature = voxel_generation_config_signature(config);
+    ft_size_t available = OFFSET_BYTES - 1U;
+    while (available <= PREFIX_BYTES + 1U)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, truncated.clear());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, truncated.append(encoded.data(), first_block + available));
+        int32_t expected_error = FT_ERR_OUT_OF_RANGE;
+        ft_size_t expected_position = first_block;
+        if (available >= OFFSET_BYTES)
+        {
+            expected_error = FT_ERR_INVALID_ARGUMENT;
+            expected_position += OFFSET_BYTES;
+        }
+        if (available >= PREFIX_BYTES)
+            expected_position += sizeof(uint32_t);
+        FT_ASSERT_EQ(expected_error, voxel_generation_config_deserialize(config, truncated));
+        FT_ASSERT_EQ(expected_position, truncated.read_position());
+        FT_ASSERT_EQ(signature, voxel_generation_config_signature(config));
+        ft_byte_buffer fixed;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed.initialize(first_block + available, FT_TRUE));
+        FT_ASSERT_EQ(FT_ERR_FULL, voxel_generation_config_serialize(config, fixed));
+        FT_ASSERT_EQ(expected_position, fixed.size());
+        FT_ASSERT_EQ(0, ft_memcmp(encoded.data(), fixed.data(), expected_position));
+        ++available;
+    }
     index = 0U;
     while (index < templates)
     {
@@ -2464,6 +2804,7 @@ FT_TEST(test_voxel_generation_config_template_index_errors_keep_field_cursor)
     }
     const ft_size_t first_index = encoded.read_position() + sizeof(uint32_t);
     const ft_size_t first_index_end = first_index + sizeof(uint32_t);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, truncated.clear());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, truncated.append(encoded.data(), first_index_end + 2U));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, voxel_generation_config_deserialize(config, truncated));
     FT_ASSERT_EQ(first_index_end, truncated.read_position());
@@ -3759,15 +4100,13 @@ FT_TEST(test_voxel_generation_water_border_is_order_independent)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, second_left_chunk.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, second_right_chunk.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(
-        first_left_chunk, 0, 0, "water-border-order", config, stage_mask));
+        first_left_chunk, -GAME_VOXEL_CHUNK_WIDTH, 0, "water-border-order", config, stage_mask));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(
-        first_right_chunk, GAME_VOXEL_CHUNK_WIDTH, 0,
-        "water-border-order", config, stage_mask));
+        first_right_chunk, 0, 0, "water-border-order", config, stage_mask));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(
-        second_right_chunk, GAME_VOXEL_CHUNK_WIDTH, 0,
-        "water-border-order", config, stage_mask));
+        second_right_chunk, 0, 0, "water-border-order", config, stage_mask));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_stage_mask(
-        second_left_chunk, 0, 0, "water-border-order", config, stage_mask));
+        second_left_chunk, -GAME_VOXEL_CHUNK_WIDTH, 0, "water-border-order", config, stage_mask));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, test_voxel_chunk_block_hash(first_left_chunk,
         &first_left_hash));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, test_voxel_chunk_block_hash(first_right_chunk,

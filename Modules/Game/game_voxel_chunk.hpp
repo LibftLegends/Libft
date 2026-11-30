@@ -17,6 +17,8 @@
 #define GAME_VOXEL_CHUNK_SECTION_COUNT 16
 #define GAME_VOXEL_AIR_BLOCK 0U
 
+struct voxel_tree_template;
+
 struct game_voxel_generation_metadata
 {
     uint64_t seed_value;
@@ -27,6 +29,22 @@ struct game_voxel_generation_metadata
     uint32_t generator_version;
     ft_bool valid;
 };
+
+struct game_voxel_generation_state
+{
+    game_voxel_generation_metadata metadata;
+    ft_bool generation_protected;
+    ft_bool dirty;
+};
+
+constexpr ft_bool game_voxel_generation_identity_matches(
+    const game_voxel_generation_metadata &metadata, uint64_t seed_value,
+    int32_t origin_x, int32_t origin_z, uint32_t configuration_signature) noexcept
+{
+    return (metadata.valid != FT_FALSE && metadata.seed_value == seed_value
+        && metadata.world_block_origin_x == origin_x && metadata.world_block_origin_z == origin_z
+        && metadata.configuration_signature == configuration_signature);
+}
 
 struct game_voxel_block_override
 {
@@ -83,6 +101,8 @@ class game_voxel_chunk_section
         int32_t copy_payload(const game_voxel_chunk_section &other) noexcept;
         void copy_rows(uint32_t *output, uint32_t first_index,
             uint32_t width, uint32_t block_stride) const noexcept;
+        int32_t find_highest_column_row(uint32_t row_start,
+            ft_bool (*accepts)(uint32_t block_id) noexcept) const noexcept;
         template <typename Reader>
         int32_t deserialize_from(Reader &buffer) noexcept;
 
@@ -159,13 +179,18 @@ class game_voxel_chunk
         void remove_player_override(uint32_t override_index) noexcept;
         friend class game_voxel_region;
         friend class game_world_delta_channel;
+        friend ft_bool voxel_can_place_tree_template(game_voxel_chunk &chunk,
+            int32_t local_origin_x, int32_t local_origin_y, int32_t local_origin_z,
+            const voxel_tree_template &tree_template) noexcept;
         friend int32_t game_world_delta_snapshot_serialize(const game_voxel_chunk &chunk,
             ft_byte_buffer &buffer) noexcept;
         friend int32_t game_world_delta_snapshot_deserialize(game_voxel_chunk &chunk,
             ft_byte_buffer &buffer) noexcept;
-        int32_t serialize_locked(ft_byte_buffer &buffer) const noexcept;
+        ft_size_t serialized_size_locked() const noexcept;
+        int32_t serialize_locked(ft_byte_buffer &buffer, ft_size_t suffix_size = 0U) const noexcept;
         int32_t serialize_internal(ft_byte_buffer &buffer) const noexcept;
         int32_t deserialize_view(const uint8_t *data, ft_size_t size) noexcept;
+        int32_t initialize_from_serialized_view(const uint8_t *data, ft_size_t size) noexcept;
         template <typename Reader>
         int32_t deserialize_from(Reader &buffer) noexcept;
         template <typename Reader>
@@ -183,16 +208,18 @@ class game_voxel_chunk
             uint32_t block_count, uint32_t local_z) const noexcept;
         struct block_edit_state
         {
-            uint32_t current_block_id;
             uint32_t generated_block_id;
             uint32_t override_index;
         };
         block_edit_state inspect_block_edit(uint16_t chunk_index,
             uint32_t current_block_id) const noexcept;
         int32_t apply_block_edit_at(uint16_t chunk_index, uint32_t block_id,
-            const block_edit_state &state) noexcept;
+            block_edit_state state) noexcept;
         int32_t apply_block_edit_locked(int32_t local_x, int32_t local_y,
             int32_t local_z, uint32_t block_id) noexcept;
+        template <ft_bool PlayerEdits>
+        int32_t write_blocks_if(const game_voxel_generated_block *blocks, uint32_t count,
+            ft_bool (*accepts)(uint32_t block_id) noexcept) noexcept;
         int32_t apply_authoritative_block_change_with_revision(
             const game_block_change_request &request, game_block_delta *delta_out,
             uint64_t *revision_before) noexcept;
@@ -229,6 +256,11 @@ class game_voxel_chunk
         int32_t move(game_voxel_chunk &other) noexcept;
         int32_t read_block(int32_t local_x, int32_t local_y, int32_t local_z,
             uint32_t *block_id) const noexcept;
+        // The predicate must depend only on the block ID and must not re-enter the chunk.
+        // A successful search without a matching block sets height_out to -1.
+        int32_t find_highest_column_block(int32_t local_x, int32_t local_z,
+            ft_bool (*accepts)(uint32_t block_id) noexcept,
+            int32_t *height_out) const noexcept;
         int32_t copy_blocks(uint32_t *blocks_out,
             uint32_t block_count) const noexcept;
         int32_t copy_region(uint32_t *blocks_out, uint32_t block_count,
@@ -251,6 +283,9 @@ class game_voxel_chunk
             int32_t local_z, uint32_t block_id) noexcept;
         // Checks all destinations before writing in order under one write lock.
         // A rejected block skips the whole batch. The predicate must not re-enter the chunk.
+        // Checks every destination before applying the player edits in input order.
+        int32_t apply_player_blocks_if(const game_voxel_generated_block *blocks,
+            uint32_t count, ft_bool (*accepts)(uint32_t block_id) noexcept) noexcept;
         int32_t write_generated_blocks_if(const game_voxel_generated_block *blocks,
             uint32_t count, ft_bool (*accepts)(uint32_t block_id) noexcept) noexcept;
         // Validates coordinates first, then writes in order under one chunk lock.
@@ -265,6 +300,8 @@ class game_voxel_chunk
         void clear_persistence_dirty() noexcept;
         void clear_generation_metadata() noexcept;
         ft_bool is_generation_protected() const noexcept;
+        // Captures generation state under one read lock and leaves the output untouched on failure.
+        ft_bool get_generation_state(game_voxel_generation_state &state_out) const noexcept;
         int32_t set_generation_metadata(
             const game_voxel_generation_metadata &metadata) noexcept;
         const game_voxel_generation_metadata &get_generation_metadata()
@@ -273,6 +310,16 @@ class game_voxel_chunk
         ft_bool generation_metadata_matches(uint64_t seed_value,
             int32_t world_block_origin_x, int32_t world_block_origin_z,
             uint32_t configuration_signature) const noexcept;
+        // The output overloads copy metadata and dirty state under the match lock.
+        // A miss leaves all outputs unchanged.
+        ft_bool generation_metadata_matches(uint64_t seed_value,
+            int32_t world_block_origin_x, int32_t world_block_origin_z,
+            uint32_t configuration_signature, game_voxel_generation_metadata *metadata_out)
+            const noexcept;
+        ft_bool generation_metadata_matches(uint64_t seed_value,
+            int32_t world_block_origin_x, int32_t world_block_origin_z,
+            uint32_t configuration_signature, game_voxel_generation_metadata *metadata_out,
+            ft_bool *dirty_out) const noexcept;
         game_voxel_chunk_section &get_section(uint8_t section_index) noexcept;
         const game_voxel_chunk_section &get_section(
             uint8_t section_index) const noexcept;

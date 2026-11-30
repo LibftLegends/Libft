@@ -192,5 +192,6 @@ ssize_t ft_fd_istream::do_read(char *buffer, ft_size_t count)
         return (-1);
     file_descriptor = this->_file_descriptor;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    return (static_cast<ssize_t>(su_read(file_descriptor, buffer, count)));
+    const int64_t bytes_read = su_read(file_descriptor, buffer, count);
+    return (static_cast<ssize_t>(bytes_read));
 }

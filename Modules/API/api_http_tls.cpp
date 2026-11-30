@@ -323,94 +323,24 @@ static ft_bool api_https_ensure_session(
     return (FT_TRUE);
 }
 
-static ft_bool api_https_streaming_flush_buffer(ft_string &streaming_body_buffer,
-    ft_bool has_length, int64_t content_length, ft_size_t &streaming_delivered,
-    ft_bool &final_chunk_sent, ft_bool chunked_encoding,
-    int64_t &chunk_stream_remaining, ft_bool &chunk_stream_trailers,
-    const api_streaming_handler *streaming_handler, int32_t &error_code)
-{
-    if (streaming_body_buffer.size() == 0)
-        return (FT_TRUE);
-    if (has_length)
-    {
-        while (streaming_body_buffer.size() > 0
-            && streaming_delivered < static_cast<ft_size_t>(content_length))
-        {
-            ft_size_t remaining_length;
-            ft_size_t chunk_size;
-            ft_bool final_chunk;
-
-            remaining_length = static_cast<ft_size_t>(content_length)
-                - streaming_delivered;
-            chunk_size = streaming_body_buffer.size();
-            if (chunk_size > remaining_length)
-                chunk_size = remaining_length;
-            final_chunk = (streaming_delivered + chunk_size)
-                == static_cast<ft_size_t>(content_length);
-            if (!api_http_stream_invoke_body(streaming_handler,
-                    streaming_body_buffer.c_str(), chunk_size,
-                    final_chunk, error_code))
-                return (FT_FALSE);
-            streaming_body_buffer.erase(0, chunk_size);
-            streaming_delivered += chunk_size;
-            if (final_chunk)
-            {
-                final_chunk_sent = FT_TRUE;
-                break ;
-            }
-        }
-        if (final_chunk_sent && streaming_body_buffer.size() > 0)
-        {
-            error_code = FT_ERR_IO;
-            return (FT_FALSE);
-        }
-        return (FT_TRUE);
-    }
-    if (chunked_encoding)
-    {
-        if (!api_http_stream_process_chunked_buffer(streaming_body_buffer,
-                chunk_stream_remaining, chunk_stream_trailers,
-                final_chunk_sent, streaming_handler, error_code))
-            return (FT_FALSE);
-        if (final_chunk_sent && streaming_body_buffer.size() > 0)
-        {
-            error_code = FT_ERR_IO;
-            return (FT_FALSE);
-        }
-        return (FT_TRUE);
-    }
-    if (!api_http_stream_invoke_body(streaming_handler,
-            streaming_body_buffer.c_str(), streaming_body_buffer.size(),
-            FT_FALSE, error_code))
-        return (FT_FALSE);
-    streaming_body_buffer.clear();
-    return (FT_TRUE);
-}
-
 static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
     ft_size_t &header_length, ft_bool &connection_close, ft_bool &chunked_encoding,
     ft_bool &has_length, int64_t &content_length, int32_t &error_code,
-    const api_streaming_handler *streaming_handler)
+    const api_streaming_handler *streaming_handler, ft_size_t &decoded_size)
 {
     ft_bool streaming_enabled;
     ft_bool headers_complete;
     ft_string header_storage;
     ft_string streaming_body_buffer;
-    ft_size_t streaming_delivered;
-    ft_bool final_chunk_sent;
+    api_http_stream_body_state streaming_state;
     int32_t header_status_code;
-    int64_t chunk_stream_remaining;
-    ft_bool chunk_stream_trailers;
     api_http_chunk_scan buffered_chunk_scan;
+    ft_size_t header_scan_offset = 0U;
     char buffer[2048];
 
     streaming_enabled = (streaming_handler != ft_nullptr);
     headers_complete = FT_FALSE;
-    streaming_delivered = 0;
-    final_chunk_sent = FT_FALSE;
     header_status_code = -1;
-    chunk_stream_remaining = -1;
-    chunk_stream_trailers = FT_FALSE;
     if (response.initialize() != FT_ERR_SUCCESS)
     {
         error_code = response.get_error();
@@ -473,7 +403,7 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
                     if (!api_http_chunked_body_complete(
                             response.c_str() + header_length,
                             response.size() - header_length,
-                            buffered_chunk_scan))
+                            buffered_chunk_scan, decoded_size))
                     {
                         error_code = FT_ERR_SOCKET_RECEIVE_FAILED;
                         return (FT_FALSE);
@@ -481,16 +411,14 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
                 }
                 break ;
             }
-            if (!api_https_streaming_flush_buffer(streaming_body_buffer,
-                    has_length, content_length, streaming_delivered,
-                    final_chunk_sent, chunked_encoding,
-                    chunk_stream_remaining, chunk_stream_trailers,
+            if (!api_http_stream_flush_buffer(streaming_body_buffer, has_length,
+                    content_length, chunked_encoding, streaming_state,
                     streaming_handler, error_code))
                 return (FT_FALSE);
             if (chunked_encoding)
             {
-                if (!final_chunk_sent || chunk_stream_trailers
-                    || chunk_stream_remaining >= 0
+                if (!streaming_state.final_sent || streaming_state.trailers_pending
+                    || streaming_state.chunk_remaining >= 0
                     || streaming_body_buffer.size() > 0)
                 {
                     error_code = FT_ERR_SOCKET_RECEIVE_FAILED;
@@ -500,25 +428,25 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
             }
             if (has_length)
             {
-                if (static_cast<int64_t>(streaming_delivered)
+                if (static_cast<int64_t>(streaming_state.delivered)
                     != content_length)
                 {
                     error_code = FT_ERR_SOCKET_RECEIVE_FAILED;
                     return (FT_FALSE);
                 }
-                if (!final_chunk_sent)
+                if (!streaming_state.final_sent)
                 {
                     if (!api_http_stream_invoke_body(streaming_handler,
                             ft_nullptr, 0, FT_TRUE, error_code))
                         return (FT_FALSE);
-                    final_chunk_sent = FT_TRUE;
+                    streaming_state.final_sent = FT_TRUE;
                 }
                 break ;
             }
             if (!api_http_stream_invoke_body(streaming_handler,
                     ft_nullptr, 0, FT_TRUE, error_code))
                 return (FT_FALSE);
-            final_chunk_sent = FT_TRUE;
+            streaming_state.final_sent = FT_TRUE;
             break ;
         }
         buffer[bytes_received] = '\0';
@@ -534,10 +462,14 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
             const char *headers_end;
 
             headers_start = response.c_str();
-            headers_end = ft_strstr(response.c_str(), "\r\n\r\n");
+            headers_end = ft_strstr(headers_start + header_scan_offset, "\r\n\r\n");
             if (!headers_end)
             {
-                if (!streaming_enabled && response.size() >= sizeof(buffer))
+                const ft_size_t response_size = response.size();
+                if (response_size - header_scan_offset >= API_HTTP_HEADER_SCAN_BATCH_SIZE)
+                    api_http_advance_header_scan_offset(headers_start, response_size,
+                        header_scan_offset);
+                if (!streaming_enabled && response_size >= sizeof(buffer))
                 {
                     error_code = FT_ERR_SOCKET_RECEIVE_FAILED;
                     return (FT_FALSE);
@@ -568,21 +500,12 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
                 body_length = response.size() - header_length;
                 if (body_length > 0)
                 {
-                    streaming_body_buffer.append(
-                        response.c_str() + header_length, body_length);
-                    if (streaming_body_buffer.get_error() != FT_ERR_SUCCESS)
-                    {
-                        error_code = streaming_body_buffer.get_error();
-                        return (FT_FALSE);
-                    }
-                    if (!api_https_streaming_flush_buffer(
-                            streaming_body_buffer, has_length,
-                            content_length, streaming_delivered,
-                            final_chunk_sent, chunked_encoding,
-                            chunk_stream_remaining, chunk_stream_trailers,
+                    if (!api_http_stream_receive_span(streaming_body_buffer,
+                            response.c_str() + header_length, body_length, has_length,
+                            content_length, chunked_encoding, streaming_state,
                             streaming_handler, error_code))
                         return (FT_FALSE);
-                    if (final_chunk_sent)
+                    if (streaming_state.final_sent)
                         return (FT_TRUE);
                 }
                 response = header_storage;
@@ -594,7 +517,7 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
                 {
                     if (api_http_chunked_body_complete(
                             response.c_str() + header_length,
-                            body_size, buffered_chunk_scan))
+                            body_size, buffered_chunk_scan, decoded_size))
                         return (FT_TRUE);
                 }
                 else if (has_length && body_size >= static_cast<ft_size_t>(content_length))
@@ -615,7 +538,7 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
             {
                 if (api_http_chunked_body_complete(
                         response.c_str() + header_length,
-                        response.size() - header_length, buffered_chunk_scan))
+                        response.size() - header_length, buffered_chunk_scan, decoded_size))
                     return (FT_TRUE);
             }
             else if (has_length)
@@ -628,19 +551,12 @@ static ft_bool api_https_receive_response(SSL *ssl_session, ft_string &response,
             }
             continue ;
         }
-        streaming_body_buffer.append(buffer,
-            static_cast<ft_size_t>(bytes_received));
-        if (streaming_body_buffer.get_error() != FT_ERR_SUCCESS)
-        {
-            error_code = streaming_body_buffer.get_error();
+        if (!api_http_stream_receive_span(streaming_body_buffer,
+                buffer, static_cast<ft_size_t>(bytes_received), has_length,
+                content_length, chunked_encoding, streaming_state,
+                streaming_handler, error_code))
             return (FT_FALSE);
-        }
-        if (!api_https_streaming_flush_buffer(streaming_body_buffer,
-                has_length, content_length, streaming_delivered,
-                final_chunk_sent, chunked_encoding, chunk_stream_remaining,
-                chunk_stream_trailers, streaming_handler, error_code))
-            return (FT_FALSE);
-        if (final_chunk_sent)
+        if (streaming_state.final_sent)
             return (FT_TRUE);
     }
     if (response.size() == 0)
@@ -696,13 +612,14 @@ static ft_bool api_https_execute_streaming_once(
     ft_bool chunked_encoding;
     ft_bool has_length;
     int64_t content_length;
+    ft_size_t decoded_size = 0U;
 
     chunked_encoding = FT_FALSE;
     has_length = FT_FALSE;
     content_length = 0;
     if (!api_https_receive_response(ssl_session, response, header_length,
             connection_close, chunked_encoding, has_length, content_length,
-            error_code, streaming_handler))
+            error_code, streaming_handler, decoded_size))
         return (FT_FALSE);
     error_code = FT_ERR_SUCCESS;
     return (FT_TRUE);
@@ -745,10 +662,11 @@ static char *api_https_execute_once(
     ft_bool chunked_encoding;
     ft_bool has_length;
     int64_t content_length;
+    ft_size_t decoded_size = 0U;
 
     if (!api_https_receive_response(ssl_session, response, header_length,
             connection_close, chunked_encoding, has_length, content_length,
-            error_code, ft_nullptr))
+            error_code, ft_nullptr, decoded_size))
         return (ft_nullptr);
     if (status)
     {
@@ -759,25 +677,18 @@ static char *api_https_execute_once(
     }
     const char *result_source = response.c_str() + header_length;
     ft_size_t result_length = response.size() - header_length;
-    ft_string decoded_body;
-
     if (chunked_encoding)
     {
-        ft_size_t consumed_length;
-
-        error_code = decoded_body.initialize();
-        if (error_code != FT_ERR_SUCCESS)
-            return (ft_nullptr);
-        if (!api_http_decode_chunked(result_source, result_length, decoded_body,
-                consumed_length))
-        {
-            error_code = FT_ERR_IO;
-            return (ft_nullptr);
-        }
-        result_source = decoded_body.c_str();
-        result_length = decoded_body.size();
+        if (connection_close)
+            api_connection_pool_disable_store(connection_handle);
+        char *const decoded_body = api_http_copy_chunked_body(
+            result_source, result_length, decoded_size);
+        error_code = FT_ERR_SUCCESS;
+        if (decoded_body == ft_nullptr)
+            error_code = FT_ERR_NO_MEMORY;
+        return (decoded_body);
     }
-    else if (has_length)
+    if (has_length)
     {
         const ft_size_t expected_length = static_cast<ft_size_t>(content_length);
         if (result_length < expected_length)
@@ -816,18 +727,12 @@ char *api_https_execute(api_connection_pool_handle &connection_handle,
     uint16_t port, const char *security_identity,
     const api_retry_policy *retry_policy, int32_t &error_code)
 {
-    int32_t max_attempts;
     int32_t attempt_index;
-    int32_t initial_delay;
     int32_t current_delay;
-    int32_t max_delay;
-    int32_t multiplier;
 
-    max_attempts = api_retry_get_max_attempts(retry_policy);
-    initial_delay = api_retry_get_initial_delay(retry_policy);
-    max_delay = api_retry_get_max_delay(retry_policy);
-    multiplier = api_retry_get_multiplier(retry_policy);
-    current_delay = api_retry_prepare_delay(initial_delay, max_delay);
+    const api_retry_attempt_settings retry_settings = api_retry_get_attempt_settings(retry_policy);
+    const int32_t max_attempts = retry_settings.max_attempts;
+    current_delay = retry_settings.initial_delay;
     attempt_index = 0;
     while (attempt_index < max_attempts)
     {
@@ -862,18 +767,7 @@ char *api_https_execute(api_connection_pool_handle &connection_handle,
         if (attempt_index >= max_attempts)
             break ;
         if (current_delay > 0)
-        {
-            int32_t sleep_delay;
-
-            sleep_delay = api_retry_prepare_delay(current_delay, max_delay);
-            if (sleep_delay > 0)
-                time_sleep_ms(static_cast<uint32_t>(sleep_delay));
-        }
-        current_delay = api_retry_next_delay(current_delay, max_delay,
-                multiplier);
-        if (current_delay <= 0)
-            current_delay = api_retry_prepare_delay(initial_delay,
-                    max_delay);
+            current_delay = api_retry_wait_and_advance(current_delay, retry_settings);
     }
     if (error_code == FT_ERR_SUCCESS)
         error_code = FT_ERR_IO;
@@ -888,20 +782,14 @@ ft_bool api_https_execute_streaming(api_connection_pool_handle &connection_handl
     const api_retry_policy *retry_policy,
     const api_streaming_handler *streaming_handler, int32_t &error_code)
 {
-    int32_t max_attempts;
     int32_t attempt_index;
-    int32_t initial_delay;
     int32_t current_delay;
-    int32_t max_delay;
-    int32_t multiplier;
     int32_t allowed_attempts;
     ft_bool implicit_retry_added;
 
-    max_attempts = api_retry_get_max_attempts(retry_policy);
-    initial_delay = api_retry_get_initial_delay(retry_policy);
-    max_delay = api_retry_get_max_delay(retry_policy);
-    multiplier = api_retry_get_multiplier(retry_policy);
-    current_delay = api_retry_prepare_delay(initial_delay, max_delay);
+    const api_retry_attempt_settings retry_settings = api_retry_get_attempt_settings(retry_policy);
+    const int32_t max_attempts = retry_settings.max_attempts;
+    current_delay = retry_settings.initial_delay;
     attempt_index = 0;
     allowed_attempts = max_attempts;
     implicit_retry_added = FT_FALSE;
@@ -950,17 +838,7 @@ ft_bool api_https_execute_streaming(api_connection_pool_handle &connection_handl
         if (attempt_index >= allowed_attempts)
             break ;
         if (current_delay > 0)
-        {
-            int32_t sleep_delay;
-
-            sleep_delay = api_retry_prepare_delay(current_delay, max_delay);
-            if (sleep_delay > 0)
-                time_sleep_ms(static_cast<uint32_t>(sleep_delay));
-        }
-        current_delay = api_retry_next_delay(current_delay, max_delay,
-                multiplier);
-        if (current_delay <= 0)
-            current_delay = api_retry_prepare_delay(initial_delay, max_delay);
+            current_delay = api_retry_wait_and_advance(current_delay, retry_settings);
     }
     if (error_code == FT_ERR_SUCCESS)
         error_code = FT_ERR_IO;

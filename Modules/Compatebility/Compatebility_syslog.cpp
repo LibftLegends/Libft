@@ -52,7 +52,8 @@ int32_t cmp_syslog_open(const char *identifier)
         const ft_size_t length = ft_strlen_size_t(identifier);
         if (length >= std::numeric_limits<std::size_t>::max())
             return (FT_ERR_OUT_OF_RANGE);
-        owned_identifier = new (std::nothrow) char[static_cast<std::size_t>(length + 1U)];
+        owned_identifier = new (std::nothrow) char[
+            ft_platform_cast<std::size_t>(length + 1U)];
         if (owned_identifier == ft_nullptr)
             return (FT_ERR_NO_MEMORY);
         ft_memcpy(owned_identifier, identifier, length + 1U);

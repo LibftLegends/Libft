@@ -42,6 +42,35 @@ FT_TEST(test_game_voxel_chunk_player_override_replaces_and_restores)
     return (1);
 }
 
+FT_TEST(test_game_voxel_chunk_same_block_write_preserves_revision_and_override)
+{
+    game_voxel_chunk chunk;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_generated_block(3, 4, 5, 7U));
+    chunk.clear_dirty();
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_generation_protected());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(3, 4, 5, 7U));
+    FT_ASSERT_EQ(FT_TRUE, chunk.is_generation_protected());
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_dirty());
+    FT_ASSERT_EQ(0U, chunk.get_revision());
+    FT_ASSERT_EQ(0U, chunk.get_player_override_count());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(3, 4, 5, 9U));
+    chunk.clear_dirty();
+    cma_set_alloc_limit(1U);
+    const int32_t repeated = chunk.write_block(3, 4, 5, 9U);
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, repeated);
+    FT_ASSERT_EQ(FT_FALSE, chunk.is_dirty());
+    FT_ASSERT_EQ(1U, chunk.get_revision());
+    FT_ASSERT_EQ(1U, chunk.get_player_override_count());
+    game_voxel_block_override edit;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.get_player_override(0U, &edit));
+    FT_ASSERT_EQ(7U, edit.generated_block_id);
+    FT_ASSERT_EQ(9U, edit.current_block_id);
+    return (1);
+}
+
 FT_TEST(test_game_voxel_chunk_generation_preserves_player_override)
 {
     game_voxel_chunk value;
@@ -85,6 +114,26 @@ FT_TEST(test_game_voxel_chunk_serialization_round_trips_overrides)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.write_block(6, 70, 4, 12U));
     FT_ASSERT_EQ(1U, value.get_revision());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.serialize(buffer));
+    ft_byte_buffer fixed;
+    constexpr uint32_t PREFIX = 0x12345678U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed.initialize(buffer.size() + sizeof(PREFIX), FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed.append_u32_le(PREFIX));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed.set_read_position(2U));
+    const uint8_t *fixed_storage = fixed.data();
+    cma_set_alloc_limit(1U);
+    const int32_t fixed_status = value.serialize(fixed);
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed_status);
+    FT_ASSERT_EQ(fixed_storage, fixed.data());
+    FT_ASSERT_EQ(2U, fixed.read_position());
+    FT_ASSERT_EQ(0, ft_memcmp(fixed.data() + sizeof(PREFIX), buffer.data(), buffer.size()));
+    FT_ASSERT_EQ(FT_ERR_FULL, value.serialize(fixed));
+    FT_ASSERT_EQ(buffer.size() + sizeof(PREFIX), fixed.size());
+    FT_ASSERT_EQ(2U, fixed.read_position());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed.reset_read_position());
+    uint32_t prefix = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed.read_u32_le(&prefix));
+    FT_ASSERT_EQ(PREFIX, prefix);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, restored_value.deserialize(buffer));
     FT_ASSERT_EQ(2U, restored_value.get_biome_id());
     FT_ASSERT_EQ(1U, restored_value.get_revision());
@@ -332,5 +381,48 @@ FT_TEST(test_game_voxel_chunk_deserialize_failure_preserves_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_chunk.read_block(1, 2, 3,
         &block_id));
     FT_ASSERT_EQ(91U, block_id);
+    return (1);
+}
+
+FT_TEST(test_game_voxel_chunk_bounded_header_validates_before_allocation)
+{
+    constexpr ft_size_t PREFIX_BYTES = 8U;
+    constexpr ft_size_t HEADER_BYTES = PREFIX_BYTES + 30U;
+    game_voxel_chunk destination;
+    game_voxel_chunk source;
+    ft_byte_buffer payload;
+    uint8_t invalid_metadata[HEADER_BYTES]{};
+    uint8_t invalid_prefix[PREFIX_BYTES]{};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
+    destination.set_biome_id(89U);
+    const t_pt_rwlock *destination_lock = destination._access_lock;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, payload.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.serialize(payload));
+    const uint8_t *bytes = payload.data();
+    const ft_size_t size = payload.size();
+    FT_ASSERT(size >= HEADER_BYTES);
+    ft_memcpy(invalid_metadata, bytes, HEADER_BYTES);
+    invalid_metadata[PREFIX_BYTES + 1U] = 2U;
+
+    cma_set_alloc_limit(1U);
+    const int32_t bad_magic = destination.deserialize_view(invalid_prefix, PREFIX_BYTES);
+    const int32_t short_prefix = destination.deserialize_view(bytes, PREFIX_BYTES - 1U);
+    const int32_t short_metadata = destination.deserialize_view(bytes, HEADER_BYTES - 1U);
+    const int32_t bad_flag = destination.deserialize_view(invalid_metadata, HEADER_BYTES);
+    const int32_t cannot_allocate = destination.deserialize_view(bytes, size);
+    cma_set_alloc_limit(0U);
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, bad_magic);
+    FT_ASSERT_EQ(FT_ERR_IO, short_prefix);
+    FT_ASSERT_EQ(FT_ERR_IO, short_metadata);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, bad_flag);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, cannot_allocate);
+    FT_ASSERT_EQ(89U, destination.get_biome_id());
+    FT_ASSERT_EQ(destination_lock, destination._access_lock);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.deserialize_view(bytes, size));
+    FT_ASSERT_EQ(source.get_biome_id(), destination.get_biome_id());
+    FT_ASSERT_EQ(destination_lock, destination._access_lock);
     return (1);
 }

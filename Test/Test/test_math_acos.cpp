@@ -121,9 +121,9 @@ FT_TEST(test_math_acos_recovers_after_invalid_input)
 
 FT_TEST(test_math_acos_resolves_values_near_endpoints)
 {
-    constexpr double INPUT = 1.0 - 1e-12;
+    constexpr double ANGLE_INPUT = 1.0 - 1e-12;
 
-    FT_ASSERT(math_fabs(math_acos(INPUT) - std::acos(INPUT)) < 1e-12);
-    FT_ASSERT(math_fabs(math_acos(-INPUT) - std::acos(-INPUT)) < 1e-12);
+    FT_ASSERT(math_fabs(math_acos(ANGLE_INPUT) - std::acos(ANGLE_INPUT)) < 1e-12);
+    FT_ASSERT(math_fabs(math_acos(-ANGLE_INPUT) - std::acos(-ANGLE_INPUT)) < 1e-12);
     return (1);
 }

@@ -438,6 +438,90 @@ FT_TEST(test_networking_fragment_reassembly_timeout_releases_memory)
     return (1);
 }
 
+FT_TEST(test_networking_fragment_reassembly_expiry_resumes_after_event_queue_fills)
+{
+    networking_fragmentation_test_io io;
+    networking_message_transport_config configuration;
+    networking_message_transport transport;
+    networking_message_endpoint source;
+    networking_test_prepare_endpoint(source);
+    configuration.enable_encryption = FT_FALSE;
+    configuration.enable_authenticated_handshake = FT_FALSE;
+    configuration.idle_timeout_milliseconds = 50U;
+    configuration.maximum_message_size = 16U;
+    configuration.maximum_events = 2U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(configuration, io));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.listen(source));
+
+    const auto add_fragment = [&](uint64_t message_id, uint64_t packet_number,
+        uint32_t offset) -> int32_t
+    {
+        uint8_t packet[128];
+        const uint8_t payload[] = {static_cast<uint8_t>(message_id), 2U, 3U, 4U};
+        const ft_size_t size = networking_fragmentation_make_packet(packet, message_id,
+            packet_number, 8U, offset, 2U, payload, sizeof(payload));
+        return (transport.process_datagram(source, packet, size));
+    };
+    uint64_t message_id = 1U;
+    while (message_id <= 4U)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, add_fragment(message_id, message_id, 0U));
+        ++message_id;
+    }
+    networking_message_event event;
+    int32_t result = transport.receive_event(event);
+    while (result == FT_ERR_SUCCESS)
+        result = transport.receive_event(event);
+    FT_ASSERT_EQ(FT_ERR_EMPTY, result);
+
+    io.advance(25U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, add_fragment(5U, 5U, 0U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, add_fragment(6U, 6U, 0U));
+    io.advance(25U);
+    networking_message_statistics statistics;
+    uint32_t completed_expiries = 2U;
+    while (completed_expiries <= 4U)
+    {
+        int32_t expected_result = FT_ERR_SUCCESS;
+        if (completed_expiries == 2U)
+            expected_result = FT_ERR_FULL;
+        FT_ASSERT_EQ(expected_result, transport.poll());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.get_statistics(77U, statistics));
+        FT_ASSERT_EQ(completed_expiries, statistics.fragments_dropped);
+        FT_ASSERT_EQ(6U - completed_expiries, statistics.reassembly_messages);
+        FT_ASSERT_EQ(8U * (6U - completed_expiries), statistics.reassembly_bytes);
+        uint32_t index = 0U;
+        while (index < 2U)
+        {
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.receive_event(event));
+            FT_ASSERT_EQ(networking_message_event_type::DELIVERY_FAILED, event.type);
+            FT_ASSERT_EQ(FT_ERR_TIMEOUT, event.reason);
+            ++index;
+        }
+        FT_ASSERT_EQ(FT_ERR_EMPTY, transport.receive_event(event));
+        completed_expiries += 2U;
+    }
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, add_fragment(5U, 7U, 4U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, add_fragment(6U, 8U, 4U));
+    networking_received_message received;
+    uint8_t expected_payload[8] = {5U, 2U, 3U, 4U, 5U, 2U, 3U, 4U};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.receive_message(received));
+    FT_ASSERT_EQ(sizeof(expected_payload), received.payload.size());
+    FT_ASSERT_EQ(0, ft_memcmp(received.payload.begin(), expected_payload, sizeof(expected_payload)));
+    expected_payload[0] = 6U;
+    expected_payload[4] = 6U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.receive_message(received));
+    FT_ASSERT_EQ(sizeof(expected_payload), received.payload.size());
+    FT_ASSERT_EQ(0, ft_memcmp(received.payload.begin(), expected_payload, sizeof(expected_payload)));
+    FT_ASSERT_EQ(FT_ERR_EMPTY, transport.receive_message(received));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.get_statistics(77U, statistics));
+    FT_ASSERT_EQ(0U, statistics.reassembly_messages);
+    FT_ASSERT_EQ(0U, statistics.reassembly_bytes);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
+    return (1);
+}
+
 FT_TEST(test_networking_fragment_reassembly_abort_discards_partial_message)
 {
     networking_fragmentation_test_io io;

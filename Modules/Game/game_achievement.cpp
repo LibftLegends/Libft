@@ -128,10 +128,21 @@ int32_t game_goal::initialize(const game_goal &other) noexcept
         this->set_error(initialize_error);
         return (initialize_error);
     }
+    ft_bool source_locked = FT_FALSE;
+    if (other._mutex != ft_nullptr)
+    {
+        const int32_t lock_error = other.lock_internal(&source_locked);
+        if (lock_error != FT_ERR_SUCCESS)
+        {
+            (void)this->destroy();
+            return (this->set_error(lock_error));
+        }
+    }
     this->_target = other._target;
     this->_progress = other._progress;
-    this->set_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    if (source_locked)
+        (void)other.unlock_internal(source_locked);
+    return (this->set_error(FT_ERR_SUCCESS));
 }
 
 int32_t game_goal::initialize(game_goal &&other) noexcept
@@ -436,7 +447,6 @@ int32_t game_achievement::initialize() noexcept
         this->set_error(goals_initialize_error);
         return (goals_initialize_error);
     }
-    this->_goals.clear();
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     this->set_error(FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
@@ -446,11 +456,6 @@ int32_t game_achievement::initialize(const game_achievement &other) noexcept
 {
     int32_t initialize_error;
     int32_t destroy_error;
-    const Pair<int32_t, game_goal> *goal_entry;
-    const Pair<int32_t, game_goal> *goals_end;
-    game_goal                   new_goal;
-    ft_size_t                    goals_count;
-    ft_size_t                    index;
 
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
@@ -489,28 +494,20 @@ int32_t game_achievement::initialize(const game_achievement &other) noexcept
         this->set_error(initialize_error);
         return (initialize_error);
     }
-    this->_id = other._id;
-    goals_count = other._goals.size();
-    goals_end = other._goals.end();
-    goal_entry = goals_end - goals_count;
-    index = 0;
-    while (index < goals_count)
+    ft_bool source_locked = FT_FALSE;
+    if (other._mutex != ft_nullptr)
+        initialize_error = other.lock_internal(&source_locked);
+    if (initialize_error == FT_ERR_SUCCESS)
     {
-        if (new_goal.initialize() != FT_ERR_SUCCESS)
-        {
-            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-            this->set_error(FT_ERR_INVALID_STATE);
-            return (FT_ERR_INVALID_STATE);
-        }
-        new_goal.set_target(goal_entry->value.get_target());
-        new_goal.set_progress(goal_entry->value.get_progress());
-        this->_goals.insert(goal_entry->key, new_goal);
-        (void)new_goal.destroy();
-        goal_entry++;
-        index += 1;
+        initialize_error = this->copy_goals(other._goals);
+        if (initialize_error == FT_ERR_SUCCESS)
+            this->_id = other._id;
     }
-    this->set_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    if (source_locked)
+        (void)other.unlock_internal(source_locked);
+    if (initialize_error != FT_ERR_SUCCESS)
+        (void)this->destroy();
+    return (this->set_error(initialize_error));
 }
 
 int32_t game_achievement::initialize(game_achievement &&other) noexcept
@@ -751,47 +748,82 @@ const ft_map<int32_t, game_goal> &game_achievement::get_goals() const noexcept
     return (this->_goals);
 }
 
+int32_t game_achievement::copy_goals(const ft_map<int32_t, game_goal> &goals) noexcept
+{
+    if (&this->_goals == &goals)
+        return (FT_ERR_SUCCESS);
+    const int32_t status = goals.visit_values([](const game_goal &goal) noexcept
+    {
+        if (goal._initialised_state != FT_CLASS_STATE_INITIALISED)
+            errno_abort_if_uninitialised_or_destroyed(goal._initialised_state,
+                "game_achievement::copy_goals");
+        return (FT_ERR_SUCCESS);
+    });
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    return (this->_goals.copy_from(goals));
+}
+
+int32_t game_achievement::try_replace_single_goal(
+    const ft_map<int32_t, game_goal> &goals) noexcept
+{
+    game_goal goal;
+    int32_t goal_id = 0;
+    ft_bool found = FT_FALSE;
+    int32_t status = goals.visit_entries([&](const Pair<int32_t, game_goal> &entry) noexcept -> int32_t
+    {
+        if (found)
+            return (FT_ERR_NOT_FOUND);
+        if (entry.value._initialised_state != FT_CLASS_STATE_INITIALISED)
+            errno_abort_if_uninitialised_or_destroyed(entry.value._initialised_state,
+                "game_achievement::try_replace_single_goal");
+        goal_id = entry.key;
+        found = FT_TRUE;
+        return (goal.initialize(entry.value));
+    });
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    if (!found)
+        return (FT_ERR_NOT_FOUND);
+    ft_bool map_locked = FT_FALSE;
+    status = this->_goals.lock(&map_locked);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    status = FT_ERR_NOT_FOUND;
+    if (this->_goals.capacity() != 0U)
+    {
+        // A staged, unlocked goal fits without growing the map after clear.
+        this->_goals.clear();
+        status = this->_goals.get_error();
+        if (status == FT_ERR_SUCCESS)
+        {
+            this->_goals.insert(goal_id, goal);
+            status = this->_goals.get_error();
+        }
+    }
+    (void)this->_goals.unlock(map_locked);
+    return (status);
+}
+
 void game_achievement::set_goals(const ft_map<int32_t, game_goal> &goals) noexcept
 {
-    ft_bool lock_acquired;
-    const Pair<int32_t, game_goal> *goal_entry;
-    const Pair<int32_t, game_goal> *goals_end;
-    game_goal                   new_goal;
-    ft_size_t                    goals_count;
-    ft_size_t                    index;
-    int32_t                       lock_error;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_achievement::set_goals");
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_achievement::set_goals");
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t status = this->lock_internal(&lock_acquired);
+    if (status == FT_ERR_SUCCESS)
     {
-        this->set_error(lock_error);
-        return ;
-    }
-    this->_goals.clear();
-    goals_count = goals.size();
-    goals_end = goals.end();
-    goal_entry = goals_end - goals_count;
-    index = 0;
-    while (index < goals_count)
-    {
-        if (new_goal.initialize() != FT_ERR_SUCCESS)
+        if (&this->_goals != &goals)
         {
-            (void)this->unlock_internal(lock_acquired);
-            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-            this->set_error(FT_ERR_INVALID_STATE);
-            return ;
+            status = FT_ERR_NOT_FOUND;
+            if (goals.size() == 1U)
+                status = this->try_replace_single_goal(goals);
+            if (status == FT_ERR_NOT_FOUND)
+                status = this->copy_goals(goals);
         }
-        new_goal.set_target(goal_entry->value.get_target());
-        new_goal.set_progress(goal_entry->value.get_progress());
-        this->_goals.insert(goal_entry->key, new_goal);
-        (void)new_goal.destroy();
-        goal_entry++;
-        index += 1;
+        (void)this->unlock_internal(lock_acquired);
     }
-    (void)this->unlock_internal(lock_acquired);
-    this->set_error(FT_ERR_SUCCESS);
+    this->set_error(status);
     return ;
 }
 

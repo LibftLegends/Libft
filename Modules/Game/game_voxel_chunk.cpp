@@ -2,6 +2,7 @@
 #include "game_world_delta.hpp"
 #include "../Basic/basic.hpp"
 #include "../Buffer/buffer_endian.hpp"
+#include "../Buffer/byte_buffer_internal.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Errno/errno_internal.hpp"
 #include "../File/file_utils.hpp"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <new>
+#include <type_traits>
 
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
@@ -24,6 +26,9 @@ static constexpr uint32_t GAME_VOXEL_INDEX_THRESHOLD = 256U;
 static constexpr ft_size_t GAME_VOXEL_PALETTE_BYTES = 256U * sizeof(uint32_t);
 static constexpr ft_size_t GAME_VOXEL_CHUNK_PREFIX_BYTES = 8U;
 static constexpr ft_size_t GAME_VOXEL_CHUNK_METADATA_BYTES = 30U;
+static constexpr ft_size_t GAME_VOXEL_CHUNK_FOOTER_BYTES = 16U;
+static constexpr ft_size_t GAME_VOXEL_UNIFORM_SECTION_BYTES = 1U + sizeof(uint32_t);
+static constexpr ft_size_t GAME_VOXEL_MATERIALIZED_SECTION_HEADER_BYTES = 1U + sizeof(uint16_t);
 
 struct game_voxel_chunk_reader
 {
@@ -346,6 +351,29 @@ void game_voxel_chunk_section::copy_rows(uint32_t *output, uint32_t first_index,
     return ;
 }
 
+int32_t game_voxel_chunk_section::find_highest_column_row(uint32_t row_start,
+    ft_bool (*accepts)(uint32_t block_id) noexcept) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::find_highest_column_row");
+    int32_t row = GAME_VOXEL_SECTION_EDGE - 1;
+    if (this->_indices == ft_nullptr || this->_palette == ft_nullptr)
+    {
+        if (accepts(this->_uniform_block_id) == FT_TRUE)
+            return (row);
+        return (-1);
+    }
+    constexpr uint32_t ROW_STRIDE = GAME_VOXEL_CHUNK_WIDTH * GAME_VOXEL_CHUNK_DEPTH;
+    while (row >= 0)
+    {
+        const uint32_t index = row_start + static_cast<uint32_t>(row) * ROW_STRIDE;
+        if (accepts(this->_palette[this->_indices[index]]) == FT_TRUE)
+            return (row);
+        --row;
+    }
+    return (-1);
+}
+
 int32_t game_voxel_chunk_section::set_block(uint16_t local_index,
     uint32_t block_id) noexcept
 {
@@ -438,21 +466,23 @@ int32_t game_voxel_chunk_section::serialize(
 {
     if (this->_indices == ft_nullptr)
     {
-        uint8_t bytes[1U + sizeof(uint32_t)];
+        uint8_t bytes[GAME_VOXEL_UNIFORM_SECTION_BYTES];
         bytes[0] = 0U;
         buffer_store_le(bytes + 1U, this->_uniform_block_id);
         return (buffer.append(bytes, sizeof(bytes)));
     }
-    uint8_t bytes[3U + GAME_VOXEL_PALETTE_BYTES];
+    uint8_t bytes[GAME_VOXEL_MATERIALIZED_SECTION_HEADER_BYTES + GAME_VOXEL_PALETTE_BYTES];
     bytes[0] = 1U;
     buffer_store_le(bytes + 1U, this->_palette_size);
     uint16_t index = 0U;
     while (index < this->_palette_size)
     {
-        buffer_store_le(bytes + 3U + index * sizeof(uint32_t), this->_palette[index]);
+        buffer_store_le(bytes + GAME_VOXEL_MATERIALIZED_SECTION_HEADER_BYTES
+            + index * sizeof(uint32_t), this->_palette[index]);
         ++index;
     }
-    const int32_t error_code = buffer.append(bytes, 3U + index * sizeof(uint32_t));
+    const int32_t error_code = buffer.append(bytes,
+        GAME_VOXEL_MATERIALIZED_SECTION_HEADER_BYTES + index * sizeof(uint32_t));
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     return (buffer.append(this->_indices, GAME_VOXEL_SECTION_BLOCKS));
@@ -528,19 +558,22 @@ int32_t game_voxel_chunk_section::deserialize_from(Reader &buffer) noexcept
         return (this->set_error(error_code));
     }
     this->_uniform_candidate = this->_indices[0];
-    this->_uniform_candidate_count = 0U;
-    index = 0;
+    uint8_t maximum_palette_index = 0U;
+    uint16_t candidate_count = 0U;
+    index = 0U;
     while (index < GAME_VOXEL_SECTION_BLOCKS)
     {
-        if (this->_indices[index] >= this->_palette_size)
-        {
-            (void)this->destroy();
-            return (this->set_error(FT_ERR_IO));
-        }
-        if (this->_indices[index] == this->_uniform_candidate)
-            ++this->_uniform_candidate_count;
-        index += 1;
+        const uint8_t palette_index = this->_indices[index++];
+        maximum_palette_index = std::max(maximum_palette_index, palette_index);
+        candidate_count = static_cast<uint16_t>(candidate_count
+            + static_cast<uint16_t>(palette_index == this->_uniform_candidate));
     }
+    if (maximum_palette_index >= this->_palette_size)
+    {
+        (void)this->destroy();
+        return (this->set_error(FT_ERR_IO));
+    }
+    this->_uniform_candidate_count = candidate_count;
     if (this->_uniform_candidate_count == GAME_VOXEL_SECTION_BLOCKS)
         this->collapse_to_candidate();
     return (this->set_error(FT_ERR_SUCCESS));
@@ -1226,9 +1259,9 @@ game_voxel_chunk::block_edit_state game_voxel_chunk::inspect_block_edit(
     uint32_t override_index;
     if (this->_player_override_count != 0U
         && this->find_player_override(chunk_index, &override_index) == FT_ERR_SUCCESS)
-        return (block_edit_state{current_block_id,
-            this->_player_overrides[override_index].generated_block_id, override_index});
-    return (block_edit_state{current_block_id, current_block_id, GAME_VOXEL_NO_OVERRIDE});
+        return (block_edit_state{this->_player_overrides[override_index].generated_block_id,
+            override_index});
+    return (block_edit_state{current_block_id, GAME_VOXEL_NO_OVERRIDE});
 }
 
 int32_t game_voxel_chunk::apply_block_edit_locked(int32_t local_x, int32_t local_y,
@@ -1243,18 +1276,18 @@ int32_t game_voxel_chunk::apply_block_edit_locked(int32_t local_x, int32_t local
     const uint16_t chunk_index = static_cast<uint16_t>(local_x + (local_z << 4) + (local_y << 8));
     const uint32_t current_block_id = this->_sections[chunk_index / GAME_VOXEL_SECTION_BLOCKS]
         .get_block(chunk_index % GAME_VOXEL_SECTION_BLOCKS);
+    if (current_block_id == block_id)
+    {
+        this->_generation_protected = FT_TRUE;
+        return (this->set_error(FT_ERR_SUCCESS));
+    }
     const block_edit_state state = this->inspect_block_edit(chunk_index, current_block_id);
     return (this->apply_block_edit_at(chunk_index, block_id, state));
 }
 
 int32_t game_voxel_chunk::apply_block_edit_at(uint16_t chunk_index, uint32_t block_id,
-    const block_edit_state &state) noexcept
+    block_edit_state state) noexcept
 {
-    if (state.current_block_id == block_id)
-    {
-        this->_generation_protected = FT_TRUE;
-        return (this->set_error(FT_ERR_SUCCESS));
-    }
     if (this->_revision == UINT64_MAX)
         return (this->set_error(FT_ERR_OUT_OF_RANGE));
     const ft_bool has_override = state.override_index != GAME_VOXEL_NO_OVERRIDE;
@@ -1434,12 +1467,12 @@ int32_t game_voxel_chunk::apply_authoritative_block_delta_locked(
         delta.local_z, &current_block_id);
     if (error_code != FT_ERR_SUCCESS)
         return (this->set_error(error_code));
+    if (current_block_id == delta.current_block_id)
+        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
     const uint16_t chunk_index = static_cast<uint16_t>(delta.local_x
         + (delta.local_z << 4) + (delta.local_y << 8));
     const block_edit_state state = this->inspect_block_edit(chunk_index, current_block_id);
     if (delta.player_modified != (delta.current_block_id != state.generated_block_id))
-        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
-    if (current_block_id == delta.current_block_id)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
     error_code = this->apply_block_edit_at(chunk_index, delta.current_block_id, state);
     if (error_code != FT_ERR_SUCCESS)
@@ -1525,12 +1558,29 @@ int32_t game_voxel_chunk::write_generated_block(int32_t local_x,
     return (error_code);
 }
 
+int32_t game_voxel_chunk::apply_player_blocks_if(
+    const game_voxel_generated_block *blocks, uint32_t count,
+    ft_bool (*accepts)(uint32_t block_id) noexcept) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk::apply_player_blocks_if");
+    return (this->write_blocks_if<FT_TRUE>(blocks, count, accepts));
+}
+
 int32_t game_voxel_chunk::write_generated_blocks_if(
     const game_voxel_generated_block *blocks, uint32_t count,
     ft_bool (*accepts)(uint32_t block_id) noexcept) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_voxel_chunk::write_generated_blocks_if");
+    return (this->write_blocks_if<FT_FALSE>(blocks, count, accepts));
+}
+
+template <ft_bool PlayerEdits>
+int32_t game_voxel_chunk::write_blocks_if(
+    const game_voxel_generated_block *blocks, uint32_t count,
+    ft_bool (*accepts)(uint32_t block_id) noexcept) noexcept
+{
     if (this->_access_lock == ft_nullptr)
         return (this->set_error(FT_ERR_INVALID_STATE));
     if (count == 0U)
@@ -1550,6 +1600,8 @@ int32_t game_voxel_chunk::write_generated_blocks_if(
         if (error_code != FT_ERR_SUCCESS || accepts(current_block_id) == FT_FALSE)
         {
             (void)pt_rwlock_strategy_wrunlock(this->_access_lock);
+            if (PlayerEdits && error_code == FT_ERR_SUCCESS)
+                return (this->set_error(FT_ERR_INVALID_OPERATION));
             return (error_code);
         }
         index += 1U;
@@ -1558,8 +1610,12 @@ int32_t game_voxel_chunk::write_generated_blocks_if(
     while (index < count && error_code == FT_ERR_SUCCESS)
     {
         const game_voxel_generated_block &block = blocks[index];
-        error_code = this->write_generated_block_locked(block.local_x,
-            block.local_y, block.local_z, block.block_id);
+        if constexpr (PlayerEdits)
+            error_code = this->apply_block_edit_locked(block.local_x,
+                block.local_y, block.local_z, block.block_id);
+        else
+            error_code = this->write_generated_block_locked(block.local_x,
+                block.local_y, block.local_z, block.block_id);
         index += 1U;
     }
     (void)pt_rwlock_strategy_wrunlock(this->_access_lock);
@@ -1796,7 +1852,22 @@ ft_bool game_voxel_chunk::is_generation_protected() const noexcept
     return (value);
 }
 
-    int32_t game_voxel_chunk::set_generation_metadata(
+ft_bool game_voxel_chunk::get_generation_state(game_voxel_generation_state &state_out)
+    const noexcept
+{
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
+        || this->_access_lock == ft_nullptr)
+        return (FT_FALSE);
+    if (pt_rwlock_strategy_rdlock(this->_access_lock) != FT_ERR_SUCCESS)
+        return (FT_FALSE);
+    state_out.metadata = this->_generation_metadata;
+    state_out.generation_protected = this->_generation_protected;
+    state_out.dirty = this->_dirty;
+    (void)pt_rwlock_strategy_rdunlock(this->_access_lock);
+    return (FT_TRUE);
+}
+
+int32_t game_voxel_chunk::set_generation_metadata(
     const game_voxel_generation_metadata &metadata) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
@@ -1849,6 +1920,23 @@ ft_bool game_voxel_chunk::generation_metadata_matches(uint64_t seed_value,
     int32_t world_block_origin_x, int32_t world_block_origin_z,
     uint32_t configuration_signature) const noexcept
 {
+    return (this->generation_metadata_matches(seed_value, world_block_origin_x,
+        world_block_origin_z, configuration_signature, ft_nullptr, ft_nullptr));
+}
+
+ft_bool game_voxel_chunk::generation_metadata_matches(uint64_t seed_value,
+    int32_t world_block_origin_x, int32_t world_block_origin_z,
+    uint32_t configuration_signature, game_voxel_generation_metadata *metadata_out) const noexcept
+{
+    return (this->generation_metadata_matches(seed_value, world_block_origin_x,
+        world_block_origin_z, configuration_signature, metadata_out, ft_nullptr));
+}
+
+ft_bool game_voxel_chunk::generation_metadata_matches(uint64_t seed_value,
+    int32_t world_block_origin_x, int32_t world_block_origin_z,
+    uint32_t configuration_signature, game_voxel_generation_metadata *metadata_out,
+    ft_bool *dirty_out) const noexcept
+{
     ft_bool matches;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
@@ -1856,14 +1944,15 @@ ft_bool game_voxel_chunk::generation_metadata_matches(uint64_t seed_value,
         return (FT_FALSE);
     if (pt_rwlock_strategy_rdlock(this->_access_lock) != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    matches = (this->_generation_metadata.valid != FT_FALSE
-        && this->_generation_metadata.seed_value == seed_value
-        && this->_generation_metadata.world_block_origin_x
-            == world_block_origin_x
-        && this->_generation_metadata.world_block_origin_z
-            == world_block_origin_z
-        && this->_generation_metadata.configuration_signature
-            == configuration_signature);
+    matches = game_voxel_generation_identity_matches(this->_generation_metadata,
+        seed_value, world_block_origin_x, world_block_origin_z, configuration_signature);
+    if (matches)
+    {
+        if (metadata_out != ft_nullptr)
+            *metadata_out = this->_generation_metadata;
+        if (dirty_out != ft_nullptr)
+            *dirty_out = this->_dirty;
+    }
     (void)pt_rwlock_strategy_rdunlock(this->_access_lock);
     return (matches);
 }
@@ -2107,6 +2196,42 @@ int32_t game_voxel_chunk::read_block(int32_t local_x, int32_t local_y,
     return (error_code);
 }
 
+int32_t game_voxel_chunk::find_highest_column_block(int32_t local_x, int32_t local_z,
+    ft_bool (*accepts)(uint32_t block_id) noexcept, int32_t *height_out) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk::find_highest_column_block");
+    if (accepts == ft_nullptr || height_out == ft_nullptr)
+        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
+    if (local_x < 0 || local_x >= GAME_VOXEL_CHUNK_WIDTH
+        || local_z < 0 || local_z >= GAME_VOXEL_CHUNK_DEPTH)
+        return (this->set_error(FT_ERR_OUT_OF_RANGE));
+    if (this->_access_lock == ft_nullptr)
+        return (this->set_error(FT_ERR_INVALID_STATE));
+    const int32_t error_code = pt_rwlock_strategy_rdlock(this->_access_lock);
+    if (error_code != FT_ERR_SUCCESS)
+        return (this->set_error(error_code));
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk::find_highest_column_block");
+    const uint32_t row_start = static_cast<uint32_t>(local_z) * GAME_VOXEL_CHUNK_WIDTH
+        + static_cast<uint32_t>(local_x);
+    int32_t height = -1;
+    int32_t section = GAME_VOXEL_CHUNK_SECTION_COUNT - 1;
+    while (section >= 0)
+    {
+        const int32_t row = this->_sections[section].find_highest_column_row(row_start, accepts);
+        if (row >= 0)
+        {
+            height = section * GAME_VOXEL_SECTION_EDGE + row;
+            break ;
+        }
+        --section;
+    }
+    (void)pt_rwlock_strategy_rdunlock(this->_access_lock);
+    *height_out = height;
+    return (this->set_error(FT_ERR_SUCCESS));
+}
+
 int32_t game_voxel_chunk::copy_blocks(uint32_t *blocks_out,
     uint32_t block_count) const noexcept
 {
@@ -2239,6 +2364,22 @@ int32_t game_voxel_chunk::serialize(ft_byte_buffer &buffer) const noexcept
         "game_voxel_chunk::serialize");
     if (this->_access_lock == ft_nullptr)
         return (this->set_error(FT_ERR_INVALID_STATE));
+    if (buffer.is_initialised() && !buffer.is_thread_safe())
+    {
+        const int32_t lock_error = pt_rwlock_strategy_rdlock(this->_access_lock);
+        if (lock_error != FT_ERR_SUCCESS)
+            return (lock_error);
+        const game_voxel_chunk *source = this;
+        const auto write_chunk = [](ft_byte_buffer &destination, void *context) noexcept -> int32_t
+        {
+            const auto &chunk = **static_cast<const game_voxel_chunk *const *>(context);
+            return (chunk.serialize_internal(destination));
+        };
+        error_code = ft_byte_buffer_append_sized(buffer, this->serialized_size_locked(),
+            write_chunk, &source);
+        (void)pt_rwlock_strategy_rdunlock(this->_access_lock);
+        return (error_code);
+    }
     error_code = temporary_buffer.initialize(buffer);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -2256,13 +2397,48 @@ int32_t game_voxel_chunk::serialize(ft_byte_buffer &buffer) const noexcept
     return (error_code);
 }
 
-int32_t game_voxel_chunk::serialize_locked(ft_byte_buffer &buffer) const noexcept
+ft_size_t game_voxel_chunk::serialized_size_locked() const noexcept
+{
+    ft_size_t size = GAME_VOXEL_CHUNK_PREFIX_BYTES + GAME_VOXEL_CHUNK_METADATA_BYTES
+        + GAME_VOXEL_CHUNK_FOOTER_BYTES
+        + static_cast<ft_size_t>(this->_player_override_count) * GAME_VOXEL_OVERRIDE_RECORD_BYTES;
+    uint32_t index = 0U;
+    while (index < GAME_VOXEL_CHUNK_SECTION_COUNT)
+    {
+        const game_voxel_chunk_section &section = this->_sections[index++];
+        if (section.is_uniform())
+            size += GAME_VOXEL_UNIFORM_SECTION_BYTES;
+        else
+            size += GAME_VOXEL_MATERIALIZED_SECTION_HEADER_BYTES + GAME_VOXEL_SECTION_BLOCKS
+                + section._palette_size * sizeof(uint32_t);
+    }
+    return (size);
+}
+
+int32_t game_voxel_chunk::serialize_locked(ft_byte_buffer &buffer, ft_size_t suffix_size) const noexcept
 {
     if (this->_access_lock == ft_nullptr)
         return (this->set_error(FT_ERR_INVALID_STATE));
     const int32_t lock_error = pt_rwlock_strategy_rdlock(this->_access_lock);
     if (lock_error != FT_ERR_SUCCESS)
         return (lock_error);
+    if (suffix_size != 0U)
+    {
+        const ft_size_t used = buffer.size();
+        const ft_size_t additional = this->serialized_size_locked() + suffix_size;
+        int32_t reserve_error = FT_ERR_OUT_OF_RANGE;
+        if (additional <= FT_SYSTEM_SIZE_MAX - used)
+        {
+            reserve_error = FT_ERR_SUCCESS;
+            if (additional > buffer.capacity() - used)
+                reserve_error = buffer.reserve(used + additional);
+        }
+        if (reserve_error != FT_ERR_SUCCESS)
+        {
+            (void)pt_rwlock_strategy_rdunlock(this->_access_lock);
+            return (reserve_error);
+        }
+    }
     const int32_t status = this->serialize_internal(buffer);
     (void)pt_rwlock_strategy_rdunlock(this->_access_lock);
     return (status);
@@ -2297,7 +2473,7 @@ int32_t game_voxel_chunk::serialize_internal(
             return (error_code);
         section_index += 1;
     }
-    uint8_t footer[16];
+    uint8_t footer[GAME_VOXEL_CHUNK_FOOTER_BYTES];
     buffer_store_le(footer, this->_biome_id);
     buffer_store_le(footer + 4U, this->_revision);
     buffer_store_le(footer + 12U, this->_player_override_count);
@@ -2319,6 +2495,15 @@ int32_t game_voxel_chunk::deserialize_view(const uint8_t *data, ft_size_t size) 
 {
     game_voxel_chunk_reader reader = {data, size, 0U};
     return (this->deserialize_from(reader));
+}
+
+int32_t game_voxel_chunk::initialize_from_serialized_view(
+    const uint8_t *data, ft_size_t size) noexcept
+{
+    if (this->_initialised_state != FT_CLASS_STATE_UNINITIALISED)
+        return (this->set_error(FT_ERR_INVALID_STATE));
+    game_voxel_chunk_reader reader = {data, size, 0U};
+    return (this->deserialize_internal(reader));
 }
 
 template <typename Reader>
@@ -2367,11 +2552,12 @@ int32_t game_voxel_chunk::deserialize_internal(Reader &buffer) noexcept
     uint32_t player_override_count;
     int32_t error_code;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
-    error_code = this->initialize();
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
+    if constexpr (std::is_same_v<Reader, ft_byte_buffer>)
+    {
+        error_code = this->initialize();
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+    }
     uint8_t prefix[GAME_VOXEL_CHUNK_PREFIX_BYTES];
     if (buffer.read(prefix, sizeof(prefix)) != FT_ERR_SUCCESS)
     {
@@ -2395,22 +2581,23 @@ int32_t game_voxel_chunk::deserialize_internal(Reader &buffer) noexcept
     }
     metadata_valid = metadata[0];
     generation_protected = metadata[1];
+    if (metadata_valid > 1U || generation_protected > 1U)
+    {
+        (void)this->destroy();
+        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
+    }
+    if constexpr (std::is_same_v<Reader, game_voxel_chunk_reader>)
+    {
+        error_code = this->initialize();
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+    }
     metadata_seed_value = buffer_load_le<uint64_t>(metadata + 2U);
     metadata_origin_x = buffer_load_le<uint32_t>(metadata + 10U);
     metadata_origin_z = buffer_load_le<uint32_t>(metadata + 14U);
     this->_generation_metadata.configuration_signature = buffer_load_le<uint32_t>(metadata + 18U);
     this->_generation_metadata.completed_stage_mask = buffer_load_le<uint32_t>(metadata + 22U);
     this->_generation_metadata.generator_version = buffer_load_le<uint32_t>(metadata + 26U);
-    if (metadata_valid > 1U)
-    {
-        (void)this->destroy();
-        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
-    }
-    if (generation_protected > 1U)
-    {
-        (void)this->destroy();
-        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
-    }
     this->_generation_metadata.valid = metadata_valid;
     this->_generation_protected = generation_protected;
     this->_generation_metadata.seed_value = metadata_seed_value;
@@ -2429,7 +2616,7 @@ int32_t game_voxel_chunk::deserialize_internal(Reader &buffer) noexcept
         }
         section_index += 1;
     }
-    uint8_t footer[16];
+    uint8_t footer[GAME_VOXEL_CHUNK_FOOTER_BYTES];
     ft_size_t count_offset = 4U;
     revision = 0U;
     if (version == GAME_VOXEL_CHUNK_VERSION)

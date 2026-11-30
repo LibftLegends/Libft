@@ -237,11 +237,96 @@ static int32_t measure_context_cache_hits(const voxel_generation_config &config)
     return (0);
 }
 
-int main()
+int main(int argument_count, char **arguments)
 {
     constexpr uint32_t CAVE_STAGES = VOXEL_STAGE_BASE_TERRAIN | VOXEL_STAGE_CAVES;
     constexpr uint32_t FLUID_STAGES = CAVE_STAGES | VOXEL_STAGE_FLUIDS;
     voxel_generation_config config;
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--context-cache") == 0)
+    {
+        if (voxel_default_generation_config(config) != FT_ERR_SUCCESS)
+            return (1);
+        return (measure_context_cache_hits(config));
+    }
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--height-samples") == 0)
+    {
+        if (voxel_default_generation_config(config) != FT_ERR_SUCCESS
+            || measure_generation("default biome zones", config, VOXEL_STAGE_BASE_TERRAIN, 40U)
+            || config.set_biome_size_range(VOXEL_BIOME_SIZE_MINIMUM,
+                VOXEL_BIOME_SIZE_MINIMUM) != FT_ERR_SUCCESS
+            || measure_generation("minimum biome zones", config, VOXEL_STAGE_BASE_TERRAIN, 40U)
+            || config.set_biome_transitions_enabled(FT_FALSE) != FT_ERR_SUCCESS
+            || measure_generation("transitions disabled", config, VOXEL_STAGE_BASE_TERRAIN, 40U))
+            return (1);
+        biome_selector_trace trace = {};
+        if (config.set_biome_transitions_enabled(FT_TRUE) != FT_ERR_SUCCESS
+            || config.set_biome_selector(trace_biome_selector, &trace) != FT_ERR_SUCCESS
+            || measure_generation("custom selector", config, VOXEL_STAGE_BASE_TERRAIN, 8U))
+            return (1);
+        std::printf("selector callback: %" FT_PRIu64 " calls, trace %" FT_PRIu64 "\n",
+            trace.calls, trace.checksum);
+        if (config.set_biome_selector(ft_nullptr, ft_nullptr) != FT_ERR_SUCCESS)
+            return (1);
+        uint32_t biome_index = 0U;
+        while (biome_index < config.biome_count)
+        {
+            if (config.biomes[biome_index].set_mountain_ridge_policy(FT_TRUE) != FT_ERR_SUCCESS)
+                return (1);
+            ++biome_index;
+        }
+        return (measure_generation("ridge-enabled biome blends", config,
+            VOXEL_STAGE_BASE_TERRAIN, 40U));
+    }
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--resumed-stages") == 0)
+    {
+        if (voxel_default_generation_config(config) != FT_ERR_SUCCESS
+            || measure_generation("base terrain", config, VOXEL_STAGE_BASE_TERRAIN, 32U)
+            || measure_generation("default caves", config, CAVE_STAGES, 32U)
+            || config.set_feature_count(1U) != FT_ERR_SUCCESS
+            || config.features[0].set_template(&voxel_large_oak_tree_template()) != FT_ERR_SUCCESS
+            || config.features[0].set_biome_range(-1, 0, GAME_VOXEL_CHUNK_HEIGHT) != FT_ERR_SUCCESS
+            || config.features[0].set_chance(100U) != FT_ERR_SUCCESS
+            || measure_generation("resumed structures", config, VOXEL_STAGE_STRUCTURES, 32U, CAVE_STAGES)
+            || measure_generation("resumed decoration", config, VOXEL_STAGE_DECORATION, 32U, FLUID_STAGES)
+            || config.set_biome_count(1U) != FT_ERR_SUCCESS
+            || config.set_sea_level(50) != FT_ERR_SUCCESS
+            || config.set_biome_height_profile(0U, 40, 0, 0) != FT_ERR_SUCCESS
+            || config.fluids.set_enabled(FT_TRUE, FT_FALSE) != FT_ERR_SUCCESS
+            || config.fluids.set_river_settings(96, 100) != FT_ERR_SUCCESS
+            || config.fluids.set_surface_water_depths(16U, 16U) != FT_ERR_SUCCESS)
+            return (1);
+        if (measure_generation("resumed fluids", config, VOXEL_STAGE_FLUIDS, 32U, CAVE_STAGES))
+            return (1);
+        biome_selector_trace trace = {};
+        if (config.set_biome_height_profile(0U, 40, 5, 0) != FT_ERR_SUCCESS
+            || measure_generation("resumed fluids uneven terrain", config, VOXEL_STAGE_FLUIDS,
+                32U, CAVE_STAGES)
+            || config.set_biome_selector(trace_biome_selector, &trace) != FT_ERR_SUCCESS
+            || measure_generation("resumed fluids custom selector", config, VOXEL_STAGE_FLUIDS,
+                8U, CAVE_STAGES))
+            return (1);
+        std::printf("selector callback: %" FT_PRIu64 " calls, trace %" FT_PRIu64 "\n",
+            trace.calls, trace.checksum);
+        return (0);
+    }
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--ores") == 0)
+    {
+        if (voxel_default_generation_config(config) != FT_ERR_SUCCESS
+            || measure_generation("ore stage only", config, VOXEL_STAGE_ORES, 40U, CAVE_STAGES)
+            || measure_generation("default ores", config, CAVE_STAGES | VOXEL_STAGE_ORES, 40U)
+            || measure_generation("base terrain", config, VOXEL_STAGE_BASE_TERRAIN, 40U)
+            || config.set_biome_count(1U) != FT_ERR_SUCCESS
+            || config.set_biome_height_profile(0U, 40, 0, 0) != FT_ERR_SUCCESS
+            || config.set_ore_rule_count(1U) != FT_ERR_SUCCESS
+            || config.ores[0].set_depth_range(80, 120) != FT_ERR_SUCCESS
+            || config.ores[0].set_frequency_range(24U, 24U) != FT_ERR_SUCCESS
+            || config.ores[0].set_vein_size_range(12U, 12U) != FT_ERR_SUCCESS)
+            return (1);
+        return (measure_generation("ore depths below shallow terrain", config, VOXEL_STAGE_ORES,
+            40U, CAVE_STAGES));
+    }
+    if (argument_count != 1)
+        return (1);
     if (voxel_default_generation_config(config) != FT_ERR_SUCCESS
         || measure_generation("base terrain", config, VOXEL_STAGE_BASE_TERRAIN, 28U)
         || measure_generation("default caves", config, CAVE_STAGES, 20U)

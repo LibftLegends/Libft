@@ -7,6 +7,7 @@
 #include "../PThread/pthread.hpp"
 #include "../PThread/pthread_internal.hpp"
 #include "../Template/move.hpp"
+#include <array>
 #include <limits>
 #include <new>
 #include "../Basic/limits.hpp"
@@ -18,6 +19,19 @@ thread_local int32_t ft_big_number::_last_error = FT_ERR_SUCCESS;
 thread_local uint8_t ft_big_number::_last_initialised_state = FT_CLASS_STATE_UNINITIALISED;
 
 static constexpr char FT_BIG_NUMBER_DIGITS[] = "0123456789ABCDEF";
+
+static constexpr auto FT_BIG_NUMBER_DECIMAL_PAIRS = []() constexpr
+{
+    std::array<std::array<char, 2U>, 100U> pairs{};
+    uint32_t index = 0U;
+    while (index < pairs.size())
+    {
+        pairs[index][0] = static_cast<char>('0' + index / 10U);
+        pairs[index][1] = static_cast<char>('0' + index % 10U);
+        ++index;
+    }
+    return (pairs);
+}();
 
 static int32_t ft_big_number_digit_value(char digit) noexcept
 {
@@ -32,21 +46,48 @@ static int32_t ft_big_number_digit_value(char digit) noexcept
 
 static constexpr uint32_t FT_BIG_NUMBER_GROUP_DIGITS = 4U;
 static constexpr uint32_t FT_BIG_NUMBER_GROUP_BASE = 10000U;
+struct ft_big_number_conversion_batch
+{
+    uint32_t digits;
+    uint32_t scale;
+};
 
+static constexpr auto FT_BIG_NUMBER_CONVERSION_BATCHES = []() constexpr
+{
+    constexpr uint32_t MAX_SCALE = UINT32_MAX / FT_BIG_NUMBER_GROUP_BASE;
+    std::array<ft_big_number_conversion_batch, 17U> batches{};
+    batches[2] = {16U, 1U << 16U};
+    static_assert((1U << 16U) <= MAX_SCALE);
+    uint32_t base = 3U;
+    while (base < batches.size())
+    {
+        auto &batch = batches[base];
+        batch.scale = 1U;
+        while (batch.scale <= MAX_SCALE / base)
+        {
+            batch.scale *= base;
+            ++batch.digits;
+        }
+        ++base;
+    }
+    return (batches);
+}();
+
+template <uint32_t GroupDigits = FT_BIG_NUMBER_GROUP_DIGITS>
 static ft_size_t ft_big_number_group_count(ft_size_t size) noexcept
 {
-    return (size / FT_BIG_NUMBER_GROUP_DIGITS
-        + (size % FT_BIG_NUMBER_GROUP_DIGITS != 0U));
+    return (size / GroupDigits + (size % GroupDigits != 0U));
 }
 
+template <uint32_t GroupDigits = FT_BIG_NUMBER_GROUP_DIGITS>
 static void ft_big_number_read_groups(const char *digits, ft_size_t size,
     uint32_t *groups) noexcept
 {
     while (size != 0U)
     {
         ft_size_t first = 0U;
-        if (size > FT_BIG_NUMBER_GROUP_DIGITS)
-            first = size - FT_BIG_NUMBER_GROUP_DIGITS;
+        if (size > GroupDigits)
+            first = size - GroupDigits;
         uint32_t value = 0U;
         while (first < size)
         {
@@ -55,34 +96,48 @@ static void ft_big_number_read_groups(const char *digits, ft_size_t size,
         }
         *groups = value;
         groups += 1;
-        if (size <= FT_BIG_NUMBER_GROUP_DIGITS)
+        if (size <= GroupDigits)
             break ;
-        size -= FT_BIG_NUMBER_GROUP_DIGITS;
+        size -= GroupDigits;
     }
     return ;
 }
 
+template <uint32_t GroupDigits = FT_BIG_NUMBER_GROUP_DIGITS,
+    uint32_t GroupBase = FT_BIG_NUMBER_GROUP_BASE>
 static ft_size_t ft_big_number_write_groups(char *digits, const uint32_t *groups,
     ft_size_t count) noexcept
 {
     while (count > 1U && groups[count - 1U] == 0U)
         count -= 1U;
     ft_size_t length = 0U;
-    uint32_t place = FT_BIG_NUMBER_GROUP_BASE / 10U;
-    while (place > 1U && groups[count - 1U] < place)
+    uint32_t leading_value = groups[--count];
+    uint32_t place = GroupBase / 10U;
+    while (place > 1U && leading_value < place)
         place /= 10U;
+    while (place != 0U)
+    {
+        digits[length++] = static_cast<char>('0' + leading_value / place);
+        leading_value %= place;
+        place /= 10U;
+    }
     while (count != 0U)
     {
-        count -= 1U;
-        uint32_t value = groups[count];
-        while (place != 0U)
+        uint32_t value = groups[--count];
+        char *position = digits + length + GroupDigits;
+        uint32_t pairs_remaining = GroupDigits / 2U;
+        while (pairs_remaining != 0U)
         {
-            digits[length] = static_cast<char>('0' + value / place);
-            length += 1U;
-            value %= place;
-            place /= 10U;
+            const auto &pair = FT_BIG_NUMBER_DECIMAL_PAIRS[value % 100U];
+            position -= 2;
+            position[0] = pair[0];
+            position[1] = pair[1];
+            value /= 100U;
+            --pairs_remaining;
         }
-        place = FT_BIG_NUMBER_GROUP_BASE / 10U;
+        if constexpr (GroupDigits % 2U != 0U)
+            position[-1] = static_cast<char>('0' + value);
+        length += GroupDigits;
     }
     digits[length] = '\0';
     return (length);
@@ -279,27 +334,39 @@ int32_t ft_big_number::append_unlocked(const char *digits) noexcept
         }
     }
 
-    const char *end = digits;
-    while (*end >= '0' && *end <= '9')
-        end += 1;
-    ft_size_t digit_count = static_cast<ft_size_t>(end - digits);
-    while (*end != '\0')
-    {
-        digit_count += *end >= '0' && *end <= '9';
-        end += 1;
-    }
-    if (digit_count == 0U)
-        return (FT_ERR_SUCCESS);
-    const ft_size_t length = static_cast<ft_size_t>(end - digits);
     const uintptr_t source_address = reinterpret_cast<uintptr_t>(digits);
     const uintptr_t digits_address = reinterpret_cast<uintptr_t>(this->_digits);
+    const uintptr_t source_offset = source_address - digits_address;
     const ft_bool borrowed = this->_digits != ft_nullptr && source_address >= digits_address
-        && source_address - digits_address < this->_size;
+        && source_offset < this->_size;
+    ft_size_t digit_count;
+    ft_size_t length;
+    if (borrowed)
+    {
+        // The number's live buffer already contains only decimal digits.
+        length = this->_size - source_offset;
+        digit_count = length;
+    }
+    else
+    {
+        const char *end = digits;
+        while (*end >= '0' && *end <= '9')
+            end += 1;
+        digit_count = static_cast<ft_size_t>(end - digits);
+        while (*end != '\0')
+        {
+            digit_count += *end >= '0' && *end <= '9';
+            end += 1;
+        }
+        if (digit_count == 0U)
+            return (FT_ERR_SUCCESS);
+        length = static_cast<ft_size_t>(end - digits);
+    }
     const int32_t error_code = this->reserve_append(position, digit_count);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     if (borrowed == FT_TRUE)
-        digits = this->_digits + (source_address - digits_address);
+        digits = this->_digits + source_offset;
 
     char *output = this->_digits + position;
     if (digit_count == length)
@@ -325,33 +392,56 @@ int32_t ft_big_number::append_unlocked(const char *digits) noexcept
 
 int32_t ft_big_number::append_unsigned_unlocked(uint64_t value) noexcept
 {
-    char digits[21];
-    char *first = digits + sizeof(digits) - 1U;
-    *first = '\0';
-    if (value == 0U)
-        return (this->append_digit_unlocked('0'));
-    while (value != 0U)
+    if (value < 10U)
+        return (this->append_digit_unlocked(static_cast<char>('0' + value)));
+    char digits[std::numeric_limits<uint64_t>::digits10 + 1];
+    char *const end = digits + sizeof(digits);
+    char *first = end;
+    while (value >= 100U)
     {
-        first -= 1;
-        *first = static_cast<char>('0' + value % 10U);
-        value /= 10U;
+        const auto &pair = FT_BIG_NUMBER_DECIMAL_PAIRS[static_cast<uint32_t>(value % 100U)];
+        first -= 2;
+        first[0] = pair[0];
+        first[1] = pair[1];
+        value /= 100U;
     }
-    return (this->append_unlocked(first));
+    const auto &leading_pair = FT_BIG_NUMBER_DECIMAL_PAIRS[static_cast<uint32_t>(value)];
+    first -= 2;
+    first[0] = leading_pair[0];
+    first[1] = leading_pair[1];
+    if (value < 10U)
+        ++first;
+    const ft_size_t position = this->append_position();
+    const ft_size_t count = static_cast<ft_size_t>(end - first);
+    const int32_t error_code = this->reserve_append(position, count);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    ft_memcpy(this->_digits + position, first, count);
+    this->_size = position + count;
+    this->_digits[this->_size] = '\0';
+    return (FT_ERR_SUCCESS);
 }
 
 void ft_big_number::trim_leading_zeros_unlocked(ft_bool shrink_storage) noexcept
 {
-    ft_size_t leading_index;
-    ft_size_t new_size;
-
-    if (!this->_digits || this->_size == 0)
+    if (this->_digits == ft_nullptr || this->_size == 0U || this->_digits[0] != '0')
         return ;
-    leading_index = 0;
-    while (leading_index + 1 < this->_size && this->_digits[leading_index] == '0')
-        leading_index++;
-    if (leading_index == 0)
+    constexpr uint64_t ZERO_DIGITS = UINT64_C(0x0101010101010101) * static_cast<uint8_t>('0');
+    const ft_size_t maximum_skipped = this->_size - 1U;
+    ft_size_t leading_index = 0U;
+    while (maximum_skipped - leading_index >= sizeof(uint64_t))
+    {
+        uint64_t digit_batch;
+        ft_memmove_fixed<sizeof(digit_batch)>(&digit_batch, this->_digits + leading_index);
+        if (digit_batch != ZERO_DIGITS)
+            break ;
+        leading_index += sizeof(digit_batch);
+    }
+    while (leading_index < maximum_skipped && this->_digits[leading_index] == '0')
+        ++leading_index;
+    if (leading_index == 0U)
         return ;
-    new_size = this->_size - leading_index;
+    const ft_size_t new_size = this->_size - leading_index;
     ft_memmove(this->_digits, this->_digits + leading_index, new_size);
     this->_size = new_size;
     this->_digits[this->_size] = '\0';
@@ -714,27 +804,39 @@ int32_t ft_big_number::add_magnitude(const ft_big_number &other,
     if (result._capacity <= result_length)
         return (FT_ERR_NO_MEMORY);
 
-    ft_size_t left_index = this->_size;
-    ft_size_t right_index = other._size;
+    const char *longer_digits = this->_digits;
+    const char *shorter_digits = other._digits;
+    ft_size_t longer_index = this->_size;
+    ft_size_t shorter_index = other._size;
+    if (longer_index < shorter_index)
+    {
+        longer_digits = other._digits;
+        shorter_digits = this->_digits;
+        longer_index = other._size;
+        shorter_index = this->_size;
+    }
     ft_size_t write_index = result_length;
     int32_t carry = 0;
-    while (left_index > 0U || right_index > 0U || carry != 0)
+    while (shorter_index != 0U)
     {
-        int32_t digit_sum = carry;
-        if (left_index > 0U)
-        {
-            left_index -= 1U;
-            digit_sum += this->_digits[left_index] - '0';
-        }
-        if (right_index > 0U)
-        {
-            right_index -= 1U;
-            digit_sum += other._digits[right_index] - '0';
-        }
-        write_index -= 1U;
-        result._digits[write_index] = static_cast<char>('0' + digit_sum % 10);
-        carry = digit_sum / 10;
+        const int32_t sum = longer_digits[--longer_index] + shorter_digits[--shorter_index]
+            - 2 * '0' + carry;
+        carry = sum >= 10;
+        result._digits[--write_index] = static_cast<char>('0' + sum - carry * 10);
     }
+    while (longer_index != 0U && carry != 0)
+    {
+        const int32_t sum = longer_digits[--longer_index] - '0' + carry;
+        carry = sum >= 10;
+        result._digits[--write_index] = static_cast<char>('0' + sum - carry * 10);
+    }
+    if (longer_index != 0U)
+    {
+        write_index -= longer_index;
+        ft_memcpy(result._digits + write_index, longer_digits, longer_index);
+    }
+    if (carry != 0)
+        result._digits[--write_index] = '1';
     result._size = result_length - write_index;
     if (write_index != 0U)
         ft_memmove(result._digits, result._digits + write_index, result._size);
@@ -773,8 +875,28 @@ int32_t ft_big_number::subtract_magnitude(const ft_big_number &other,
         return (FT_ERR_NO_MEMORY);
     result._size = this->_size;
     result._digits[result._size] = '\0';
-    ft_big_number_subtract_digits(result._digits, this->_digits, this->_size,
-        other._digits, other._size);
+    constexpr ft_size_t MIN_UNMATCHED_DIGITS = 32U;
+    constexpr ft_size_t BORROW_SCAN_LIMIT = 8U;
+    ft_size_t prefix_size = 0U;
+    const ft_size_t unmatched_digits = this->_size - other._size;
+    if (unmatched_digits > MIN_UNMATCHED_DIGITS)
+    {
+        // A borrow from the aligned suffix stops at this first nonzero digit.
+        ft_size_t boundary = unmatched_digits;
+        const ft_size_t scan_limit = unmatched_digits - BORROW_SCAN_LIMIT;
+        while (boundary > scan_limit)
+        {
+            --boundary;
+            if (this->_digits[boundary] != '0')
+            {
+                prefix_size = boundary;
+                ft_memcpy(result._digits, this->_digits, prefix_size);
+                break ;
+            }
+        }
+    }
+    ft_big_number_subtract_digits(result._digits + prefix_size,
+        this->_digits + prefix_size, this->_size - prefix_size, other._digits, other._size);
     result.trim_leading_zeros_unlocked();
     return (FT_ERR_SUCCESS);
 }
@@ -828,6 +950,34 @@ void ft_big_number::shrink_capacity() noexcept
     return ;
 }
 
+static ft_bool ft_big_number_validate_decimal_tail(const char *digits,
+    ft_size_t length) noexcept
+{
+    constexpr uint64_t REPEATED_BYTE = UINT64_C(0x0101010101010101);
+    constexpr uint64_t LOW_LIMIT = REPEATED_BYTE * static_cast<uint8_t>('0');
+    constexpr uint64_t HIGH_LIMIT = REPEATED_BYTE * (0x7FU - static_cast<uint8_t>('9'));
+    constexpr uint64_t HIGH_BITS = REPEATED_BYTE * 0x80U;
+    while (length >= sizeof(uint64_t))
+    {
+        uint64_t batch = 0U;
+        ft_memmove_fixed<sizeof(batch)>(&batch, digits);
+        // Valid digits cause neither carry nor borrow. The first invalid byte
+        // in native word order therefore sets its high bit in one of the tests.
+        if (((batch - LOW_LIMIT) | (batch + HIGH_LIMIT)) & HIGH_BITS)
+            return (FT_FALSE);
+        digits += sizeof(batch);
+        length -= sizeof(batch);
+    }
+    while (length != 0U)
+    {
+        if (*digits < '0' || *digits > '9')
+            return (FT_FALSE);
+        ++digits;
+        --length;
+    }
+    return (FT_TRUE);
+}
+
 void ft_big_number::assign(const char* number) noexcept
 {
     int32_t lock_error;
@@ -854,16 +1004,35 @@ void ft_big_number::assign(const char* number) noexcept
     }
     while (digits[0] == '0' && digits[1] != '\0')
         digits += 1;
+    constexpr ft_size_t SCALAR_PREFIX_LENGTH = 24U;
     const char *end = digits;
-    while (*end >= '0' && *end <= '9')
+    while (static_cast<ft_size_t>(end - digits) < SCALAR_PREFIX_LENGTH
+        && *end >= '0' && *end <= '9')
         end += 1;
-    if (*end != '\0' || (end == digits && parsed_negative == FT_TRUE))
+    ft_size_t length = static_cast<ft_size_t>(end - digits);
+    ft_bool valid = *end == '\0';
+    if (length == SCALAR_PREFIX_LENGTH && !valid)
+    {
+        constexpr ft_size_t SEARCH_LIMIT = 256U;
+        while (valid == FT_FALSE)
+        {
+            const char *terminator = static_cast<const char *>(ft_memchr(end, '\0', SEARCH_LIMIT));
+            ft_size_t tail_length = SEARCH_LIMIT;
+            if (terminator != ft_nullptr)
+                tail_length = static_cast<ft_size_t>(terminator - end);
+            if (!ft_big_number_validate_decimal_tail(end, tail_length))
+                break ;
+            length += tail_length;
+            end += tail_length;
+            valid = terminator != ft_nullptr;
+        }
+    }
+    if (!valid || (length == 0U && parsed_negative))
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         ft_big_number::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
-    const ft_size_t length = static_cast<ft_size_t>(end - digits);
     if (length == 0U)
     {
         this->clear_unlocked();
@@ -891,9 +1060,13 @@ void ft_big_number::assign(const char* number) noexcept
     return ;
 }
 
+template <uint32_t FIXED_BASE = 0U>
 static ft_size_t ft_big_number_accumulate_base_groups(const char *digits, const char *end,
     uint32_t base, uint32_t *groups) noexcept
 {
+    if constexpr (FIXED_BASE != 0U)
+        base = FIXED_BASE;
+    const uint32_t batch_digits = FT_BIG_NUMBER_CONVERSION_BATCHES[base].digits;
     groups[0] = 0U;
     ft_size_t count = 1U;
     while (digits != end)
@@ -901,9 +1074,12 @@ static ft_size_t ft_big_number_accumulate_base_groups(const char *digits, const 
         uint32_t scale = 1U;
         uint32_t carry = 0U;
         uint32_t digit_count = 0U;
-        while (digits != end && digit_count < FT_BIG_NUMBER_GROUP_DIGITS)
+        while (digits != end && digit_count < batch_digits)
         {
-            carry = carry * base + static_cast<uint32_t>(ft_big_number_digit_value(*digits));
+            if constexpr (FIXED_BASE == 2U)
+                carry = carry * base + static_cast<uint32_t>(*digits - '0');
+            else
+                carry = carry * base + static_cast<uint32_t>(ft_big_number_digit_value(*digits));
             scale *= base;
             digits += 1;
             digit_count += 1U;
@@ -959,7 +1135,11 @@ int32_t ft_big_number::assign_base_magnitude(const char *digits, uint32_t base,
         if (groups == ft_nullptr)
             return (FT_ERR_NO_MEMORY);
     }
-    const ft_size_t group_count = ft_big_number_accumulate_base_groups(digits, end, base, groups);
+    ft_size_t group_count;
+    if (base == 2U)
+        group_count = ft_big_number_accumulate_base_groups<2U>(digits, end, base, groups);
+    else
+        group_count = ft_big_number_accumulate_base_groups(digits, end, base, groups);
     uint32_t highest_group = groups[group_count - 1U];
     ft_size_t length = (group_count - 1U) * FT_BIG_NUMBER_GROUP_DIGITS + 1U;
     while (highest_group >= 10U)
@@ -1144,10 +1324,14 @@ ft_big_number_proxy ft_big_number::operator-(const ft_big_number &other) const n
 int32_t ft_big_number::multiply_grouped_magnitude(const ft_big_number &other,
     ft_big_number &result) const noexcept
 {
+    constexpr uint32_t GROUP_DIGITS = 9U;
+    constexpr uint32_t GROUP_BASE = 1000000000U;
+    // A product plus the destination group and carry is below GROUP_BASE squared.
+    static_assert(GROUP_BASE <= UINT64_MAX / GROUP_BASE);
     constexpr ft_size_t INLINE_GROUPS = 128U;
     uint32_t inline_groups[INLINE_GROUPS];
-    const ft_size_t left_count = ft_big_number_group_count(this->_size);
-    const ft_size_t right_count = ft_big_number_group_count(other._size);
+    const ft_size_t left_count = ft_big_number_group_count<GROUP_DIGITS>(this->_size);
+    const ft_size_t right_count = ft_big_number_group_count<GROUP_DIGITS>(other._size);
     const ft_size_t product_count = left_count + right_count;
     if (product_count > SIZE_MAX / (2U * sizeof(uint32_t)))
         return (FT_ERR_OUT_OF_RANGE);
@@ -1161,8 +1345,8 @@ int32_t ft_big_number::multiply_grouped_magnitude(const ft_big_number &other,
     }
     uint32_t *right = groups + left_count;
     uint32_t *product = right + right_count;
-    ft_big_number_read_groups(this->_digits, this->_size, groups);
-    ft_big_number_read_groups(other._digits, other._size, right);
+    ft_big_number_read_groups<GROUP_DIGITS>(this->_digits, this->_size, groups);
+    ft_big_number_read_groups<GROUP_DIGITS>(other._digits, other._size, right);
     ft_bzero(product, product_count * sizeof(uint32_t));
     ft_size_t left_index = 0U;
     while (left_index < left_count)
@@ -1175,16 +1359,18 @@ int32_t ft_big_number::multiply_grouped_magnitude(const ft_big_number &other,
             ft_size_t right_index = 0U;
             while (right_index < right_count)
             {
-                const uint32_t value = left_value * right[right_index] + row[right_index] + carry;
-                row[right_index] = value % FT_BIG_NUMBER_GROUP_BASE;
-                carry = value / FT_BIG_NUMBER_GROUP_BASE;
+                const uint64_t value = static_cast<uint64_t>(left_value) * right[right_index]
+                    + row[right_index] + carry;
+                row[right_index] = static_cast<uint32_t>(value % GROUP_BASE);
+                carry = static_cast<uint32_t>(value / GROUP_BASE);
                 right_index += 1U;
             }
             row[right_count] = carry;
         }
         left_index += 1U;
     }
-    result._size = ft_big_number_write_groups(result._digits, product, product_count);
+    result._size = ft_big_number_write_groups<GROUP_DIGITS, GROUP_BASE>(
+        result._digits, product, product_count);
     if (groups != inline_groups)
         cma_free(groups);
     return (FT_ERR_SUCCESS);
@@ -1639,12 +1825,13 @@ static ft_size_t ft_big_number_format_expansion(uint32_t base) noexcept
     return (4U);
 }
 
+template <uint32_t FIXED_BASE = 0U>
 static ft_size_t ft_big_number_format_groups(char *output, uint32_t *groups,
     ft_size_t count, uint32_t base) noexcept
 {
-    // A group remainder times the decimal group base fits in uint32_t.
-    const uint32_t square = base * base;
-    const uint32_t power = square * square;
+    if constexpr (FIXED_BASE != 0U)
+        base = FIXED_BASE;
+    const auto batch = FT_BIG_NUMBER_CONVERSION_BATCHES[base];
     ft_size_t length = 0U;
     while (count != 0U)
     {
@@ -1654,13 +1841,13 @@ static ft_size_t ft_big_number_format_groups(char *output, uint32_t *groups,
         {
             index -= 1U;
             const uint32_t value = remainder * FT_BIG_NUMBER_GROUP_BASE + groups[index];
-            groups[index] = value / power;
-            remainder = value % power;
+            groups[index] = value / batch.scale;
+            remainder = value % batch.scale;
         }
         while (count != 0U && groups[count - 1U] == 0U)
             count -= 1U;
         uint32_t digits_written = 0U;
-        while (digits_written < FT_BIG_NUMBER_GROUP_DIGITS
+        while (digits_written < batch.digits
             && (count != 0U || remainder != 0U))
         {
             output[length] = FT_BIG_NUMBER_DIGITS[remainder % base];
@@ -1708,7 +1895,14 @@ static int32_t ft_big_number_format_nondecimal(const char *digits, ft_size_t dig
         if (sign != 0U)
             output[0] = '-';
         ft_big_number_read_groups(digits, digit_count, groups);
-        length = sign + ft_big_number_format_groups(output + sign, groups, group_count, base);
+        if (base == 16U)
+            length = sign + ft_big_number_format_groups<16U>(
+                output + sign, groups, group_count, base);
+        else if (base == 2U)
+            length = sign + ft_big_number_format_groups<2U>(
+                output + sign, groups, group_count, base);
+        else
+            length = sign + ft_big_number_format_groups(output + sign, groups, group_count, base);
     }
     if (groups != inline_groups)
         cma_free(groups);

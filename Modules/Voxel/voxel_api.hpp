@@ -123,6 +123,7 @@ const voxel_tree_template &voxel_tree_template_for_biome(
 ft_bool voxel_can_place_tree_template(game_voxel_chunk &chunk,
     int32_t local_origin_x, int32_t local_origin_y, int32_t local_origin_z,
     const voxel_tree_template &tree_template) noexcept;
+// Checks every target before writing. A failed write can leave earlier blocks placed.
 int32_t voxel_place_tree_template(game_voxel_chunk &chunk,
     int32_t local_origin_x, int32_t local_origin_y, int32_t local_origin_z,
     const voxel_tree_template &tree_template) noexcept;

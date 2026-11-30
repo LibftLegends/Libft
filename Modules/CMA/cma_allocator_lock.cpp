@@ -28,11 +28,16 @@ static const uint64_t CMA_DEFAULT_TRANSITION_TIMEOUT_MS =
 static std::atomic<pt_recursive_mutex *> g_cma_allocator_mutex(nullptr);
 static std::atomic<uint64_t> g_cma_operation_state(CMA_OPERATION_STATE_ENABLED);
 static std::atomic<uint32_t> g_cma_operation_epoch(0U);
-static thread_local ft_size_t g_cma_operation_depth = 0;
-static thread_local ft_size_t g_cma_metadata_guard_depth = 0;
-static thread_local ft_bool g_cma_operation_exit_cleanup_armed = FT_FALSE;
-static thread_local pt_recursive_mutex *g_cma_operation_mutex = nullptr;
-static thread_local ft_bool g_cma_operation_mutex_locked = FT_FALSE;
+struct s_cma_operation_context
+{
+    ft_size_t depth;
+    ft_size_t metadata_guard_depth;
+    pt_recursive_mutex *mutex;
+    ft_bool mutex_locked;
+};
+
+static int32_t cma_unlock_operation(s_cma_operation_context &context);
+
 static pthread_key_t g_cma_operation_exit_key;
 static std::atomic<ft_bool> g_cma_operation_exit_key_initialised(FT_FALSE);
 static pthread_once_t g_cma_operation_exit_mutex_once = PTHREAD_ONCE_INIT;
@@ -57,13 +62,13 @@ static std::mutex *cma_get_operation_exit_key_mutex(void)
     return (g_cma_operation_exit_mutex);
 }
 
+// Use the context supplied by the key so cleanup does not look up exiting TLS.
 static void cma_operation_exit_key_cleanup(void *argument)
 {
-    if (argument == nullptr)
-        return ;
-    (void)pthread_setspecific(g_cma_operation_exit_key, nullptr);
-    while (g_cma_operation_depth != 0)
-        (void)cma_unlock_allocator(FT_TRUE);
+    s_cma_operation_context *context = static_cast<s_cma_operation_context *>(argument);
+    while (context->depth != 0U)
+        (void)cma_unlock_operation(*context);
+    std::free(context);
     return ;
 }
 
@@ -88,33 +93,33 @@ static void cma_initialise_operation_exit_key(void)
     return ;
 }
 
-struct s_cma_operation_exit_guard
+static s_cma_operation_context *cma_current_operation_context(void)
 {
-    ~s_cma_operation_exit_guard()
-    {
-        while (g_cma_operation_depth != 0)
-            (void)cma_unlock_allocator(FT_TRUE);
-        return ;
-    }
-};
+    if (g_cma_operation_exit_key_initialised.load(std::memory_order_acquire) != FT_TRUE)
+        return (nullptr);
+    return (static_cast<s_cma_operation_context *>(
+        pthread_getspecific(g_cma_operation_exit_key)));
+}
 
-static thread_local s_cma_operation_exit_guard g_cma_operation_exit_cleanup;
-
-static void cma_arm_operation_exit_cleanup(void)
+static s_cma_operation_context *cma_get_operation_context(void)
 {
-    if (g_cma_operation_exit_cleanup_armed == FT_TRUE)
-    {
-        (void)g_cma_operation_exit_cleanup;
-        return ;
-    }
+    s_cma_operation_context *existing = cma_current_operation_context();
+    if (existing != nullptr)
+        return (existing);
     cma_initialise_operation_exit_key();
-    if (g_cma_operation_exit_key_initialised.load(std::memory_order_acquire)
-        == FT_TRUE)
-        (void)pthread_setspecific(g_cma_operation_exit_key,
-            reinterpret_cast<void *>(static_cast<uintptr_t>(1U)));
-    g_cma_operation_exit_cleanup_armed = FT_TRUE;
-    (void)g_cma_operation_exit_cleanup;
-    return ;
+    if (g_cma_operation_exit_key_initialised.load(std::memory_order_acquire) != FT_TRUE)
+        return (nullptr);
+    // The global C++ allocation operators can call back into CMA.
+    void *storage = std::malloc(sizeof(s_cma_operation_context));
+    if (storage == nullptr)
+        return (nullptr);
+    auto *context = new (storage) s_cma_operation_context{};
+    if (pthread_setspecific(g_cma_operation_exit_key, context) != 0)
+    {
+        std::free(context);
+        return (nullptr);
+    }
+    return (context);
 }
 
 static uint64_t cma_active_operation_count(uint64_t state)
@@ -328,7 +333,8 @@ int32_t cma_enable_thread_safety_timed(uint64_t timeout_ms)
 {
     uint64_t state;
 
-    if (g_cma_operation_depth != 0)
+    const s_cma_operation_context *context = cma_current_operation_context();
+    if (context != nullptr && context->depth != 0U)
         return (FT_ERR_THREAD_BUSY);
     state = g_cma_operation_state.load(std::memory_order_acquire);
     if (cma_thread_safety_is_enabled(state) == FT_TRUE
@@ -345,7 +351,8 @@ int32_t cma_disable_thread_safety(void)
 
 int32_t cma_disable_thread_safety_timed(uint64_t timeout_ms)
 {
-    if (g_cma_operation_depth != 0)
+    const s_cma_operation_context *context = cma_current_operation_context();
+    if (context != nullptr && context->depth != 0U)
         return (FT_ERR_THREAD_BUSY);
     return (cma_begin_transition(FT_FALSE, timeout_ms));
 }
@@ -367,22 +374,23 @@ ft_bool cma_is_thread_safe_enabled(void)
     return (FT_FALSE);
 }
 
-static int32_t cma_begin_metadata_guard(ft_size_t depth)
+static int32_t cma_begin_metadata_guard(s_cma_operation_context &context, ft_size_t depth)
 {
-    if (g_cma_metadata_guard_depth != 0U)
+    if (context.metadata_guard_depth != 0U)
         return (FT_ERR_SUCCESS);
     if (cma_metadata_make_writable() != FT_ERR_SUCCESS
         || cma_metadata_guard_increment() == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
-    g_cma_metadata_guard_depth = depth;
+    context.metadata_guard_depth = depth;
     return (FT_ERR_SUCCESS);
 }
 
 int32_t cma_require_metadata_locked(void)
 {
-    if (g_cma_operation_depth == 0U)
+    s_cma_operation_context *context = cma_current_operation_context();
+    if (context == nullptr || context->depth == 0U)
         return (FT_ERR_INVALID_STATE);
-    return (cma_begin_metadata_guard(g_cma_operation_depth));
+    return (cma_begin_metadata_guard(*context, context->depth));
 }
 
 static int32_t cma_lock_allocator_uninstrumented(ft_bool *lock_acquired,
@@ -397,14 +405,17 @@ static int32_t cma_lock_allocator_uninstrumented(ft_bool *lock_acquired,
 
     if (lock_acquired == nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    cma_arm_operation_exit_cleanup();
     *lock_acquired = FT_FALSE;
-    if (g_cma_operation_depth != 0)
+    s_cma_operation_context *thread_context = cma_get_operation_context();
+    if (thread_context == nullptr)
+        return (FT_ERR_NO_MEMORY);
+    s_cma_operation_context &context = *thread_context;
+    if (context.depth != 0)
     {
         if (require_metadata == FT_TRUE
-            && cma_begin_metadata_guard(g_cma_operation_depth + 1U) != FT_ERR_SUCCESS)
+            && cma_begin_metadata_guard(context, context.depth + 1U) != FT_ERR_SUCCESS)
             return (FT_ERR_INVALID_STATE);
-        g_cma_operation_depth++;
+        context.depth++;
         *lock_acquired = FT_TRUE;
         return (FT_ERR_SUCCESS);
     }
@@ -454,54 +465,62 @@ static int32_t cma_lock_allocator_uninstrumented(ft_bool *lock_acquired,
         }
     }
     if (require_metadata == FT_TRUE
-        && cma_begin_metadata_guard(1U) != FT_ERR_SUCCESS)
+        && cma_begin_metadata_guard(context, 1U) != FT_ERR_SUCCESS)
     {
         if (thread_safety_enabled == FT_TRUE)
             (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
         cma_finish_operation();
         return (FT_ERR_INVALID_STATE);
     }
-    g_cma_operation_mutex = mutex_pointer;
-    g_cma_operation_mutex_locked = thread_safety_enabled;
+    context.mutex = mutex_pointer;
+    context.mutex_locked = thread_safety_enabled;
     *lock_acquired = FT_TRUE;
-    g_cma_operation_depth = 1;
+    context.depth = 1;
     return (FT_ERR_SUCCESS);
 }
 
-static int32_t cma_unlock_allocator_uninstrumented(ft_bool lock_acquired)
+static int32_t cma_unlock_operation(s_cma_operation_context &context)
 {
     ft_bool guard_decremented;
     int32_t mutex_error;
 
-    if (lock_acquired == FT_FALSE)
-        return (FT_ERR_SUCCESS);
     guard_decremented = FT_TRUE;
-    if (g_cma_metadata_guard_depth != 0U
-        && g_cma_metadata_guard_depth == g_cma_operation_depth)
+    if (context.metadata_guard_depth != 0U
+        && context.metadata_guard_depth == context.depth)
     {
         guard_decremented = cma_metadata_guard_decrement();
-        g_cma_metadata_guard_depth = 0U;
+        context.metadata_guard_depth = 0U;
     }
-    if (g_cma_operation_depth > 1)
+    if (context.depth > 1)
     {
-        g_cma_operation_depth--;
+        context.depth--;
         if (guard_decremented == FT_FALSE)
             return (FT_ERR_INVALID_STATE);
         return (FT_ERR_SUCCESS);
     }
     mutex_error = FT_ERR_SUCCESS;
-    if (g_cma_operation_mutex_locked == FT_TRUE)
+    if (context.mutex_locked == FT_TRUE)
         mutex_error = pt_recursive_mutex_unlock_if_not_null(
-            g_cma_operation_mutex);
-    g_cma_operation_mutex = nullptr;
-    g_cma_operation_mutex_locked = FT_FALSE;
+            context.mutex);
+    context.mutex = nullptr;
+    context.mutex_locked = FT_FALSE;
     cma_finish_operation();
-    g_cma_operation_depth = 0;
+    context.depth = 0;
     if (mutex_error != FT_ERR_SUCCESS)
         return (mutex_error);
     if (guard_decremented == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
+}
+
+static int32_t cma_unlock_allocator_uninstrumented(ft_bool lock_acquired)
+{
+    if (lock_acquired == FT_FALSE)
+        return (FT_ERR_SUCCESS);
+    s_cma_operation_context *context = cma_current_operation_context();
+    if (context == nullptr || context->depth == 0U)
+        return (FT_ERR_INVALID_STATE);
+    return (cma_unlock_operation(*context));
 }
 
 static int32_t cma_lock_allocator_instrumented(ft_bool *lock_acquired,

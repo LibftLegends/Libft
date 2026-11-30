@@ -417,25 +417,25 @@ FT_TEST(test_scripting_engine_serializes_full_width_instruction_fields)
     scripting_program loaded;
     constexpr int64_t OPERAND = INT64_MIN + INT64_C(0x0102030405060708);
     constexpr uint32_t AUXILIARY = 0x89ABCDEFU;
-    constexpr uint32_t SIZE = FT_SCRIPTING_SERIALIZED_HEADER_BYTES
+    constexpr uint32_t PROGRAM_SIZE = FT_SCRIPTING_SERIALIZED_HEADER_BYTES
         + 2U * FT_SCRIPTING_SERIALIZED_INSTRUCTION_BYTES;
     const uint8_t expected[] = {SCRIPTING_OP_PUSH_INTEGER,
         0x08U, 0x07U, 0x06U, 0x05U, 0x04U, 0x03U, 0x02U, 0x81U,
         0xEFU, 0xCDU, 0xABU, 0x89U};
-    uint8_t bytes[SIZE + 1U];
+    uint8_t bytes[PROGRAM_SIZE + 1U];
     uint32_t written;
 
     source.format_version = FT_SCRIPTING_BYTECODE_VERSION;
     source.instruction_count = 2U;
     source.instructions[0] = {SCRIPTING_OP_PUSH_INTEGER, OPERAND, AUXILIARY};
     source.instructions[1] = {SCRIPTING_OP_RETURN, 0, 0U};
-    bytes[SIZE] = 0xA5U;
+    bytes[PROGRAM_SIZE] = 0xA5U;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.serialize_program(source, bytes, SIZE, &written));
-    FT_ASSERT_EQ(SIZE, written);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.serialize_program(source, bytes, PROGRAM_SIZE, &written));
+    FT_ASSERT_EQ(PROGRAM_SIZE, written);
     FT_ASSERT_EQ(0, ft_memcmp(bytes + FT_SCRIPTING_SERIALIZED_HEADER_BYTES,
         expected, sizeof(expected)));
-    FT_ASSERT_EQ(0xA5U, bytes[SIZE]);
+    FT_ASSERT_EQ(0xA5U, bytes[PROGRAM_SIZE]);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.deserialize_program(bytes, written, &loaded));
     FT_ASSERT_EQ(OPERAND, loaded.instructions[0].operand);
     FT_ASSERT_EQ(AUXILIARY, loaded.instructions[0].auxiliary);

@@ -67,6 +67,8 @@ class api_streaming_handler
 #endif
 };
 
+struct api_retry_attempt_settings;
+
 class api_retry_policy
 {
 #ifdef LIBFT_TEST_BUILD
@@ -91,6 +93,9 @@ class api_retry_policy
         void abort_lifecycle_error(const char *method_name,
             const char *reason) const noexcept;
         void abort_if_not_initialised(const char *method_name) const noexcept;
+
+        friend api_retry_attempt_settings api_retry_get_attempt_settings(
+            const api_retry_policy *policy) noexcept;
 
     public:
         api_retry_policy() noexcept;

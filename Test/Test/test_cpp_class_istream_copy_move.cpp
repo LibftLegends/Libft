@@ -196,21 +196,21 @@ FT_TEST(test_cpp_class_istream_read_preserves_state_when_lock_fails)
     test_cpp_class_istream_probe stream;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stream.initialize("abc"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stream.enable_thread_safety());
-    char byte = '\0';
-    FT_ASSERT_EQ(1, stream.read(&byte, 1));
+    char read_byte = '\0';
+    FT_ASSERT_EQ(1, stream.read(&read_byte, 1));
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    const ssize_t result = stream.read(&byte, 1);
+    const ssize_t result = stream.read(&read_byte, 1);
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
     FT_ASSERT_EQ(-1, result);
     FT_ASSERT_EQ(FT_ERR_INVALID_STATE, stream.get_error());
-    FT_ASSERT_EQ('a', byte);
+    FT_ASSERT_EQ('a', read_byte);
     FT_ASSERT_EQ(1U, stream.gcount());
     FT_ASSERT_EQ(FT_TRUE, stream.is_valid());
     FT_ASSERT_EQ(-1, stream.read(ft_nullptr, 1));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, stream.get_error());
     FT_ASSERT_EQ(0U, stream.gcount());
     FT_ASSERT_EQ(FT_FALSE, stream.is_valid());
-    FT_ASSERT_EQ(1, stream.read(&byte, 1));
-    FT_ASSERT_EQ('b', byte);
+    FT_ASSERT_EQ(1, stream.read(&read_byte, 1));
+    FT_ASSERT_EQ('b', read_byte);
     return (1);
 }

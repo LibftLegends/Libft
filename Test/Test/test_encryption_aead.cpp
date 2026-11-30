@@ -377,7 +377,7 @@ FT_TEST(test_api_tls_client_reads_counted_responses_over_tls)
     FT_ASSERT(client_session != ft_nullptr && server_session != ft_nullptr);
     BIO *client_bio = ft_nullptr;
     BIO *server_bio = ft_nullptr;
-    FT_ASSERT_EQ(1, BIO_new_bio_pair(&client_bio, 0, &server_bio, 0));
+    FT_ASSERT_EQ(1, BIO_new_bio_pair(&client_bio, 0, &server_bio, 65536U));
     SSL_set_bio(client_session, client_bio, client_bio);
     SSL_set_bio(server_session, server_bio, server_bio);
     SSL_set_connect_state(client_session);
@@ -508,6 +508,26 @@ FT_TEST(test_api_tls_client_reads_counted_responses_over_tls)
     fixed_response.append(binary_body, sizeof(binary_body));
     const ft_bool fixed = tls_test_expect_client_response(moved_client, server_session,
         "GET", fixed_response, 200, binary_body, sizeof(binary_body));
+    constexpr ft_size_t LARGE_BODY_SIZE = 24U * 1024U;
+    std::string large_body(LARGE_BODY_SIZE, 'z');
+    large_body[1024U] = '\0';
+    large_body[16U * 1024U] = 'y';
+    const std::string large_response = "HTTP/1.1 200 OK\r\nContent-Length: "
+        + std::to_string(large_body.size()) + "\r\n\r\n" + large_body;
+    cma_set_alloc_limit(LARGE_BODY_SIZE + 1U);
+    const ft_bool large_fixed = tls_test_expect_client_response(moved_client, server_session,
+        "GET", large_response, 200, large_body.data(), large_body.size());
+    cma_set_alloc_limit(0U);
+    std::string large_chunked_response = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6000\r\n";
+    large_chunked_response += large_body;
+    large_chunked_response += "\r\n0\r\n\r\n";
+    const ft_bool large_chunked = tls_test_expect_client_response(moved_client, server_session,
+        "GET", large_chunked_response, 200, large_body.data(), large_body.size());
+    large_body.resize(40U * 1024U, 'w');
+    const std::string larger_response = "HTTP/1.1 200 OK\r\nContent-Length: "
+        + std::to_string(large_body.size()) + "\r\n\r\n" + large_body;
+    const ft_bool larger_fixed = tls_test_expect_client_response(moved_client, server_session,
+        "GET", larger_response, 200, large_body.data(), large_body.size());
     std::string chunked_response = "HTTP/1.1 200 OK\r\nTransfer-Encoding: CHUNKED\r\n\r\n3\r\n";
     chunked_response.append(binary_body, sizeof(binary_body));
     chunked_response += "\r\n0\r\nTrailer: value\r\n\r\n";
@@ -530,6 +550,9 @@ FT_TEST(test_api_tls_client_reads_counted_responses_over_tls)
     X509_free(certificate);
     EVP_PKEY_free(key);
     FT_ASSERT_EQ(FT_TRUE, fixed);
+    FT_ASSERT_EQ(FT_TRUE, large_fixed);
+    FT_ASSERT_EQ(FT_TRUE, large_chunked);
+    FT_ASSERT_EQ(FT_TRUE, larger_fixed);
     FT_ASSERT_EQ(FT_TRUE, chunked);
     FT_ASSERT_EQ(FT_TRUE, head);
     FT_ASSERT_EQ(FT_TRUE, invalid);

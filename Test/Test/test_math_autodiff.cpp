@@ -2,6 +2,7 @@
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Math/ft_dual_number.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include <cmath>
 
 static ft_dual_number *test_autodiff_two_variable_function(
     const ft_vector<ft_dual_number> &input, void *user_data)
@@ -28,7 +29,7 @@ static ft_dual_number *test_autodiff_error_on_second_seed(
     const ft_vector<ft_dual_number> &input, void *user_data)
 {
     (void)user_data;
-    if (input[1].derivative() != 0.0)
+    if (std::fpclassify(input[1].derivative()) != FP_ZERO)
         return (input[1].apply_log());
     return (input[0] + input[1]);
 }

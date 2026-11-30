@@ -329,8 +329,8 @@ static void cmp_stack_trace_print_linux(FILE *output, void *const *addresses, ft
 static INIT_ONCE    g_cmp_stack_trace_windows_symbols_once = {};
 static ft_bool      g_cmp_stack_trace_windows_symbols_ready = FT_FALSE;
 
-static SRWLOCK g_cmp_stack_trace_dbghelp_lock = SRWLOCK_INIT;
-static SRWLOCK g_cmp_stack_trace_cache_lock = SRWLOCK_INIT;
+static SRWLOCK g_cmp_stack_trace_dbghelp_lock = {};
+static SRWLOCK g_cmp_stack_trace_cache_lock = {};
 static constexpr ft_size_t STACK_TRACE_CACHE_CAPACITY = 32U;
 
 struct cmp_stack_trace_cached_frame

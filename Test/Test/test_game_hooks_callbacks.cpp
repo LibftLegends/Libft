@@ -169,10 +169,10 @@ FT_TEST(test_game_hooks_keeps_active_callbacks_alive_when_mutated)
     hooks.invoke_hook(first.hook_identifier, context);
     FT_ASSERT_EQ(0, context.integer_payload);
 
-    hooks.register_listener(first, 0, [&hooks, payload = 42](ft_game_hook_context &context)
+    hooks.register_listener(first, 0, [&hooks, payload = 42](ft_game_hook_context &callback_context)
     {
         hooks.reset();
-        context.integer_payload = payload;
+        callback_context.integer_payload = payload;
     });
     FT_ASSERT_EQ(FT_ERR_SUCCESS, hooks.get_error());
     hooks.invoke_hook(first.hook_identifier, context);

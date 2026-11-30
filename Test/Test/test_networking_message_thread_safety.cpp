@@ -3,7 +3,75 @@
 #include "networking_test_support.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include <atomic>
+#include <chrono>
 #include <thread>
+
+struct networking_callback_lock_observer
+{
+    std::atomic<ft_bool> entered{FT_FALSE};
+    std::atomic<ft_bool> read_complete{FT_FALSE};
+    ft_bool completed_before_return = FT_FALSE;
+};
+
+static void networking_test_observe_callback_lock(const networking_message_event &,
+    void *user_data) noexcept
+{
+    auto &observer = *static_cast<networking_callback_lock_observer *>(user_data);
+    observer.entered.store(FT_TRUE);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!observer.read_complete.load() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    observer.completed_before_return = observer.read_complete.load();
+    return ;
+}
+
+FT_TEST(test_networking_message_transport_poll_releases_lock_before_callback)
+{
+    networking_test_idle_datagram_io io;
+    networking_message_transport_config configuration;
+    configuration.enable_encryption = FT_FALSE;
+    configuration.enable_authenticated_handshake = FT_FALSE;
+    configuration.enable_thread_safety = FT_TRUE;
+    networking_message_transport transport;
+    networking_message_connection connection;
+    networking_message_endpoint endpoint;
+    networking_test_prepare_endpoint(endpoint);
+    networking_callback_lock_observer observer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(configuration, io));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        transport.set_event_callback(networking_test_observe_callback_lock, &observer));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.open_connection(endpoint, connection));
+
+    std::atomic<ft_bool> ready{FT_FALSE};
+    std::atomic<ft_bool> stopped{FT_FALSE};
+    int32_t receive_result = FT_ERR_INVALID_STATE;
+    networking_message_event event;
+    std::thread reader([&]() noexcept
+    {
+        ready.store(FT_TRUE);
+        while (!observer.entered.load() && !stopped.load())
+            std::this_thread::yield();
+        if (observer.entered.load())
+        {
+            receive_result = transport.receive_event(event);
+            observer.read_complete.store(FT_TRUE);
+        }
+        return ;
+    });
+    while (!ready.load())
+        std::this_thread::yield();
+    const int32_t result = transport.poll();
+    stopped.store(FT_TRUE);
+    reader.join();
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_result);
+    FT_ASSERT_EQ(networking_message_event_type::CONNECTED, event.type);
+    FT_ASSERT_EQ(FT_TRUE, observer.completed_before_return);
+    FT_ASSERT_EQ(FT_ERR_EMPTY, transport.receive_event(event));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.destroy());
+    return (1);
+}
 
 FT_TEST(test_networking_message_transport_enqueues_first_command_without_allocation)
 {

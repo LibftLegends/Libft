@@ -40,6 +40,15 @@ static void *cma_disable_transition_worker(void *argument)
     return (ft_nullptr);
 }
 
+FT_TEST(test_cma_unlock_without_an_operation_preserves_transition_state)
+{
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_enable_thread_safety_timed(500U));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, cma_unlock_allocator(FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_disable_thread_safety_timed(500U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_enable_thread_safety_timed(500U));
+    return (1);
+}
+
 FT_TEST(test_cma_timed_transition_finishes_when_active_operation_releases)
 {
     pthread_t transition_thread;

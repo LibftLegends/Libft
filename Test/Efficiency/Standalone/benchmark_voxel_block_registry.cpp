@@ -28,6 +28,26 @@ static void measure_builtin_metadata()
     return ;
 }
 
+static void measure_builtin_properties(const char *fixture,
+    ft_bool (*first)(uint32_t) noexcept, ft_bool (*second)(uint32_t) noexcept)
+{
+    constexpr uint32_t LOOKUP_COUNT = 4000000U;
+    uint32_t index = 0U;
+    uint64_t checksum = 0U;
+    const auto started = registry_clock::now();
+    while (index < LOOKUP_COUNT)
+    {
+        const uint32_t block_id = index % VOXEL_BUILTIN_BLOCK_COUNT;
+        checksum = (checksum * 31U + first(block_id)) * 31U + second(block_id);
+        ++index;
+    }
+    const double elapsed = std::chrono::duration<double, std::nano>(
+        registry_clock::now() - started).count();
+    std::printf("%s: %.2f ns/lookup pair, checksum %" FT_PRIu64 "\n",
+        fixture, elapsed / LOOKUP_COUNT, checksum);
+    return ;
+}
+
 static int32_t measure_builtin_names()
 {
     constexpr uint32_t LOOKUP_COUNT = 500000U;
@@ -198,6 +218,14 @@ static int32_t measure_asset_registration(const char *asset_path)
 
 int main(int argument_count, char **arguments)
 {
+    if (argument_count == 2 && ft_strcmp(arguments[1], "--flags") == 0)
+    {
+        measure_builtin_properties("face properties", voxel_block_is_liquid,
+            voxel_block_occludes_faces);
+        measure_builtin_properties("ore properties", voxel_block_can_host_ore,
+            voxel_block_is_ore);
+        return (0);
+    }
     measure_builtin_metadata();
     if (measure_builtin_names() != 0)
         return (1);

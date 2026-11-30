@@ -24,6 +24,8 @@ class game_progress_tracker
 
 
         static int32_t set_error(int32_t error_code) noexcept;
+        ft_bool has_active_locks() const noexcept;
+        int32_t destroy_storage() noexcept;
         int32_t lock_internal(ft_bool *lock_acquired) const noexcept;
         int32_t unlock_internal(ft_bool lock_acquired) const noexcept;
         template <typename Map, typename Visit>

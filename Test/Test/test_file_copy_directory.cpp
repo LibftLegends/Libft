@@ -2,6 +2,7 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/File/file_utils.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
+#include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
@@ -58,5 +59,35 @@ FT_TEST(test_file_copy_directory_rejects_missing_source_and_existing_file_destin
             "test_file_copy_directory_failure_paths/destination_file"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete_recursive(
             "test_file_copy_directory_failure_paths"));
+    return (1);
+}
+
+FT_TEST(test_file_copy_directory_preserves_nested_destination_file_conflict)
+{
+    constexpr char SOURCE[] = "test_file_copy_nested_conflict_source";
+    constexpr char TARGET[] = "test_file_copy_nested_conflict_target";
+    constexpr char SOURCE_CHILD[] = "test_file_copy_nested_conflict_source/child";
+    constexpr char SOURCE_FILE[] = "test_file_copy_nested_conflict_source/child/data.bin";
+    constexpr char TARGET_FILE[] = "test_file_copy_nested_conflict_target/child";
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directories(SOURCE_CHILD, 0700));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directories(TARGET, 0700));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(SOURCE_FILE, "source", 6U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(TARGET_FILE, "keep", 4U));
+
+    const int32_t status = file_copy_directory(SOURCE, TARGET);
+    ft_string content;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, content.initialize());
+    const ft_bool retained = file_read_all(TARGET_FILE, content) == FT_ERR_SUCCESS && content == "keep";
+    const ft_bool source_intact = file_read_all(SOURCE_FILE, content) == FT_ERR_SUCCESS && content == "source";
+
+    (void)file_delete(TARGET_FILE);
+    (void)file_delete(SOURCE_FILE);
+    (void)cmp_file_remove_directory(TARGET);
+    (void)cmp_file_remove_directory(SOURCE_CHILD);
+    (void)cmp_file_remove_directory(SOURCE);
+
+    FT_ASSERT_EQ(FT_ERR_ALREADY_EXISTS, status);
+    FT_ASSERT_EQ(FT_TRUE, retained);
+    FT_ASSERT_EQ(FT_TRUE, source_intact);
     return (1);
 }

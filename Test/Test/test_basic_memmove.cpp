@@ -193,10 +193,10 @@ static int32_t check_fixed_memmove()
 
 FT_TEST(test_basic_fixed_memmove_matches_standard_for_overlaps)
 {
-    uint8_t byte = 0;
-    FT_ASSERT_EQ(&byte, ft_memmove_fixed<0>(&byte, ft_nullptr));
-    FT_ASSERT_EQ(ft_nullptr, ft_memmove_fixed<1>(&byte, ft_nullptr));
-    FT_ASSERT_EQ(ft_nullptr, ft_memmove_fixed<1>(ft_nullptr, &byte));
+    uint8_t test_byte = 0;
+    FT_ASSERT_EQ(&test_byte, ft_memmove_fixed<0>(&test_byte, ft_nullptr));
+    FT_ASSERT_EQ(ft_nullptr, ft_memmove_fixed<1>(&test_byte, ft_nullptr));
+    FT_ASSERT_EQ(ft_nullptr, ft_memmove_fixed<1>(ft_nullptr, &test_byte));
     FT_ASSERT_EQ(1, check_fixed_memmove<1>());
     FT_ASSERT_EQ(1, check_fixed_memmove<7>());
     FT_ASSERT_EQ(1, check_fixed_memmove<16>());

@@ -743,7 +743,7 @@ static int32_t rl_state_insert_text_locked(readline_state_t *state, const char *
     const ft_bool borrowed = (text_address >= buffer_address && text_address - buffer_address < capacity);
     if (borrowed == FT_TRUE)
     {
-        source_offset = static_cast<ft_size_t>(text_address - buffer_address);
+        source_offset = text_address - buffer_address;
         if (source_offset > line_length)
             return (FT_ERR_OUT_OF_RANGE);
         text_length = line_length - source_offset;

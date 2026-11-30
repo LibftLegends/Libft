@@ -92,3 +92,80 @@ FT_TEST(test_api_request_url_does_not_allocate_for_long_path)
     FT_ASSERT_EQ(sizeof(url) - sizeof(PREFIX) + 1, ft_strlen(path));
     return (1);
 }
+
+FT_TEST(test_api_request_url_dispatches_small_hosts_without_heap_storage)
+{
+    constexpr char PREFIX[] = "http://";
+    constexpr char SUFFIX[] = ":8080/blocks";
+    char local_url[sizeof(PREFIX) - 1U + 127U + sizeof(SUFFIX)];
+    char long_url[sizeof(PREFIX) - 1U + 128U + sizeof(SUFFIX)];
+    const auto write_url = [&](char *url, ft_size_t host_length)
+    {
+        ft_memcpy(url, PREFIX, sizeof(PREFIX) - 1U);
+        ft_memset(url + sizeof(PREFIX) - 1U, 'a', host_length);
+        ft_memcpy(url + sizeof(PREFIX) - 1U + host_length, SUFFIX, sizeof(SUFFIX));
+        return ;
+    };
+    write_url(local_url, 127U);
+    write_url(long_url, 128U);
+    api_transport_hooks hooks{};
+    hooks.request_string_host = [](const char *host, uint16_t port, const char *method,
+        const char *path, json_group *, const char *, int32_t *status, int32_t,
+        const api_retry_policy *, void *) -> char *
+    {
+        ft_size_t length = 0U;
+        while (host[length] == 'a')
+            ++length;
+        if (host[length] == '\0' && port == 8080U && ft_strcmp(method, "GET") == 0
+            && ft_strcmp(path, "/blocks") == 0)
+            *status = static_cast<int32_t>(length);
+        return (ft_nullptr);
+    };
+    api_set_transport_hooks(&hooks);
+    int32_t local_status = 0;
+    int32_t capped_long_status = 0;
+    int32_t long_status = 0;
+    cma_set_alloc_limit(1U);
+    (void)api_request_string_url(local_url, "GET", ft_nullptr, ft_nullptr, &local_status, 0);
+    (void)api_request_string_url(long_url, "GET", ft_nullptr, ft_nullptr, &capped_long_status, 0);
+    cma_set_alloc_limit(0U);
+    (void)api_request_string_url(long_url, "GET", ft_nullptr, ft_nullptr, &long_status, 0);
+    api_clear_transport_hooks();
+
+    FT_ASSERT_EQ(127, local_status);
+    FT_ASSERT_EQ(0, capped_long_status);
+    FT_ASSERT_EQ(128, long_status);
+    return (1);
+}
+
+FT_TEST(test_api_request_host_dispatches_minimum_and_maximum_ports)
+{
+    api_transport_hooks hooks{};
+    const auto buffered = [](const char *ip_address, uint16_t port, const char *,
+        const char *, json_group *, const char *, int32_t *status, int32_t,
+        const api_retry_policy *, void *) -> char *
+    {
+        if (ft_strcmp(ip_address, "127.0.0.1") == 0)
+            *status = port;
+        return (ft_nullptr);
+    };
+    const auto streaming = [](const char *ip_address, uint16_t port, const char *,
+        const char *, const api_streaming_handler *, json_group *, const char *, int32_t,
+        const api_retry_policy *, void *) -> ft_bool
+    {
+        return (ft_strcmp(ip_address, "127.0.0.1") == 0 && port == 65535U);
+    };
+    hooks.request_string = buffered;
+    hooks.request_stream = streaming;
+    api_set_transport_hooks(&hooks);
+    int32_t status = -1;
+    (void)api_request_string_host("127.0.0.1", 0U, "GET", "/", ft_nullptr,
+        ft_nullptr, &status, 0);
+    api_streaming_handler handler{};
+    const ft_bool stream_result = api_request_stream_host("127.0.0.1", 65535U,
+        "GET", "/", &handler, ft_nullptr, ft_nullptr, 0);
+    api_clear_transport_hooks();
+    FT_ASSERT_EQ(0, status);
+    FT_ASSERT_EQ(FT_TRUE, stream_result);
+    return (1);
+}

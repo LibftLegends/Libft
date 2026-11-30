@@ -676,7 +676,7 @@ FT_TEST(test_pt_mutex_unlock_without_locking)
 {
     pt_mutex mutex_object;
     struct sigaction sigabrt_action;
-    struct sigaction previous_sigabrt_action;
+    struct sigaction previous_sigabrt_action = {};
     int handler_installed;
 
     handler_installed = 0;

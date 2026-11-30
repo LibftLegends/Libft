@@ -9,9 +9,6 @@
 #include <new>
 #include <limits>
 #include "../Basic/limits.hpp"
-#if defined(_WIN32) || defined(_WIN64)
-# include <io.h>
-#endif
 
 #ifdef LIBFT_TEST_BUILD
 static std::atomic<ft_bool> g_force_file_stream_allocation_failure{FT_FALSE};
@@ -241,15 +238,7 @@ static int64_t su_file_seek(su_file *stream, int64_t offset, int32_t origin)
         return (-1);
     int64_t position = -1;
     if (stream->closed == FT_FALSE && stream->_descriptor >= 0)
-    {
-#if defined(_WIN32) || defined(_WIN64)
-        position = _lseeki64(stream->_descriptor, offset, origin);
-#else
-        const off_t native_offset = static_cast<off_t>(offset);
-        if (static_cast<int64_t>(native_offset) == offset)
-            position = su_lseek(stream->_descriptor, native_offset, origin);
-#endif
-    }
+        position = cmp_file_seek(stream->_descriptor, offset, origin);
     su_file_unlock(stream, lock_acquired);
     return (position);
 }

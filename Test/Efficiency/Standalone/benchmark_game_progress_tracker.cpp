@@ -3,8 +3,21 @@
 #include <cinttypes>
 #include <cstdio>
 
-int main()
+static int32_t enable_tracker_locks(game_progress_tracker &tracker)
 {
+    int32_t status = tracker.enable_thread_safety();
+    if (status == FT_ERR_SUCCESS)
+        status = tracker.get_achievements().enable_thread_safety();
+    if (status == FT_ERR_SUCCESS)
+        status = tracker.get_quests().enable_thread_safety();
+    return (status);
+}
+
+int main(int argument_count, char **arguments)
+{
+    const ft_bool locked = argument_count == 2 && ft_strcmp(arguments[1], "--locked") == 0;
+    if (!locked && argument_count != 1)
+        return (1);
     constexpr int32_t QUEST_COUNT = 256;
     constexpr uint32_t SAMPLES = 64U;
     game_progress_tracker source;
@@ -24,6 +37,9 @@ int main()
     }
     game_progress_tracker target;
     if (target.initialize() != FT_ERR_SUCCESS)
+        return (1);
+    if (locked && (enable_tracker_locks(source) != FT_ERR_SUCCESS
+        || enable_tracker_locks(target) != FT_ERR_SUCCESS))
         return (1);
     uint32_t sample = 0U;
     const auto start = std::chrono::steady_clock::now();
@@ -50,7 +66,8 @@ int main()
     {
         game_progress_tracker donor;
         game_progress_tracker receiver;
-        if (donor.initialize(source) != FT_ERR_SUCCESS)
+        if (donor.initialize(source) != FT_ERR_SUCCESS
+            || (locked && enable_tracker_locks(donor) != FT_ERR_SUCCESS))
             return (1);
         const auto move_start = std::chrono::steady_clock::now();
         if (receiver.move(donor) != FT_ERR_SUCCESS)

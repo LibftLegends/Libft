@@ -96,6 +96,53 @@ FT_TEST(test_chunk_mesh_prepartitions_solid_and_water_indices)
     return (1);
 }
 
+static int32_t test_mesh_lookup_air(void *, int32_t, int32_t, int32_t,
+    uint32_t *block_id)
+{
+    *block_id = GAME_VOXEL_AIR_BLOCK;
+    return (FT_ERR_SUCCESS);
+}
+
+FT_TEST(test_chunk_mesh_liquid_top_faces_at_section_and_chunk_limits)
+{
+    game_voxel_chunk chunk;
+    chunk_mesh mesh;
+    const chunk_mesh_bounds bounds = {0, 15, 0, GAME_VOXEL_CHUNK_WIDTH,
+        GAME_VOXEL_CHUNK_HEIGHT, GAME_VOXEL_CHUNK_DEPTH};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_initialize(mesh));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(1, 15, 1, VOXEL_GENERATOR_WATER_BLOCK));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(1, 16, 1, VOXEL_GENERATOR_WATER_BLOCK));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(2, 42, 2, VOXEL_GENERATOR_WATER_BLOCK));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(2, 43, 2, VOXEL_GENERATOR_STONE_BLOCK));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(15, 255, 15, VOXEL_GENERATOR_WATER_BLOCK));
+
+    uint8_t pass = 0U;
+    while (pass < 2U)
+    {
+        if (pass != 0U)
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk_with_neighbors_in_bounds(
+                mesh, chunk, -1, 2, test_mesh_lookup_air, nullptr, nullptr, bounds));
+        else
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk(mesh, chunk));
+        FT_ASSERT_EQ(12U, mesh.water_indices.size());
+        ft_size_t index = 0U;
+        while (index < mesh.water_indices.size())
+        {
+            const chunk_mesh_vertex &vertex = mesh.vertices[mesh.water_indices[index]];
+            uint16_t height = 17U;
+            if (index >= 6U)
+                height = GAME_VOXEL_CHUNK_HEIGHT;
+            FT_ASSERT_EQ(CHUNK_MESH_FACE_UP, vertex.face);
+            FT_ASSERT_EQ(height, vertex.coordinate_y);
+            ++index;
+        }
+        ++pass;
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(mesh));
+    return (1);
+}
+
 FT_TEST(test_chunk_mesh_skips_air_sections_without_losing_high_geometry)
 {
     game_voxel_chunk chunk;

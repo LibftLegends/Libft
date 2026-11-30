@@ -232,15 +232,11 @@ FT_TEST(test_networking_http_server_send_failure_sets_error)
     SocketConfig client_configuration;
     ft_socket client_socket;
     const char *request_string;
-    int error_code;
     uint16_t server_port;
-    ft_bool thread_started;
     ft_bool client_initialized;
     ft_bool test_passed;
     ft_bool failure_hooks_started;
 
-    error_code = FT_ERR_INVALID_STATE;
-    thread_started = FT_FALSE;
     client_initialized = FT_FALSE;
     test_passed = FT_FALSE;
     failure_hooks_started = FT_FALSE;
@@ -249,10 +245,6 @@ FT_TEST(test_networking_http_server_send_failure_sets_error)
     FT_TEST_REQUIRE(start_http_server_with_retry(server) == FT_ERR_SUCCESS);
     FT_TEST_REQUIRE(get_bound_server_port(server, server_port) == FT_TRUE);
     context.server = &server;
-    context.result = -1;
-    server_thread = ft_thread(http_server_run_once, &context);
-    FT_TEST_REQUIRE(server_thread.joinable());
-    thread_started = FT_TRUE;
     FT_TEST_REQUIRE(client_configuration.initialize() == FT_ERR_SUCCESS);
     client_configuration._type = SocketType::CLIENT;
     std::strncpy(client_configuration._ip, "127.0.0.1",
@@ -262,13 +254,6 @@ FT_TEST(test_networking_http_server_send_failure_sets_error)
     FT_TEST_REQUIRE(client_socket.initialize(client_configuration) == FT_ERR_SUCCESS);
     client_initialized = FT_TRUE;
     request_string = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    struct linger linger_option;
-
-    linger_option.l_onoff = 1;
-    linger_option.l_linger = 0;
-    FT_TEST_REQUIRE(setsockopt(client_socket.get_file_descriptor(), SOL_SOCKET,
-        SO_LINGER, reinterpret_cast<const char *>(&linger_option),
-        static_cast<socklen_t>(sizeof(linger_option))) == 0);
     FT_TEST_REQUIRE(client_socket.send_all(request_string,
         ft_strlen(request_string), 0)
         == static_cast<ssize_t>(ft_strlen(request_string)));
@@ -276,17 +261,12 @@ FT_TEST(test_networking_http_server_send_failure_sets_error)
     failure_hooks_started = FT_TRUE;
     FT_TEST_REQUIRE(networking_test_failure_fail_next(
         NETWORKING_TEST_HTTP_SERVER_SEND) == FT_ERR_SUCCESS);
-    client_socket.close_socket();
-    if (thread_started == FT_TRUE)
-    {
-        server_thread.join();
-        thread_started = FT_FALSE;
-    }
+    server_thread = ft_thread(http_server_run_once, &context);
+    FT_TEST_REQUIRE(server_thread.joinable());
+    server_thread.join();
     FT_TEST_REQUIRE(networking_test_failure_attempt_count(
         NETWORKING_TEST_HTTP_SERVER_SEND) == 1U);
     FT_TEST_REQUIRE(context.result == FT_ERR_INVALID_OPERATION);
-    error_code = context.result;
-    FT_TEST_REQUIRE(error_code != FT_ERR_SUCCESS);
     FT_TEST_REQUIRE(networking_test_failure_end() == FT_ERR_SUCCESS);
     failure_hooks_started = FT_FALSE;
     test_passed = FT_TRUE;
@@ -295,8 +275,6 @@ cleanup:
         FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_end());
     if (client_initialized == FT_TRUE)
         FT_ASSERT_EQ(FT_ERR_SUCCESS, client_socket.destroy());
-    if (thread_started == FT_TRUE)
-        server_thread.join();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, server.destroy());
     if (test_passed == FT_FALSE)
         return (0);

@@ -3,6 +3,7 @@
 #include "../CPP_class/class_file.hpp"
 #include "../CPP_class/class_file_stream.hpp"
 #include "../Basic/class_nullptr.hpp"
+#include "../Compatebility/compatebility_internal.hpp"
 #include "../Errno/errno.hpp"
 
 #include "../Basic/limits.hpp"
@@ -34,8 +35,12 @@ int32_t file_copy_using_buffer(const char *source_path, const char *destination_
     source_flags = O_RDONLY | FILE_BINARY_FLAG;
     if (source_file.open(source_path, source_flags) != FT_ERR_SUCCESS)
         return (FT_ERR_IO);
-    destination_flags = O_WRONLY | O_CREAT | O_TRUNC | FILE_BINARY_FLAG;
+    destination_flags = O_WRONLY | O_CREAT | FILE_BINARY_FLAG;
     if (destination_file.open(destination_path, destination_flags, 0644) != FT_ERR_SUCCESS)
+        return (FT_ERR_IO);
+    ft_bool regular_file_pair;
+    if (cmp_prepare_file_copy_destination(source_file.get_file_descriptor(),
+            destination_file.get_file_descriptor(), regular_file_pair) != 0)
         return (FT_ERR_IO);
     int32_t copy_result;
     if (buffer == ft_nullptr)

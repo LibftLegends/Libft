@@ -130,7 +130,7 @@ FT_TEST(test_compression_vector_round_trip_in_place_matches_buffer_format)
         FT_ASSERT_EQ(FT_ERR_SUCCESS, bytes.push_back(expected[index]));
         ++index;
     }
-    ft_size_t compressed_size = 0U;
+    std::size_t compressed_size = 0U;
     uint8_t *compressed = ft_compress(expected, sizeof(expected), &compressed_size);
     FT_ASSERT(compressed != ft_nullptr);
     FT_ASSERT_EQ(0, ft_compress_vector_to_vector(bytes, bytes));

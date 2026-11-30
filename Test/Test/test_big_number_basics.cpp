@@ -52,6 +52,55 @@ FT_TEST(test_big_number_decimal_assign_reports_invalid_input_and_failed_growth)
     return (1);
 }
 
+FT_TEST(test_big_number_decimal_assign_checks_every_byte_in_a_batch)
+{
+    ft_big_number number;
+    INIT_BIG_NUMBER(number);
+    char digits[] = "123456789012345678901234567890123456789012345678901234567";
+    ft_size_t index = 24U;
+    while (index < 32U)
+    {
+        const char original = digits[index];
+        uint32_t byte_value = 1U;
+        while (byte_value <= UINT8_MAX)
+        {
+            number.assign("-42");
+            digits[index] = static_cast<char>(byte_value);
+            number.assign(digits);
+            const int32_t result = ft_big_number::get_error();
+            if (byte_value >= static_cast<uint32_t>('0')
+                && byte_value <= static_cast<uint32_t>('9'))
+            {
+                FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+                FT_ASSERT_EQ(0, std::strcmp(number.c_str(), digits));
+            }
+            else
+            {
+                FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, result);
+                FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "42"));
+                FT_ASSERT(number.is_negative());
+            }
+            ++byte_value;
+        }
+        digits[index++] = original;
+    }
+    digits[sizeof(digits) - 2U] = '.';
+    number.assign(digits);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_big_number::get_error());
+    char long_digits[300];
+    std::memset(long_digits, '7', sizeof(long_digits) - 1U);
+    long_digits[sizeof(long_digits) - 1U] = '\0';
+    number.assign(long_digits);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(sizeof(long_digits) - 1U, number.size());
+    long_digits[24U + 256U] = '.';
+    number.assign(long_digits);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_big_number::get_error());
+    FT_ASSERT_EQ(sizeof(long_digits) - 1U, number.size());
+    FT_ASSERT_EQ('7', number.c_str()[24U + 256U]);
+    return (1);
+}
+
 FT_TEST(test_big_number_copy_preserves_values_on_failure_and_reuses_storage)
 {
     constexpr char source_digits[] = "12345678901234567890123456789012345678901234567890";
@@ -146,6 +195,15 @@ FT_TEST(test_big_number_assign_base_binary)
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "127"));
     FT_ASSERT(number.is_negative());
     FT_ASSERT(!number.is_positive());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.assign_base("1111111111111111", 2));
+    FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "65535"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.assign_base("-00010000000000000000", 2));
+    FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "65536"));
+    FT_ASSERT(number.is_negative());
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, number.assign_base("10000000000000002", 2));
+    FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "65536"));
+    FT_ASSERT(number.is_negative());
     return (1);
 }
 
@@ -168,6 +226,10 @@ FT_TEST(test_big_number_assign_base_octal_hex)
     FT_ASSERT_EQ(0, std::strcmp(hex_number.c_str(), "6719"));
     FT_ASSERT(!hex_number.is_negative());
     FT_ASSERT(hex_number.is_positive());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, hex_number.assign_base("-16345785D8A2710", 16));
+    FT_ASSERT_STR_EQ("100000000000010000", hex_number.c_str());
+    FT_ASSERT(hex_number.is_negative());
 
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, invalid_number.assign_base("19", 8));
     return (1);
@@ -237,6 +299,29 @@ FT_TEST(test_big_number_append_is_atomic_and_supports_borrowed_digits)
     return (1);
 }
 
+FT_TEST(test_big_number_append_borrowed_suffix_survives_failed_growth)
+{
+    ft_big_number number;
+    INIT_BIG_NUMBER(number);
+    number.assign("-12345678901234567890123456789012");
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    const ft_size_t suffix_offset = 20U;
+    const char *suffix = number.c_str() + suffix_offset;
+    cma_set_alloc_limit(1U);
+    number.append(suffix);
+    const int32_t append_error = ft_big_number::get_error();
+    cma_set_alloc_limit(0U);
+
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, append_error);
+    FT_ASSERT_STR_EQ("12345678901234567890123456789012", number.c_str());
+    FT_ASSERT_EQ(FT_TRUE, number.is_negative());
+    number.append(number.c_str() + suffix_offset);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_STR_EQ("12345678901234567890123456789012123456789012", number.c_str());
+    FT_ASSERT_EQ(FT_TRUE, number.is_negative());
+    return (1);
+}
+
 FT_TEST(test_big_number_append_filters_text_and_normalizes_leading_zeros)
 {
     ft_big_number number;
@@ -248,6 +333,36 @@ FT_TEST(test_big_number_append_filters_text_and_normalizes_leading_zeros)
     number.append_unsigned(UINT64_MAX);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "12318446744073709551615"));
+    return (1);
+}
+
+FT_TEST(test_big_number_append_unsigned_preserves_decimal_pair_boundaries)
+{
+    ft_big_number number;
+    INIT_BIG_NUMBER(number);
+    number.append_unsigned(0U);
+    FT_ASSERT_STR_EQ("0", number.c_str());
+    number.append_unsigned(10U);
+    FT_ASSERT_STR_EQ("10", number.c_str());
+    number.append_unsigned(99U);
+    FT_ASSERT_STR_EQ("1099", number.c_str());
+    number.append_unsigned(100U);
+    FT_ASSERT_STR_EQ("1099100", number.c_str());
+    number.append_unsigned(10001U);
+    FT_ASSERT_STR_EQ("109910010001", number.c_str());
+
+    number.assign("-12345678901234");
+    cma_set_alloc_limit(1U);
+    number.append_unsigned(UINT64_MAX);
+    const int32_t failed_append = ft_big_number::get_error();
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_append);
+    FT_ASSERT_STR_EQ("12345678901234", number.c_str());
+    FT_ASSERT_EQ(FT_TRUE, number.is_negative());
+    number.append_unsigned(UINT64_MAX);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_STR_EQ("1234567890123418446744073709551615", number.c_str());
+    FT_ASSERT_EQ(FT_TRUE, number.is_negative());
     return (1);
 }
 
@@ -281,6 +396,13 @@ FT_TEST(test_big_number_to_string_base_conversions)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, binary_output->get_error());
     FT_ASSERT(*binary_output == "-11110000");
     FT_ASSERT_EQ(FT_ERR_SUCCESS, binary_output->destroy());
+    delete binary_output;
+
+    negative_value.assign("-4294967297");
+    binary_output = negative_value.to_string_base(2);
+    FT_ASSERT(binary_output != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, binary_output->get_error());
+    FT_ASSERT(*binary_output == "-100000000000000000000000000000001");
     delete binary_output;
 
     ft_string *invalid_output = decimal_value.to_string_base(1);

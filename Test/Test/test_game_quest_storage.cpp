@@ -25,6 +25,76 @@ FT_TEST(test_game_quest_storage_remains_reusable_after_copy_failure)
     return (1);
 }
 
+FT_TEST(test_game_quest_copy_ignores_unused_reward_capacity)
+{
+    game_quest source;
+    game_quest copy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    auto &rewards = source.get_reward_items();
+    rewards.reserve(4096U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, rewards.get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, rewards.enable_thread_safety());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t empty_copy_status = copy.initialize(source);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, empty_copy_status);
+    FT_ASSERT_EQ(0U, copy.get_reward_items().size());
+    FT_ASSERT(copy.get_reward_items().capacity() < rewards.capacity());
+
+    ft_sharedptr<game_item> first(new game_item());
+    ft_sharedptr<game_item> second(new game_item());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first->initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second->initialize());
+    constexpr ft_size_t COUNT = 12U;
+    ft_size_t index = 0U;
+    while (index < COUNT)
+    {
+        if (index % 2U == 0U)
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, rewards.push_back(first));
+        else
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, rewards.push_back(second));
+        ++index;
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(COUNT * sizeof(ft_sharedptr<game_item>)));
+    const int32_t copy_status = copy.initialize(source);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy_status);
+    FT_ASSERT_EQ(COUNT, copy.get_reward_items().size());
+    FT_ASSERT_EQ(COUNT, copy.get_reward_items().capacity());
+    FT_ASSERT_EQ(FT_FALSE, copy.get_reward_items().is_thread_safe());
+    FT_ASSERT_EQ(FT_TRUE, rewards.is_thread_safe());
+    index = 0U;
+    while (index < COUNT)
+    {
+        FT_ASSERT(copy.get_reward_items()[index].get() == rewards[index].get());
+        ++index;
+    }
+    return (1);
+}
+
+FT_TEST(test_game_quest_invalid_scalars_report_error_after_unlock)
+{
+    game_quest quest;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, quest.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, quest.enable_thread_safety());
+    quest.set_id(14);
+    quest.set_phases(4);
+    quest.set_current_phase(2);
+    quest.set_reward_experience(70);
+    quest.set_id(-1);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, quest.get_error());
+    FT_ASSERT_EQ(14, quest.get_id());
+    quest.set_phases(-1);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, quest.get_error());
+    FT_ASSERT_EQ(4, quest.get_phases());
+    FT_ASSERT_EQ(2, quest.get_current_phase());
+    quest.set_reward_experience(-1);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, quest.get_error());
+    FT_ASSERT_EQ(70, quest.get_reward_experience());
+    return (1);
+}
+
 FT_TEST(test_game_quest_storage_moves_heap_rewards_and_description_without_allocation)
 {
     game_quest source;

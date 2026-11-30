@@ -12,6 +12,13 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
+void api_http_format_service_port(char (&buffer)[6], uint16_t port) noexcept
+{
+    const auto text = std::to_chars(buffer, buffer + sizeof(buffer) - 1U, port);
+    *text.ptr = '\0';
+    return ;
+}
+
 ft_bool api_http_apply_timeouts(api_connection_pool_handle &connection_handle,
     int32_t timeout)
 {
@@ -78,7 +85,6 @@ int32_t api_http_build_request_header(ft_string &output, const char *method,
     const char *path, const char *host, json_group *payload, const char *headers,
     ft_bool close_connection)
 {
-    constexpr char SPACE[] = " ";
     constexpr char VERSION_AND_HOST[] = " HTTP/1.1\r\nHost: ";
     constexpr char SEPARATOR[] = "\r\n";
     constexpr char JSON_HEADERS[] = "\r\nContent-Type: application/json\r\nContent-Length: ";
@@ -103,46 +109,66 @@ int32_t api_http_build_request_header(ft_string &output, const char *method,
             length_buffer + sizeof(length_buffer), payload_size);
         length_size = static_cast<ft_size_t>(result.ptr - length_buffer);
     }
-    struct header_span
-    {
-        const char *data;
-        ft_size_t size;
-    };
-    header_span connection = {CONNECTION, sizeof(CONNECTION) - 1U};
-    if (close_connection)
-        connection = {CLOSE_CONNECTION, sizeof(CLOSE_CONNECTION) - 1U};
+    const ft_size_t method_size = ft_strlen_size_t(method);
+    const ft_size_t path_size = ft_strlen_size_t(path);
+    const ft_size_t host_size = ft_strlen_size_t(host);
     const ft_size_t headers_size = ft_strlen_size_t(headers);
-    const header_span spans[] = {
-        {method, ft_strlen_size_t(method)}, {SPACE, sizeof(SPACE) - 1U},
-        {path, ft_strlen_size_t(path)}, {VERSION_AND_HOST, sizeof(VERSION_AND_HOST) - 1U},
-        {host, ft_strlen_size_t(host)}, {SEPARATOR, (sizeof(SEPARATOR) - 1U) * (headers_size != 0)},
-        {headers, headers_size}, {JSON_HEADERS, (sizeof(JSON_HEADERS) - 1U) * (length_size != 0)},
-        {length_buffer, length_size}, connection
-    };
-    constexpr ft_size_t SPAN_COUNT = sizeof(spans) / sizeof(spans[0]);
-    ft_size_t output_size = 0;
-    ft_size_t index = 0;
-    while (index < SPAN_COUNT)
+    ft_size_t connection_size = sizeof(CONNECTION) - 1U;
+    if (close_connection)
+        connection_size = sizeof(CLOSE_CONNECTION) - 1U;
+    ft_size_t output_size = sizeof(VERSION_AND_HOST) + connection_size;
+    if (headers_size != 0U)
+        output_size += sizeof(SEPARATOR) - 1U;
+    if (length_size != 0U)
+        output_size += sizeof(JSON_HEADERS) - 1U + length_size;
+
+    const ft_size_t field_sizes[] = {method_size, path_size, host_size, headers_size};
+    ft_size_t index = 0U;
+    while (index < sizeof(field_sizes) / sizeof(field_sizes[0]))
     {
-        if (spans[index].size > FT_SYSTEM_SIZE_MAX - 1U - output_size)
+        if (field_sizes[index] > FT_SYSTEM_SIZE_MAX - 1U - output_size)
             return (FT_ERR_OUT_OF_RANGE);
-        output_size += spans[index].size;
-        ++index;
+        output_size += field_sizes[index++];
     }
     char *buffer = static_cast<char *>(cma_malloc(output_size + 1U));
     if (buffer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     char *cursor = buffer;
-    index = 0;
-    while (index < SPAN_COUNT)
+    const auto copy_span = [&](const char *data, ft_size_t length)
     {
-        if (spans[index].size != 0)
+        if (length != 0U)
         {
-            ft_memcpy(cursor, spans[index].data, spans[index].size);
-            cursor += spans[index].size;
+            ft_memcpy(cursor, data, length);
+            cursor += length;
         }
-        ++index;
+        return ;
+    };
+    const auto copy_literal = [&](const auto &bytes)
+    {
+        constexpr ft_size_t LITERAL_BYTES = sizeof(bytes) - 1U;
+        ft_memmove_fixed<LITERAL_BYTES>(cursor, bytes);
+        cursor += LITERAL_BYTES;
+        return ;
+    };
+    copy_span(method, method_size);
+    *cursor++ = ' ';
+    copy_span(path, path_size);
+    copy_literal(VERSION_AND_HOST);
+    copy_span(host, host_size);
+    if (headers_size != 0U)
+    {
+        copy_literal(SEPARATOR);
+        copy_span(headers, headers_size);
     }
+    if (length_size != 0U)
+    {
+        copy_literal(JSON_HEADERS);
+        copy_span(length_buffer, length_size);
+    }
+    if (close_connection)
+        copy_literal(CLOSE_CONNECTION);
+    else
+        copy_literal(CONNECTION);
     *cursor = '\0';
     const int32_t error = ft_string_take_owned_buffer(output, buffer, output_size);
     if (error != FT_ERR_SUCCESS)
@@ -199,6 +225,18 @@ ft_bool api_http_line_starts_with(const char *line_start, ft_size_t line_length,
             return (FT_FALSE);
     }
     return (FT_TRUE);
+}
+
+void api_http_advance_header_scan_offset(const char *buffer, ft_size_t size,
+    ft_size_t &scan_offset)
+{
+    constexpr ft_size_t SUFFIX_SIZE = 3U;
+    const ft_size_t unscanned = size - scan_offset;
+    // Keep enough of the suffix for a split delimiter and never skip a NUL.
+    if (unscanned > SUFFIX_SIZE
+        && ft_memchr(buffer + scan_offset, '\0', unscanned - SUFFIX_SIZE) == ft_nullptr)
+        scan_offset = size - SUFFIX_SIZE;
+    return ;
 }
 
 const char *api_http_find_crlf(const char *start, const char *end)
@@ -268,10 +306,31 @@ ft_bool api_http_parse_hex(const char *start, const char *end,
     return (FT_TRUE);
 }
 
+template <ft_size_t NAME_SIZE>
+static ft_bool api_http_matches_lowercase_name(const char *line_start,
+    ft_size_t line_length, const char (&name)[NAME_SIZE])
+{
+    constexpr ft_size_t NAME_LENGTH = NAME_SIZE - 1U;
+    if (line_length < NAME_LENGTH
+        || (line_length > NAME_LENGTH && line_start[NAME_LENGTH] != ':'))
+        return (FT_FALSE);
+    ft_size_t index = 0U;
+    while (index < NAME_LENGTH)
+    {
+        if (api_http_to_lower(line_start[index]) != name[index])
+            return (FT_FALSE);
+        ++index;
+    }
+    return (FT_TRUE);
+}
+
 void api_http_parse_headers(const char *headers_start,
     const char *headers_end, ft_bool &connection_close,
     ft_bool &chunked_encoding, ft_bool &has_length, int64_t &content_length)
 {
+    constexpr char CONTENT_LENGTH[] = "content-length";
+    constexpr char CONNECTION[] = "connection";
+    constexpr char TRANSFER_ENCODING[] = "transfer-encoding";
     const char *walker;
     ft_bool first_line;
 
@@ -315,14 +374,14 @@ void api_http_parse_headers(const char *headers_start,
         }
         else if (line_length > 0)
         {
-            if (api_http_line_starts_with(walker, line_length, "content-length"))
+            if (api_http_matches_lowercase_name(walker, line_length, CONTENT_LENGTH))
             {
                 const char *value_start;
                 const char *value_end;
                 int64_t parsed_length;
 
                 value_start = walker;
-                value_start += ft_strlen("Content-Length:");
+                value_start += sizeof(CONTENT_LENGTH);
                 value_end = walker + line_length;
                 api_http_trim_header_value(&value_start, &value_end);
                 if (api_http_parse_decimal(value_start, value_end, parsed_length))
@@ -331,7 +390,7 @@ void api_http_parse_headers(const char *headers_start,
                     content_length = parsed_length;
                 }
             }
-            else if (api_http_line_starts_with(walker, line_length, "connection"))
+            else if (api_http_matches_lowercase_name(walker, line_length, CONNECTION))
             {
                 const char *value_start;
                 const char *value_end;
@@ -339,7 +398,7 @@ void api_http_parse_headers(const char *headers_start,
                 ft_bool saw_close;
 
                 value_start = walker;
-                value_start += ft_strlen("Connection:");
+                value_start += sizeof(CONNECTION);
                 value_end = walker + line_length;
                 api_http_trim_header_value(&value_start, &value_end);
                 iterator = value_start;
@@ -398,15 +457,14 @@ void api_http_parse_headers(const char *headers_start,
                     }
                 }
             }
-            else if (api_http_line_starts_with(walker, line_length,
-                    "transfer-encoding"))
+            else if (api_http_matches_lowercase_name(walker, line_length, TRANSFER_ENCODING))
             {
                 const char *value_start;
                 const char *value_end;
                 const char *iterator;
 
                 value_start = walker;
-                value_start += ft_strlen("Transfer-Encoding:");
+                value_start += sizeof(TRANSFER_ENCODING);
                 value_end = walker + line_length;
                 api_http_trim_header_value(&value_start, &value_end);
                 iterator = value_start;
@@ -438,8 +496,9 @@ void api_http_parse_headers(const char *headers_start,
     return ;
 }
 
+template <typename ChunkConsumer>
 static ft_bool api_http_walk_chunks(const char *body_start, ft_size_t body_size,
-    api_http_chunk_scan &scan, ft_string *decoded_body)
+    api_http_chunk_scan &scan, ChunkConsumer consume)
 {
     if (body_start == ft_nullptr || scan.invalid || scan.position > body_size
         || scan.line_search_position > body_size)
@@ -478,8 +537,7 @@ static ft_bool api_http_walk_chunks(const char *body_start, ft_size_t body_size,
             scan.invalid = FT_TRUE;
             return (FT_FALSE);
         }
-        if (decoded_body != ft_nullptr
-            && decoded_body->append(cursor, chunk_size) != FT_ERR_SUCCESS)
+        if (!consume(cursor, chunk_size))
             return (FT_FALSE);
         scan.position += chunk_size + 2U;
         scan.line_search_position = scan.position;
@@ -491,7 +549,19 @@ static ft_bool api_http_walk_chunks(const char *body_start, ft_size_t body_size,
 ft_bool api_http_chunked_body_complete(const char *body_start,
     ft_size_t body_size, api_http_chunk_scan &scan)
 {
-    return (api_http_walk_chunks(body_start, body_size, scan, ft_nullptr));
+    return (api_http_walk_chunks(body_start, body_size, scan,
+        [](const char *, ft_size_t) { return (FT_TRUE); }));
+}
+
+ft_bool api_http_chunked_body_complete(const char *body_start, ft_size_t body_size,
+    api_http_chunk_scan &scan, ft_size_t &decoded_size)
+{
+    return (api_http_walk_chunks(body_start, body_size, scan,
+        [&decoded_size](const char *, ft_size_t size)
+        {
+            decoded_size += size;
+            return (FT_TRUE);
+        }));
 }
 
 ft_bool api_http_chunked_body_complete(const char *body_start,
@@ -512,10 +582,42 @@ ft_bool api_http_decode_chunked(const char *body_start, ft_size_t body_size,
     if (decoded_body.clear() != FT_ERR_SUCCESS)
         return (FT_FALSE);
     api_http_chunk_scan scan;
-    if (!api_http_walk_chunks(body_start, body_size, scan, &decoded_body))
+    if (!api_http_walk_chunks(body_start, body_size, scan,
+            [&decoded_body](const char *chunk, ft_size_t size) -> ft_bool
+            {
+                return (decoded_body.append(chunk, size) == FT_ERR_SUCCESS);
+            }))
         return (FT_FALSE);
     consumed_length = scan.position;
     return (FT_TRUE);
+}
+
+char *api_http_copy_chunked_body(const char *body_start, ft_size_t body_size,
+    ft_size_t decoded_size)
+{
+    if (body_start == ft_nullptr || decoded_size >= body_size)
+        return (ft_nullptr);
+    char *const body = static_cast<char *>(cma_malloc(decoded_size + 1U));
+    if (body == ft_nullptr)
+        return (ft_nullptr);
+    ft_size_t written = 0;
+    api_http_chunk_scan scan;
+    const ft_bool complete = api_http_walk_chunks(body_start, body_size, scan,
+        [&](const char *chunk, ft_size_t size) -> ft_bool
+        {
+            if (size > decoded_size - written)
+                return (FT_FALSE);
+            ft_memcpy(body + written, chunk, size);
+            written += size;
+            return (FT_TRUE);
+        });
+    if (!complete || written != decoded_size)
+    {
+        cma_free(body);
+        return (ft_nullptr);
+    }
+    body[written] = '\0';
+    return (body);
 }
 
 template <typename Emit>

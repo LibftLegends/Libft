@@ -160,8 +160,8 @@ FT_TEST(test_networking_udp_event_wait_ignores_other_ready_sockets)
     if (sender >= 0)
         sent = nw_sendto(sender, "y", 1, 0, reinterpret_cast<const sockaddr *>(&address),
             sizeof(address));
-    char byte = '\0';
-    const ssize_t received = udp_event_loop_receive(&loop, socket, &byte, 1, 0,
+    char received_byte = '\0';
+    const ssize_t received = udp_event_loop_receive(&loop, socket, &received_byte, 1, 0,
         ft_nullptr, ft_nullptr, 500);
     const int32_t writable = udp_event_loop_wait_write(&loop, socket, 500);
     event_loop_ready_event ready_events[2]{};
@@ -179,7 +179,7 @@ FT_TEST(test_networking_udp_event_wait_ignores_other_ready_sockets)
     FT_ASSERT(timeout_elapsed >= std::chrono::milliseconds(40));
     FT_ASSERT_EQ(1, sent);
     FT_ASSERT_EQ(1, received);
-    FT_ASSERT_EQ('y', byte);
+    FT_ASSERT_EQ('y', received_byte);
     FT_ASSERT_EQ(1, writable);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, wait_result);
     FT_ASSERT_EQ(2U, registration_count);
@@ -462,7 +462,7 @@ FT_TEST(test_networking_event_loop_runs_small_ready_set_without_heap)
 
 FT_TEST(test_networking_event_loop_recovers_after_large_snapshot_allocation_failure)
 {
-    constexpr uint32_t SOCKET_COUNT = 65U;
+    constexpr uint32_t SOCKET_COUNT = 97U;
     event_loop loop;
     event_loop_init(&loop);
     int32_t descriptors[SOCKET_COUNT];
@@ -484,7 +484,7 @@ FT_TEST(test_networking_event_loop_recovers_after_large_snapshot_allocation_fail
     const int32_t limited = event_loop_wait(&loop, ready, SOCKET_COUNT, &ready_count, 0);
     cma_set_alloc_limit(0);
     const int32_t recovered = event_loop_wait(&loop, ready, SOCKET_COUNT, &ready_count, 0);
-    // The select snapshot fits this limit. A second allocation for results does not.
+    // The descriptor snapshot fits this limit. A second allocation for results does not.
     cma_set_alloc_limit(400U);
     const int32_t count_only = event_loop_run(&loop, 0);
     cma_set_alloc_limit(0U);
@@ -685,6 +685,38 @@ FT_TEST(test_networking_event_loop_windows_standard_read_set_needs_no_heap)
     FT_ASSERT_EQ(1, counted);
     FT_ASSERT_EQ(ready_descriptor, event.file_descriptor);
     FT_ASSERT_EQ(EVENT_LOOP_READY_READ | EVENT_LOOP_READY_WRITE, event.ready_mask);
+    return (1);
+}
+
+FT_TEST(test_networking_event_loop_windows_96_combined_interests_need_no_heap)
+{
+    constexpr uint32_t SOCKET_COUNT = 96U;
+    event_loop loop;
+    event_loop_init(&loop);
+    int32_t descriptors[SOCKET_COUNT];
+    uint32_t count = 0U;
+    int32_t add_result = FT_ERR_SUCCESS;
+    while (count < SOCKET_COUNT)
+    {
+        const int32_t descriptor = nw_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (descriptor < 0)
+            break ;
+        descriptors[count++] = descriptor;
+        add_result = event_loop_add_interest(&loop, descriptor,
+            EVENT_LOOP_INTEREST_READ | EVENT_LOOP_INTEREST_WRITE);
+        if (add_result != FT_ERR_SUCCESS)
+            break ;
+    }
+    cma_set_alloc_limit(1U);
+    const int32_t ready = event_loop_run(&loop, 0);
+    cma_set_alloc_limit(0U);
+    event_loop_clear(&loop);
+    const uint32_t opened = count;
+    while (count > 0U)
+        nw_close(descriptors[--count]);
+    FT_ASSERT_EQ(SOCKET_COUNT, opened);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, add_result);
+    FT_ASSERT_EQ(static_cast<int32_t>(SOCKET_COUNT), ready);
     return (1);
 }
 #endif

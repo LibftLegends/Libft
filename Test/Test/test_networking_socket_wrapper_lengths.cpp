@@ -31,16 +31,16 @@ FT_TEST(test_networking_socket_wrappers_reject_unrepresentable_winsock_lengths)
     if (address_result != 0)
         nw_close(socket_fd);
     FT_ASSERT_EQ(0, address_result);
-    char byte = 'X';
+    char test_byte = 'X';
 
-    const ssize_t send_result = nw_send(socket_fd, &byte, OVERSIZED, 0);
+    const ssize_t send_result = nw_send(socket_fd, &test_byte, OVERSIZED, 0);
     const int32_t send_error = WSAGetLastError();
-    const ssize_t receive_result = nw_recv(socket_fd, &byte, OVERSIZED, 0);
+    const ssize_t receive_result = nw_recv(socket_fd, &test_byte, OVERSIZED, 0);
     const int32_t receive_error = WSAGetLastError();
-    const ssize_t send_to_result = nw_sendto(socket_fd, &byte, OVERSIZED, 0,
+    const ssize_t send_to_result = nw_sendto(socket_fd, &test_byte, OVERSIZED, 0,
         socket_address, address_size);
     const int32_t send_to_error = WSAGetLastError();
-    const ssize_t receive_from_result = nw_recvfrom(socket_fd, &byte, OVERSIZED, 0,
+    const ssize_t receive_from_result = nw_recvfrom(socket_fd, &test_byte, OVERSIZED, 0,
         socket_address, &address_size);
     const int32_t receive_from_error = WSAGetLastError();
     FT_ASSERT_EQ(0, nw_close(socket_fd));
@@ -53,7 +53,7 @@ FT_TEST(test_networking_socket_wrappers_reject_unrepresentable_winsock_lengths)
     FT_ASSERT_EQ(WSAEMSGSIZE, receive_error);
     FT_ASSERT_EQ(WSAEMSGSIZE, send_to_error);
     FT_ASSERT_EQ(WSAEMSGSIZE, receive_from_error);
-    FT_ASSERT_EQ('X', byte);
+    FT_ASSERT_EQ('X', test_byte);
     return (1);
 }
 #endif

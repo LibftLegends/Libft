@@ -81,83 +81,100 @@ static_assert(sizeof(VOXEL_BUILTIN_BLOCK_NAMES)
         == VOXEL_BUILTIN_BLOCK_COUNT,
     "voxel built-in names must cover every built-in block id");
 
-static constexpr ft_bool voxel_builtin_name_less(const char *left, const char *right) noexcept
-{
-    while (*left == *right && *left != '\0')
-    {
-        ++left;
-        ++right;
-    }
-    return (static_cast<uint8_t>(*left) < static_cast<uint8_t>(*right));
-}
+static constexpr uint32_t VOXEL_BUILTIN_NAME_TABLE_SIZE = 256U;
+static constexpr uint32_t VOXEL_BUILTIN_NAME_MASK = VOXEL_BUILTIN_NAME_TABLE_SIZE - 1U;
+static constexpr uint32_t VOXEL_BUILTIN_NAME_PREFIX_SIZE = sizeof("voxel:") - 1U;
 
-static constexpr std::array<uint32_t, VOXEL_BUILTIN_BLOCK_COUNT>
-voxel_make_builtin_name_order() noexcept
+static_assert(VOXEL_BUILTIN_BLOCK_COUNT * 2U <= VOXEL_BUILTIN_NAME_TABLE_SIZE,
+    "voxel built-in name table must remain at most half full");
+
+static constexpr uint32_t voxel_builtin_max_suffix_size() noexcept
 {
-    std::array<uint32_t, VOXEL_BUILTIN_BLOCK_COUNT> order = {};
+    uint32_t maximum = 0U;
     uint32_t block_id = 0U;
     while (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
     {
-        uint32_t position = block_id;
-        while (position != 0U && voxel_builtin_name_less(VOXEL_BUILTIN_BLOCK_NAMES[block_id],
-                VOXEL_BUILTIN_BLOCK_NAMES[order[position - 1U]]))
-        {
-            order[position] = order[position - 1U];
-            --position;
-        }
-        order[position] = block_id;
+        uint32_t length = 0U;
+        while (VOXEL_BUILTIN_BLOCK_NAMES[block_id][length] != '\0')
+            ++length;
+        if (length > maximum)
+            maximum = length;
         ++block_id;
     }
-    return (order);
+    return (maximum - VOXEL_BUILTIN_NAME_PREFIX_SIZE);
 }
 
-static constexpr auto VOXEL_BUILTIN_NAME_ORDER = voxel_make_builtin_name_order();
+static constexpr uint32_t VOXEL_BUILTIN_MAX_SUFFIX_SIZE = voxel_builtin_max_suffix_size();
 
-static constexpr ft_bool voxel_builtin_names_are_unique() noexcept
+static constexpr uint32_t voxel_builtin_suffix_slot(const char *suffix) noexcept
 {
-    uint32_t index = 1U;
-    while (index < VOXEL_BUILTIN_BLOCK_COUNT)
+    uint32_t hash = 2166136261U;
+    uint32_t length = 0U;
+    while (suffix[length] != '\0')
     {
-        if (voxel_builtin_name_less(VOXEL_BUILTIN_BLOCK_NAMES[VOXEL_BUILTIN_NAME_ORDER[index - 1U]],
-                VOXEL_BUILTIN_BLOCK_NAMES[VOXEL_BUILTIN_NAME_ORDER[index]]) == FT_FALSE)
-            return (FT_FALSE);
-        ++index;
+        if (length == VOXEL_BUILTIN_MAX_SUFFIX_SIZE)
+            return (VOXEL_BUILTIN_NAME_TABLE_SIZE);
+        hash = (hash ^ static_cast<uint8_t>(suffix[length])) * 16777619U;
+        ++length;
     }
-    return (FT_TRUE);
+    return (hash & VOXEL_BUILTIN_NAME_MASK);
 }
 
-static_assert(voxel_builtin_names_are_unique(), "voxel built-in names must be unique");
+static constexpr std::array<uint16_t, VOXEL_BUILTIN_NAME_TABLE_SIZE>
+voxel_make_builtin_name_table() noexcept
+{
+    std::array<uint16_t, VOXEL_BUILTIN_NAME_TABLE_SIZE> table = {};
+    uint32_t block_id = 0U;
+    while (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
+    {
+        uint32_t slot = voxel_builtin_suffix_slot(
+            VOXEL_BUILTIN_BLOCK_NAMES[block_id] + VOXEL_BUILTIN_NAME_PREFIX_SIZE);
+        while (table[slot] != 0U)
+            slot = (slot + 1U) & VOXEL_BUILTIN_NAME_MASK;
+        table[slot] = static_cast<uint16_t>(block_id + 1U);
+        ++block_id;
+    }
+    return (table);
+}
+
+static constexpr auto VOXEL_BUILTIN_NAME_TABLE = voxel_make_builtin_name_table();
+
+static constexpr ft_bool voxel_has_builtin_prefix(const char *name) noexcept
+{
+    constexpr char PREFIX[] = "voxel:";
+    uint32_t index = 0U;
+    while (index < VOXEL_BUILTIN_NAME_PREFIX_SIZE && name[index] == PREFIX[index])
+        ++index;
+    return (index == VOXEL_BUILTIN_NAME_PREFIX_SIZE);
+}
 
 static uint32_t voxel_find_builtin_block_name(const char *name) noexcept
 {
-    uint32_t first = 0U;
-    uint32_t last = VOXEL_BUILTIN_BLOCK_COUNT;
-    while (first < last)
+    if (voxel_has_builtin_prefix(name) == FT_FALSE)
+        return (VOXEL_BUILTIN_BLOCK_COUNT);
+    const char *suffix = name + VOXEL_BUILTIN_NAME_PREFIX_SIZE;
+    uint32_t slot = voxel_builtin_suffix_slot(suffix);
+    if (slot == VOXEL_BUILTIN_NAME_TABLE_SIZE)
+        return (VOXEL_BUILTIN_BLOCK_COUNT);
+    while (VOXEL_BUILTIN_NAME_TABLE[slot] != 0U)
     {
-        const uint32_t middle = first + (last - first) / 2U;
-        const uint32_t block_id = VOXEL_BUILTIN_NAME_ORDER[middle];
-        const int32_t comparison = std::strcmp(name, VOXEL_BUILTIN_BLOCK_NAMES[block_id]);
-        if (comparison == 0)
+        const uint32_t block_id = VOXEL_BUILTIN_NAME_TABLE[slot] - 1U;
+        if (std::strcmp(suffix, VOXEL_BUILTIN_BLOCK_NAMES[block_id]
+                + VOXEL_BUILTIN_NAME_PREFIX_SIZE) == 0)
             return (block_id);
-        if (comparison < 0)
-            last = middle;
-        else
-            first = middle + 1U;
+        slot = (slot + 1U) & VOXEL_BUILTIN_NAME_MASK;
     }
     return (VOXEL_BUILTIN_BLOCK_COUNT);
 }
 
-static ft_bool voxel_block_name_is_valid(const char *name) noexcept
+static constexpr ft_bool voxel_block_name_is_valid(const char *name) noexcept
 {
-    uint32_t index;
-    uint32_t separator_index;
-    uint32_t separator_count;
+    uint32_t index = 0U;
+    uint32_t separator_index = 0U;
+    uint32_t separator_count = 0U;
 
-    if (name == ft_nullptr || name[0] == '\0')
+    if (name == nullptr || name[0] == '\0')
         return (FT_FALSE);
-    index = 0U;
-    separator_index = 0U;
-    separator_count = 0U;
     while (name[index] != '\0')
     {
         if (name[index] == ':')
@@ -177,6 +194,34 @@ static ft_bool voxel_block_name_is_valid(const char *name) noexcept
         return (FT_FALSE);
     return (FT_TRUE);
 }
+
+static constexpr ft_bool voxel_builtin_names_are_valid_and_unique() noexcept
+{
+    uint32_t block_id = 0U;
+    while (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
+    {
+        const char *name = VOXEL_BUILTIN_BLOCK_NAMES[block_id];
+        if (voxel_has_builtin_prefix(name) == FT_FALSE || voxel_block_name_is_valid(name) == FT_FALSE)
+            return (FT_FALSE);
+        uint32_t previous_id = 0U;
+        while (previous_id < block_id)
+        {
+            uint32_t index = 0U;
+            const char *previous = VOXEL_BUILTIN_BLOCK_NAMES[previous_id];
+            while (name[index] == previous[index] && name[index] != '\0')
+                ++index;
+            if (name[index] == previous[index])
+                return (FT_FALSE);
+            ++previous_id;
+        }
+        ++block_id;
+    }
+    return (FT_TRUE);
+}
+
+static_assert(voxel_builtin_names_are_valid_and_unique(),
+    "voxel built-in names must be valid and unique");
+
 
 static pthread_once_t g_voxel_runtime_mutex_once = PTHREAD_ONCE_INIT;
 static pt_mutex *g_voxel_runtime_mutex = ft_nullptr;
@@ -741,8 +786,7 @@ int32_t voxel_find_block_id_by_name(const char *name,
 {
     pt_mutex *mutex_pointer;
 
-    if (block_id_out == ft_nullptr
-        || voxel_block_name_is_valid(name) == FT_FALSE)
+    if (block_id_out == ft_nullptr || name == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     const uint32_t builtin_id = voxel_find_builtin_block_name(name);
     if (builtin_id != VOXEL_BUILTIN_BLOCK_COUNT)
@@ -750,6 +794,8 @@ int32_t voxel_find_block_id_by_name(const char *name,
         *block_id_out = builtin_id;
         return (FT_ERR_SUCCESS);
     }
+    if (voxel_block_name_is_valid(name) == FT_FALSE)
+        return (FT_ERR_INVALID_ARGUMENT);
     mutex_pointer = voxel_runtime_get_mutex();
     if (mutex_pointer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);

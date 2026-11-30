@@ -124,7 +124,9 @@ int32_t game_quest::initialize(const game_quest &other) noexcept
         if (result == FT_ERR_SUCCESS)
             result = this->_objective.initialize(other._objective);
         if (result == FT_ERR_SUCCESS)
-            result = this->_reward_items.initialize(other._reward_items);
+            result = this->_reward_items.initialize();
+        if (result == FT_ERR_SUCCESS)
+            result = this->_reward_items.replace_from(other._reward_items);
         if (result == FT_ERR_SUCCESS)
         {
             this->_id = other._id;
@@ -368,11 +370,11 @@ void game_quest::set_id(int32_t id) noexcept
     valid = (id >= 0);
     if (valid)
         this->_id = id;
+    (void)this->unlock_internal(lock_acquired);
     if (valid == FT_TRUE)
         this->set_error(FT_ERR_SUCCESS);
     else
         this->set_error(FT_ERR_INVALID_ARGUMENT);
-    (void)this->unlock_internal(lock_acquired);
     return ;
 }
 
@@ -416,11 +418,11 @@ void game_quest::set_phases(int32_t phases) noexcept
         if (this->_current_phase > this->_phases)
             this->_current_phase = this->_phases;
     }
+    (void)this->unlock_internal(lock_acquired);
     if (valid == FT_TRUE)
         this->set_error(FT_ERR_SUCCESS);
     else
         this->set_error(FT_ERR_INVALID_ARGUMENT);
-    (void)this->unlock_internal(lock_acquired);
     return ;
 }
 
@@ -558,11 +560,11 @@ void game_quest::set_reward_experience(int32_t experience) noexcept
     valid = (experience >= 0);
     if (valid)
         this->_reward_experience = experience;
+    (void)this->unlock_internal(lock_acquired);
     if (valid == FT_TRUE)
         this->set_error(FT_ERR_SUCCESS);
     else
         this->set_error(FT_ERR_INVALID_ARGUMENT);
-    (void)this->unlock_internal(lock_acquired);
     return ;
 }
 

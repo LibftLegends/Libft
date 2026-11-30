@@ -30,7 +30,7 @@ inline int32_t cp_memory_layout(const cross_process_message &message, cross_proc
         return (FT_ERR_INVALID_ARGUMENT);
     }
     layout.data_offset = static_cast<ft_size_t>(offset);
-    layout.readable_length = static_cast<ft_size_t>(message.remote_memory_size - offset);
+    layout.readable_length = message.remote_memory_size - offset;
     layout.writable_length = layout.readable_length;
     layout.error_offset = 0;
     layout.has_error_slot = message.error_memory_address != 0U;

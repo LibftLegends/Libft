@@ -16,6 +16,50 @@ FT_TEST(test_api_retry_delay_limits_and_overflow)
     return (1);
 }
 
+FT_TEST(test_api_retry_attempt_settings_share_defaults_and_snapshot)
+{
+    api_retry_policy policy;
+    const api_retry_attempt_settings absent = api_retry_get_attempt_settings(ft_nullptr);
+    const api_retry_attempt_settings default_policy = api_retry_get_attempt_settings(&policy);
+    FT_ASSERT_EQ(1, absent.max_attempts);
+    FT_ASSERT_EQ(0, absent.initial_delay);
+    FT_ASSERT_EQ(0, absent.max_delay);
+    FT_ASSERT_EQ(2, absent.multiplier);
+    FT_ASSERT_EQ(absent.max_attempts, default_policy.max_attempts);
+    FT_ASSERT_EQ(absent.initial_delay, default_policy.initial_delay);
+    FT_ASSERT_EQ(absent.max_delay, default_policy.max_delay);
+    FT_ASSERT_EQ(absent.multiplier, default_policy.multiplier);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, policy.initialize());
+    policy.set_max_attempts(-4);
+    policy.set_initial_delay_ms(-10);
+    policy.set_max_delay_ms(-100);
+    policy.set_backoff_multiplier(-3);
+    const api_retry_attempt_settings normalized = api_retry_get_attempt_settings(&policy);
+    FT_ASSERT_EQ(absent.max_attempts, normalized.max_attempts);
+    FT_ASSERT_EQ(absent.initial_delay, normalized.initial_delay);
+    FT_ASSERT_EQ(absent.max_delay, normalized.max_delay);
+    FT_ASSERT_EQ(absent.multiplier, normalized.multiplier);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, policy.enable_thread_safety());
+    policy.set_max_attempts(4);
+    policy.set_initial_delay_ms(10);
+    policy.set_max_delay_ms(100);
+    policy.set_backoff_multiplier(3);
+    const api_retry_attempt_settings snapshot = api_retry_get_attempt_settings(&policy);
+    policy.set_initial_delay_ms(130);
+    const api_retry_attempt_settings capped = api_retry_get_attempt_settings(&policy);
+    policy.reset();
+    FT_ASSERT_EQ(4, snapshot.max_attempts);
+    FT_ASSERT_EQ(10, snapshot.initial_delay);
+    FT_ASSERT_EQ(100, snapshot.max_delay);
+    FT_ASSERT_EQ(3, snapshot.multiplier);
+    FT_ASSERT_EQ(100, capped.initial_delay);
+    FT_ASSERT_EQ(100, api_retry_next_delay(capped.initial_delay, capped.max_delay, capped.multiplier));
+    FT_ASSERT_EQ(absent.max_attempts, api_retry_get_attempt_settings(&policy).max_attempts);
+    return (1);
+}
+
 FT_TEST(test_api_retry_policy_copy_and_move_release_owned_mutexes)
 {
     api_retry_policy source;

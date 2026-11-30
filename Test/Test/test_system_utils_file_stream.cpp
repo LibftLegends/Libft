@@ -271,14 +271,14 @@ FT_TEST(test_su_file_seeks_64_bits_on_a_crt_descriptor)
     const int32_t seek_status = su_fseek(&stream, offset, SEEK_SET);
     const int64_t position = su_ftell(&stream);
     const int32_t rewind_status = su_fseek(&stream, 0, SEEK_SET);
-    char byte = '\0';
-    const ft_size_t read_count = su_fread(&byte, 1U, 1U, &stream);
+    char read_byte = '\0';
+    const ft_size_t read_count = su_fread(&read_byte, 1U, 1U, &stream);
     const int32_t close_status = std::fclose(backing);
     FT_ASSERT_EQ(0, seek_status);
     FT_ASSERT_EQ(offset, position);
     FT_ASSERT_EQ(0, rewind_status);
     FT_ASSERT_EQ(1U, read_count);
-    FT_ASSERT_EQ('d', byte);
+    FT_ASSERT_EQ('d', read_byte);
     FT_ASSERT_EQ(0, close_status);
     return (1);
 }

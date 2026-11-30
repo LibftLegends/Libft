@@ -728,9 +728,32 @@ FT_TEST(test_game_world_delta_snapshot_append_preserves_prefix_and_cursor)
     ft_byte_buffer fixed_frame;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed_frame.initialize(buffer.size(), FT_TRUE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed_frame.append_u32_le(0x12345678U));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, game_world_delta_snapshot_serialize(source_chunk, fixed_frame));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed_frame.set_read_position(2U));
+    const uint8_t *fixed_storage = fixed_frame.data();
+    cma_set_alloc_limit(1U);
+    const int32_t fixed_status = game_world_delta_snapshot_serialize(source_chunk, fixed_frame);
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixed_status);
+    FT_ASSERT_EQ(fixed_storage, fixed_frame.data());
+    FT_ASSERT_EQ(2U, fixed_frame.read_position());
     FT_ASSERT_EQ(buffer.size(), fixed_frame.size());
     FT_ASSERT_EQ(0, ft_memcmp(buffer.data(), fixed_frame.data(), buffer.size()));
+
+    ft_byte_buffer short_frame;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, short_frame.initialize(buffer.size() - 1U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, short_frame.append_u32_le(0x12345678U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, short_frame.set_read_position(2U));
+    const uint8_t *short_storage = short_frame.data();
+    cma_set_alloc_limit(1U);
+    const int32_t short_status = game_world_delta_snapshot_serialize(source_chunk, short_frame);
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, short_status);
+    FT_ASSERT_EQ(short_storage, short_frame.data());
+    FT_ASSERT_EQ(4U, short_frame.size());
+    FT_ASSERT_EQ(2U, short_frame.read_position());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, game_world_delta_snapshot_serialize(source_chunk, short_frame));
+    FT_ASSERT_EQ(buffer.size(), short_frame.size());
+    FT_ASSERT_EQ(0, ft_memcmp(buffer.data(), short_frame.data(), buffer.size()));
     return (1);
 }
 

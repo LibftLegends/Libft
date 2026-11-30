@@ -399,6 +399,9 @@ class networking_message_transport
         int32_t process_datagram_impl(
             const networking_message_endpoint &source, const uint8_t *data,
             ft_size_t size) noexcept;
+        int32_t process_datagram_locked(
+            const networking_message_endpoint &source, const uint8_t *data,
+            ft_size_t size) noexcept;
 #ifdef LIBFT_TEST_BUILD
     public:
         int32_t test_get_connection_peer_id(uint64_t connection_id,
@@ -445,7 +448,8 @@ class networking_message_transport
         int32_t emit_event(networking_message_event_type type,
             uint64_t connection_id, int32_t reason,
             const char *debug_text) noexcept;
-        void dispatch_event_callbacks() noexcept;
+        // Releases the caller-held transport lock before invoking a callback.
+        void dispatch_event_callbacks(ft_bool lock_held) noexcept;
         ft_bool should_queue_commands() const noexcept;
         int32_t enqueue_command(networking_message_command &command) noexcept;
         networking_message_command *dequeue_command() noexcept;

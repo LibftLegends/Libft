@@ -80,21 +80,21 @@ static int32_t rl_utf8_measure_grapheme_width(const char *buffer, ft_size_t grap
     return (FT_ERR_SUCCESS);
 }
 
-static int32_t rl_utf8_ascii_width(uint8_t byte) noexcept
+static int32_t rl_utf8_ascii_width(uint8_t ascii_byte) noexcept
 {
-    return (byte >= 0x20 && byte != 0x7F);
+    return (ascii_byte >= 0x20 && ascii_byte != 0x7F);
 }
 
 static void rl_utf8_extract_grapheme(const char *buffer, ft_size_t buffer_length,
         ft_size_t start_index, ft_size_t &end_index, int32_t &display_width)
 {
-    const uint8_t byte = static_cast<uint8_t>(buffer[start_index]);
+    const uint8_t first_byte = static_cast<uint8_t>(buffer[start_index]);
     end_index = start_index + 1;
     // The following byte must be ASCII too, or it may start a combining mark.
-    if (byte < 0x80 && (end_index == buffer_length
+    if (first_byte < 0x80 && (end_index == buffer_length
             || static_cast<uint8_t>(buffer[end_index]) < 0x80))
     {
-        display_width = rl_utf8_ascii_width(byte);
+        display_width = rl_utf8_ascii_width(first_byte);
         return ;
     }
 

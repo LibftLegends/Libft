@@ -739,15 +739,20 @@ static int32_t chunk_mesh_fill_visible_face_mask(const game_voxel_chunk &chunk,
             row_value += 1;
             continue ;
         }
+        int32_t section_y = axis_value;
+        if (rows_are_y)
+            section_y = row_value;
+        const game_voxel_chunk_section &section = chunk.get_section(
+            static_cast<uint8_t>(section_y / GAME_VOXEL_SECTION_EDGE));
+        const int32_t section_row = (section_y % GAME_VOXEL_SECTION_EDGE)
+            * GAME_VOXEL_CHUNK_WIDTH * GAME_VOXEL_CHUNK_DEPTH;
         column_value = column_start;
         while (column_value < column_end)
         {
             chunk_mesh_block_coordinates_for_plane(face, axis_value,
                 column_value, row_value, &local_x, &local_y, &local_z);
-            error_code = chunk_mesh_read_or_air(chunk, local_x, local_y,
-                local_z, &block_id);
-            if (error_code != FT_ERR_SUCCESS)
-                return (error_code);
+            block_id = section.get_block(static_cast<uint16_t>(
+                section_row + local_z * GAME_VOXEL_CHUNK_WIDTH + local_x));
             mask[(row_value * column_count) + column_value].block_id = 0U;
             mask[(row_value * column_count) + column_value].packed_light = 0U;
             if (block_id != GAME_VOXEL_AIR_BLOCK
@@ -1612,15 +1617,20 @@ static int32_t chunk_mesh_fill_visible_face_mask_nb(
             row_value += 1;
             continue ;
         }
+        int32_t section_y = axis_value;
+        if (rows_are_y)
+            section_y = row_value;
+        const game_voxel_chunk_section &section = ctx.chunk->get_section(
+            static_cast<uint8_t>(section_y / GAME_VOXEL_SECTION_EDGE));
+        const int32_t section_row = (section_y % GAME_VOXEL_SECTION_EDGE)
+            * GAME_VOXEL_CHUNK_WIDTH * GAME_VOXEL_CHUNK_DEPTH;
         column_value = column_start;
         while (column_value < column_end)
         {
             chunk_mesh_block_coordinates_for_plane(face, axis_value,
                 column_value, row_value, &local_x, &local_y, &local_z);
-            error_code = chunk_mesh_read_or_air(*ctx.chunk, local_x, local_y,
-                local_z, &block_id);
-            if (error_code != FT_ERR_SUCCESS)
-                return (error_code);
+            block_id = section.get_block(static_cast<uint16_t>(
+                section_row + local_z * GAME_VOXEL_CHUNK_WIDTH + local_x));
             mask[(row_value * column_count) + column_value].block_id = 0U;
             mask[(row_value * column_count) + column_value].packed_light = 0U;
             if (block_id != GAME_VOXEL_AIR_BLOCK

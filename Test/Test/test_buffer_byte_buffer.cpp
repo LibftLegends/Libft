@@ -1,5 +1,6 @@
 #include "../test_internal.hpp"
 #include "../../Modules/Buffer/byte_buffer.hpp"
+#include "../../Modules/Buffer/byte_buffer_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/Basic/basic.hpp"
@@ -10,6 +11,48 @@
 #include <cstring>
 #ifndef LIBFT_TEST_BUILD
 #endif
+
+FT_TEST(test_buffer_byte_buffer_sized_append_commits_only_complete_writes)
+{
+    ft_byte_buffer buffer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(8U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append_u32_le(0x12345678U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.set_read_position(2U));
+    const uint8_t *original_storage = buffer.data();
+    const auto fail_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
+    {
+        const int32_t result = tail.append_u32_le(0xAABBCCDDU);
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+        return (FT_ERR_IO);
+    };
+    const auto short_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
+    {
+        return (tail.append_u32_le(0xAABBCCDDU));
+    };
+    const auto complete_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
+    {
+        return (tail.append_u64_le(0xAABBCCDDEEFF7788ULL));
+    };
+    FT_ASSERT_EQ(FT_ERR_IO, ft_byte_buffer_append_sized(buffer, 4U, fail_writer, ft_nullptr));
+    FT_ASSERT_EQ(FT_ERR_IO, ft_byte_buffer_append_sized(buffer, 8U, fail_writer, ft_nullptr));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, ft_byte_buffer_append_sized(buffer, 8U, short_writer, ft_nullptr));
+    FT_ASSERT_EQ(original_storage, buffer.data());
+    FT_ASSERT_EQ(4U, buffer.size());
+    FT_ASSERT_EQ(8U, buffer.capacity());
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_byte_buffer_append_sized(buffer, 8U, complete_writer, ft_nullptr));
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    FT_ASSERT_EQ(12U, buffer.size());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.reset_read_position());
+    uint32_t prefix = 0U;
+    uint64_t payload = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.read_u32_le(&prefix));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.read_u64_le(&payload));
+    FT_ASSERT_EQ(0x12345678U, prefix);
+    FT_ASSERT_EQ(0xAABBCCDDEEFF7788ULL, payload);
+    return (1);
+}
 
 FT_TEST(test_buffer_byte_buffer_append_and_read_bytes)
 {

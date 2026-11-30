@@ -16,57 +16,81 @@ static const uint32_t VOXEL_SAVE_VERSION = 12U;
 
 static constexpr ft_size_t VOXEL_SAVE_BLOCK_NAME_MAX = 255U;
 
+template <ft_size_t PrefixSize>
 static int32_t voxel_save_append_block_name(ft_byte_buffer &buffer,
-    const char *block_name) noexcept
+    const char *block_name, const uint8_t *prefix) noexcept
 {
-    if (block_name == ft_nullptr || block_name[0] == '\0')
+    ft_size_t name_length = 0U;
+    if (block_name != ft_nullptr)
+        name_length = ft_strlen(block_name);
+    if (name_length == 0U || name_length > VOXEL_SAVE_BLOCK_NAME_MAX)
+    {
+        if constexpr (PrefixSize != 0U)
+        {
+            const int32_t error_code = buffer.append(prefix, PrefixSize);
+            if (error_code != FT_ERR_SUCCESS)
+                return (error_code);
+        }
         return (FT_ERR_INVALID_ARGUMENT);
-    const ft_size_t name_length = ft_strlen(block_name);
-    if (name_length > VOXEL_SAVE_BLOCK_NAME_MAX)
-        return (FT_ERR_INVALID_ARGUMENT);
-    uint8_t bytes[sizeof(uint32_t) + VOXEL_SAVE_BLOCK_NAME_MAX];
-    buffer_store_le(bytes, static_cast<uint32_t>(name_length));
-    (void)ft_memcpy(bytes + sizeof(uint32_t), block_name, name_length);
-    int32_t error_code = buffer.append(bytes, sizeof(uint32_t) + name_length);
+    }
+    uint8_t bytes[PrefixSize + sizeof(uint32_t) + VOXEL_SAVE_BLOCK_NAME_MAX];
+    if constexpr (PrefixSize != 0U)
+        (void)ft_memcpy(bytes, prefix, PrefixSize);
+    buffer_store_le(bytes + PrefixSize, static_cast<uint32_t>(name_length));
+    (void)ft_memcpy(bytes + PrefixSize + sizeof(uint32_t), block_name, name_length);
+    int32_t error_code = buffer.append(bytes, PrefixSize + sizeof(uint32_t) + name_length);
     if (error_code != FT_ERR_FULL && error_code != FT_ERR_NO_MEMORY
         && error_code != FT_ERR_OUT_OF_RANGE)
         return (error_code);
-    // A bounded destination may hold the length without holding the name.
-    error_code = buffer.append(bytes, sizeof(uint32_t));
+    // Replay the existing field boundaries for a bounded destination.
+    if constexpr (PrefixSize != 0U)
+    {
+        error_code = buffer.append(bytes, PrefixSize);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+    }
+    error_code = buffer.append(bytes + PrefixSize, sizeof(uint32_t));
     if (error_code == FT_ERR_SUCCESS)
-        error_code = buffer.append(bytes + sizeof(uint32_t), name_length);
+        error_code = buffer.append(bytes + PrefixSize + sizeof(uint32_t), name_length);
     return (error_code);
 }
 
+template <ft_size_t PrefixSize = 0U>
 static int32_t voxel_save_append_block_reference(ft_byte_buffer &buffer,
-    uint32_t block_id) noexcept
+    uint32_t block_id, const uint8_t *prefix = ft_nullptr) noexcept
 {
     if (block_id < VOXEL_BUILTIN_BLOCK_COUNT)
-        return (voxel_save_append_block_name(buffer, voxel_get_block_name(block_id)));
+        return (voxel_save_append_block_name<PrefixSize>(
+            buffer, voxel_get_block_name(block_id), prefix));
     voxel_runtime_block_handle handle;
     if (voxel_acquire_block(block_id, handle) != FT_ERR_SUCCESS)
+        return (voxel_save_append_block_name<PrefixSize>(buffer, ft_nullptr, prefix));
+    return (voxel_save_append_block_name<PrefixSize>(buffer, handle.get_name(), prefix));
+}
+
+static int32_t voxel_save_read_block_name(ft_byte_buffer &buffer,
+    uint32_t name_length, uint32_t *block_id_out) noexcept
+{
+    char block_name[VOXEL_SAVE_BLOCK_NAME_MAX + 1U];
+
+    if (name_length == 0U || name_length > VOXEL_SAVE_BLOCK_NAME_MAX)
         return (FT_ERR_INVALID_ARGUMENT);
-    return (voxel_save_append_block_name(buffer, handle.get_name()));
+    const int32_t error_code = buffer.read(block_name, name_length);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    block_name[name_length] = '\0';
+    return (voxel_find_block_id_by_name(block_name, block_id_out));
 }
 
 static int32_t voxel_save_read_block_reference(ft_byte_buffer &buffer,
     uint32_t *block_id_out) noexcept
 {
-    char block_name[VOXEL_SAVE_BLOCK_NAME_MAX + 1U];
     uint32_t name_length;
-    int32_t error_code;
 
-    if (block_id_out == ft_nullptr)
+    if (block_id_out == ft_nullptr
+        || buffer.read_u32_le(&name_length) != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_ARGUMENT);
-    error_code = buffer.read_u32_le(&name_length);
-    if (error_code != FT_ERR_SUCCESS || name_length == 0U
-        || name_length >= sizeof(block_name))
-        return (FT_ERR_INVALID_ARGUMENT);
-    error_code = buffer.read(block_name, static_cast<ft_size_t>(name_length));
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    block_name[name_length] = '\0';
-    return (voxel_find_block_id_by_name(block_name, block_id_out));
+    return (voxel_save_read_block_name(buffer, name_length, block_id_out));
 }
 
 static constexpr ft_size_t VOXEL_SAVE_BIOME_LIMIT_BYTES = 2U * sizeof(uint32_t) + 1U;
@@ -158,10 +182,8 @@ static int32_t voxel_save_append_template(ft_byte_buffer &buffer,
         buffer_store_le(offsets, static_cast<uint32_t>(block.offset_x));
         buffer_store_le(offsets + sizeof(uint32_t), static_cast<uint32_t>(block.offset_y));
         buffer_store_le(offsets + 2U * sizeof(uint32_t), static_cast<uint32_t>(block.offset_z));
-        error_code = buffer.append(offsets, sizeof(offsets));
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
-        error_code = voxel_save_append_block_reference(buffer, block.block_id);
+        error_code = voxel_save_append_block_reference<sizeof(offsets)>(
+            buffer, block.block_id, offsets);
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
         index += 1U;
@@ -186,19 +208,32 @@ static int32_t voxel_save_read_template(ft_byte_buffer &buffer,
     index = 0U;
     while (index < block_count)
     {
-        uint8_t offsets[3U * sizeof(uint32_t)];
-        error_code = buffer.read(offsets, sizeof(offsets));
-        if (error_code != FT_ERR_SUCCESS)
+        constexpr ft_size_t OFFSET_BYTES = 3U * sizeof(uint32_t);
+        uint8_t fields[OFFSET_BYTES + sizeof(uint32_t)];
+        uint32_t name_length;
+        error_code = buffer.read(fields, sizeof(fields));
+        if (error_code == FT_ERR_OUT_OF_RANGE)
+        {
+            // A short name length used to leave the cursor just past the offsets.
+            error_code = buffer.read(fields, OFFSET_BYTES);
+            if (error_code != FT_ERR_SUCCESS)
+                return (error_code);
+            if (buffer.read_u32_le(&name_length) != FT_ERR_SUCCESS)
+                return (FT_ERR_INVALID_ARGUMENT);
+        }
+        else if (error_code == FT_ERR_SUCCESS)
+            name_length = buffer_load_le<uint32_t>(fields + OFFSET_BYTES);
+        else
             return (error_code);
-        blocks[index].offset_x = static_cast<int32_t>(buffer_load_le<uint32_t>(offsets));
-        blocks[index].offset_y = static_cast<int32_t>(buffer_load_le<uint32_t>(
-            offsets + sizeof(uint32_t)));
-        blocks[index].offset_z = static_cast<int32_t>(buffer_load_le<uint32_t>(
-            offsets + 2U * sizeof(uint32_t)));
-        error_code = voxel_save_read_block_reference(buffer,
+        error_code = voxel_save_read_block_name(buffer, name_length,
             &blocks[index].block_id);
         if (error_code != FT_ERR_SUCCESS)
             return (FT_ERR_INVALID_ARGUMENT);
+        blocks[index].offset_x = static_cast<int32_t>(buffer_load_le<uint32_t>(fields));
+        blocks[index].offset_y = static_cast<int32_t>(buffer_load_le<uint32_t>(
+            fields + sizeof(uint32_t)));
+        blocks[index].offset_z = static_cast<int32_t>(buffer_load_le<uint32_t>(
+            fields + 2U * sizeof(uint32_t)));
         index += 1U;
     }
     tree_template->blocks = blocks;

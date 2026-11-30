@@ -1,3 +1,4 @@
+#include "../../../Modules/CMA/CMA.hpp"
 #include "../../../Modules/File/file_utils.hpp"
 #include "../../../Modules/Filesystem/filesystem.hpp"
 #include <chrono>
@@ -49,6 +50,10 @@ static int32_t measure_traversal(const char *root, ft_bool use_listing)
 {
     constexpr uint32_t ITERATIONS = 24;
     constexpr uint32_t EXPECTED_ENTRIES = DIRECTORY_COUNT * (1U + FILES_PER_DIRECTORY);
+    ft_size_t allocations_before = 0U;
+    ft_size_t allocations_after = 0U;
+    if (cma_get_stats(&allocations_before, ft_nullptr) != FT_ERR_SUCCESS)
+        return (1);
     uint32_t iteration = 0;
     const auto start = std::chrono::steady_clock::now();
     while (iteration < ITERATIONS)
@@ -71,11 +76,15 @@ static int32_t measure_traversal(const char *root, ft_bool use_listing)
         ++iteration;
     }
     const auto elapsed = std::chrono::steady_clock::now() - start;
+    if (cma_get_stats(&allocations_after, ft_nullptr) != FT_ERR_SUCCESS)
+        return (1);
     const char *operation = "walk";
     if (use_listing == FT_TRUE)
         operation = "list";
-    std::printf("file_%s_recursive entries=%u ms/op=%.3f\n", operation, EXPECTED_ENTRIES,
-        std::chrono::duration<double, std::milli>(elapsed).count() / ITERATIONS);
+    std::printf("file_%s_recursive entries=%u ms/op=%.3f allocations/op=%.2f\n",
+        operation, EXPECTED_ENTRIES,
+        std::chrono::duration<double, std::milli>(elapsed).count() / ITERATIONS,
+        static_cast<double>(allocations_after - allocations_before) / ITERATIONS);
     return (0);
 }
 

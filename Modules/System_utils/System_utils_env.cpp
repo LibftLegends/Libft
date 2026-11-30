@@ -8,7 +8,6 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <map>
 #include <new>
 #include <string>
 #include <string_view>
@@ -143,10 +142,13 @@ static ft_bool su_environment_snapshot_matches(const ft_vector<ft_string> &snaps
 {
     if (snapshot.is_initialised() != FT_CLASS_STATE_INITIALISED || snapshot.size() != count)
         return (FT_FALSE);
+    // The environment mutex protects normal snapshots. Respect opt-in vector locking.
+    const ft_string *const saved_entries = snapshot.is_thread_safe()
+        ? ft_nullptr : snapshot.begin();
     ft_size_t index = 0U;
     while (index < count)
     {
-        const ft_string &saved = snapshot[index];
+        const ft_string &saved = saved_entries == ft_nullptr ? snapshot[index] : saved_entries[index];
         const ft_size_t length = ft_strlen_size_t(entries[index]);
         if (saved.size() != length || ft_memcmp(saved.c_str(), entries[index], length) != 0)
             return (FT_FALSE);
@@ -217,8 +219,9 @@ static ft_bool su_environment_name_less(std::string_view left, std::string_view 
 #endif
 }
 
-struct s_environment_saved_value
+struct s_environment_saved_entry
 {
+    std::string_view name;
     const char *value;
     ft_bool matches;
 };
@@ -255,8 +258,7 @@ static int32_t su_environment_restore_entries(const ft_vector<ft_string> &snapsh
     if (su_environment_snapshot_matches(snapshot, current, current_count) == FT_TRUE)
         return (FT_ERR_SUCCESS);
 
-    std::map<std::string_view, s_environment_saved_value,
-        decltype(&su_environment_name_less)> saved(su_environment_name_less);
+    std::vector<s_environment_saved_entry> saved;
     const ft_size_t snapshot_count = snapshot.size();
     ft_size_t index = 0U;
     while (index < snapshot_count)
@@ -279,8 +281,26 @@ static int32_t su_environment_restore_entries(const ft_vector<ft_string> &snapsh
         if (value != ft_nullptr && *value == '\0')
             value = ft_nullptr;
 #endif
-        saved.insert_or_assign(text.substr(0, separator), s_environment_saved_value{value, FT_FALSE});
+        if (saved.empty())
+            saved.reserve(FT_UINT64_TO_NATIVE_SIZE_CAST(snapshot_count));
+        saved.push_back({text.substr(0, separator), value, FT_FALSE});
     }
+
+    std::stable_sort(saved.begin(), saved.end(),
+        [](const s_environment_saved_entry &left, const s_environment_saved_entry &right)
+        {
+            return (su_environment_name_less(left.name, right.name));
+        });
+    std::vector<s_environment_saved_entry>::size_type retained = 0U;
+    for (const s_environment_saved_entry &entry : saved)
+    {
+        // Equal names keep their first spelling and their last value.
+        if (retained != 0U && !su_environment_name_less(saved[retained - 1U].name, entry.name))
+            saved[retained - 1U].value = entry.value;
+        else
+            saved[retained++] = entry;
+    }
+    saved.resize(retained);
 
     std::vector<s_environment_change> changes;
     index = 0U;
@@ -292,20 +312,21 @@ static int32_t su_environment_restore_entries(const ft_vector<ft_string> &snapsh
         if (text.empty() || separator == 0)
             continue ;
         const std::string_view name = text.substr(0, separator);
-        auto entry = saved.find(name);
-        if (entry == saved.end() || entry->second.value == ft_nullptr)
+        auto entry = std::lower_bound(saved.begin(), saved.end(), name,
+            [](const s_environment_saved_entry &candidate, std::string_view searched)
+            {
+                return (su_environment_name_less(candidate.name, searched));
+            });
+        if (entry == saved.end() || su_environment_name_less(name, entry->name)
+            || entry->value == ft_nullptr)
             changes.push_back({std::string(name), ft_nullptr});
         else if (separator != std::string_view::npos)
-        {
-            entry->second.matches = text.substr(separator + 1U) == entry->second.value;
-        }
+            entry->matches = text.substr(separator + 1U) == entry->value;
     }
-    auto entry = saved.begin();
-    while (entry != saved.end())
+    for (const s_environment_saved_entry &entry : saved)
     {
-        if (entry->second.value != ft_nullptr && entry->second.matches == FT_FALSE)
-            changes.push_back({std::string(entry->first), entry->second.value});
-        ++entry;
+        if (entry.value != ft_nullptr && entry.matches == FT_FALSE)
+            changes.push_back({std::string(entry.name), entry.value});
     }
 
     auto change = changes.begin();
