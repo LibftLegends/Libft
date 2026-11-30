@@ -3,7 +3,7 @@
 #include <cinttypes>
 #include <cstdio>
 
-int main(int32_t argument_count, char **arguments)
+int main(int argument_count, char **arguments)
 {
     constexpr uint32_t ITERATIONS = 64;
     if (argument_count != 2)

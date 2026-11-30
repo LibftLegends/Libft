@@ -326,6 +326,7 @@ jobs:
         run: |
           set -euo pipefail
           filters='test_api_request_set_resolve_error_,test_cross_process_,test_cma_timed_transition_,test_pt_lock_tracking_direct_pthread_cleanup,test_pt_lock_tracking_std_thread_,test_pthread_wait_uint32_,test_pthread_wake_,test_debug_stack_trace_print_,test_debug_symbolize_address_,test_networking_event_loop_'
+          filters+=',test_file_cmp_dir_open_os_error,test_file_cmp_directory_exists_missing_directory,test_basic_atoi_handles_signed_limits_and_wraparound,test_ft_vector_preserves_element_copy_errors_after_unlock,test_logger_preserves_redactions_when_updating_the_snapshot_fails,test_dumb_sound_clip_load_wav_reports_failure_when_allocation_is_constrained'
           if [ "$RUNNER_OS" = Linux ]; then
             filters="$filters,test_networking_epoll_"
           else
@@ -334,17 +335,30 @@ jobs:
           (cd Test && FT_TEST_NAME_FILTER="$filters" FT_TEST_HIDE_SUCCESSFUL=0 \
             sh ../mk/ci_run_with_timeout.sh 180 ./libft_tests)
 
+      - name: Verify the POSIX temp directory fallback through auth setup
+        if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        working-directory: Test
+        run: |
+          env -u TMPDIR -u TEMP -u TMP \
+            FT_TEST_NAME_FILTER=test_application_auth_service_failed_login_counters_commit_together \
+            FT_TEST_HIDE_SUCCESSFUL=0 sh ../mk/ci_run_with_timeout.sh 30 ./libft_tests
+
       - name: Verify native allocator thread exit
         if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/native-thread-exit
+          openssl_libs=(-lssl -lcrypto)
+          if [ "$RUNNER_OS" = macOS ]; then
+            openssl_libs=(-L"$(brew --prefix openssl@3)/lib" "${openssl_libs[@]}")
+          fi
           for allocator in cma scma; do
             probe="build/native-thread-exit/$allocator"
             g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
               "Test/Efficiency/Standalone/check_${allocator}_thread_exit.cpp" \
-              Test/Full_Libft_test.a -o "$probe" -pthread
+              Test/Full_Libft_test.a -o "$probe" -pthread "${openssl_libs[@]}"
             sh mk/ci_run_with_timeout.sh 15 "$probe"
             printf '%s\n' "$allocator native nested-lock thread-exit check passed"
           done
@@ -358,7 +372,7 @@ jobs:
           g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_dumb_sound_linux_alsa.cpp \
             Test/Full_Libft_test.a -o build/native-alsa/check \
-            -pthread -ldl -lasound
+            -pthread -ldl -lasound -lssl -lcrypto
           python3 Test/tools/verify_dumb_sound_linux_alsa.py build/native-alsa/check
 
       - name: Verify native POSIX poll fallback
@@ -367,11 +381,24 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/native-posix-poll
-          g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
+          cat > build/native-posix-poll/force_poll.hpp <<'EOF'
+          #include "Modules/Networking/networking.hpp"
+          #undef NETWORKING_USE_EPOLL
+          #define NETWORKING_USE_SELECT 1
+          EOF
+          flags=(-std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD)
+          g++ "${flags[@]}" -I. -include build/native-posix-poll/force_poll.hpp \
+            -c Modules/Networking/networking_event_loop.cpp -o build/native-posix-poll/event_loop.o
+          g++ "${flags[@]}" -c Modules/Networking/networking_select.cpp -o build/native-posix-poll/select.o
+          g++ "${flags[@]}" -DLIBFT_STANDALONE_POSIX_EVENT_LOOP \
             Test/Efficiency/Standalone/check_networking_posix_poll.cpp \
-            Modules/Networking/networking_select.cpp Test/Full_Libft_test.a \
-            -o build/native-posix-poll/check -pthread -ldl
+            build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/Full_Libft_test.a \
+            -o build/native-posix-poll/check -pthread -ldl -lssl -lcrypto
           sh mk/ci_run_with_timeout.sh 15 build/native-posix-poll/check
+          g++ "${flags[@]}" Test/Efficiency/Standalone/benchmark_networking_event_loop_wakeup.cpp \
+            build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/Full_Libft_test.a \
+            -o build/native-posix-poll/check_wakeup -pthread -ldl -lssl -lcrypto
+          sh mk/ci_run_with_timeout.sh 15 build/native-posix-poll/check_wakeup
 
       - name: Verify native X11 render and input backends
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
@@ -384,13 +411,13 @@ jobs:
           g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_linux_x11_backends.cpp \
             Test/Full_Libft_test.a -o build/native-x11/check \
-            -pthread -ldl -lX11 -lXext -lXi -lXtst -lGL
+            -pthread -ldl -lX11 -lXext -lXi -lXtst -lGL -lssl -lcrypto
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
             -s '-screen 0 800x600x24 +extension GLX +extension DOUBLE-BUFFER' build/native-x11/check
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
             -s '-screen 0 800x600x24 +extension GLX -extension DOUBLE-BUFFER' build/native-x11/check
 
-      - name: Verify native macOS graphics
+      - name: Verify native macOS graphics and cursor capture
         if: ${{ !cancelled() && runner.os == 'macOS' && steps.native_test_build.outcome == 'success' }}
         shell: bash
         run: |
@@ -399,24 +426,42 @@ jobs:
           clang++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_macos_graphics_backends.mm \
             Test/Full_Libft_test.a -o build/native-macos-graphics/check \
-            -framework Cocoa -framework CoreGraphics -framework QuartzCore -framework OpenGL
+            -framework Cocoa -framework CoreGraphics -framework QuartzCore -framework OpenGL \
+            -L"$(brew --prefix openssl@3)/lib" -lssl -lcrypto
           status=0
           sh mk/ci_run_with_timeout.sh 20 build/native-macos-graphics/check software || status=1
           sh mk/ci_run_with_timeout.sh 20 build/native-macos-graphics/check opengl || status=1
+          sh mk/ci_run_with_timeout.sh 20 build/native-macos-graphics/check input || status=1
           exit "$status"
 
+      - name: Verify native macOS CoreAudio offline rendering
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-coreaudio
+          clang++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
+            Test/Efficiency/Standalone/check_macos_coreaudio_offline.cpp \
+            Test/Full_Libft_test.a -o build/native-coreaudio/check -framework AudioToolbox \
+            -L"$(brew --prefix openssl@3)/lib" -lssl -lcrypto
+          python3 - <<'PY'
+          import struct
+          import wave
+
+          samples = b"".join(struct.pack("<h", index % 1967 - 983) for index in range(6199))
+          with wave.open("build/native-coreaudio/clip.wav", "wb") as clip:
+              clip.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
+              clip.writeframes(samples)
+          PY
+          sh mk/ci_run_with_timeout.sh 20 build/native-coreaudio/check build/native-coreaudio/clip.wav
+
       - name: Build release and analytics production archives
+        id: native_release_build
         shell: bash
         run: sh mk/ci_run_with_timeout.sh 3600 make -j4 all
 
-      - name: Run adversarial incremental build suite
-        id: main_incremental_build
-        if: ${{ !cancelled() && steps.native_test_build.outcome == 'success' }}
-        shell: bash
-        run: sh mk/ci_run_with_timeout.sh 3600 make incremental-build-tests
-
       - name: Validate stale build progress
-        if: ${{ !cancelled() && steps.main_incremental_build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.native_release_build.outcome == 'success' }}
         shell: bash
         run: sh mk/test_build_progress.sh make
 

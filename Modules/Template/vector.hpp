@@ -336,8 +336,9 @@ int32_t ft_vector<ElementType>::move(ft_vector<ElementType> &other)
         ft_size_t index = 0;
         while (index < other._size)
         {
-            if (this->construct_element_unlocked(&this->_data[index],
-                    other._data[index]) != FT_ERR_SUCCESS)
+            const int32_t construct_error = this->construct_element_unlocked(
+                &this->_data[index], other._data[index]);
+            if (construct_error != FT_ERR_SUCCESS)
             {
                 while (index > 0)
                 {
@@ -347,7 +348,7 @@ int32_t ft_vector<ElementType>::move(ft_vector<ElementType> &other)
                 this->_size = 0;
                 this->_initialised_state = FT_CLASS_STATE_DESTROYED;
                 other.unlock_internal(other_lock_acquired);
-                return (this->get_error());
+                return (ft_vector<ElementType>::set_error(construct_error));
             }
             ++index;
         }
@@ -399,8 +400,9 @@ int32_t ft_vector<ElementType>::copy_from(const ft_vector<ElementType> &other)
     ft_size_t index = 0;
     while (index < other._size)
     {
-        if (this->construct_element_unlocked(&this->_data[index],
-                other._data[index]) != FT_ERR_SUCCESS)
+        const int32_t construct_error = this->construct_element_unlocked(
+            &this->_data[index], other._data[index]);
+        if (construct_error != FT_ERR_SUCCESS)
         {
             while (index > 0)
             {
@@ -410,7 +412,7 @@ int32_t ft_vector<ElementType>::copy_from(const ft_vector<ElementType> &other)
             this->_size = 0;
             other.unlock_internal(other_lock_acquired);
             this->unlock_internal(self_lock_acquired);
-            return (this->get_error());
+            return (ft_vector<ElementType>::set_error(construct_error));
         }
         ++index;
     }

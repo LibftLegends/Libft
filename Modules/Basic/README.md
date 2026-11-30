@@ -108,7 +108,7 @@ The `Basic` module provides C-style memory, string, character, numeric parsing, 
 
 ## Numeric Parsing
 
-- `ft_atoi(const char *string)` - Parses a decimal string into `int32_t`.
+- `ft_atoi(const char *string)` - Parses a decimal prefix into `int32_t`. Values wrap modulo 2³².
 - `ft_validate_int(const char *input)` - Validates that a string can be parsed as an integer.
 - `ft_atol(const char *string)` - Parses a decimal string into `int64_t`.
 - `ft_strtol(const char *input_string, char **end_pointer, int32_t numeric_base)` - Parses a signed integer with caller-selected base and end pointer reporting.

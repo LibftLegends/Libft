@@ -180,4 +180,11 @@ ft_sound_device *cmp_create_sound_device(void)
     return (new ft_sound_device_coreaudio());
 }
 
+#if defined(LIBFT_TEST_BUILD)
+AudioQueueRef ft_sound_device_coreaudio::get_queue_for_test() const noexcept
+{
+    return (this->_audio_queue);
+}
+#endif
+
 #endif

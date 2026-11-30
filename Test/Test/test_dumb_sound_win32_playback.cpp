@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/DUMB/sound_device.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -137,7 +138,10 @@ FT_TEST(test_dumb_win32_audio_refills_from_completion_event_and_reuses_capacity)
     test_dumb_sound_device_win32 device;
     const ft_sound_spec spec = {44100, 1, 8, nullptr, nullptr};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, clip.initialize());
-    clip._data.resize(18);
+    clip._data = static_cast<uint8_t *>(cma_malloc(18U));
+    FT_ASSERT(clip._data != ft_nullptr);
+    clip._size = 18U;
+    clip._capacity = 18U;
     uint32_t index = 0;
     while (index < clip.get_size())
     {

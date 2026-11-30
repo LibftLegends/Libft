@@ -1,10 +1,13 @@
 #include "sound_clip.hpp"
+#include "../CMA/CMA.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
 #include "sound_device.hpp"
 #include "../Errno/errno.hpp"
 #include "../Errno/errno_internal.hpp"
 #include "../PThread/pthread_internal.hpp"
+#include <cstddef>
 #include <cstdio>
+#include <limits>
 #include <new>
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
@@ -85,7 +88,7 @@ static void unlock_ordered_mutexes(pt_recursive_mutex *first_mutex,
 }
 
 ft_sound_clip::ft_sound_clip(void)
-    : _spec(ft_nullptr)
+    : _data(ft_nullptr), _size(0U), _capacity(0U), _spec(ft_nullptr)
     , _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
     return ;
@@ -106,7 +109,6 @@ int32_t ft_sound_clip::initialize(void)
             "called while object is already initialised");
         return (FT_ERR_INVALID_STATE);
     }
-    this->_data.clear();
     this->_spec = new (std::nothrow) ft_sound_spec(DEFAULT_SOUND_CLIP_SPEC);
     if (this->_spec == ft_nullptr)
     {
@@ -167,15 +169,18 @@ int32_t ft_sound_clip::initialize(const ft_sound_clip &other)
         (void)this->destroy();
         return (lock_error);
     }
-    try
+    if (other._size != 0U)
     {
-        this->_data = other._data;
-    }
-    catch (const std::bad_alloc &)
-    {
-        unlock_ordered_mutexes(first_mutex, second_mutex);
-        (void)this->destroy();
-        return (FT_ERR_NO_MEMORY);
+        this->_data = static_cast<uint8_t *>(cma_malloc(other._size));
+        if (this->_data == ft_nullptr)
+        {
+            unlock_ordered_mutexes(first_mutex, second_mutex);
+            (void)this->destroy();
+            return (FT_ERR_NO_MEMORY);
+        }
+        (void)ft_memcpy(this->_data, other._data, other._size);
+        this->_size = other._size;
+        this->_capacity = other._size;
     }
     if (other._spec != ft_nullptr && this->_spec != ft_nullptr)
         *this->_spec = *other._spec;
@@ -188,13 +193,23 @@ int32_t ft_sound_clip::initialize(ft_sound_clip &&other)
     return (this->move(other));
 }
 
+void ft_sound_clip::release_samples() noexcept
+{
+    if (this->_data != ft_nullptr)
+        cma_free(this->_data);
+    this->_data = ft_nullptr;
+    this->_size = 0U;
+    this->_capacity = 0U;
+    return ;
+}
+
 int32_t ft_sound_clip::destroy(void)
 {
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
         return (FT_ERR_SUCCESS);
     const uint32_t disable_error = this->disable_thread_safety();
-    std::vector<uint8_t>().swap(this->_data);
+    this->release_samples();
     delete this->_spec;
     this->_spec = ft_nullptr;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -233,7 +248,7 @@ int32_t ft_sound_clip::move(ft_sound_clip &other)
             (void)this->destroy();
             return (disable_error);
         }
-        std::vector<uint8_t>().swap(this->_data);
+        this->release_samples();
     }
     else
     {
@@ -248,7 +263,12 @@ int32_t ft_sound_clip::move(ft_sound_clip &other)
         return (lock_error);
     }
 
-    this->_data.swap(other._data);
+    this->_data = other._data;
+    this->_size = other._size;
+    this->_capacity = other._capacity;
+    other._data = ft_nullptr;
+    other._size = 0U;
+    other._capacity = 0U;
     *this->_spec = *other._spec;
     *other._spec = DEFAULT_SOUND_CLIP_SPEC;
     (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
@@ -391,40 +411,43 @@ int32_t ft_sound_clip::load_wav(const char *file_path)
     ft_size_t size = 0;
     ft_size_t position = 0;
     dumb_wav_payload payload{};
-    std::vector<uint8_t> samples;
+    uint8_t *samples = ft_nullptr;
     int32_t result = cmp_file_stream_size(file, &size);
     if (result == FT_ERR_SUCCESS)
         result = dumb_wav_find_payload(file, size, position, payload);
-    if (result == FT_ERR_SUCCESS)
+    if (result == FT_ERR_SUCCESS && payload.sample_size != 0U)
     {
-        if (payload.sample_size > samples.max_size())
+        if (payload.sample_size > static_cast<ft_size_t>(std::numeric_limits<std::ptrdiff_t>::max()))
             result = FT_ERR_OUT_OF_RANGE;
         else
         {
-            try
-            {
-                samples.resize(FT_UINT64_TO_NATIVE_SIZE_CAST(payload.sample_size));
-                if (!samples.empty() && !dumb_wav_read_at(file, position,
-                        payload.sample_offset, samples.data(), payload.sample_size))
-                    result = FT_ERR_IO;
-            }
-            catch (const std::bad_alloc &)
-            {
+            samples = static_cast<uint8_t *>(cma_malloc(payload.sample_size));
+            if (samples == ft_nullptr)
                 result = FT_ERR_NO_MEMORY;
-            }
+            else if (!dumb_wav_read_at(file, position, payload.sample_offset,
+                    samples, payload.sample_size))
+                result = FT_ERR_IO;
         }
     }
     if (std::fclose(file) != 0 && result == FT_ERR_SUCCESS)
         result = FT_ERR_IO;
     if (result == FT_ERR_SUCCESS)
     {
-        if (samples.size() <= this->_data.capacity())
-            this->_data.assign(samples.begin(), samples.end());
-        else
-            this->_data.swap(samples);
+        if (payload.sample_size > this->_capacity)
+        {
+            this->release_samples();
+            this->_data = samples;
+            this->_capacity = payload.sample_size;
+            samples = ft_nullptr;
+        }
+        else if (payload.sample_size != 0U)
+            (void)ft_memcpy(this->_data, samples, payload.sample_size);
+        this->_size = payload.sample_size;
         this->_spec->channels = payload.channels;
         this->_spec->freq = payload.sample_rate;
     }
+    if (samples != ft_nullptr)
+        cma_free(samples);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (result);
 }
@@ -453,13 +476,13 @@ ft_bool ft_sound_clip::is_thread_safe() const noexcept
 const uint8_t *ft_sound_clip::get_data(void) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_sound_clip::get_data");
-    return (this->_data.data());
+    return (this->_data);
 }
 
 ft_size_t ft_sound_clip::get_size(void) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_sound_clip::get_size");
-    return (this->_data.size());
+    return (this->_size);
 }
 
 const ft_sound_spec *ft_sound_clip::get_spec(void) const

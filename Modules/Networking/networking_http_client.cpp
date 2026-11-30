@@ -16,10 +16,8 @@
 #include <mutex>
 #include <string_view>
 #include <cerrno>
-#include <vector>
 #include <openssl/x509v3.h>
 #include "../Basic/basic.hpp"
-#include "../CMA/CMA.hpp"
 #include "../Errno/errno.hpp"
 #include "../Time/time.hpp"
 #include "../Observability/observability_networking_metrics.hpp"
@@ -71,6 +69,8 @@ struct http_client_connection_entry
     SSL_CTX                 *ssl_context;
     SSL                     *ssl_connection;
     t_monotonic_time_point  last_used;
+    http_client_connection_entry *previous = ft_nullptr;
+    http_client_connection_entry *next = ft_nullptr;
 };
 
 struct http_client_active_connection
@@ -82,22 +82,40 @@ struct http_client_active_connection
 
 static std::mutex g_http_client_pool_mutex;
 static ft_bool g_http_client_pool_enabled = FT_TRUE;
-static std::vector<http_client_connection_entry *> g_http_client_pool_entries;
+static http_client_connection_entry *g_http_client_pool_head = ft_nullptr;
+static http_client_connection_entry *g_http_client_pool_tail = ft_nullptr;
+static ft_size_t g_http_client_pool_size = 0;
 static ft_size_t g_http_client_pool_max_idle = 8;
 static int64_t g_http_client_pool_idle_timeout_ms = 30000;
 static ft_size_t g_http_client_pool_acquire_calls = 0;
 static ft_size_t g_http_client_pool_reuse_hits = 0;
 static ft_size_t g_http_client_pool_acquire_misses = 0;
 
-#ifdef LIBFT_TEST_BUILD
-static void http_client_pool_untrack_runtime_leaks(void)
+static void http_client_pool_append_locked(http_client_connection_entry *entry)
 {
-    if (!g_http_client_pool_entries.empty()
-        && g_http_client_pool_entries.data() != NULL)
-        (void)cma_untrack_leak(g_http_client_pool_entries.data());
+    entry->previous = g_http_client_pool_tail;
+    if (g_http_client_pool_tail != ft_nullptr)
+        g_http_client_pool_tail->next = entry;
+    else
+        g_http_client_pool_head = entry;
+    g_http_client_pool_tail = entry;
+    ++g_http_client_pool_size;
     return ;
 }
-#endif
+
+static void http_client_pool_unlink_locked(http_client_connection_entry *entry)
+{
+    if (entry->previous != ft_nullptr)
+        entry->previous->next = entry->next;
+    else
+        g_http_client_pool_head = entry->next;
+    if (entry->next != ft_nullptr)
+        entry->next->previous = entry->previous;
+    else
+        g_http_client_pool_tail = entry->previous;
+    --g_http_client_pool_size;
+    return ;
+}
 
 static int32_t http_client_reinitialize_string(ft_string &value)
 {
@@ -115,6 +133,26 @@ static int32_t http_client_reinitialize_string(ft_string &value)
 
 static void http_client_pool_delete_entry(http_client_connection_entry *entry) noexcept;
 
+static http_client_connection_entry *http_client_pool_detach_locked()
+{
+    http_client_connection_entry *head = g_http_client_pool_head;
+    g_http_client_pool_head = ft_nullptr;
+    g_http_client_pool_tail = ft_nullptr;
+    g_http_client_pool_size = 0;
+    return (head);
+}
+
+static void http_client_pool_delete_detached(http_client_connection_entry *entry)
+{
+    while (entry != ft_nullptr)
+    {
+        http_client_connection_entry *next = entry->next;
+        http_client_pool_delete_entry(entry);
+        entry = next;
+    }
+    return ;
+}
+
 int32_t http_client_pool_enable_thread_safety(void)
 {
     g_http_client_pool_mutex.lock();
@@ -125,14 +163,11 @@ int32_t http_client_pool_enable_thread_safety(void)
 
 int32_t http_client_pool_disable_thread_safety(void)
 {
-    std::vector<http_client_connection_entry *> detached;
     g_http_client_pool_mutex.lock();
     g_http_client_pool_enabled = FT_FALSE;
-    detached.swap(g_http_client_pool_entries);
+    http_client_connection_entry *detached = http_client_pool_detach_locked();
     g_http_client_pool_mutex.unlock();
-    ft_size_t index = 0;
-    while (index < detached.size())
-        http_client_pool_delete_entry(detached[index++]);
+    http_client_pool_delete_detached(detached);
     return (FT_ERR_SUCCESS);
 }
 
@@ -193,19 +228,15 @@ static void http_client_pool_delete_entry(http_client_connection_entry *entry) n
 
 static void http_client_pool_prune_locked(t_monotonic_time_point now)
 {
-    ft_size_t expired = 0;
-    while (expired < g_http_client_pool_entries.size())
+    while (g_http_client_pool_head != ft_nullptr)
     {
-        http_client_connection_entry *candidate = g_http_client_pool_entries[expired];
-        if (candidate && time_monotonic_point_diff_ms(candidate->last_used, now)
+        http_client_connection_entry *candidate = g_http_client_pool_head;
+        if (time_monotonic_point_diff_ms(candidate->last_used, now)
             <= g_http_client_pool_idle_timeout_ms)
             break ;
+        http_client_pool_unlink_locked(candidate);
         http_client_pool_delete_entry(candidate);
-        ++expired;
     }
-    if (expired != 0)
-        g_http_client_pool_entries.erase(g_http_client_pool_entries.begin(),
-            g_http_client_pool_entries.begin() + expired);
     return ;
 }
 
@@ -229,7 +260,7 @@ static void http_client_pool_release_connection(http_client_active_connection &c
     now = time_monotonic_point_now();
     http_client_pool_prune_locked(now);
     if (!g_http_client_pool_enabled
-        || g_http_client_pool_entries.size() >= g_http_client_pool_max_idle)
+        || g_http_client_pool_size >= g_http_client_pool_max_idle)
     {
         g_http_client_pool_mutex.unlock();
         http_client_pool_dispose_entry(connection.entry);
@@ -253,29 +284,15 @@ static void http_client_pool_release_connection(http_client_active_connection &c
         http_client_pool_reset_active(connection);
         return ;
     }
-    try
-    {
-        g_http_client_pool_entries.push_back(pooled_entry);
-    }
-    catch (const std::bad_alloc &)
-    {
-        g_http_client_pool_mutex.unlock();
-        http_client_pool_delete_entry(pooled_entry);
-        http_client_pool_dispose_entry(connection.entry);
-        http_client_pool_reset_active(connection);
-        return ;
-    }
     pooled_entry->use_ssl = connection.entry.use_ssl;
     pooled_entry->socket_fd = connection.entry.socket_fd;
     pooled_entry->ssl_context = connection.entry.ssl_context;
     pooled_entry->ssl_connection = connection.entry.ssl_connection;
     pooled_entry->last_used = now;
+    http_client_pool_append_locked(pooled_entry);
     connection.entry.socket_fd = -1;
     connection.entry.ssl_context = NULL;
     connection.entry.ssl_connection = NULL;
-#ifdef LIBFT_TEST_BUILD
-    http_client_pool_untrack_runtime_leaks();
-#endif
     g_http_client_pool_mutex.unlock();
     http_client_pool_reset_active(connection);
     return ;
@@ -291,18 +308,15 @@ static int32_t http_client_pool_acquire_connection(const char *host, const char 
     ft_bool use_ssl, http_client_active_connection &connection, ft_bool &reused)
 {
     t_monotonic_time_point now;
-    ft_size_t index;
 
     g_http_client_pool_mutex.lock();
     now = time_monotonic_point_now();
     http_client_pool_prune_locked(now);
     g_http_client_pool_acquire_calls++;
-    index = 0;
-    while (index < g_http_client_pool_entries.size())
+    http_client_connection_entry *candidate = g_http_client_pool_head;
+    while (candidate != ft_nullptr)
     {
-        http_client_connection_entry *candidate = g_http_client_pool_entries[index];
-
-        if (candidate != NULL && candidate->use_ssl == use_ssl
+        if (candidate->use_ssl == use_ssl
             && candidate->host == host && candidate->port == port)
         {
             int32_t move_error = connection.entry.host.move(candidate->host);
@@ -310,7 +324,7 @@ static int32_t http_client_pool_acquire_connection(const char *host, const char 
                 move_error = connection.entry.port.move(candidate->port);
             if (move_error != FT_ERR_SUCCESS)
             {
-                g_http_client_pool_entries.erase(g_http_client_pool_entries.begin() + index);
+                http_client_pool_unlink_locked(candidate);
                 g_http_client_pool_mutex.unlock();
                 http_client_pool_delete_entry(candidate);
                 return (move_error);
@@ -325,14 +339,14 @@ static int32_t http_client_pool_acquire_connection(const char *host, const char 
             candidate->ssl_connection = NULL;
             connection.from_pool = FT_TRUE;
             connection.store_allowed = FT_TRUE;
-            g_http_client_pool_entries.erase(g_http_client_pool_entries.begin() + index);
+            http_client_pool_unlink_locked(candidate);
             http_client_pool_delete_entry(candidate);
             g_http_client_pool_reuse_hits++;
             reused = FT_TRUE;
             g_http_client_pool_mutex.unlock();
             return (FT_ERR_SUCCESS);
         }
-        index++;
+        candidate = candidate->next;
     }
     g_http_client_pool_acquire_misses++;
     const ft_bool can_store = g_http_client_pool_enabled;
@@ -472,13 +486,10 @@ static int32_t http_client_parse_header_metadata(http_stream_state &state)
 
 void http_client_pool_flush(void)
 {
-    std::vector<http_client_connection_entry *> detached;
     g_http_client_pool_mutex.lock();
-    detached.swap(g_http_client_pool_entries);
+    http_client_connection_entry *detached = http_client_pool_detach_locked();
     g_http_client_pool_mutex.unlock();
-    ft_size_t index = 0;
-    while (index < detached.size())
-        http_client_pool_delete_entry(detached[index++]);
+    http_client_pool_delete_detached(detached);
     return ;
 }
 
@@ -487,20 +498,11 @@ void http_client_pool_set_max_idle(ft_size_t max_idle)
 
     g_http_client_pool_mutex.lock();
     g_http_client_pool_max_idle = max_idle;
-    if (g_http_client_pool_entries.size() > g_http_client_pool_max_idle)
+    while (g_http_client_pool_size > g_http_client_pool_max_idle)
     {
-        ft_size_t index;
-
-        index = g_http_client_pool_max_idle;
-        while (index < g_http_client_pool_entries.size())
-        {
-            http_client_pool_delete_entry(g_http_client_pool_entries[index]);
-            index++;
-        }
-        g_http_client_pool_entries.resize(g_http_client_pool_max_idle);
-#ifdef LIBFT_TEST_BUILD
-        http_client_pool_untrack_runtime_leaks();
-#endif
+        http_client_connection_entry *entry = g_http_client_pool_tail;
+        http_client_pool_unlink_locked(entry);
+        http_client_pool_delete_entry(entry);
     }
     g_http_client_pool_mutex.unlock();
     return ;
@@ -511,7 +513,7 @@ ft_size_t http_client_pool_get_idle_count(void)
     ft_size_t idle_count;
 
     g_http_client_pool_mutex.lock();
-    idle_count = g_http_client_pool_entries.size();
+    idle_count = g_http_client_pool_size;
     g_http_client_pool_mutex.unlock();
     return (idle_count);
 }

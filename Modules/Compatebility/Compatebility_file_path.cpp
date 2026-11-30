@@ -221,7 +221,7 @@ int32_t cmp_get_temp_directory(char **output_path)
         *output_path = native_directory;
         return (FT_ERR_SUCCESS);
     }
-    native_directory = cmp_duplicate_path_string(".");
+    native_directory = cmp_duplicate_path_string("/tmp");
     if (native_directory == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     *output_path = native_directory;

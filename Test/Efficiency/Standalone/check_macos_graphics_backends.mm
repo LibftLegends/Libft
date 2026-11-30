@@ -4,8 +4,11 @@
 
 #include "../../../Modules/DUMB/render_window.hpp"
 #include "../../../Modules/GPGR/ft_gpu_window.hpp"
+#include "../../../Modules/Compatebility/compatebility_dumb_controls_internal.hpp"
+#include <chrono>
 #include <cstdio>
 #include <memory>
+#include <thread>
 
 static NSWindow *find_window(const char *title)
 {
@@ -100,6 +103,65 @@ static int32_t check_opengl()
     return (0);
 }
 
+static ft_bool read_cursor_position(CGPoint &position)
+{
+    CGEventRef event = CGEventCreate(nullptr);
+    if (event == nullptr)
+        return (FT_FALSE);
+    position = CGEventGetLocation(event);
+    CFRelease(event);
+    return (FT_TRUE);
+}
+
+static ft_bool wait_for_cursor_position(CGPoint expected)
+{
+    uint32_t attempt = 0;
+    while (attempt < 50U)
+    {
+        CGPoint observed;
+        if (read_cursor_position(observed) && CGPointEqualToPoint(observed, expected))
+            return (FT_TRUE);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        ++attempt;
+    }
+    return (FT_FALSE);
+}
+
+static int32_t check_captured_cursor(CGPoint center)
+{
+    constexpr int32_t OFFSET_X = 24;
+    constexpr int32_t OFFSET_Y = 16;
+    const CGPoint displaced = CGPointMake(center.x + OFFSET_X, center.y + OFFSET_Y);
+    if (CGWarpMouseCursorPosition(displaced) != kCGErrorSuccess
+        || !wait_for_cursor_position(displaced))
+        return (14);
+    const ft_dumb_mouse_delta movement = ft_dumb_platform_mouse_delta();
+    if (movement.x != OFFSET_X || movement.y != OFFSET_Y || !wait_for_cursor_position(center))
+        return (15);
+    const ft_dumb_mouse_delta idle = ft_dumb_platform_mouse_delta();
+    if (idle.x != 0 || idle.y != 0)
+        return (16);
+    return (0);
+}
+
+static int32_t check_input()
+{
+    CGPoint previous_position;
+    const CGRect bounds = CGDisplayBounds(CGMainDisplayID());
+    if (CGRectGetWidth(bounds) < 64 || CGRectGetHeight(bounds) < 64
+        || !read_cursor_position(previous_position))
+        return (13);
+    const CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
+    const ft_bool previous_capture = ft_dumb_controls_get_mouse_captured();
+    ft_dumb_controls_set_mouse_captured(FT_FALSE);
+    (void)ft_dumb_platform_mouse_delta();
+    ft_dumb_controls_set_mouse_captured(FT_TRUE);
+    const int32_t status = check_captured_cursor(center);
+    ft_dumb_controls_set_mouse_captured(previous_capture);
+    (void)CGWarpMouseCursorPosition(previous_position);
+    return (status);
+}
+
 int main(int argument_count, char **arguments)
 {
     @autoreleasepool
@@ -109,6 +171,8 @@ int main(int argument_count, char **arguments)
             result = check_software();
         else if (argument_count == 2 && ft_strcmp(arguments[1], "opengl") == 0)
             result = check_opengl();
+        else if (argument_count == 2 && ft_strcmp(arguments[1], "input") == 0)
+            result = check_input();
         if (result != 0)
             std::fprintf(stderr, "macOS graphics check failed at stage %d\n", result);
         else

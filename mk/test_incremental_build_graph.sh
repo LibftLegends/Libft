@@ -91,7 +91,7 @@ capture_build_manifest()
 }
 
 run_make()
-{
+(
     log_name=$1
     shift
     evidence_path="$log_directory/$log_name.evidence"
@@ -149,7 +149,7 @@ run_make()
             run_make "${log_name}_archive_members" "$@" archive-members-check
             ;;
     esac
-}
+)
 
 run_optional_sanitizer_build()
 {

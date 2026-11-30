@@ -523,6 +523,9 @@ FT_TEST(test_cross_process_receive_memory_missing_mapping)
     }
     std::snprintf(message.shared_memory_name, sizeof(message.shared_memory_name), "%s", shared_memory_name);
     message.remote_memory_size = 4096;
+    message.stack_base_address = 4096U;
+    message.shared_mutex_address = message.stack_base_address;
+    message.remote_memory_address = message.stack_base_address + sizeof(pthread_mutex_t);
     FT_ASSERT_EQ(0, socketpair(AF_UNIX, SOCK_STREAM, 0, sockets));
     send_result = cp_send_descriptor(sockets[0], message);
     FT_ASSERT_EQ(0, send_result);

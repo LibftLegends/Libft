@@ -41,6 +41,9 @@ class ft_sound_device_coreaudio : public ft_sound_device
         void pause(int32_t pause_on);
         void play(const ft_sound_clip *clip);
         void stop(void);
+#if defined(LIBFT_TEST_BUILD)
+        AudioQueueRef get_queue_for_test() const noexcept;
+#endif
 };
 
 #endif

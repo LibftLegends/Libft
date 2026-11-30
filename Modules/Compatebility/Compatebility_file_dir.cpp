@@ -269,6 +269,15 @@ struct linux_dirent64
 };
 #endif
 
+static int32_t cmp_directory_error_to_ft(int32_t system_error) noexcept
+{
+    if (system_error == ENOENT)
+        return (FT_ERR_NOT_FOUND);
+    if (system_error == 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+    return (cmp_file_error_to_errno(system_error));
+}
+
 file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
 {
     if (directory_path == ft_nullptr)
@@ -280,10 +289,7 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
     int32_t file_descriptor = cmp_open(directory_path, O_DIRECTORY | O_RDONLY, 0);
     if (file_descriptor < 0)
     {
-        if (errno != 0)
-            cmp_set_error_code(error_code_out, cmp_file_error_to_errno(errno));
-        else
-            cmp_set_error_code(error_code_out, FT_ERR_INVALID_ARGUMENT);
+        cmp_set_error_code(error_code_out, cmp_directory_error_to_ft(errno));
         return (ft_nullptr);
     }
     file_dir *directory_stream = reinterpret_cast<file_dir*>(cma_malloc(sizeof(file_dir)));
@@ -323,10 +329,7 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
     DIR *dir = opendir(directory_path);
     if (!dir)
     {
-        if (errno != 0)
-            cmp_set_error_code(error_code_out, cmp_file_error_to_errno(errno));
-        else
-            cmp_set_error_code(error_code_out, FT_ERR_INVALID_ARGUMENT);
+        cmp_set_error_code(error_code_out, cmp_directory_error_to_ft(errno));
         return (ft_nullptr);
     }
     file_dir *directory_stream = reinterpret_cast<file_dir*>(cma_malloc(sizeof(file_dir)));
@@ -577,10 +580,7 @@ int32_t cmp_directory_exists(const char *path, int32_t *exists_out,
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
-    if (errno != 0)
-        error_code = cmp_file_error_to_errno(errno);
-    else
-        error_code = FT_ERR_INVALID_ARGUMENT;
+    error_code = cmp_directory_error_to_ft(errno);
     cmp_set_error_code(error_code_out, error_code);
     return (error_code);
 }

@@ -3,6 +3,17 @@
 #include "../../Modules/DUMB/sound_device.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
+static ft_bool populate_clip_samples(ft_sound_clip &clip, ft_size_t size, uint8_t sample)
+{
+    clip._data = static_cast<uint8_t *>(cma_malloc(size));
+    if (clip._data == ft_nullptr)
+        return (FT_FALSE);
+    (void)ft_memset(clip._data, sample, size);
+    clip._size = size;
+    clip._capacity = size;
+    return (FT_TRUE);
+}
+
 FT_TEST(test_dumb_sound_clip_move_reuses_destination_spec_and_transfers_samples)
 {
     ft_sound_clip source;
@@ -11,9 +22,9 @@ FT_TEST(test_dumb_sound_clip_move_reuses_destination_spec_and_transfers_samples)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.enable_thread_safety());
-    source._data.assign(64, 0x2BU);
+    FT_ASSERT(populate_clip_samples(source, 64U, 0x2BU));
     source._spec->freq = 22050;
-    destination._data.assign(1024, 0x11U);
+    FT_ASSERT(populate_clip_samples(destination, 1024U, 0x11U));
     const uint8_t *source_data = source.get_data();
     const ft_sound_spec *destination_spec = destination.get_spec();
 
@@ -27,12 +38,12 @@ FT_TEST(test_dumb_sound_clip_move_reuses_destination_spec_and_transfers_samples)
     FT_ASSERT_EQ(0x2BU, destination.get_data()[63]);
     FT_ASSERT_EQ(22050, destination.get_spec()->freq);
     FT_ASSERT_EQ(0U, source.get_size());
-    FT_ASSERT_EQ(0U, source._data.capacity());
+    FT_ASSERT_EQ(0U, source._capacity);
     FT_ASSERT_EQ(44100, source.get_spec()->freq);
     FT_ASSERT_EQ(FT_TRUE, source.is_thread_safe());
     FT_ASSERT_EQ(FT_FALSE, destination.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.destroy());
-    FT_ASSERT_EQ(0U, destination._data.capacity());
+    FT_ASSERT_EQ(0U, destination._capacity);
     return (1);
 }
 
@@ -41,14 +52,14 @@ FT_TEST(test_dumb_sound_clip_copy_allocation_failure_preserves_source)
     ft_sound_clip source;
     ft_sound_clip destination;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
-    source._data.assign(1024, 0x71U);
+    FT_ASSERT(populate_clip_samples(source, 1024U, 0x71U));
 
     cma_set_alloc_limit(128);
     const int32_t status = destination.initialize(source);
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
-    FT_ASSERT_EQ(0U, destination._data.capacity());
+    FT_ASSERT_EQ(0U, destination._capacity);
     FT_ASSERT(destination._spec == ft_nullptr);
     FT_ASSERT_EQ(1024U, source.get_size());
     FT_ASSERT_EQ(0x71U, source.get_data()[1023]);
