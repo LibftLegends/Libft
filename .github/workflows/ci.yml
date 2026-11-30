@@ -100,10 +100,6 @@ jobs:
               ./libft_tests)
           done
 
-      - name: Run adversarial incremental build suite
-        shell: bash
-        run: sh mk/ci_run_with_timeout.sh 3600 make incremental-build-tests
-
       - name: Validate stale build progress
         shell: bash
         run: sh mk/test_build_progress.sh make
@@ -398,9 +394,29 @@ jobs:
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
             -s '-screen 0 800x600x24 +extension GLX -extension DOUBLE-BUFFER' build/native-x11/check
 
+      - name: Verify native macOS graphics
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-macos-graphics
+          clang++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
+            Test/Efficiency/Standalone/check_macos_graphics_backends.mm \
+            Test/Full_Libft_test.a -o build/native-macos-graphics/check \
+            -framework Cocoa -framework CoreGraphics -framework QuartzCore -framework OpenGL
+          status=0
+          sh mk/ci_run_with_timeout.sh 20 build/native-macos-graphics/check software || status=1
+          sh mk/ci_run_with_timeout.sh 20 build/native-macos-graphics/check opengl || status=1
+          exit "$status"
+
       - name: Build release and analytics production archives
         shell: bash
         run: sh mk/ci_run_with_timeout.sh 3600 make -j4 all
+
+      - name: Run adversarial incremental build suite
+        if: ${{ !cancelled() && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        run: sh mk/ci_run_with_timeout.sh 3600 make incremental-build-tests
 
       - name: Build performance benchmarks
         if: always()
@@ -804,7 +820,7 @@ jobs:
         if: ${{ !cancelled() && steps.tsan_build.outcome == 'success' }}
         shell: bash
         env:
-          FT_TEST_NAME_FILTER: test_game_map3d_concurrent_set_operations,test_networking_message_transport_reinitialize_preserves_ids_and_rejects_stale_handles
+          FT_TEST_NAME_FILTER: test_game_map3d_concurrent_set_operations,test_networking_message_transport_reinitialize_preserves_ids_and_rejects_stale_handles,test_networking_message_transport_worker_owns_mutating_commands
           FT_TEST_HIDE_SUCCESSFUL: '0'
           TSAN_OPTIONS: 'log_path=../tsan_report:halt_on_error=1'
         run: cd Test && sh ../mk/ci_run_with_timeout.sh 60 ./libft_tests
@@ -1113,6 +1129,33 @@ jobs:
           python Test/tools/verify_api_http_response.py "$fixture/response.exe" --runs 1 \
             --stream-body-size 65536 --tls-certificate "$fixture/localhost.pem" \
             --tls-key "$fixture/localhost-key.pem" --tls-authority "$fixture/localhost.pem"
+
+  native-freebsd-kqueue:
+    name: FreeBSD kqueue readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Build and run the kqueue fixture inside FreeBSD
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        with:
+          release: '14'
+          sync: rsync
+          copyback: false
+          run: |
+            set -eu
+            mkdir -p build/native-freebsd-kqueue
+            c++ -std=c++17 -O2 -Wall -Wextra -Werror -DLIBFT_INTERNAL_HEADERS \
+              Test/Efficiency/Standalone/check_networking_posix_poll.cpp \
+              Test/Efficiency/Standalone/check_networking_kqueue_allocator.cpp \
+              Modules/Networking/networking_kqueue.cpp \
+              Modules/CPP_class/cpp_class_nullptr.cpp -o build/native-freebsd-kqueue/check
+            uname -sr
+            sh mk/ci_run_with_timeout.sh 15 build/native-freebsd-kqueue/check
 
   incremental-build:
     name: incremental-build-${{ matrix.os }}

@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <sys/socket.h>
+#include <unistd.h>
 
 static ft_bool check_small_wait(int32_t socket_descriptor)
 {
@@ -11,8 +12,17 @@ static ft_bool check_small_wait(int32_t socket_descriptor)
     cma_set_alloc_limit(1U);
     const int32_t ready = nw_poll(readable, 2, writable, 2, 0);
     cma_set_alloc_limit(0U);
-    return (ready == 1 && readable[0] == -1 && readable[1] == -1
-        && writable[0] == socket_descriptor && writable[1] == socket_descriptor);
+    if (ready != 1 || readable[0] != -1 || readable[1] != -1
+        || writable[0] != socket_descriptor || writable[1] != socket_descriptor)
+        return (FT_FALSE);
+#if defined(__FreeBSD__)
+    int32_t invalid = INT32_MAX;
+    errno = 0;
+    if (nw_poll(&invalid, 1, nullptr, 0, 0) != -1 || errno != EBADF
+        || invalid != INT32_MAX)
+        return (FT_FALSE);
+#endif
+    return (FT_TRUE);
 }
 
 static constexpr int32_t SOCKET_COUNT = 40;
@@ -26,7 +36,7 @@ static ft_bool check_large_wait(const int32_t (&sockets)[SOCKET_COUNT][2])
     {
         readable[index] = sockets[index][0];
         writable[index] = sockets[SOCKET_COUNT - index - 1][0];
-        if (index % 2 == 0 && nw_send(sockets[index][1], "x", 1U, 0) != 1)
+        if (index % 2 == 0 && send(sockets[index][1], "x", 1U, 0) != 1)
             return (FT_FALSE);
         ++index;
     }
@@ -62,8 +72,8 @@ int main()
     while (opened != 0)
     {
         --opened;
-        nw_close(sockets[opened][0]);
-        nw_close(sockets[opened][1]);
+        close(sockets[opened][0]);
+        close(sockets[opened][1]);
     }
     if (!passed)
     {

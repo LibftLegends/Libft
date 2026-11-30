@@ -119,7 +119,9 @@ static void *cma_realloc_uninstrumented(void *memory_pointer,
 {
     if (new_size > FT_SYSTEM_SIZE_MAX)
         return (nullptr);
-    if (g_cma_alloc_limit != 0 && new_size > g_cma_alloc_limit)
+    const ft_size_t allocation_limit = g_cma_alloc_limit.load(
+        std::memory_order_relaxed);
+    if (allocation_limit != 0 && new_size > allocation_limit)
         return (nullptr);
     if (cma_backend_is_enabled())
     {

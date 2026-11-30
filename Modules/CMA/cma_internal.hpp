@@ -42,7 +42,7 @@
 #define UNPROTECT_METADATA(memory_pointer, size) ((void)0)
 #endif
 
-extern ft_size_t    g_cma_alloc_limit;
+extern std::atomic<ft_size_t> g_cma_alloc_limit;
 extern std::atomic<ft_bool> g_cma_alloc_logging;
 extern ft_size_t    g_cma_allocation_count;
 extern ft_size_t    g_cma_free_count;

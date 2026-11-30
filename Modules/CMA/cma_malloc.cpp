@@ -32,7 +32,9 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
         return (nullptr);
     if (size == 0)
         size = 1;
-    if (g_cma_alloc_limit != 0 && size > g_cma_alloc_limit)
+    const ft_size_t allocation_limit = g_cma_alloc_limit.load(
+        std::memory_order_relaxed);
+    if (allocation_limit != 0 && size > allocation_limit)
         return (nullptr);
     if (cma_backend_is_enabled())
         return (cma_backend_allocate(size, nullptr));

@@ -194,7 +194,9 @@ static void *cma_aligned_alloc_uninstrumented(ft_size_t alignment,
     ft_size_t backend_limit_check_size = backend_aligned_size;
     if (alignment > backend_limit_check_size)
         backend_limit_check_size = alignment;
-    if (g_cma_alloc_limit != 0 && backend_limit_check_size > g_cma_alloc_limit)
+    const ft_size_t allocation_limit = g_cma_alloc_limit.load(
+        std::memory_order_relaxed);
+    if (allocation_limit != 0 && backend_limit_check_size > allocation_limit)
         return (nullptr);
     if (cma_backend_is_enabled())
         return (cma_backend_aligned_allocate(alignment,
