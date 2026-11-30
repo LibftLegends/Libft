@@ -100,10 +100,6 @@ jobs:
               ./libft_tests)
           done
 
-      - name: Validate stale build progress
-        shell: bash
-        run: sh mk/test_build_progress.sh make
-
       - name: Validate AGENTS policy for hardened modules
         shell: bash
         run: make agents-policy-scan
@@ -414,9 +410,15 @@ jobs:
         run: sh mk/ci_run_with_timeout.sh 3600 make -j4 all
 
       - name: Run adversarial incremental build suite
+        id: main_incremental_build
         if: ${{ !cancelled() && steps.native_test_build.outcome == 'success' }}
         shell: bash
         run: sh mk/ci_run_with_timeout.sh 3600 make incremental-build-tests
+
+      - name: Validate stale build progress
+        if: ${{ !cancelled() && steps.main_incremental_build.outcome == 'success' }}
+        shell: bash
+        run: sh mk/test_build_progress.sh make
 
       - name: Build performance benchmarks
         if: always()
