@@ -311,12 +311,13 @@ static void cmp_stack_trace_print_linux(FILE *output, void *const *addresses, ft
         while (index < batch_size)
         {
             const auto &frame = frames[index];
+            const uint64_t frame_number = offset + index;
             if (frame.status == FT_ERR_SUCCESS)
                 ft_fprintf(output, "    #%" PRIu64 " %s\n       %s\n",
-                    static_cast<uint64_t>(offset + index), frame.symbol, frame.location);
+                    frame_number, frame.symbol, frame.location);
             else
                 ft_fprintf(output, "    #%" PRIu64 " %p\n",
-                    static_cast<uint64_t>(offset + index), addresses[offset + index]);
+                    frame_number, addresses[offset + index]);
             ++index;
         }
         offset += batch_size;

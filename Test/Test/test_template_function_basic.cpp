@@ -31,10 +31,10 @@ FT_TEST(test_ft_function_invokes_callable)
 FT_TEST(test_ft_function_dispatch_does_not_copy_the_argument_twice)
 {
     std::shared_ptr<uint32_t> owner = std::make_shared<uint32_t>(17U);
-    ft_function<int64_t(std::shared_ptr<uint32_t>)> function(
+    ft_function<decltype(owner.use_count())(std::shared_ptr<uint32_t>)> function(
         [](const std::shared_ptr<uint32_t> &argument)
         {
-            return (static_cast<int64_t>(argument.use_count()));
+            return (argument.use_count());
         });
     FT_ASSERT_EQ(2, function(owner));
     FT_ASSERT_EQ(1, owner.use_count());
