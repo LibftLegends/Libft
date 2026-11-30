@@ -186,23 +186,27 @@ int32_t game_behavior_tree_action::tick(game_behavior_context &context) noexcept
         this->set_error(FT_ERR_INVALID_ARGUMENT);
         return (FT_BEHAVIOR_STATUS_FAILURE);
     }
-    int32_t status = -1;
+    const auto invoke_callback = [this, &context]() noexcept -> int32_t
     {
-        ft_function<int32_t(game_behavior_context &)> retired_callback;
-        const ft_bool owns_active_slot = this->_active_callback == ft_nullptr;
-        if (owns_active_slot)
-            this->_active_callback = &retired_callback;
         try
         {
-            status = this->_callback(context);
+            return (this->_callback(context));
         }
         catch (...)
         {
-            status = -1;
+            return (-1);
         }
-        if (owns_active_slot)
-            this->_active_callback = ft_nullptr;
+    };
+    int32_t status;
+    if (this->_active_callback == nullptr)
+    {
+        ft_function<int32_t(game_behavior_context &)> retired_callback;
+        this->_active_callback = &retired_callback;
+        status = invoke_callback();
+        this->_active_callback = nullptr;
     }
+    else
+        status = invoke_callback();
     if (status != FT_BEHAVIOR_STATUS_RUNNING
         && status != FT_BEHAVIOR_STATUS_SUCCESS
         && status != FT_BEHAVIOR_STATUS_FAILURE)

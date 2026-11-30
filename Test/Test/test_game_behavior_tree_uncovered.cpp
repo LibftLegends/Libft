@@ -416,6 +416,40 @@ FT_TEST(test_game_behavior_callback_can_replace_itself_during_a_tick)
     return (1);
 }
 
+FT_TEST(test_game_behavior_callback_replacement_survives_recursive_tick)
+{
+    game_behavior_tree_action action;
+    game_behavior_context context;
+    auto lifetime = std::make_shared<uint32_t>(0U);
+    std::weak_ptr<uint32_t> observer(lifetime);
+    ft_bool recursive = FT_FALSE;
+    ft_bool retained = FT_FALSE;
+    int32_t recursive_status = FT_BEHAVIOR_STATUS_FAILURE;
+    action.set_callback(ft_function<int32_t(game_behavior_context &)>(
+        [lifetime, &action, &observer, &recursive, &retained, &recursive_status](
+            game_behavior_context &active_context)
+        {
+            if (recursive == FT_TRUE)
+            {
+                action.set_callback(ft_function<int32_t(game_behavior_context &)>(
+                    [](game_behavior_context &) { return (FT_BEHAVIOR_STATUS_RUNNING); }));
+                return (FT_BEHAVIOR_STATUS_RUNNING);
+            }
+            recursive = FT_TRUE;
+            recursive_status = action.tick(active_context);
+            retained = !observer.expired();
+            return (FT_BEHAVIOR_STATUS_SUCCESS);
+        }));
+    lifetime.reset();
+
+    FT_ASSERT_EQ(FT_BEHAVIOR_STATUS_SUCCESS, action.tick(context));
+    FT_ASSERT_EQ(FT_BEHAVIOR_STATUS_RUNNING, recursive_status);
+    FT_ASSERT_EQ(FT_TRUE, retained);
+    FT_ASSERT(observer.expired());
+    FT_ASSERT_EQ(FT_BEHAVIOR_STATUS_RUNNING, action.tick(context));
+    return (1);
+}
+
 struct behavior_callback_copy_failure
 {
     const ft_bool &fail_copy;
