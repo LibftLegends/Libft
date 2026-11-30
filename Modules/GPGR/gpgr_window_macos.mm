@@ -155,11 +155,12 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
 
     this->_state->gl_view = [[ft_gpu_open_gl_view alloc]
         initWithFrame:content_rect pixelFormat:fmt];
+#if !__has_feature(objc_arc)
+    [fmt release];
+#endif
     if (this->_state->gl_view == nil)
     {
-        delete this->_state;
-        this->_state = nullptr;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->destroy();
         return (FT_FALSE);
     }
     [this->_state->gl_view setWantsBestResolutionOpenGLSurface:NO];
@@ -171,11 +172,10 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
         defer:NO];
     if (this->_state->window == nil)
     {
-        delete this->_state;
-        this->_state = nullptr;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->destroy();
         return (FT_FALSE);
     }
+    [this->_state->window setReleasedWhenClosed:NO];
 
     this->_state->delegate = [[ft_gpu_window_delegate alloc]
         initWithFlag:&this->_state->close_flag];
@@ -221,7 +221,17 @@ int32_t ft_gpu_window_macos::destroy() noexcept
         && [NSOpenGLContext currentContext] == this->_state->gl_context)
         [NSOpenGLContext clearCurrentContext];
     if (this->_state->window != nil)
+    {
+        [this->_state->window setDelegate:nil];
         [this->_state->window close];
+#if !__has_feature(objc_arc)
+        [this->_state->window release];
+#endif
+    }
+#if !__has_feature(objc_arc)
+    [this->_state->delegate release];
+    [this->_state->gl_view release];
+#endif
     delete this->_state;
     this->_state = nullptr;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
