@@ -83,7 +83,7 @@ int32_t game_map3d::initialize(ft_size_t width, ft_size_t height, ft_size_t dept
         return (allocation_error);
     }
     this->_route_identity = g_next_map_route_identity.fetch_add(1U, std::memory_order_relaxed);
-    this->_route_revision = 0U;
+    this->_route_revision.store(0U, std::memory_order_relaxed);
     this->_initial_value = value;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     this->set_error(FT_ERR_SUCCESS);
@@ -118,7 +118,7 @@ int32_t game_map3d::move(game_map3d &other) noexcept
     this->_initial_value = other._initial_value;
     this->_mutex = other._mutex;
     this->_route_identity = g_next_map_route_identity.fetch_add(1U, std::memory_order_relaxed);
-    this->_route_revision = 0U;
+    this->_route_revision.store(0U, std::memory_order_relaxed);
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._data = ft_nullptr;
     other._width = 0U;
@@ -246,7 +246,7 @@ int32_t game_map3d::read_route_version(uint64_t &identity, uint64_t &revision) c
     if (result != FT_ERR_SUCCESS)
         return (result);
     identity = this->_route_identity;
-    revision = this->_route_revision;
+    revision = this->_route_revision.load(std::memory_order_relaxed);
     this->unlock(lock_acquired);
     return (FT_ERR_SUCCESS);
 }
@@ -267,7 +267,7 @@ void game_map3d::resize(ft_size_t width, ft_size_t height, ft_size_t depth, int3
     }
     allocation_error = this->allocate(width, height, depth, value);
     if (allocation_error == FT_ERR_SUCCESS)
-        ++this->_route_revision;
+        this->_route_revision.fetch_add(1U, std::memory_order_relaxed);
     (void)this->unlock_internal(lock_acquired);
     this->set_error(allocation_error);
     return ;
@@ -320,7 +320,7 @@ void game_map3d::set(ft_size_t x, ft_size_t y, ft_size_t z, int32_t value)
     {
         int32_t &cell = this->_data[(z * this->_height + y) * this->_width + x];
         if ((cell == 0) != (value == 0))
-            ++this->_route_revision;
+            this->_route_revision.fetch_add(1U, std::memory_order_relaxed);
         cell = value;
     }
     else
@@ -371,7 +371,7 @@ void game_map3d::toggle_obstacle(ft_size_t x, ft_size_t y, ft_size_t z,
     int32_t &cell = this->_data[(z * this->_height + y) * this->_width + x];
     new_value = cell == 0;
     cell = new_value;
-    ++this->_route_revision;
+    this->_route_revision.fetch_add(1U, std::memory_order_relaxed);
     (void)this->unlock_internal(lock_acquired);
         this->set_error(FT_ERR_SUCCESS);
     if (listener != ft_nullptr)

@@ -358,7 +358,7 @@ int32_t game_inventory::get_snapshot(
 int32_t game_inventory::get_snapshot(
     game_inventory_snapshot &snapshot_out) const noexcept
 {
-    game_inventory_snapshot staged_snapshot;
+    game_inventory_snapshot staged_snapshot{};
     const Pair<int32_t, ft_sharedptr<game_item> > *entry;
     const Pair<int32_t, ft_sharedptr<game_item> > *end_entry;
     ft_bool inventory_lock_acquired;

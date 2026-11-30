@@ -111,7 +111,7 @@ s_pt_local_lock_tracking_state *pt_lock_tracking::get_local_state(int32_t *error
                 state = new (storage) s_pt_local_lock_tracking_state{};
                 if (pthread_setspecific(g_pt_lock_tracking_exit_key, state) != 0)
                 {
-                    std::free(state);
+                    std::free(storage);
                     state = ft_nullptr;
                 }
                 else

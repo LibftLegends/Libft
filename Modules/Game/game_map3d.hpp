@@ -1,6 +1,7 @@
 #ifndef GAME_MAP3D_HPP
 # define GAME_MAP3D_HPP
 
+#include <atomic>
 #include <cstddef>
 #include <stdint.h>
 #include "../Basic/class_nullptr.hpp"
@@ -23,7 +24,7 @@ class game_map3d
         ft_size_t      _height;
         ft_size_t      _depth;
         uint64_t       _route_identity;
-        uint64_t       _route_revision;
+        std::atomic<uint64_t> _route_revision;
         int32_t         _initial_value;
         pt_recursive_mutex   *_mutex;
         uint8_t     _initialised_state;

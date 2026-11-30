@@ -135,8 +135,8 @@ static ft_bool tls_compute_certificate_fingerprint(X509 *certificate,
 static ft_bool tls_append_certificate_diagnostic(
     api_tls_handshake_diagnostics &diagnostics, X509 *certificate)
 {
-    X509_NAME *subject = X509_get_subject_name(certificate);
-    X509_NAME *issuer = X509_get_issuer_name(certificate);
+    const X509_NAME *subject = X509_get_subject_name(certificate);
+    const X509_NAME *issuer = X509_get_issuer_name(certificate);
     ASN1_INTEGER *serial = X509_get_serialNumber(certificate);
     const ASN1_TIME *not_before = X509_get0_notBefore(certificate);
     const ASN1_TIME *not_after = X509_get0_notAfter(certificate);

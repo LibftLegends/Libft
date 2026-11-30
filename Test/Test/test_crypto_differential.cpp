@@ -250,6 +250,7 @@ FT_TEST(test_networking_secure_channel_matches_crypto_and_libsodium)
     uint8_t nonce[12];
     uint8_t associated_data[19];
     uint8_t plaintext[73];
+    uint8_t reference_ciphertext[sizeof(plaintext)];
     uint8_t reference_tag[16];
     uint8_t standalone_tag[16];
     uint8_t transport_tag[16];
@@ -257,7 +258,6 @@ FT_TEST(test_networking_secure_channel_matches_crypto_and_libsodium)
     uint32_t byte_index;
     uint32_t index;
     uint32_t shift = 56U;
-    ft_vector<uint8_t> reference_ciphertext;
     ft_vector<uint8_t> standalone_ciphertext;
     ft_vector<uint8_t> transport_ciphertext;
     networking_secure_channel channel;
@@ -293,10 +293,8 @@ FT_TEST(test_networking_secure_channel_matches_crypto_and_libsodium)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, crypto_chacha20_poly1305_seal(key, nonce,
         associated_data, sizeof(associated_data), plaintext,
         sizeof(plaintext), standalone_ciphertext, standalone_tag));
-    reference_ciphertext.resize(sizeof(plaintext));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, reference_ciphertext.get_error());
     FT_ASSERT_EQ(0, crypto_aead_chacha20poly1305_ietf_encrypt_detached(
-        &reference_ciphertext[0],
+        reference_ciphertext,
         reference_tag, ft_nullptr, plaintext, sizeof(plaintext),
         associated_data, sizeof(associated_data), ft_nullptr, nonce, key));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, channel.initialize(key, sizeof(key),
@@ -308,14 +306,13 @@ FT_TEST(test_networking_secure_channel_matches_crypto_and_libsodium)
     FT_ASSERT_EQ(0, ft_memcmp(&transport_ciphertext[0],
         &standalone_ciphertext[0], sizeof(plaintext)));
     FT_ASSERT_EQ(0, ft_memcmp(&transport_ciphertext[0],
-        &reference_ciphertext[0], sizeof(plaintext)));
+        reference_ciphertext, sizeof(plaintext)));
     FT_ASSERT_EQ(0, ft_memcmp(transport_tag, standalone_tag,
         sizeof(transport_tag)));
     FT_ASSERT_EQ(0, ft_memcmp(transport_tag, reference_tag,
         sizeof(transport_tag)));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, channel.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, standalone_ciphertext.destroy());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, reference_ciphertext.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport_ciphertext.destroy());
     return (1);
 }
