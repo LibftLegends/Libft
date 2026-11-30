@@ -122,6 +122,12 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
         initWithAttributes:attrs];
     if (fmt == nil)
     {
+        constexpr ft_size_t ACCELERATION_ATTRIBUTE = sizeof(attrs) / sizeof(attrs[0]) - 2U;
+        attrs[ACCELERATION_ATTRIBUTE] = static_cast<NSOpenGLPixelFormatAttribute>(0);
+        fmt = [[NSOpenGLPixelFormat alloc] initWithAttributes:attrs];
+    }
+    if (fmt == nil)
+    {
         delete this->_state;
         this->_state = nullptr;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;

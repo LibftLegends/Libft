@@ -1,11 +1,14 @@
 #include "../../../Modules/Compatebility/compatebility_sound_device_coreaudio.hpp"
+#include <chrono>
 #include <cstdio>
+#include <thread>
 
 static constexpr uint32_t RENDER_FRAMES = 512U;
 
-static int32_t check_rendered_samples(AudioQueueRef queue,
+static int32_t check_rendered_samples(const ft_sound_device_coreaudio &device,
     AudioQueueBufferRef buffer, const ft_sound_clip &clip, uint32_t frame_size)
 {
+    AudioQueueRef queue = device.get_queue_for_test();
     const uint8_t *expected = clip.get_data();
     const ft_size_t total_frames = clip.get_size() / frame_size;
     ft_size_t frame_offset = 0;
@@ -18,6 +21,17 @@ static int32_t check_rendered_samples(AudioQueueRef queue,
         timestamp.mSampleTime = static_cast<Float64>(frame_offset);
         timestamp.mFlags = kAudioTimeStampSampleTimeValid;
         const uint32_t byte_count = frame_count * frame_size;
+        const ft_size_t required_bytes = (frame_offset + frame_count) * frame_size;
+        const auto refill_deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+        while (device.get_enqueued_bytes_for_test() < required_bytes)
+        {
+            if (std::chrono::steady_clock::now() >= refill_deadline)
+            {
+                std::fprintf(stderr, "AudioQueue did not refill before frame %" FT_PRIu64 "\n", frame_offset);
+                return (7);
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
         const OSStatus status = AudioQueueOfflineRender(queue, &timestamp, buffer, frame_count);
         if (status != noErr)
         {
@@ -59,12 +73,12 @@ int main(int argument_count, char **arguments)
         || AudioQueueAllocateBuffer(queue, RENDER_FRAMES * format.mBytesPerFrame, &buffer) != noErr)
         return (4);
     device.play(&clip);
-    int32_t status = check_rendered_samples(queue, buffer, clip, format.mBytesPerFrame);
+    int32_t status = check_rendered_samples(device, buffer, clip, format.mBytesPerFrame);
     device.stop();
     if (status != 0)
         return (status);
     device.play(&clip);
-    status = check_rendered_samples(queue, buffer, clip, format.mBytesPerFrame);
+    status = check_rendered_samples(device, buffer, clip, format.mBytesPerFrame);
     device.stop();
     if (status == 0)
         std::puts("Native CoreAudio offline PCM and replay matched");

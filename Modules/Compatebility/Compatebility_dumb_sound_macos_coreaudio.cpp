@@ -21,6 +21,9 @@ ft_bool ft_sound_device_coreaudio::enqueue_clip_data(AudioQueueRef audio_queue,
     if (AudioQueueEnqueueBuffer(audio_queue, audio_buffer, 0, ft_nullptr) != noErr)
         return (FT_FALSE);
     this->_playback_pos += bytes;
+#if defined(LIBFT_TEST_BUILD)
+    this->_enqueued_bytes_for_test.fetch_add(bytes, std::memory_order_release);
+#endif
     return (FT_TRUE);
 }
 
@@ -140,6 +143,9 @@ void ft_sound_device_coreaudio::play(const ft_sound_clip *clip)
     const ft_size_t size = clip->get_size();
     if (data == ft_nullptr || size < this->_bytes_per_frame)
         return ;
+#if defined(LIBFT_TEST_BUILD)
+    this->_enqueued_bytes_for_test.store(0U, std::memory_order_relaxed);
+#endif
     this->_clip_data = data;
     this->_clip_size = size;
     buffer_index = 0;
@@ -184,6 +190,11 @@ ft_sound_device *cmp_create_sound_device(void)
 AudioQueueRef ft_sound_device_coreaudio::get_queue_for_test() const noexcept
 {
     return (this->_audio_queue);
+}
+
+ft_size_t ft_sound_device_coreaudio::get_enqueued_bytes_for_test() const noexcept
+{
+    return (this->_enqueued_bytes_for_test.load(std::memory_order_acquire));
 }
 #endif
 

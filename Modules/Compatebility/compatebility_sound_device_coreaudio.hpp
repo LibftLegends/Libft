@@ -23,6 +23,9 @@ class ft_sound_device_coreaudio : public ft_sound_device
         const uint8_t           *_clip_data;
         ft_size_t               _clip_size;
         ft_size_t               _playback_pos;
+#if defined(LIBFT_TEST_BUILD)
+        std::atomic<ft_size_t>   _enqueued_bytes_for_test{0U};
+#endif
 
         ft_bool enqueue_clip_data(AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer);
         static void audio_queue_callback(void *user_data,
@@ -43,6 +46,7 @@ class ft_sound_device_coreaudio : public ft_sound_device
         void stop(void);
 #if defined(LIBFT_TEST_BUILD)
         AudioQueueRef get_queue_for_test() const noexcept;
+        ft_size_t get_enqueued_bytes_for_test() const noexcept;
 #endif
 };
 
