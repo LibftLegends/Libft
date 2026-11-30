@@ -52,7 +52,7 @@ LIBFT_LEGACY_OBJECT_ROOTS := $(wildcard Modules/*/objs_* Test/objs_*)
 define LIBFT_GLOBAL_ARCHIVE_RULE
 $(1): $(2) $(LIBFT_GLOBAL_ARCHIVE_CONFIG_INPUTS) $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/global_graph.mk $(LIBFT_GLOBAL_$(3)_ARCHIVE_REPAIR) $(LIBFT_GLOBAL_$(3)_ARCHIVE_CONFIG_REPAIR)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|archive|libft|Full_Libft|$(1)"; else printf '\033[1;35m[LIBFT] Archiving %s\033[0m\n' "$(1)"; fi
-	@$(MKDIR) $(dir $$@)
+	@$(MKDIR) "$$(@D)"
 	@$(RM) $$@$(LIBFT_GLOBAL_ARCHIVE_TEMP_SUFFIX)
 	@if [ "$(UNAME_S)" = "Darwin" ]; then \
 		libtool -static -o "$$@$(LIBFT_GLOBAL_ARCHIVE_TEMP_SUFFIX)" $(2); \

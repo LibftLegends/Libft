@@ -989,6 +989,42 @@ jobs:
             Test/build_logs/test_failures.log
           if-no-files-found: warn
 
+  native-windows-https-loopback:
+    name: Windows HTTPS certificate verification
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install native Windows compiler and OpenSSL
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: make git
+          pacboy: gcc:p openssl:p python:p zlib:p sqlite3:p
+
+      - name: Verify certificate-checked HTTPS replies over TCP
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          make -j4 OS=Windows_NT OPT_LEVEL=2 global-all
+          fixture=build/native-windows-https
+          mkdir -p "$fixture"
+          g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS \
+            Test/Efficiency/Standalone/benchmark_api_http_response.cpp \
+            build/archives/Full_Libft.a -o "$fixture/response.exe" \
+            -lssl -lcrypto -lws2_32 -liphlpapi -lbcrypt -lcrypt32 -lpsapi -lshlwapi -ldbghelp -lpthread
+          MSYS2_ARG_CONV_EXCL='/CN=' openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 \
+            -keyout "$fixture/localhost-key.pem" -out "$fixture/localhost.pem"
+          openssl verify -verify_ip 127.0.0.1 -CAfile "$fixture/localhost.pem" "$fixture/localhost.pem"
+          python Test/tools/verify_api_http_response.py "$fixture/response.exe" --runs 1 \
+            --stream-body-size 65536 --tls-certificate "$fixture/localhost.pem" \
+            --tls-key "$fixture/localhost-key.pem" --tls-authority "$fixture/localhost.pem"
+
   incremental-build:
     name: incremental-build-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
