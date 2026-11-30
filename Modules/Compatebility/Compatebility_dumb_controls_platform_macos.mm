@@ -111,7 +111,7 @@ ft_dumb_mouse_delta ft_dumb_platform_mouse_delta(void)
     }
     if (ft_dumb_controls_get_mouse_captured() == FT_TRUE)
     {
-        if (position.x != center.x || position.y != center.y)
+        if (!CGPointEqualToPoint(position, center))
             CGWarpMouseCursorPosition(center);
         CGAssociateMouseAndMouseCursorPosition(true);
     }

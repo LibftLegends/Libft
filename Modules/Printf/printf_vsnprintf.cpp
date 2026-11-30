@@ -116,7 +116,7 @@ static int32_t pf_format_buffer_with_hooks(char *buffer, ft_size_t size,
     const char *format, va_list arguments, t_pf_tmpfile_function open_stream,
     t_pf_ftell_function tell_stream)
 {
-    std::unique_ptr<FILE, decltype(&fclose)> file(open_stream(), fclose);
+    std::unique_ptr<FILE, int32_t (*)(FILE *)> file(open_stream(), fclose);
     FILE *stream = file.get();
     if (stream == ft_nullptr)
         return (-1);

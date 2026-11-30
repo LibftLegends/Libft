@@ -53,7 +53,7 @@ ifneq ($(strip $(SANITIZERS)),)
         SANITIZER_FLAGS += -fsanitize=undefined
     endif
     ifneq ($(filter thread,$(SANITIZER_SELECTION)),)
-        SANITIZER_FLAGS += -fsanitize=thread
+        SANITIZER_FLAGS += -fsanitize=thread -DLIBFT_THREAD_SANITIZER
     endif
     SANITIZER_FLAGS += -fno-omit-frame-pointer
     EMPTY :=

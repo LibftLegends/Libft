@@ -171,10 +171,16 @@ void ft_sharedptr<ManagedType>::release_storage(ManagedType *pointer,
 {
     if (reference_count != ft_nullptr)
     {
+#if defined(LIBFT_THREAD_SANITIZER)
+        // ThreadSanitizer can observe the acquire on the reference count.
+        if (reference_count->fetch_sub(1, std::memory_order_acq_rel) > 1U)
+            return ;
+#else
         if (reference_count->fetch_sub(1, std::memory_order_release) > 1U)
             return ;
         // The last owner acquires the preceding releases before deletion.
         std::atomic_thread_fence(std::memory_order_acquire);
+#endif
     }
     if (is_array)
         delete[] pointer;

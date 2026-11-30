@@ -68,7 +68,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             build_timeout=3600
           fi
-          sh mk/ci_run_with_timeout.sh "$build_timeout" make -j4 tests
+          sh mk/ci_run_with_timeout.sh "$build_timeout" make -k -j4 tests
 
       - name: Run terrain persistence focused suite
         shell: bash

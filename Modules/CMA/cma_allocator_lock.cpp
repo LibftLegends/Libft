@@ -116,7 +116,7 @@ static s_cma_operation_context *cma_get_operation_context(void)
     auto *context = new (storage) s_cma_operation_context{};
     if (pthread_setspecific(g_cma_operation_exit_key, context) != 0)
     {
-        std::free(context);
+        std::free(storage);
         return (nullptr);
     }
     return (context);
