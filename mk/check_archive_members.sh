@@ -26,7 +26,7 @@ elif [ "$1" = "--from-archives" ]; then
     done | LC_ALL=C sort)
 else
     expected_members=$(printf '%s\n' "$@" | while IFS= read -r object_path; do
-        basename "$object_path"
+        printf '%s\n' "${object_path##*/}"
     done | LC_ALL=C sort)
 fi
 

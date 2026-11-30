@@ -125,7 +125,7 @@ jobs:
         run: make -j4 archive-integrity
 
       - name: Run test suite on Unix
-        if: runner.os != 'Windows'
+        if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
         shell: bash
         id: unix_tests
         env:
@@ -252,7 +252,7 @@ jobs:
           exit "$test_status"
 
       - name: Run test suite on Windows
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.native_test_build.outcome == 'success' }}
         shell: powershell
         id: windows_tests
         env:
@@ -344,6 +344,17 @@ jobs:
             FT_TEST_NAME_FILTER=test_application_auth_service_failed_login_counters_commit_together \
             FT_TEST_HIDE_SUCCESSFUL=0 sh ../mk/ci_run_with_timeout.sh 30 ./libft_tests
 
+      - name: Measure native Linux stack symbolization
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-stack-trace
+          g++ -std=c++17 -O2 -g -rdynamic -DLIBFT_INTERNAL_HEADERS \
+            Test/Efficiency/Standalone/benchmark_stack_trace.cpp Test/Full_Libft_test.a \
+            -o build/native-stack-trace/check -pthread -ldl -lssl -lcrypto
+          sh mk/ci_run_with_timeout.sh 30 build/native-stack-trace/check
+
       - name: Verify native allocator thread exit
         if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
         shell: bash
@@ -404,7 +415,8 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
         shell: bash
         env:
-          LIBGL_ALWAYS_SOFTWARE: '1'
+          LIBGL_ALWAYS_SOFTWARE: 'true'
+          GALLIUM_DRIVER: softpipe
         run: |
           set -euo pipefail
           mkdir -p build/native-x11
@@ -412,10 +424,14 @@ jobs:
             Test/Efficiency/Standalone/check_linux_x11_backends.cpp \
             Test/Full_Libft_test.a -o build/native-x11/check \
             -pthread -ldl -lX11 -lXext -lXi -lXtst -lGL -lssl -lcrypto
+          status=0
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
-            -s '-screen 0 800x600x24 +extension GLX +extension DOUBLE-BUFFER' build/native-x11/check
+            -s '-screen 0 800x600x24 -extension GLX +extension DOUBLE-BUFFER' build/native-x11/check software || status=1
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
-            -s '-screen 0 800x600x24 +extension GLX -extension DOUBLE-BUFFER' build/native-x11/check
+            -s '-screen 0 800x600x24 -extension GLX -extension DOUBLE-BUFFER' build/native-x11/check software || status=1
+          sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
+            -s '-screen 0 800x600x24 +extension GLX' build/native-x11/check glx || status=1
+          exit "$status"
 
       - name: Verify native macOS graphics and cursor capture
         if: ${{ !cancelled() && runner.os == 'macOS' && steps.native_test_build.outcome == 'success' }}

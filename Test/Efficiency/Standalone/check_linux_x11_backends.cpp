@@ -181,20 +181,35 @@ static int32_t check_glx_window(Display *display)
     return (0);
 }
 
-int main()
+int main(int argument_count, char **arguments)
 {
+    const ft_bool software_only = argument_count == 2 && ft_strcmp(arguments[1], "software") == 0;
+    const ft_bool glx_only = argument_count == 2 && ft_strcmp(arguments[1], "glx") == 0;
+    if (argument_count != 1 && !software_only && !glx_only)
+    {
+        std::fputs("Expected software or glx\n", stderr);
+        return (12);
+    }
     std::unique_ptr<Display, int32_t (*)(Display *)> display(XOpenDisplay(ft_nullptr), XCloseDisplay);
     if (!display)
     {
         std::fputs("Failed to open the private X11 display\n", stderr);
         return (12);
     }
-    int32_t result = check_software_window(display.get());
-    if (result == 0)
+    int32_t result = 0;
+    if (!glx_only)
+    {
+        result = check_software_window(display.get());
+        if (result == 0)
+            std::puts("Native X11 software pixels, keyboard and mouse state, and close events passed");
+    }
+    if (!software_only && result == 0)
+    {
         result = check_glx_window(display.get());
+        if (result == 0)
+            std::puts("Native GLX resize, swap, and context teardown passed");
+    }
     if (result != 0)
         std::fprintf(stderr, "X11 audit check failed at stage %d\n", result);
-    else
-        std::puts("Native X11 software pixels, keyboard/mouse state, close events, and GLX resize/swap passed");
     return (result);
 }
