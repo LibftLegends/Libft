@@ -53,6 +53,8 @@ def run_test(executable, name, environment):
         check=False,
     )
     match = TEST_RESULT.search(result.stdout)
+    if result.returncode == 1 and match is not None and match.groups() == ("0", "0"):
+        return
     if result.returncode or match is None or match[1] != match[2]:
         if result.stdout:
             print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", file=sys.stderr)

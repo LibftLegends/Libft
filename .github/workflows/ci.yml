@@ -171,7 +171,7 @@ jobs:
               cd Test || exit 1
               ulimit -c unlimited # CI_DIAGNOSTIC: Preserve automatic core dumps for the main tester process.
               printf '%s\n' "macOS main tester core dump limit: $(ulimit -c)" # CI_DIAGNOSTIC: Record the runner limit; expected-abort children disable it themselves.
-              ./libft_tests > ci_unix_full_output.log 2>&1 &
+              FT_TEST_TRACE_CURRENT_TEST=1 ./libft_tests > ci_unix_full_output.log 2>&1 &
               test_pid=$!
               on_cancel()
               {
@@ -235,6 +235,10 @@ jobs:
             if [ -f Test/build_logs/test_failures.log ]; then
               cp Test/build_logs/test_failures.log Test/ci_macos_original_failures.log
               cat Test/ci_macos_original_failures.log
+            fi
+            if [ -f Test/build_logs/test_current.log ]; then
+              cp Test/build_logs/test_current.log Test/ci_macos_original_current_test.log
+              cat Test/ci_macos_original_current_test.log
             fi
             failed_test_names=$(grep 'FAIL' Test/ci_unix_full_output.log \
               | grep -o 'test_[A-Za-z0-9_]*' | sort -u)
@@ -602,6 +606,7 @@ jobs:
             Test/ci_macos_hang_detected.txt
             Test/ci_macos_hang.core
             Test/build_logs/test_failures.log
+            Test/ci_macos_original_current_test.log
             Test/ci_macos_*_output.log
             Test/ci_macos_*_failures.log
             build_logs/test_failures.log
