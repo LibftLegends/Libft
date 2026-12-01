@@ -136,7 +136,7 @@ FT_TEST(test_file_watch_receives_event_stops_from_callback_and_restarts)
 {
     ft_string directory;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path("libft_watch", "dir", &directory));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directories(directory.c_str(), 0700));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directory(directory.c_str(), 0700));
     ft_string *path = file_path_join(directory.c_str(), "event.bin");
     FT_ASSERT(path != ft_nullptr);
     ft_file_watch watch;

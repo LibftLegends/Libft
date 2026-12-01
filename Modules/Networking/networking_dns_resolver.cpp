@@ -6,6 +6,7 @@
 #include "../Template/vector.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/pthread_internal.hpp"
+#include "../PThread/pt_thread_workspace.hpp"
 #include "../Errno/errno_internal.hpp"
 #include "../Basic/basic.hpp"
 #include "../CMA/CMA.hpp"
@@ -74,16 +75,16 @@ static networking_dns_cache g_networking_dns_shared_cache;
 static std::atomic<ft_bool> g_networking_dns_shared_enabled{FT_TRUE};
 static std::atomic<uint64_t> g_networking_dns_cache_generation{1};
 
-static networking_dns_cache &networking_dns_get_cache(ft_bool shared)
+static networking_dns_cache *networking_dns_get_cache(ft_bool shared)
 {
     if (shared)
-        return (g_networking_dns_shared_cache);
-    thread_local networking_dns_cache private_cache;
-    if (private_cache.generation != 0
-        && private_cache.generation != g_networking_dns_cache_generation.load(std::memory_order_acquire))
+        return (&g_networking_dns_shared_cache);
+    auto *private_cache = pt_thread_workspace<networking_dns_cache>::get_or_create();
+    if (private_cache != ft_nullptr && private_cache->generation != 0
+        && private_cache->generation != g_networking_dns_cache_generation.load(std::memory_order_acquire))
     {
-        private_cache.clear();
-        private_cache.generation = 0;
+        private_cache->clear();
+        private_cache->generation = 0;
     }
     return (private_cache);
 }
@@ -325,12 +326,14 @@ static ft_bool networking_dns_resolve_query(const char *host, const char *servic
         large_key, host, service, family, socktype, protocol, flags);
     const ft_bool use_shared_cache = networking_dns_is_thread_safe();
     const uint64_t generation = g_networking_dns_cache_generation.load(std::memory_order_acquire);
+    networking_dns_cache *cache = ft_nullptr;
     if (!cache_key.empty())
+        cache = networking_dns_get_cache(use_shared_cache);
+    if (cache != ft_nullptr)
     {
         if (use_shared_cache)
             g_networking_dns_shared_mutex.lock();
-        auto &cache = networking_dns_get_cache(use_shared_cache);
-        auto &entries = cache.entries;
+        auto &entries = cache->entries;
         if (entries.is_initialised() == FT_CLASS_STATE_INITIALISED)
         {
             const auto cached = entries.find(cache_key);
@@ -405,15 +408,14 @@ static ft_bool networking_dns_resolve_query(const char *host, const char *servic
     }
     if (out_first)
         *out_first = (*out_addresses)[0];
-    if (!cache_key.empty())
+    if (cache != ft_nullptr)
     {
         if (use_shared_cache)
             g_networking_dns_shared_mutex.lock();
         if (generation == g_networking_dns_cache_generation.load(std::memory_order_acquire))
         {
-            auto &cache = networking_dns_get_cache(use_shared_cache);
-            cache.generation = generation;
-            networking_dns_cache_store(cache, cache_key, *out_addresses);
+            cache->generation = generation;
+            networking_dns_cache_store(*cache, cache_key, *out_addresses);
         }
         if (use_shared_cache)
             g_networking_dns_shared_mutex.unlock();

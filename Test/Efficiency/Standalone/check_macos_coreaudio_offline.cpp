@@ -1,7 +1,7 @@
 #include "../../../Modules/Compatebility/compatebility_sound_device_coreaudio.hpp"
+#include <CoreFoundation/CoreFoundation.h>
 #include <chrono>
 #include <cstdio>
-#include <thread>
 
 static constexpr uint32_t RENDER_FRAMES = 512U;
 
@@ -11,15 +11,22 @@ static int32_t check_rendered_samples(const ft_sound_device_coreaudio &device,
     AudioQueueRef queue = device.get_queue_for_test();
     const uint8_t *expected = clip.get_data();
     const ft_size_t total_frames = clip.get_size() / frame_size;
+    AudioTimeStamp timestamp{};
+    timestamp.mFlags = kAudioTimeStampSampleTimeValid;
+    const OSStatus initialization_status = AudioQueueOfflineRender(queue, &timestamp, buffer, 0);
+    if (initialization_status != noErr)
+    {
+        std::fprintf(stderr, "AudioQueueOfflineRender initialization failed (%d)\n",
+            initialization_status);
+        return (5);
+    }
     ft_size_t frame_offset = 0;
     while (frame_offset < total_frames)
     {
         uint32_t frame_count = RENDER_FRAMES;
         if (total_frames - frame_offset < frame_count)
             frame_count = static_cast<uint32_t>(total_frames - frame_offset);
-        AudioTimeStamp timestamp{};
         timestamp.mSampleTime = static_cast<Float64>(frame_offset);
-        timestamp.mFlags = kAudioTimeStampSampleTimeValid;
         const uint32_t byte_count = frame_count * frame_size;
         const ft_size_t required_bytes = (frame_offset + frame_count) * frame_size;
         const auto refill_deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
@@ -30,7 +37,7 @@ static int32_t check_rendered_samples(const ft_sound_device_coreaudio &device,
                 std::fprintf(stderr, "AudioQueue did not refill before frame %" FT_PRIu64 "\n", frame_offset);
                 return (7);
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, true);
         }
         const OSStatus status = AudioQueueOfflineRender(queue, &timestamp, buffer, frame_count);
         if (status != noErr)
@@ -59,7 +66,7 @@ int main(int argument_count, char **arguments)
         || clip.get_spec()->channels != 1 || clip.get_size() <= 8192U)
         return (2);
     ft_sound_device_coreaudio device;
-    if (device.open(clip.get_spec()) != FT_ERR_SUCCESS)
+    if (device.open_on_run_loop_for_test(clip.get_spec(), CFRunLoopGetCurrent()) != FT_ERR_SUCCESS)
         return (3);
     AudioQueueRef queue = device.get_queue_for_test();
     AudioStreamBasicDescription format{};

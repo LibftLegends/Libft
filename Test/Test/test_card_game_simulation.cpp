@@ -68,7 +68,7 @@ FT_TEST(test_card_game_simulation_authoritative_delta_between_players)
     card_game_card_definition definition;
     card_game_snapshot baseline;
     card_game_delta delta;
-    card_game_command command;
+    card_game_command command{};
     uint64_t server_hash;
     uint64_t client_hash;
     uint32_t board_count;

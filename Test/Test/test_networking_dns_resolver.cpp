@@ -186,12 +186,21 @@ FT_TEST(test_networking_dns_can_switch_to_thread_local_cache_and_back)
         AF_INET, SOCK_STREAM, IPPROTO_TCP, AI_NUMERICHOST, address);
     std::thread cache_clearer(networking_dns_clear_cache);
     cache_clearer.join();
+    ft_bool worker_resolved = FT_FALSE;
+    std::thread cache_owner([&worker_resolved]()
+    {
+        networking_resolved_address worker_address{};
+        worker_resolved = networking_dns_resolve_first("127.0.0.1", "4500",
+            AF_INET, SOCK_STREAM, IPPROTO_TCP, AI_NUMERICHOST, worker_address);
+    });
+    cache_owner.join();
     const ft_bool resolved_after_clear = networking_dns_resolve_first("127.0.0.1", "4500",
         AF_INET, SOCK_STREAM, IPPROTO_TCP, AI_NUMERICHOST, address);
     networking_dns_clear_cache();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_dns_enable_thread_safety());
     FT_ASSERT_EQ(FT_FALSE, shared_while_disabled);
     FT_ASSERT_EQ(FT_TRUE, resolved);
+    FT_ASSERT_EQ(FT_TRUE, worker_resolved);
     FT_ASSERT_EQ(FT_TRUE, resolved_after_clear);
     FT_ASSERT_EQ(FT_TRUE, networking_dns_is_thread_safe());
     return (1);

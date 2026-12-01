@@ -57,6 +57,12 @@ ft_sound_device_coreaudio::~ft_sound_device_coreaudio(void)
 
 int32_t ft_sound_device_coreaudio::open(const ft_sound_spec *spec)
 {
+    return (this->open_queue(spec, ft_nullptr));
+}
+
+int32_t ft_sound_device_coreaudio::open_queue(const ft_sound_spec *spec,
+    CFRunLoopRef callback_run_loop)
+{
     AudioStreamBasicDescription format;
     OSStatus status;
     int32_t buffer_index;
@@ -80,7 +86,7 @@ int32_t ft_sound_device_coreaudio::open(const ft_sound_spec *spec)
     AudioQueueRef queue = ft_nullptr;
     AudioQueueBufferRef buffers[2] = {};
     status = AudioQueueNewOutput(&format, ft_sound_device_coreaudio::audio_queue_callback,
-        this, ft_nullptr, ft_nullptr, 0, &queue);
+        this, callback_run_loop, ft_nullptr, 0, &queue);
     if (status != noErr)
         return (FT_ERR_IO);
     buffer_index = 0;
@@ -187,6 +193,12 @@ ft_sound_device *cmp_create_sound_device(void)
 }
 
 #if defined(LIBFT_TEST_BUILD)
+int32_t ft_sound_device_coreaudio::open_on_run_loop_for_test(const ft_sound_spec *spec,
+    CFRunLoopRef callback_run_loop)
+{
+    return (this->open_queue(spec, callback_run_loop));
+}
+
 AudioQueueRef ft_sound_device_coreaudio::get_queue_for_test() const noexcept
 {
     return (this->_audio_queue);

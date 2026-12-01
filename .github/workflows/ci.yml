@@ -73,11 +73,11 @@ jobs:
 
       - name: Run terrain persistence focused suite
         shell: bash
-        run: make -j4 terrain-persistence-tests
+        run: make -j4 '.SHELLFLAGS=-c' terrain-persistence-tests
 
       - name: Run focused Crypto suite
         shell: bash
-        run: make -j4 crypto-tests
+        run: make -j4 '.SHELLFLAGS=-c' crypto-tests
 
       - name: Run focused Networking suite
         shell: bash
@@ -85,7 +85,7 @@ jobs:
           FT_TEST_TRACE_CURRENT_TEST: '1'
         run: |
           status=0
-          make -j4 networking-message-tests || status=$?
+          make -j4 '.SHELLFLAGS=-c' networking-message-tests || status=$?
           if [ "$status" -ne 0 ] && [ -f Test/build_logs/test_current.log ]; then
             cat Test/build_logs/test_current.log
           fi
@@ -458,7 +458,7 @@ jobs:
           mkdir -p build/native-coreaudio
           clang++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_macos_coreaudio_offline.cpp \
-            Test/Full_Libft_test.a -o build/native-coreaudio/check -framework AudioToolbox \
+            Test/Full_Libft_test.a -o build/native-coreaudio/check -framework AudioToolbox -framework CoreFoundation \
             -L"$(brew --prefix openssl@3)/lib" -lssl -lcrypto
           python3 - <<'PY'
           import struct

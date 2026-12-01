@@ -1450,7 +1450,7 @@ FT_TEST(test_card_game_engine_validates_authoritative_command_envelopes)
     card_game_engine engine;
     card_game_rules rules;
     card_game_card_definition definition;
-    card_game_command command;
+    card_game_command command{};
     card_game_snapshot snapshot;
 
     rules.max_board_spaces = 2U;

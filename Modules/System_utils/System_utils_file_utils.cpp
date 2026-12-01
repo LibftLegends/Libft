@@ -179,10 +179,14 @@ static ft_bool su_valid_copy_tree_destination(const char *source, const char *de
             return (FT_FALSE);
         while (!ancestor.empty())
         {
-            if (fs::equivalent(source_path, ancestor, error))
+            const auto ancestor_status = fs::status(ancestor, error);
+            if (error && ancestor_status.type() != fs::file_type::not_found)
                 return (FT_FALSE);
-            if (error && error != std::errc::no_such_file_or_directory)
-                return (FT_FALSE);
+            if (fs::exists(ancestor_status))
+            {
+                if (fs::equivalent(source_path, ancestor, error) || error)
+                    return (FT_FALSE);
+            }
             fs::path parent = ancestor.parent_path();
             if (parent == ancestor)
                 break ;
