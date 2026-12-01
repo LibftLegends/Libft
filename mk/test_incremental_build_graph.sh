@@ -61,28 +61,23 @@ copy_checkout_to()
     )
 }
 
+capture_build_checksums()
+{
+    find "$@" -exec cksum {} + \
+        | awk '{
+            checksum = $1 ":" $2
+            sub(/^[0-9]+[ \t]+[0-9]+[ \t]/, "")
+            print $0 "|" checksum
+        }' \
+        | LC_ALL=C sort -t '|' -k 1,1
+}
+
 capture_build_manifest()
 {
     manifest_path=$1
-    : >"$manifest_path"
-    find build/libft -type f \
-        \( -name '*.o' -o -name '*.d' -o -name '*.a' \) -print \
-        | LC_ALL=C sort \
-        | while IFS= read -r build_artifact; do
-            if [ -f "$build_artifact" ]; then
-                artifact_checksum=$(cksum "$build_artifact" \
-                    | awk '{print $1 ":" $2}')
-                printf '%s|%s\n' "$build_artifact" "$artifact_checksum"
-            fi
-        done >"$manifest_path"
-    find Modules -type f -name '*.a' -print | LC_ALL=C sort \
-        | while IFS= read -r archive_path; do
-            if [ -f "$archive_path" ]; then
-                archive_checksum=$(cksum "$archive_path" \
-                    | awk '{print $1 ":" $2}')
-                printf '%s|%s\n' "$archive_path" "$archive_checksum"
-            fi
-        done >>"$manifest_path"
+    capture_build_checksums build/libft -type f \
+        \( -name '*.o' -o -name '*.d' -o -name '*.a' \) >"$manifest_path"
+    capture_build_checksums Modules -type f -name '*.a' >>"$manifest_path"
     if [ -f build/archives/Full_Libft.a ]; then
         archive_checksum=$(cksum build/archives/Full_Libft.a | awk '{print $1 ":" $2}')
         printf '%s|%s\n' build/archives/Full_Libft.a "$archive_checksum" \
