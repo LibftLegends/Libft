@@ -62,8 +62,8 @@ $(1): $(2) $(LIBFT_GLOBAL_ARCHIVE_CONFIG_INPUTS) $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/
 		  printf 'SAVE\nEND\n'; } | $(AR) -M; \
 	fi
 	@mv $$@$(LIBFT_GLOBAL_ARCHIVE_TEMP_SUFFIX) $$@
-	@printf '%s\n' '$(LIBFT_GLOBAL_CONFIG)' > "$$@.config.tmp.$$$$"
-	@mv "$$@.config.tmp.$$$$" "$$@.config"
+	@printf '%s\n' '$(LIBFT_GLOBAL_CONFIG)' > "$$@.config$(LIBFT_GLOBAL_ARCHIVE_TEMP_SUFFIX)"
+	@mv "$$@.config$(LIBFT_GLOBAL_ARCHIVE_TEMP_SUFFIX)" "$$@.config"
 	@if [ "$$(BUILD_PROGRESS_ACTIVE)" = "1" ]; then \
 		sh mk/update_build_progress.sh "$$(BUILD_PROGRESS_SESSION_DIR)" archive libft Full_Libft "$(1)" || true; \
 	else \

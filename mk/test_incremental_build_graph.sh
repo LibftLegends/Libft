@@ -707,6 +707,11 @@ fi
 # Two Make processes can also consume the exact same Libft checkout.  Keep
 # objects and manifests warm so this scenario isolates concurrent archive
 # staging rather than compiling the same source twice.
+if ! make --no-print-directory "-j$make_jobs" global-all \
+    >"$log_directory/shared_tree_warm.log" 2>&1; then
+    cat "$log_directory/shared_tree_warm.log" >&2
+    exit 1
+fi
 find Modules -type f -name '*.a' -delete
 rm -f build/archives/Full_Libft.a
 make --no-print-directory -j"$make_jobs" global-all \
@@ -721,6 +726,15 @@ if ! wait "$shared_tree_one_pid"; then
 fi
 if ! wait "$shared_tree_two_pid"; then
     cat "$log_directory/shared_tree_two.log" >&2
+    exit 1
+fi
+if ! make --no-print-directory -n BUILD_PLAN_MODE=1 global-all \
+    >"$log_directory/shared_tree_noop.log" 2>&1 \
+    || grep '__BUILD_PLAN__|archive|' "$log_directory/shared_tree_noop.log" >/dev/null 2>&1 \
+    || find Modules build/archives -type f -name '*.a.config.tmp.*' -print -quit \
+        | grep . >/dev/null 2>&1; then
+    printf '%s\n' 'shared-tree builds left stale archive configuration markers' >&2
+    cat "$log_directory/shared_tree_noop.log" >&2
     exit 1
 fi
 run_make shared_tree_archive_members archive-members-check
