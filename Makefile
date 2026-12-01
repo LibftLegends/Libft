@@ -389,11 +389,7 @@ endif
 
 test-coverage-manifest: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
 	@$(LIBFT_COVERAGE_PYTHON) -B Test/tools/test_coverage_manifest.py
-	@$(LIBFT_COVERAGE_PYTHON) mk/check_test_coverage_manifest.py --executable "$<" \
-		Docs/test_coverage/test_failure_controller.tsv \
-		Docs/test_coverage/crypto_test_hooks.tsv \
-		Docs/test_coverage/networking_test_hooks.tsv \
-		Docs/test_coverage/compression_stream_test_hooks.tsv
+	@$(LIBFT_COVERAGE_PYTHON) mk/check_test_coverage_manifest.py --executable "$<"
 
 run_performance_benchmarks run_Efficiency: $(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE)
 	@./$(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE)

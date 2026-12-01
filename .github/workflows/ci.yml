@@ -149,8 +149,18 @@ jobs:
           if-no-files-found: warn
 
       - name: Validate tester coverage manifest
+        if: runner.os != 'Windows'
         shell: bash
         run: make test-coverage-manifest
+
+      - name: Validate tester coverage manifest on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          python -B Test/tools/test_coverage_manifest.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B mk/check_test_coverage_manifest.py --executable Test/libft_tests.exe --test-directory Test
+          exit $LASTEXITCODE
 
       - name: Validate release archives
         shell: bash

@@ -10,6 +10,15 @@ import sys
 
 TEST_DECLARATION = re.compile(r"^[ \t]*FT_TEST\(([A-Za-z0-9_]+)\)", re.MULTILINE)
 TEST_RESULT = re.compile(r"^([0-9]+)/([0-9]+) tests passed$", re.MULTILINE)
+COVERAGE_MANIFESTS = tuple(
+    Path("Docs/test_coverage") / name
+    for name in (
+        "test_failure_controller.tsv",
+        "crypto_test_hooks.tsv",
+        "networking_test_hooks.tsv",
+        "compression_stream_test_hooks.tsv",
+    )
+)
 
 
 def read_manifest(manifest):
@@ -41,10 +50,11 @@ def read_manifest(manifest):
     return len(symbols), names
 
 
-def run_test(executable, name, environment):
+def run_test(executable, name, environment, test_directory=None):
     environment["FT_TEST_NAME_FILTER"] = name
     result = subprocess.run(
         [str(executable)],
+        cwd=test_directory,
         env=environment,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -64,7 +74,8 @@ def run_test(executable, name, environment):
 def main():
     parser = argparse.ArgumentParser(description="Validate Libft test coverage manifests.")
     parser.add_argument("--executable", type=Path)
-    parser.add_argument("manifests", type=Path, nargs="+")
+    parser.add_argument("--test-directory", type=Path)
+    parser.add_argument("manifests", type=Path, nargs="*")
     arguments = parser.parse_args()
     environment = os.environ.copy()
     environment["FT_TEST_HIDE_SUCCESSFUL"] = "1"
@@ -72,12 +83,12 @@ def main():
     try:
         executable = arguments.executable.resolve(strict=True) if arguments.executable else None
         checked = set()
-        for manifest in arguments.manifests:
+        for manifest in arguments.manifests or COVERAGE_MANIFESTS:
             entries, names = read_manifest(manifest)
             if executable is not None:
                 for name in names:
                     if name not in checked:
-                        run_test(executable, name, environment)
+                        run_test(executable, name, environment, arguments.test_directory)
                         checked.add(name)
             print(f"test coverage manifest passed: {manifest} ({entries} entries)")
     except (OSError, ValueError) as error:
