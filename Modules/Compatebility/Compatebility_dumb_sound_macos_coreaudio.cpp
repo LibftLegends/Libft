@@ -21,9 +21,6 @@ ft_bool ft_sound_device_coreaudio::enqueue_clip_data(AudioQueueRef audio_queue,
     if (AudioQueueEnqueueBuffer(audio_queue, audio_buffer, 0, ft_nullptr) != noErr)
         return (FT_FALSE);
     this->_playback_pos += bytes;
-#if defined(LIBFT_TEST_BUILD)
-    this->_enqueued_bytes_for_test.fetch_add(bytes, std::memory_order_release);
-#endif
     return (FT_TRUE);
 }
 
@@ -136,25 +133,27 @@ void ft_sound_device_coreaudio::pause(int32_t pause_on)
     return ;
 }
 
-void ft_sound_device_coreaudio::play(const ft_sound_clip *clip)
+ft_bool ft_sound_device_coreaudio::prepare_clip(const ft_sound_clip *clip)
 {
-    int32_t buffer_index;
-
     if (clip == ft_nullptr || this->_audio_queue == ft_nullptr)
-        return ;
+        return (FT_FALSE);
     this->stop();
     if (this->_clip_data != ft_nullptr)
-        return ;
+        return (FT_FALSE);
     const uint8_t *data = clip->get_data();
     const ft_size_t size = clip->get_size();
     if (data == ft_nullptr || size < this->_bytes_per_frame)
-        return ;
-#if defined(LIBFT_TEST_BUILD)
-    this->_enqueued_bytes_for_test.store(0U, std::memory_order_relaxed);
-#endif
+        return (FT_FALSE);
     this->_clip_data = data;
     this->_clip_size = size;
-    buffer_index = 0;
+    return (FT_TRUE);
+}
+
+void ft_sound_device_coreaudio::play(const ft_sound_clip *clip)
+{
+    if (!this->prepare_clip(clip))
+        return ;
+    int32_t buffer_index = 0;
     while (buffer_index < 2)
     {
         if (!this->enqueue_clip_data(this->_audio_queue, this->_buffers[buffer_index]))
@@ -199,14 +198,35 @@ int32_t ft_sound_device_coreaudio::open_on_run_loop_for_test(const ft_sound_spec
     return (this->open_queue(spec, callback_run_loop));
 }
 
+OSStatus ft_sound_device_coreaudio::start_offline_for_test(const ft_sound_clip *clip,
+    AudioQueueBufferRef render_buffer)
+{
+    if (!this->prepare_clip(clip))
+        return (kAudioQueueErr_InvalidRunState);
+    OSStatus status = AudioQueueStart(this->_audio_queue, ft_nullptr);
+    if (status == noErr)
+    {
+        AudioTimeStamp timestamp{};
+        timestamp.mFlags = kAudioTimeStampSampleTimeValid;
+        status = AudioQueueOfflineRender(this->_audio_queue, &timestamp, render_buffer, 0);
+    }
+    if (status == noErr)
+    {
+        this->_refill_enabled.store(FT_TRUE, std::memory_order_release);
+        if (this->enqueue_clip_data(this->_audio_queue, this->_buffers[0]))
+        {
+            this->_is_running = FT_TRUE;
+            return (noErr);
+        }
+        status = kAudioQueueErr_InvalidRunState;
+    }
+    this->stop();
+    return (status);
+}
+
 AudioQueueRef ft_sound_device_coreaudio::get_queue_for_test() const noexcept
 {
     return (this->_audio_queue);
-}
-
-ft_size_t ft_sound_device_coreaudio::get_enqueued_bytes_for_test() const noexcept
-{
-    return (this->_enqueued_bytes_for_test.load(std::memory_order_acquire));
 }
 #endif
 

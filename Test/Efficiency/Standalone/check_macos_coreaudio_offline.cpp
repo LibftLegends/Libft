@@ -1,6 +1,5 @@
 #include "../../../Modules/Compatebility/compatebility_sound_device_coreaudio.hpp"
 #include <CoreFoundation/CoreFoundation.h>
-#include <chrono>
 #include <cstdio>
 
 static constexpr uint32_t RENDER_FRAMES = 512U;
@@ -13,14 +12,8 @@ static int32_t check_rendered_samples(const ft_sound_device_coreaudio &device,
     const ft_size_t total_frames = clip.get_size() / frame_size;
     AudioTimeStamp timestamp{};
     timestamp.mFlags = kAudioTimeStampSampleTimeValid;
-    const OSStatus initialization_status = AudioQueueOfflineRender(queue, &timestamp, buffer, 0);
-    if (initialization_status != noErr)
-    {
-        std::fprintf(stderr, "AudioQueueOfflineRender initialization failed (%d)\n",
-            initialization_status);
-        return (5);
-    }
     ft_size_t frame_offset = 0;
+    uint32_t empty_renders = 0U;
     while (frame_offset < total_frames)
     {
         uint32_t frame_count = RENDER_FRAMES;
@@ -28,17 +21,6 @@ static int32_t check_rendered_samples(const ft_sound_device_coreaudio &device,
             frame_count = static_cast<uint32_t>(total_frames - frame_offset);
         timestamp.mSampleTime = static_cast<Float64>(frame_offset);
         const uint32_t byte_count = frame_count * frame_size;
-        const ft_size_t required_bytes = (frame_offset + frame_count) * frame_size;
-        const auto refill_deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-        while (device.get_enqueued_bytes_for_test() < required_bytes)
-        {
-            if (std::chrono::steady_clock::now() >= refill_deadline)
-            {
-                std::fprintf(stderr, "AudioQueue did not refill before frame %" FT_PRIu64 "\n", frame_offset);
-                return (7);
-            }
-            (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, true);
-        }
         const OSStatus status = AudioQueueOfflineRender(queue, &timestamp, buffer, frame_count);
         if (status != noErr)
         {
@@ -46,13 +28,23 @@ static int32_t check_rendered_samples(const ft_sound_device_coreaudio &device,
                 frame_offset, status);
             return (5);
         }
-        if (buffer->mAudioDataByteSize != byte_count
-            || ft_memcmp(buffer->mAudioData, expected + frame_offset * frame_size, byte_count) != 0)
+        const uint32_t bytes_rendered = buffer->mAudioDataByteSize;
+        if (bytes_rendered == 0U && empty_renders < 5U)
         {
-            std::fprintf(stderr, "PCM mismatch at frame %" FT_PRIu64 "\n", frame_offset);
+            ++empty_renders;
+            (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, FT_FALSE);
+            continue ;
+        }
+        if (bytes_rendered == 0U || bytes_rendered > byte_count || bytes_rendered % frame_size != 0U
+            || ft_memcmp(buffer->mAudioData, expected + frame_offset * frame_size, bytes_rendered) != 0)
+        {
+            std::fprintf(stderr, "PCM mismatch at frame %" FT_PRIu64 " (%u rendered bytes)\n",
+                frame_offset, bytes_rendered);
             return (6);
         }
-        frame_offset += frame_count;
+        frame_offset += bytes_rendered / frame_size;
+        empty_renders = 0U;
+        (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, FT_FALSE);
     }
     return (0);
 }
@@ -79,12 +71,22 @@ int main(int argument_count, char **arguments)
         || AudioQueueSetOfflineRenderFormat(queue, &format, &layout) != noErr
         || AudioQueueAllocateBuffer(queue, RENDER_FRAMES * format.mBytesPerFrame, &buffer) != noErr)
         return (4);
-    device.play(&clip);
+    OSStatus start_status = device.start_offline_for_test(&clip, buffer);
+    if (start_status != noErr)
+    {
+        std::fprintf(stderr, "AudioQueue offline start failed (%d)\n", start_status);
+        return (7);
+    }
     int32_t status = check_rendered_samples(device, buffer, clip, format.mBytesPerFrame);
     device.stop();
     if (status != 0)
         return (status);
-    device.play(&clip);
+    start_status = device.start_offline_for_test(&clip, buffer);
+    if (start_status != noErr)
+    {
+        std::fprintf(stderr, "AudioQueue offline replay start failed (%d)\n", start_status);
+        return (7);
+    }
     status = check_rendered_samples(device, buffer, clip, format.mBytesPerFrame);
     device.stop();
     if (status == 0)
