@@ -381,11 +381,19 @@ incremental-build-tests:
 agents-policy-scan:
 	@sh mk/check_agents_policy.sh
 
+ifeq ($(OS),Windows_NT)
+LIBFT_COVERAGE_PYTHON ?= python
+else
+LIBFT_COVERAGE_PYTHON ?= python3
+endif
+
 test-coverage-manifest: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@sh mk/check_test_coverage_manifest.sh Docs/test_coverage/test_failure_controller.tsv $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@sh mk/check_test_coverage_manifest.sh Docs/test_coverage/crypto_test_hooks.tsv $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@sh mk/check_test_coverage_manifest.sh Docs/test_coverage/networking_test_hooks.tsv $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@sh mk/check_test_coverage_manifest.sh Docs/test_coverage/compression_stream_test_hooks.tsv $(LIBFT_GLOBAL_TEST_EXECUTABLE)
+	@$(LIBFT_COVERAGE_PYTHON) -B Test/tools/test_coverage_manifest.py
+	@$(LIBFT_COVERAGE_PYTHON) mk/check_test_coverage_manifest.py --executable "$<" \
+		Docs/test_coverage/test_failure_controller.tsv \
+		Docs/test_coverage/crypto_test_hooks.tsv \
+		Docs/test_coverage/networking_test_hooks.tsv \
+		Docs/test_coverage/compression_stream_test_hooks.tsv
 
 run_performance_benchmarks run_Efficiency: $(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE)
 	@./$(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE)
