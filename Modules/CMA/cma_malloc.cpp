@@ -20,18 +20,17 @@
 
 #ifdef LIBFT_TEST_BUILD
 thread_local cma_malloc_failure g_cma_malloc_failure_for_test{};
-#endif
 
-static void *cma_record_malloc_failure(ft_size_t size, int32_t error)
+static void *cma_record_malloc_failure(ft_size_t size, int32_t error, const char *phase)
 {
-#ifdef LIBFT_TEST_BUILD
-    g_cma_malloc_failure_for_test = {size, error};
-#else
-    (void)size;
-    (void)error;
-#endif
+    g_cma_malloc_failure_for_test = {size,
+        g_cma_alloc_limit.load(std::memory_order_relaxed), error, phase};
     return (nullptr);
 }
+# define CMA_MALLOC_FAILURE(size, error, phase) cma_record_malloc_failure(size, error, phase)
+#else
+# define CMA_MALLOC_FAILURE(size, error, phase) nullptr
+#endif
 
 static void *cma_malloc_uninstrumented(ft_size_t size)
 {
@@ -44,19 +43,23 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
     Block *block = nullptr;
 
     if (size > FT_SYSTEM_SIZE_MAX)
-        return (cma_record_malloc_failure(size, FT_ERR_OUT_OF_RANGE));
+        return (CMA_MALLOC_FAILURE(size, FT_ERR_OUT_OF_RANGE, "request size"));
     if (size == 0)
         size = 1;
     const ft_size_t allocation_limit = g_cma_alloc_limit.load(
         std::memory_order_relaxed);
     if (allocation_limit != 0 && size > allocation_limit)
-        return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
+        return (CMA_MALLOC_FAILURE(size, FT_ERR_NO_MEMORY, "allocation limit"));
     if (cma_backend_is_enabled())
     {
+#ifdef LIBFT_TEST_BUILD
         result = cma_backend_allocate(size, nullptr);
         if (result == nullptr)
-            return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
+            return (CMA_MALLOC_FAILURE(size, FT_ERR_NO_MEMORY, "allocation backend"));
         return (result);
+#else
+        return (cma_backend_allocate(size, nullptr));
+#endif
     }
     if (OFFSWITCH == 1)
     {
@@ -67,14 +70,14 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
             g_cma_allocation_count++;
         }
         else
-            return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
+            return (CMA_MALLOC_FAILURE(size, FT_ERR_NO_MEMORY, "system malloc"));
         cma_record_allocation_log("cma_malloc %llu -> %p",
             static_cast<unsigned long long>(size), result);
         return (result);
     }
     const int32_t lock_error = cma_lock_allocator_arena(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
-        return (cma_record_malloc_failure(size, lock_error));
+        return (CMA_MALLOC_FAILURE(size, lock_error, "arena lock"));
     result = cma_small_arena_allocate_locked(size, &arena_size);
     if (result != nullptr)
     {
@@ -92,14 +95,14 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
     if (metadata_error != FT_ERR_SUCCESS)
     {
         (void)cma_unlock_allocator(lock_acquired);
-        return (cma_record_malloc_failure(size, metadata_error));
+        return (CMA_MALLOC_FAILURE(size, metadata_error, "metadata guard"));
     }
     instrumented_size = cma_debug_allocation_size(size);
     if (instrumented_size > FT_SYSTEM_SIZE_MAX - 15)
     {
         if (lock_acquired)
             cma_unlock_allocator(lock_acquired);
-        return (cma_record_malloc_failure(size, FT_ERR_OUT_OF_RANGE));
+        return (CMA_MALLOC_FAILURE(size, FT_ERR_OUT_OF_RANGE, "alignment"));
     }
     aligned_size = align16(instrumented_size);
     block = find_free_block(aligned_size);
@@ -111,7 +114,7 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
         {
             if (lock_acquired)
                 cma_unlock_allocator(lock_acquired);
-            return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
+            return (CMA_MALLOC_FAILURE(size, FT_ERR_NO_MEMORY, "page creation"));
         }
         block = page->blocks;
     }

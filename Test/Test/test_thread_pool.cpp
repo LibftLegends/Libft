@@ -9,7 +9,6 @@
 #include <thread>
 #include <chrono>
 #include <memory>
-#include <cstdio>
 
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Basic/limits.hpp"
@@ -38,6 +37,7 @@ FT_TEST(test_thread_pool_resets_error_status)
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, submit_error);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, g_cma_malloc_failure_for_test.error);
     FT_ASSERT(g_cma_malloc_failure_for_test.size > 1U);
+    FT_ASSERT_EQ(1U, g_cma_malloc_failure_for_test.allocation_limit);
     pool_instance.submit([&execution_count]()
     {
         execution_count.store(1);
@@ -190,17 +190,7 @@ FT_TEST(test_thread_pool_idle_wait_allows_workers_to_submit_more_work)
         executions.fetch_add(1U);
         return ;
     });
-    const int32_t initial_submit_error = pool.get_error();
-    if (initial_submit_error != FT_ERR_SUCCESS)
-    {
-        const cma_malloc_failure failure = g_cma_malloc_failure_for_test;
-        char diagnostic[192];
-        std::snprintf(diagnostic, sizeof(diagnostic),
-            "Initial submit error %d, CMA error %d, request %" FT_PRIu64 ", limit %" FT_PRIu64,
-            initial_submit_error, failure.error, failure.size, g_cma_alloc_limit.load());
-        ft_test_fail(diagnostic, __FILE__, __LINE__);
-        return (0);
-    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.get_error());
     std::thread waiter([&]()
     {
         pool.wait();

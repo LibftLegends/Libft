@@ -1,6 +1,9 @@
 #include "test_system_utils_runner.hpp"
 
 #include "../CMA/CMA.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "../CMA/cma_internal.hpp"
+#endif
 #include "../Sink/sink.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
@@ -687,6 +690,8 @@ static int32_t execute_test_function(const s_test_case *test,
     ft_test_runner_set_current_test_name(test->name);
     if (g_test_timeout_watchdog != ft_nullptr)
         g_test_timeout_watchdog->begin_test(test);
+    g_cma_malloc_failure_for_test = {};
+    g_cma_last_arena_mutex_error_for_test = FT_ERR_SUCCESS;
 #endif
     try
     {
@@ -810,6 +815,20 @@ void ft_test_fail_values(const char *expression, const char *file, int32_t line,
     set_last_failure_message(failure_message);
 
     append_test_failure_log(failure_message);
+#ifdef LIBFT_TEST_BUILD
+    const cma_malloc_failure failure = g_cma_malloc_failure_for_test;
+    if (failure.phase != ft_nullptr && actual_value != ft_nullptr
+        && std::strcmp(actual_value, "-1") == 0)
+    {
+        char diagnostic[192];
+        (void)std::snprintf(diagnostic, sizeof(diagnostic),
+            "Last CMA failure in %s, error %d, request %" FT_PRIu64
+            ", limit %" FT_PRIu64 ", last arena mutex error %d",
+            failure.phase, failure.error, failure.size, failure.allocation_limit,
+            g_cma_last_arena_mutex_error_for_test);
+        append_test_failure_log(diagnostic);
+    }
+#endif
     return ;
 }
 

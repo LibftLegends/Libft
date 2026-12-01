@@ -238,6 +238,8 @@ static void cma_finish_operation(void)
 }
 
 #ifdef LIBFT_TEST_BUILD
+thread_local int32_t g_cma_last_arena_mutex_error_for_test = FT_ERR_SUCCESS;
+
 ft_bool cma_allocator_transition_pending_for_test(void)
 {
     return (cma_transition_is_set(
@@ -460,6 +462,9 @@ static int32_t cma_lock_allocator_uninstrumented(ft_bool *lock_acquired,
         mutex_error = pt_recursive_mutex_lock_if_not_null(mutex_pointer);
         if (mutex_error != FT_ERR_SUCCESS)
         {
+#ifdef LIBFT_TEST_BUILD
+            g_cma_last_arena_mutex_error_for_test = mutex_error;
+#endif
             cma_finish_operation();
             return (FT_ERR_INVALID_STATE);
         }
