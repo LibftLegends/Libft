@@ -346,7 +346,8 @@ static int pt_lock_tracking_set_mutex_owner(const void *mutex_pointer,
     return (FT_ERR_SUCCESS);
 }
 
-static void pt_lock_tracking_clear_mutex_owner(const void *mutex_pointer)
+static void pt_lock_tracking_clear_mutex_owner(const void *mutex_pointer,
+    pt_thread_id_type releasing_thread)
 {
     pt_mutex_owner_vector *mutex_owners;
     ft_size_t index;
@@ -361,7 +362,8 @@ static void pt_lock_tracking_clear_mutex_owner(const void *mutex_pointer)
     {
         if (mutex_owners->data[index].mutex_pointer == mutex_pointer)
         {
-            pt_buffer_erase(*mutex_owners, index);
+            if (mutex_owners->data[index].owner_thread == releasing_thread)
+                pt_buffer_erase(*mutex_owners, index);
             return ;
         }
         index += 1;
@@ -968,7 +970,7 @@ int pt_lock_tracking::notify_released(pt_thread_id_type thread_identifier,
             break ;
         }
     }
-    pt_lock_tracking_clear_mutex_owner(mutex_pointer);
+    pt_lock_tracking_clear_mutex_owner(mutex_pointer, thread_identifier);
     if (info->waiting_mutex == mutex_pointer)
     {
         info->waiting_mutex = ft_nullptr;
