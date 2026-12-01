@@ -34,6 +34,7 @@ struct http2_test_server_state
     std::atomic<bool> ready;
     std::atomic<int> start_error;
     std::atomic<int> result;
+    uint16_t port;
 };
 
 struct http2_stream_capture
@@ -46,8 +47,6 @@ struct http2_stream_capture
     int status_code;
 };
 
-static const uint16_t g_http2_test_server_port = 54613;
-
 static void http2_test_server_reset_state(http2_test_server_state *state)
 {
     if (!state)
@@ -55,6 +54,7 @@ static void http2_test_server_reset_state(http2_test_server_state *state)
     state->ready.store(false, std::memory_order_relaxed);
     state->start_error.store(FT_ERR_SUCCESS, std::memory_order_relaxed);
     state->result.store(FT_ERR_IO, std::memory_order_relaxed);
+    state->port = 0U;
     return ;
 }
 
@@ -292,7 +292,7 @@ static int http2_test_server(http2_test_server_state *state)
     server_configuration._type = SocketType::SERVER;
     ft_strlcpy(server_configuration._ip, "127.0.0.1",
             sizeof(server_configuration._ip));
-    server_configuration._port = g_http2_test_server_port;
+    server_configuration._port = 0U;
     server_configuration._reuse_address = true;
     ft_socket server_socket;
     int initialize_error = server_socket.initialize(server_configuration);
@@ -302,16 +302,26 @@ static int http2_test_server(http2_test_server_state *state)
         state->ready.store(true, std::memory_order_release);
         return (initialize_error);
     }
-    state->start_error.store(FT_ERR_SUCCESS, std::memory_order_relaxed);
-    state->ready.store(true, std::memory_order_release);
-    if (server_socket.get_file_descriptor() < 0)
+    const int32_t listener = server_socket.get_file_descriptor();
+    struct sockaddr_in bound_address = {};
+    socklen_t bound_address_length = sizeof(bound_address);
+    if (listener < 0 || getsockname(listener, reinterpret_cast<struct sockaddr *>(&bound_address),
+            &bound_address_length) != 0)
     {
-        state->start_error.store(FT_ERR_INVALID_ARGUMENT,
-            std::memory_order_relaxed);
-        return (FT_ERR_INVALID_ARGUMENT);
+        state->start_error.store(FT_ERR_SOCKET_BIND_FAILED, std::memory_order_relaxed);
+        state->ready.store(true, std::memory_order_release);
+        return (FT_ERR_SOCKET_BIND_FAILED);
+    }
+    state->port = ntohs(bound_address.sin_port);
+    state->ready.store(true, std::memory_order_release);
+    int32_t readable_listener = listener;
+    if (nw_poll(&readable_listener, 1, ft_nullptr, 0, 5000) <= 0)
+    {
+        state->result.store(FT_ERR_SOCKET_ACCEPT_FAILED, std::memory_order_release);
+        return (FT_ERR_SOCKET_ACCEPT_FAILED);
     }
     address_length = sizeof(address_storage);
-    client_fd = nw_accept(server_socket.get_file_descriptor(),
+    client_fd = nw_accept(listener,
         reinterpret_cast<struct sockaddr*>(&address_storage),
         &address_length);
     if (client_fd < 0)
@@ -725,12 +735,14 @@ FT_TEST(test_api_http_plain_http2_streaming_success)
     request_result = api_http_execute_plain_http2_streaming(
         connection_handle, "GET", "/resource", "localhost",
         ft_nullptr, ft_nullptr, 2000, "127.0.0.1",
-        g_http2_test_server_port, ft_nullptr, &streaming_handler,
+        server_state.port, ft_nullptr, &streaming_handler,
         used_http2, error_code);
+    const int32_t destroy_error = connection_handle.destroy();
     server_thread.join();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destroy_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
     FT_ASSERT_EQ(FT_TRUE, request_result);
     FT_ASSERT_EQ(FT_TRUE, used_http2);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
     FT_ASSERT(capture.headers.size() > 0U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, capture.headers.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, capture.body.get_error());
@@ -745,7 +757,6 @@ FT_TEST(test_api_http_plain_http2_streaming_success)
     FT_ASSERT_EQ(0, ft_strcmp(capture.body.c_str(), "hello world"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         server_state.result.load(std::memory_order_acquire));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, connection_handle.destroy());
     return (1);
 }
 

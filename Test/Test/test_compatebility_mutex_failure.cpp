@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdio>
 #include <ctime>
+#include <fcntl.h>
 
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Basic/limits.hpp"
@@ -53,7 +54,7 @@ FT_TEST(test_cmp_dir_close_mutex_lock_failure)
 }
 
 #if defined(_WIN32) || defined(_WIN64)
-FT_TEST(test_cmp_file_read_mutex_lock_failure)
+FT_TEST(test_cmp_file_read_does_not_acquire_project_mutex)
 {
     const char *file_path = "test_cmp_file_mutex_failure.bin";
     std::FILE *file_handle = std::fopen(file_path, "w+b");
@@ -77,7 +78,9 @@ FT_TEST(test_cmp_file_read_mutex_lock_failure)
         &bytes_read);
     pt_mutex_lock_override_error_code.store(FT_ERR_SUCCESS,
         std::memory_order_release);
-    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, read_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, read_error);
+    FT_ASSERT_EQ(sizeof(buffer), bytes_read);
+    FT_ASSERT_EQ(0, ft_memcmp(buffer, "data", sizeof(buffer)));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_close(descriptor));
     std::remove(file_path);
     return (1);
@@ -111,7 +114,7 @@ FT_TEST(test_cmp_open_mutex_lock_failure)
     return (1);
 }
 
-FT_TEST(test_cmp_write_mutex_lock_failure)
+FT_TEST(test_cmp_write_does_not_acquire_project_mutex)
 {
     const char *file_path = "test_cmp_write_mutex_failure.bin";
     std::FILE *file_handle = std::fopen(file_path, "w+b");
@@ -119,7 +122,7 @@ FT_TEST(test_cmp_write_mutex_lock_failure)
     if (file_handle == ft_nullptr)
         return (0);
     std::fclose(file_handle);
-    int32_t descriptor = cmp_open(file_path);
+    int32_t descriptor = cmp_open(file_path, O_RDWR);
     if (descriptor < 0)
     {
         std::remove(file_path);
@@ -128,17 +131,19 @@ FT_TEST(test_cmp_write_mutex_lock_failure)
     pt_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED,
         std::memory_order_release);
     const char buffer[] = "data";
-    int32_t write_error = cmp_write(descriptor, buffer, sizeof(buffer),
-        ft_nullptr);
+    int64_t bytes_written = 0;
+    const int32_t write_error = cmp_write(descriptor, buffer, sizeof(buffer),
+        &bytes_written);
     pt_mutex_lock_override_error_code.store(FT_ERR_SUCCESS,
         std::memory_order_release);
-    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, write_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, write_error);
+    FT_ASSERT_EQ(sizeof(buffer), bytes_written);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_close(descriptor));
     std::remove(file_path);
     return (1);
 }
 
-FT_TEST(test_cmp_close_mutex_lock_failure)
+FT_TEST(test_cmp_close_does_not_acquire_project_mutex)
 {
     const char *file_path = "test_cmp_close_mutex_failure.bin";
     std::FILE *file_handle = std::fopen(file_path, "w+b");
@@ -157,8 +162,7 @@ FT_TEST(test_cmp_close_mutex_lock_failure)
     int32_t close_error = cmp_close(descriptor);
     pt_mutex_lock_override_error_code.store(FT_ERR_SUCCESS,
         std::memory_order_release);
-    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, close_error);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_close(descriptor));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, close_error);
     std::remove(file_path);
     return (1);
 }

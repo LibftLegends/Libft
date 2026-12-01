@@ -19,14 +19,22 @@ struct ft_render_macos_state
 
     uint32_t        *pixels;
     uint32_t        *display_pixels;
+    size_t          bytes_per_row;
+    size_t          frame_bytes;
+    CGColorSpaceRef color_space;
 
     ft_bool         is_fullscreen;
     ft_bool         should_close;
 };
 
-static uint32_t ft_render_macos_to_bgra(uint32_t source_color)
+static void ft_render_macos_release_storage(ft_render_macos_state *state)
 {
-    return (0xFF000000U | (source_color & 0x00FFFFFFU));
+    if (state->color_space != NULL)
+        CGColorSpaceRelease(state->color_space);
+    free(state->display_pixels);
+    free(state->pixels);
+    free(state);
+    return ;
 }
 
 @interface FtRenderMacOSWindowDelegate : NSObject <NSWindowDelegate>
@@ -103,6 +111,12 @@ ft_render_platform_result ft_render_platform_create_window(
     {
         return ((ft_render_platform_result){ FT_ERR_INVALID_ARGUMENT, 0 });
     }
+    if (desc.width <= 0 || desc.height <= 0)
+        return (ft_render_platform_result{FT_ERR_INVALID_ARGUMENT, 0});
+    const size_t width = static_cast<size_t>(desc.width);
+    const size_t height = static_cast<size_t>(desc.height);
+    if (width > SIZE_MAX / sizeof(uint32_t) / height)
+        return (ft_render_platform_result{FT_ERR_OUT_OF_RANGE, 0});
 
     state = (ft_render_macos_state *)calloc(1, sizeof(ft_render_macos_state));
     if (state == NULL)
@@ -118,19 +132,25 @@ ft_render_platform_result ft_render_platform_create_window(
     state->is_fullscreen = FT_FALSE;
     state->should_close = FT_FALSE;
 
-    state->pixels = (uint32_t *)malloc((size_t)(state->width * state->height * 4));
+    state->bytes_per_row = width * sizeof(uint32_t);
+    state->frame_bytes = state->bytes_per_row * height;
+    state->pixels = static_cast<uint32_t *>(malloc(state->frame_bytes));
     if (state->pixels == NULL)
     {
-        free(state);
+        ft_render_macos_release_storage(state);
         return ((ft_render_platform_result){ FT_ERR_NO_MEMORY, 0 });
     }
-    state->display_pixels = (uint32_t *)malloc((size_t)(
-        state->width * state->height * 4));
+    state->display_pixels = static_cast<uint32_t *>(malloc(state->frame_bytes));
     if (state->display_pixels == NULL)
     {
-        free(state->pixels);
-        free(state);
+        ft_render_macos_release_storage(state);
         return ((ft_render_platform_result){ FT_ERR_NO_MEMORY, 0 });
+    }
+    state->color_space = CGColorSpaceCreateDeviceRGB();
+    if (state->color_space == NULL)
+    {
+        ft_render_macos_release_storage(state);
+        return (ft_render_platform_result{FT_ERR_INITIALIZATION_FAILED, 0});
     }
 
     rect = NSMakeRect(100, 100, desc.width, desc.height);
@@ -146,9 +166,7 @@ ft_render_platform_result ft_render_platform_create_window(
 
     if (state->window == nil)
     {
-        free(state->display_pixels);
-        free(state->pixels);
-        free(state);
+        ft_render_macos_release_storage(state);
         return ((ft_render_platform_result){ FT_ERR_INITIALIZATION_FAILED, 0 });
     }
 
@@ -157,9 +175,7 @@ ft_render_platform_result ft_render_platform_create_window(
     if (state->window_delegate == nil)
     {
         [state->window close];
-        free(state->display_pixels);
-        free(state->pixels);
-        free(state);
+        ft_render_macos_release_storage(state);
         return ((ft_render_platform_result){ FT_ERR_INITIALIZATION_FAILED, 0 });
     }
     [state->window setDelegate:(id<NSWindowDelegate>)state->window_delegate];
@@ -207,18 +223,7 @@ ft_render_platform_result ft_render_platform_destroy_window(
         state->window_delegate = nil;
     }
 
-    if (state->pixels != NULL)
-    {
-        free(state->pixels);
-        state->pixels = NULL;
-    }
-    if (state->display_pixels != NULL)
-    {
-        free(state->display_pixels);
-        state->display_pixels = NULL;
-    }
-
-    free(state);
+    ft_render_macos_release_storage(state);
     *platform_state = NULL;
 
     if (framebuffer != NULL)
@@ -286,13 +291,8 @@ ft_render_platform_result ft_render_platform_present(
 )
 {
     ft_render_macos_state *state;
-    CGColorSpaceRef color_space;
     CGContextRef context;
     CGImageRef image;
-    NSView *view;
-    size_t bytes_per_row;
-    size_t pixel_count;
-    size_t index;
 
     (void)depth_buffer;
 
@@ -310,47 +310,30 @@ ft_render_platform_result ft_render_platform_present(
     {
         return ((ft_render_platform_result){ FT_ERR_INVALID_STATE, 0 });
     }
-    pixel_count = (size_t)framebuffer->width * (size_t)framebuffer->height;
-    index = 0;
-    while (index < pixel_count)
-    {
-        state->display_pixels[index] = ft_render_macos_to_bgra(
-            framebuffer->pixels[index]);
-        index = index + 1;
-    }
-    bytes_per_row = (size_t)(framebuffer->width * 4);
-    color_space = CGColorSpaceCreateDeviceRGB();
+    CALayer *layer = [[state->window contentView] layer];
+    if (layer == nil)
+        return (ft_render_platform_result{FT_ERR_INITIALIZATION_FAILED, 0});
+    ft_memcpy(state->display_pixels, framebuffer->pixels, state->frame_bytes);
 
     context = CGBitmapContextCreate(
         state->display_pixels,
         (size_t)framebuffer->width,
         (size_t)framebuffer->height,
         8,
-        bytes_per_row,
-        color_space,
-        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little
+        state->bytes_per_row,
+        state->color_space,
+        kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little
     );
 
     if (context == NULL)
-    {
-        CGColorSpaceRelease(color_space);
         return ((ft_render_platform_result){ FT_ERR_INITIALIZATION_FAILED, 0 });
-    }
 
     image = CGBitmapContextCreateImage(context);
-    view = [state->window contentView];
-    if (view == nil || [view layer] == nil)
-    {
-        CGImageRelease(image);
-        CGContextRelease(context);
-        CGColorSpaceRelease(color_space);
-        return ((ft_render_platform_result){ FT_ERR_INITIALIZATION_FAILED, 0 });
-    }
-    [[view layer] setContents:(id)image];
-
-    CGImageRelease(image);
     CGContextRelease(context);
-    CGColorSpaceRelease(color_space);
+    if (image == NULL)
+        return (ft_render_platform_result{FT_ERR_INITIALIZATION_FAILED, 0});
+    [layer setContents:(id)image];
+    CGImageRelease(image);
 
     return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
 }

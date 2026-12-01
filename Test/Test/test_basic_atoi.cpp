@@ -1,6 +1,7 @@
 #include "../test_internal.hpp"
 #include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
+#include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
 #ifndef LIBFT_TEST_BUILD
@@ -51,5 +52,17 @@ FT_TEST(test_basic_atoi_null_input)
 FT_TEST(test_basic_atoi_no_digits)
 {
     FT_ASSERT_EQ(0, ft_atoi("abc"));
+    return (1);
+}
+
+FT_TEST(test_basic_atoi_handles_signed_limits_and_wraparound)
+{
+    FT_ASSERT_EQ(FT_INT32_MAX, ft_atoi("2147483647"));
+    FT_ASSERT_EQ(FT_INT32_MIN, ft_atoi("-2147483648"));
+    FT_ASSERT_EQ(FT_INT32_MIN, ft_atoi("2147483648"));
+    FT_ASSERT_EQ(FT_INT32_MAX, ft_atoi("-2147483649"));
+    FT_ASSERT_EQ(-1, ft_atoi("4294967295"));
+    FT_ASSERT_EQ(1, ft_atoi("-4294967295"));
+    FT_ASSERT_EQ(1, ft_atoi("18446744073709551617tail"));
     return (1);
 }

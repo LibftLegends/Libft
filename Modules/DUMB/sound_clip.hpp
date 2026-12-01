@@ -2,7 +2,6 @@
 
 #include "../Basic/basic.hpp"
 #include "../Errno/errno.hpp"
-#include <vector>
 #include "../Basic/class_nullptr.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
@@ -15,13 +14,16 @@ class ft_sound_clip
  #else
     private:
  #endif
-        std::vector<uint8_t>     _data;
+        uint8_t                 *_data;
+        ft_size_t                _size;
+        ft_size_t                _capacity;
         ft_sound_spec            *_spec;
         pt_recursive_mutex       *_mutex = ft_nullptr;
         uint8_t                  _initialised_state;
 
         int32_t                  prepare_thread_safety(void) noexcept;
         uint32_t                 teardown_thread_safety(void) noexcept;
+        void                     release_samples() noexcept;
 
     public:
         ft_sound_clip(void);

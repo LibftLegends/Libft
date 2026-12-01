@@ -15,7 +15,7 @@
 - `ft_gpu_window::move(...)` - Transfers the platform window state from another window implementation.
 - `ft_gpu_window::poll_events()` - Pumps native events and updates input state.
 - `ft_gpu_window::swap_buffers()` - Presents the current frame.
-- `ft_gpu_window::should_close()` - Reports whether the window should exit.
+- `ft_gpu_window::should_close()` - Reports a close request. On Windows the native window and GL context stay available for cleanup until `destroy()`.
 - `ft_gpu_window::get_width()` / `get_height()` - Return the current drawable size.
 - `ft_gpu_window::get_mouse_x()` / `get_mouse_y()` - Return the latest mouse coordinates.
 - `ft_gpu_window::was_mouse_clicked()` - Reports whether the primary mouse button was clicked since the last poll.
@@ -33,3 +33,7 @@
 ## Loader
 
 - `gpgr_load_gl_functions()` - Loads the GL entry points required by the backend platform implementations.
+
+On Windows and Linux, load the entry points with the intended GL context
+current. If loading fails, the function pointers are cleared and loading can
+be retried.

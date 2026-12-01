@@ -130,24 +130,6 @@ static uint8_t xtime(uint8_t value)
     return (value);
 }
 
-static uint8_t multiply(uint8_t value, uint8_t multiplier)
-{
-    uint8_t result = 0;
-    uint8_t bit_index = 0;
-    while (bit_index < 8)
-    {
-        if (multiplier & 1)
-            result ^= value;
-        uint8_t high_bit = value & 0x80;
-        value = static_cast<uint8_t>(static_cast<uint32_t>(value) << 1U);
-        if (high_bit)
-            value ^= 0x1b;
-        multiplier >>= 1;
-        ++bit_index;
-    }
-    return (result);
-}
-
 static void mix_columns(uint8_t *state)
 {
     uint8_t column = 0;
@@ -188,43 +170,20 @@ static void mix_columns(uint8_t *state)
 
 static void inv_mix_columns(uint8_t *state)
 {
-    uint8_t column = 0;
-    while (column < 4)
+    uint8_t index = 0;
+    while (index < 16)
     {
-        uint8_t index = column * 4;
-        uint8_t state_value_zero = state[index];
-        uint8_t state_value_one = state[index + 1];
-        uint8_t state_value_two = state[index + 2];
-        uint8_t state_value_three = state[index + 3];
-        uint8_t result_value_zero;
-        uint8_t result_value_one;
-        uint8_t result_value_two;
-        uint8_t result_value_three;
-
-        result_value_zero = multiply(state_value_zero, 0x0e)
-            ^ multiply(state_value_one, 0x0b)
-            ^ multiply(state_value_two, 0x0d)
-            ^ multiply(state_value_three, 0x09);
-        result_value_one = multiply(state_value_zero, 0x09)
-            ^ multiply(state_value_one, 0x0e)
-            ^ multiply(state_value_two, 0x0b)
-            ^ multiply(state_value_three, 0x0d);
-        result_value_two = multiply(state_value_zero, 0x0d)
-            ^ multiply(state_value_one, 0x09)
-            ^ multiply(state_value_two, 0x0e)
-            ^ multiply(state_value_three, 0x0b);
-        result_value_three = multiply(state_value_zero, 0x0b)
-            ^ multiply(state_value_one, 0x0d)
-            ^ multiply(state_value_two, 0x09)
-            ^ multiply(state_value_three, 0x0e);
-
-        state[index] = result_value_zero;
-        state[index + 1] = result_value_one;
-        state[index + 2] = result_value_two;
-        state[index + 3] = result_value_three;
-
-        ++column;
+        // Multiplying opposite-byte differences by 4 lets MixColumns
+        // produce the inverse matrix coefficients with the same forward routine.
+        const uint8_t even_adjustment = xtime(xtime(state[index] ^ state[index + 2]));
+        const uint8_t odd_adjustment = xtime(xtime(state[index + 1] ^ state[index + 3]));
+        state[index] ^= even_adjustment;
+        state[index + 1] ^= odd_adjustment;
+        state[index + 2] ^= even_adjustment;
+        state[index + 3] ^= odd_adjustment;
+        index += 4;
     }
+    mix_columns(state);
     return ;
 }
 

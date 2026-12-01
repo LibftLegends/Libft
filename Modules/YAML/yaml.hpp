@@ -31,6 +31,8 @@ class yaml_value
 
         mutable pt_recursive_mutex *_mutex;
 
+        int32_t prepare_transfer(const yaml_value &other) noexcept;
+        int32_t copy_storage(const yaml_value &other) noexcept;
         int32_t lock(ft_bool *lock_acquired) const noexcept;
         void unlock(ft_bool lock_acquired) const noexcept;
 
@@ -56,12 +58,15 @@ class yaml_value
         yaml_type get_type() const noexcept;
 
         void set_scalar(const ft_string &value) noexcept;
+        int32_t assign_scalar(const char *value, ft_size_t length) noexcept;
         const ft_string &get_scalar() const noexcept;
 
         void add_list_item(yaml_value *item) noexcept;
+        int32_t try_add_list_item(yaml_value *item) noexcept;
         const ft_vector<yaml_value*> &get_list() const noexcept;
 
         void add_map_item(const ft_string &key, yaml_value *value) noexcept;
+        int32_t try_add_map_item(const ft_string &key, yaml_value *value) noexcept;
         const ft_map<ft_string, yaml_value*> &get_map() const noexcept;
         const ft_vector<ft_string> &get_map_keys() const noexcept;
 };
@@ -77,6 +82,7 @@ yaml_value    *yaml_read_from_string(const ft_string &content) noexcept;
 yaml_value    *yaml_read_from_file(const char *file_path) noexcept;
 yaml_value    *yaml_read_from_backend(ft_document_source &source) noexcept;
 ft_string     *yaml_write_to_string(const yaml_value *value) noexcept;
+int32_t        yaml_write_to_string(const yaml_value *value, ft_string &output) noexcept;
 int32_t           yaml_write_to_file(const char *file_path, const yaml_value *value) noexcept;
 int32_t           yaml_write_to_backend(ft_document_sink &sink, const yaml_value *value) noexcept;
 void          yaml_free(yaml_value *value) noexcept;

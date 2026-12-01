@@ -10,8 +10,10 @@
 #include "../Template/map.hpp"
 #include "../Template/pair.hpp"
 #include "../Template/vector.hpp"
+#include <memory>
 
 yaml_value::yaml_value() noexcept
+    : _map(0)
 {
     this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
     this->_mutex = ft_nullptr;
@@ -26,145 +28,207 @@ yaml_value::~yaml_value() noexcept
     return ;
 }
 
+static int32_t yaml_first_error(int32_t first, int32_t next) noexcept
+{
+    if (first != FT_ERR_SUCCESS)
+        return (first);
+    return (next);
+}
+
+static void yaml_move_map_entry(Pair<ft_string, yaml_value*> &destination,
+    Pair<ft_string, yaml_value*> &source) noexcept
+{
+    (void)destination.key.initialize(ft_move(source.key));
+    destination.value = source.value;
+    return ;
+}
+
+static int32_t yaml_copy_child(const yaml_value *source,
+    std::unique_ptr<yaml_value> &destination) noexcept
+{
+    if (source == ft_nullptr)
+        return (FT_ERR_SUCCESS);
+    destination.reset(new (std::nothrow) yaml_value());
+    if (!destination)
+        return (FT_ERR_NO_MEMORY);
+    return (destination->initialize(*source));
+}
+
 int32_t yaml_value::initialize() noexcept
 {
-    int32_t scalar_error;
-    int32_t list_error;
-    int32_t map_error;
-    int32_t map_keys_error;
-
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         errno_abort_lifecycle(this->_initialised_state,
             "yaml_value::initialize", "initialize called while already initialised");
-    scalar_error = this->_scalar.initialize();
-    if (scalar_error != FT_ERR_SUCCESS)
+
+    int32_t status = this->_scalar.initialize();
+    if (status == FT_ERR_SUCCESS)
+        status = this->_list.initialize();
+    if (status == FT_ERR_SUCCESS)
+        status = this->_map.initialize();
+    if (status == FT_ERR_SUCCESS)
+        status = this->_map_keys.initialize();
+    if (status != FT_ERR_SUCCESS)
     {
+        (void)this->_map_keys.destroy();
+        (void)this->_map.destroy();
+        (void)this->_list.destroy();
+        (void)this->_scalar.destroy();
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (scalar_error);
+        return (status);
     }
-    list_error = this->_list.initialize();
-    if (list_error != FT_ERR_SUCCESS)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (list_error);
-    }
+
     this->_type = YAML_SCALAR;
-    this->_scalar = "";
-    map_error = this->_map.initialize();
-    if (map_error != FT_ERR_SUCCESS)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (map_error);
-    }
-    map_keys_error = this->_map_keys.initialize();
-    if (map_keys_error != FT_ERR_SUCCESS)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (map_keys_error);
-    }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
 }
 
-int32_t yaml_value::initialize(const yaml_value &other) noexcept
+int32_t yaml_value::prepare_transfer(const yaml_value &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        errno_abort_lifecycle(other._initialised_state,
-            "yaml_value::initialize(const yaml_value &) source",
+        errno_abort_lifecycle(other._initialised_state, "yaml_value::initialize source",
             "source is not initialised");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
-    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    const int32_t status = this->destroy();
+    if (status != FT_ERR_SUCCESS || other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        return (status);
     }
-    if (this->initialize() != FT_ERR_SUCCESS)
-        return (FT_ERR_INVALID_STATE);
-    this->_type = other._type;
-    this->_scalar = other._scalar;
-    return (FT_ERR_SUCCESS);
+    return (this->initialize());
+}
+
+int32_t yaml_value::copy_storage(const yaml_value &other) noexcept
+{
+    int32_t status = this->_scalar.initialize(other._scalar);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+
+    const ft_size_t list_size = other._list.size();
+    if (list_size != 0)
+    {
+        this->_list.reserve(list_size);
+        status = this->_list.get_error();
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+    }
+    ft_size_t index = 0;
+    while (index < list_size)
+    {
+        std::unique_ptr<yaml_value> child;
+        status = yaml_copy_child(other._list[index], child);
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+        status = this->_list.push_back(child.get());
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+        (void)child.release();
+        ++index;
+    }
+
+    status = this->_map_keys.replace_from(other._map_keys);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    return (other._map.visit_entries([this](const Pair<ft_string, yaml_value*> &source) noexcept
+    {
+        Pair<ft_string, yaml_value*> entry;
+        int32_t entry_status = entry.key.initialize(source.key);
+        if (entry_status != FT_ERR_SUCCESS)
+            return (entry_status);
+        std::unique_ptr<yaml_value> child;
+        entry_status = yaml_copy_child(source.value, child);
+        if (entry_status != FT_ERR_SUCCESS)
+            return (entry_status);
+        entry.value = child.get();
+        entry_status = this->_map.insert_unique(entry, yaml_move_map_entry);
+        if (entry_status == FT_ERR_SUCCESS)
+            (void)child.release();
+        return (entry_status);
+    }));
+}
+
+int32_t yaml_value::initialize(const yaml_value &other) noexcept
+{
+    int32_t status = this->prepare_transfer(other);
+    if (status != FT_ERR_SUCCESS || this == &other
+        || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (status);
+
+    ft_bool lock_acquired = FT_FALSE;
+    status = other.lock(&lock_acquired);
+    if (status == FT_ERR_SUCCESS)
+    {
+        status = this->copy_storage(other);
+        if (status == FT_ERR_SUCCESS)
+            this->_type = other._type;
+        other.unlock(lock_acquired);
+    }
+    if (status != FT_ERR_SUCCESS)
+        (void)this->destroy();
+    return (status);
 }
 
 int32_t yaml_value::initialize(yaml_value &&other) noexcept
 {
-    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        errno_abort_lifecycle(other._initialised_state,
-            "yaml_value::initialize(yaml_value &&) source",
-            "source is not initialised");
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
-    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    int32_t status = this->prepare_transfer(other);
+    if (status != FT_ERR_SUCCESS || this == &other
+        || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (status);
+
+    ft_bool lock_acquired = FT_FALSE;
+    status = other.lock(&lock_acquired);
+    if (status == FT_ERR_SUCCESS)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        // Only the parent has an optional mutex. These private storage transfers
+        // reuse heap buffers or move inline elements without allocating.
+        (void)this->_scalar.move(other._scalar);
+        (void)this->_list.replace_from(ft_move(other._list),
+            [](yaml_value *&destination, yaml_value *&source) noexcept
+        {
+            destination = source;
+            return ;
+        });
+        (void)this->_map.move_from(other._map);
+        (void)this->_map_keys.replace_from(ft_move(other._map_keys),
+            [](ft_string &destination, ft_string &source) noexcept
+        {
+            (void)destination.initialize(ft_move(source));
+            return ;
+        });
+        this->_type = other._type;
+        other._type = YAML_SCALAR;
+        other.unlock(lock_acquired);
     }
-    if (this->initialize() != FT_ERR_SUCCESS)
-        return (FT_ERR_INVALID_STATE);
-    this->_type = other._type;
-    this->_scalar = other._scalar;
-    other._type = YAML_SCALAR;
-    other._scalar = "";
-    return (FT_ERR_SUCCESS);
+    else
+        (void)this->destroy();
+    return (status);
 }
 
 int32_t yaml_value::destroy() noexcept
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
-        || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_SUCCESS);
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock(&lock_acquired);
-    if (lock_error == FT_ERR_SUCCESS)
+
+    int32_t status = this->disable_thread_safety();
+    const ft_size_t list_size = this->_list.size();
+    ft_size_t index = 0;
+    while (index < list_size)
     {
-        if (this->_type == YAML_LIST)
-        {
-            ft_size_t list_index;
-            ft_size_t list_size;
-
-            list_index = 0;
-            list_size = this->_list.size();
-            while (list_index < list_size)
-            {
-                yaml_value *child_value;
-
-                child_value = this->_list[list_index];
-                delete child_value;
-                list_index += 1;
-            }
-        }
-        else if (this->_type == YAML_MAP)
-        {
-            ft_size_t key_index;
-            ft_size_t key_count;
-
-            key_index = 0;
-            key_count = this->_map_keys.size();
-            while (key_index < key_count)
-            {
-                const ft_string &key = this->_map_keys[key_index];
-                yaml_value *child_value;
-
-                child_value = this->_map.at(key);
-                delete child_value;
-                key_index += 1;
-            }
-        }
+        delete this->_list[index];
+        ++index;
     }
-    this->unlock(lock_acquired);
-    this->_list.clear();
-    this->_map_keys.clear();
-    (void)this->_map.destroy();
-    (void)this->disable_thread_safety();
+    status = yaml_first_error(status, this->_map.visit_values([](yaml_value *child) noexcept -> int32_t
+    {
+        delete child;
+        return (FT_ERR_SUCCESS);
+    }));
+    status = yaml_first_error(status, this->_map_keys.destroy());
+    status = yaml_first_error(status, this->_map.destroy());
+    status = yaml_first_error(status, this->_list.destroy());
+    status = yaml_first_error(status, this->_scalar.destroy());
+    this->_type = YAML_SCALAR;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (FT_ERR_SUCCESS);
+    return (status);
 }
 
 uint32_t yaml_value::move(yaml_value &other) noexcept
@@ -213,10 +277,27 @@ void yaml_value::set_scalar(const ft_string &value) noexcept
     lock_error = this->lock(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
         return ;
-    this->_type = YAML_SCALAR;
-    this->_scalar = value;
+    if (this->_scalar.assign(value) == FT_ERR_SUCCESS)
+        this->_type = YAML_SCALAR;
     this->unlock(lock_acquired);
     return ;
+}
+
+int32_t yaml_value::assign_scalar(const char *value, ft_size_t length) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "yaml_value::assign_scalar");
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t status = this->lock(&lock_acquired);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    if (length == 0)
+        status = this->_scalar.clear();
+    else
+        status = this->_scalar.assign(value, length);
+    if (status == FT_ERR_SUCCESS)
+        this->_type = YAML_SCALAR;
+    this->unlock(lock_acquired);
+    return (status);
 }
 
 const ft_string &yaml_value::get_scalar() const noexcept
@@ -237,18 +318,23 @@ const ft_string &yaml_value::get_scalar() const noexcept
 
 void yaml_value::add_list_item(yaml_value *item) noexcept
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "yaml_value::add_list_item");
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-        return ;
-    this->_type = YAML_LIST;
-    this->_list.push_back(item);
-    this->unlock(lock_acquired);
+    (void)this->try_add_list_item(item);
     return ;
+}
+
+int32_t yaml_value::try_add_list_item(yaml_value *item) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "yaml_value::try_add_list_item");
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t status = this->lock(&lock_acquired);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+
+    status = this->_list.push_back(item);
+    if (status == FT_ERR_SUCCESS)
+        this->_type = YAML_LIST;
+    this->unlock(lock_acquired);
+    return (status);
 }
 
 const ft_vector<yaml_value*> &yaml_value::get_list() const noexcept
@@ -269,19 +355,50 @@ const ft_vector<yaml_value*> &yaml_value::get_list() const noexcept
 
 void yaml_value::add_map_item(const ft_string &key, yaml_value *value) noexcept
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "yaml_value::add_map_item");
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-        return ;
-    this->_type = YAML_MAP;
-    this->_map.insert(key, value);
-    this->_map_keys.push_back(key);
-    this->unlock(lock_acquired);
+    (void)this->try_add_map_item(key, value);
     return ;
+}
+
+int32_t yaml_value::try_add_map_item(const ft_string &key, yaml_value *value) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "yaml_value::try_add_map_item");
+    ft_bool lock_acquired = FT_FALSE;
+    int32_t status = this->lock(&lock_acquired);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+
+    Pair<ft_string, yaml_value*> entry;
+    status = entry.key.initialize(key);
+    if (status != FT_ERR_SUCCESS)
+    {
+        this->unlock(lock_acquired);
+        return (status);
+    }
+    entry.value = value;
+    yaml_value *replaced = ft_nullptr;
+    status = this->_map_keys.push_back(entry.key);
+    if (status == FT_ERR_SUCCESS)
+    {
+        status = this->_map.insert_unique(entry, yaml_move_map_entry);
+        if (status == FT_ERR_ALREADY_EXISTS)
+        {
+            status = this->_map.visit_value(entry.key,
+                [&replaced, value](yaml_value *&child) noexcept -> int32_t
+            {
+                replaced = child;
+                child = value;
+                return (FT_ERR_SUCCESS);
+            });
+        }
+        if (status != FT_ERR_SUCCESS)
+            this->_map_keys.pop_back();
+    }
+    if (status == FT_ERR_SUCCESS)
+        this->_type = YAML_MAP;
+    this->unlock(lock_acquired);
+    if (replaced != value)
+        delete replaced;
+    return (status);
 }
 
 const ft_map<ft_string, yaml_value*> &yaml_value::get_map() const noexcept

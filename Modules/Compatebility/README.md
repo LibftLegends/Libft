@@ -30,12 +30,29 @@ The `Compatebility` module contains platform-specific adapters used by higher-le
 - `cmp_retrieve_handle(...)` - Returns the platform handle tracked for a descriptor on Windows.
 - `cmp_lseek(...)` - Platform-specific descriptor seek helper used by `System_utils`.
 
+## System Services
+
+- `cmp_service_format_pid_line(...)` writes the process ID followed by a newline and reports insufficient output capacity.
+- `cmp_system_strerror(...)` formats encoded system errors. Windows system messages use storage local to the calling thread.
+
+## Thread Wait Platform
+
+- `cmp_thread_wait_uint32(...)` and `cmp_thread_wait_uint32_timed(...)` wait for an atomic value to change. The portable POSIX fallback shares a condition variable per waiting address and keeps one inline address entry per bucket.
+
+## Socket Platform
+
+- `cmp_socket_send_all(...)` reports transferred bytes on success or partial failure and retries interrupted POSIX sends.
+
+## Secure Randomness
+
+- `cmp_rng_secure_bytes(...)` - Uses the platform cryptographic random source. Windows uses the system-preferred CNG generator and falls back to CryptoAPI if CNG is unavailable or fails. Test builds provide one-shot failure hooks for CryptoAPI acquisition, generation, and release.
+
 ## Stack Trace and Optional SQLite
 
 - `CMP_STACK_TRACE_MAX_FRAMES` - Maximum platform stack frames captured by the compatibility helper.
 - `cmp_stack_trace_capture(...)` - Captures return addresses into caller storage.
-- `cmp_stack_trace_symbolize_address(...)` - Resolves one address into symbol and source-location strings on supported platforms. Windows builds use DbgHelp to resolve symbols and source lines.
-- `cmp_stack_trace_print(...)` - Prints captured frames to a file stream using the platform symbolizer when available.
+- `cmp_stack_trace_symbolize_address(...)` - Resolves a frame address into symbol and source-location strings. Windows caches successful executable-frame results from addr2line and serializes calls to its DbgHelp fallback.
+- `cmp_stack_trace_print(...)` - Prints captured frames in order. Linux groups frames by module within batches and preserves raw addresses when symbolization fails.
 - `SQLITE3_AVAILABLE` - Compile-time availability flag for SQLite support.
 
 ## Platform Sound Backends

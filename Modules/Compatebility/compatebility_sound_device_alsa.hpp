@@ -16,21 +16,17 @@ class ft_sound_device_alsa : public ft_sound_device
 {
     private:
         snd_pcm_t               *_pcm_handle;
-        pthread_t               _thread;
-        ft_bool                 _is_running;
-        ft_sound_spec           _spec;
-        uint8_t                 *_buffer;
-        int32_t                 _buffer_size;
+        snd_pcm_uframes_t       _period_frames;
+        ft_size_t               _bytes_per_frame;
         const ft_sound_clip     *_current_clip;
-        ft_size_t               _playback_pos;
         pthread_t               _playback_thread;
 
         static void *sound_thread(void *argument);
 
     public:
         ft_sound_device_alsa(void);
-        ft_sound_device_alsa(const ft_sound_device_alsa &other);
-        ft_sound_device_alsa(ft_sound_device_alsa &&other);
+        ft_sound_device_alsa(const ft_sound_device_alsa &other) = delete;
+        ft_sound_device_alsa(ft_sound_device_alsa &&other) = delete;
         ft_sound_device_alsa &operator=(const ft_sound_device_alsa &other) = delete;
         ft_sound_device_alsa &operator=(ft_sound_device_alsa &&other) = delete;
         ~ft_sound_device_alsa(void);

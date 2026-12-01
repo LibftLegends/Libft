@@ -1,9 +1,6 @@
 #pragma once
 
-#include "controls.hpp"
-
-ft_bool ft_dumb_platform_control_is_down(ft_dumb_control control);
-ft_dumb_mouse_delta ft_dumb_platform_mouse_delta(void);
+#include "../Compatebility/compatebility_dumb_controls_internal.hpp"
 
 #ifdef LIBFT_TEST_BUILD
 typedef ft_bool (*ft_dumb_test_platform_control_is_down_fn)(ft_dumb_control control);
