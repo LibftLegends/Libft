@@ -305,14 +305,10 @@ crypto-timing-review: $(LIBFT_GLOBAL_Crypto_TARGET) \
 		$(LINK_OPT_FLAGS)
 	@./$(LIBFT_CRYPTO_TIMING_REVIEW_EXECUTABLE)
 
-terrain-persistence-tests: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@cd Test && FT_TEST_NAME_FILTER="test_voxel_config_json_serialization_and_file_modes,test_voxel_json_unsigned_boundaries_and_transaction,test_voxel_json_file_failure_hooks_are_transactional,test_voxel_json_allocation_failure_sweep_is_transactional,test_voxel_json_replaces_empty_large_and_thread_safe_outputs,test_voxel_json_commit_lock_failure_preserves_output,test_voxel_json_unsigned_boundaries_roundtrip_all_families,test_voxel_json_uninitialised_config_preserves_output" ./$(notdir $(LIBFT_GLOBAL_TEST_EXECUTABLE))
-
-crypto-tests: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@cd Test && FT_TEST_NAME_FILTER="test_crypto_,test_rng_secure_bytes_" ./$(notdir $(LIBFT_GLOBAL_TEST_EXECUTABLE))
-
-networking-message-tests: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
-	@cd Test && FT_TEST_NAME_FILTER="test_networking_,test_observability_networking" ./$(notdir $(LIBFT_GLOBAL_TEST_EXECUTABLE))
+terrain-persistence-tests crypto-tests networking-message-tests: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
+	@filter=$$(awk '$$1 == "$@" { sub(/\r$$/, "", $$2); print $$2 }' Test/tools/focused-test-filters.txt); \
+		if [ -z "$$filter" ]; then printf '%s\n' "No test filter defined for $@" >&2; exit 1; fi; \
+		cd Test && FT_TEST_NAME_FILTER="$$filter" ./$(notdir $(LIBFT_GLOBAL_TEST_EXECUTABLE))
 
 networking-reliability-matrix: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
 	@cd Test && LIBFT_NETWORKING_TRACE_COUNT=$(if $(LIBFT_NETWORKING_TRACE_COUNT),$(LIBFT_NETWORKING_TRACE_COUNT),1000) FT_TEST_NAME_FILTER="test_networking_reliable_delivery_seeded_impairment_trace_matrix" ./$(notdir $(LIBFT_GLOBAL_TEST_EXECUTABLE))

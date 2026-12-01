@@ -72,24 +72,48 @@ jobs:
           sh mk/ci_run_with_timeout.sh "$build_timeout" make -k -j4 tests
 
       - name: Run terrain persistence focused suite
+        if: runner.os != 'Windows'
         shell: bash
-        run: make -j4 '.SHELLFLAGS=-c' terrain-persistence-tests
+        run: make -j4 terrain-persistence-tests
 
       - name: Run focused Crypto suite
+        if: runner.os != 'Windows'
         shell: bash
-        run: make -j4 '.SHELLFLAGS=-c' crypto-tests
+        run: make -j4 crypto-tests
 
       - name: Run focused Networking suite
+        if: runner.os != 'Windows'
         shell: bash
         env:
           FT_TEST_TRACE_CURRENT_TEST: '1'
         run: |
           status=0
-          make -j4 '.SHELLFLAGS=-c' networking-message-tests || status=$?
+          make -j4 networking-message-tests || status=$?
           if [ "$status" -ne 0 ] && [ -f Test/build_logs/test_current.log ]; then
             cat Test/build_logs/test_current.log
           fi
           exit "$status"
+
+      - name: Run Windows focused test suites
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $suites = Get-Content -LiteralPath 'Test/tools/focused-test-filters.txt'
+          $status = 0
+          Push-Location Test
+          try {
+            foreach ($suite in $suites) {
+              $name, $filter = $suite -split '\s+', 2
+              if (-not $filter) { throw "No test filter defined for $name" }
+              Write-Host "Running $name"
+              $env:FT_TEST_NAME_FILTER = $filter
+              & .\libft_tests.exe
+              if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
+            }
+          } finally {
+            Pop-Location
+          }
+          exit $status
 
       - name: Run reliability impairment matrix
         shell: bash
