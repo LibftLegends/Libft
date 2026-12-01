@@ -224,6 +224,10 @@ jobs:
           fi
           if [ "$test_status" -ne 0 ] && [ "$RUNNER_OS" = "macOS" ] \
             && [ ! -f Test/ci_macos_hang_detected.txt ]; then
+            if [ -f Test/build_logs/test_failures.log ]; then
+              cp Test/build_logs/test_failures.log Test/ci_macos_original_failures.log
+              cat Test/ci_macos_original_failures.log
+            fi
             failed_test_names=$(grep 'FAIL' Test/ci_unix_full_output.log \
               | grep -o 'test_[A-Za-z0-9_]*' | sort -u)
             if [ -n "$failed_test_names" ]; then

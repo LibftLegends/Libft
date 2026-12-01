@@ -166,6 +166,7 @@ FT_TEST(test_thread_pool_idle_wait_allows_workers_to_submit_more_work)
     ft_thread_pool pool(2U, 0U);
     std::atomic<uint32_t> release{0U};
     std::atomic<uint32_t> executions{0U};
+    std::atomic<int32_t> submit_result{FT_ERR_INVALID_STATE};
     std::atomic<int32_t> wait_result{FT_ERR_INVALID_STATE};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.enable_thread_safety());
@@ -178,6 +179,7 @@ FT_TEST(test_thread_pool_idle_wait_allows_workers_to_submit_more_work)
             executions.fetch_add(1U);
             return ;
         });
+        submit_result.store(pool.get_error());
         executions.fetch_add(1U);
         return ;
     });
@@ -192,6 +194,7 @@ FT_TEST(test_thread_pool_idle_wait_allows_workers_to_submit_more_work)
     release.store(1U);
     pt_thread_wake_one_uint32(&release);
     waiter.join();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, submit_result.load());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, wait_result.load());
     FT_ASSERT_EQ(2U, executions.load());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.destroy());
