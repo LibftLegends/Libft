@@ -128,6 +128,14 @@ int32_t cma_try_set_thread_safety(ft_bool enable);
 ft_bool cma_is_thread_safe_enabled(void);
 #ifdef LIBFT_TEST_BUILD
 ft_bool cma_allocator_transition_pending_for_test(void);
+
+struct cma_malloc_failure
+{
+    ft_size_t size;
+    int32_t error;
+};
+
+extern thread_local cma_malloc_failure g_cma_malloc_failure_for_test;
 #endif
 void cma_set_alloc_logging(ft_bool enable);
 ft_bool cma_get_alloc_logging(void);

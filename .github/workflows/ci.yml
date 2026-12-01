@@ -110,12 +110,20 @@ jobs:
               & .\libft_tests.exe
               if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
             }
+            $env:FT_TEST_NAME_FILTER = 'test_networking_reliable_delivery_seeded_impairment_trace'
+            foreach ($seed in 1..4) {
+              Write-Host "Running reliability impairment matrix with seed $seed"
+              $env:LIBFT_NETWORKING_SOAK_SEED = [string]$seed
+              & .\libft_tests.exe
+              if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
+            }
           } finally {
             Pop-Location
           }
           exit $status
 
       - name: Run reliability impairment matrix
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           for seed in 1 2 3 4; do

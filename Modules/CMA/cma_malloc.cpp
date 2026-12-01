@@ -18,6 +18,21 @@
 # include "../Analytics/analytics.hpp"
 #endif
 
+#ifdef LIBFT_TEST_BUILD
+thread_local cma_malloc_failure g_cma_malloc_failure_for_test{};
+#endif
+
+static void *cma_record_malloc_failure(ft_size_t size, int32_t error)
+{
+#ifdef LIBFT_TEST_BUILD
+    g_cma_malloc_failure_for_test = {size, error};
+#else
+    (void)size;
+    (void)error;
+#endif
+    return (nullptr);
+}
+
 static void *cma_malloc_uninstrumented(ft_size_t size)
 {
     void *result = nullptr;
@@ -29,15 +44,20 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
     Block *block = nullptr;
 
     if (size > FT_SYSTEM_SIZE_MAX)
-        return (nullptr);
+        return (cma_record_malloc_failure(size, FT_ERR_OUT_OF_RANGE));
     if (size == 0)
         size = 1;
     const ft_size_t allocation_limit = g_cma_alloc_limit.load(
         std::memory_order_relaxed);
     if (allocation_limit != 0 && size > allocation_limit)
-        return (nullptr);
+        return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
     if (cma_backend_is_enabled())
-        return (cma_backend_allocate(size, nullptr));
+    {
+        result = cma_backend_allocate(size, nullptr);
+        if (result == nullptr)
+            return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
+        return (result);
+    }
     if (OFFSWITCH == 1)
     {
         result = malloc(size);
@@ -47,13 +67,14 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
             g_cma_allocation_count++;
         }
         else
-            return (nullptr);
+            return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
         cma_record_allocation_log("cma_malloc %llu -> %p",
             static_cast<unsigned long long>(size), result);
         return (result);
     }
-    if (cma_lock_allocator_arena(&lock_acquired) != FT_ERR_SUCCESS)
-        return (nullptr);
+    const int32_t lock_error = cma_lock_allocator_arena(&lock_acquired);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (cma_record_malloc_failure(size, lock_error));
     result = cma_small_arena_allocate_locked(size, &arena_size);
     if (result != nullptr)
     {
@@ -67,17 +88,18 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
             static_cast<unsigned long long>(size), result);
         return (result);
     }
-    if (cma_require_metadata_locked() != FT_ERR_SUCCESS)
+    const int32_t metadata_error = cma_require_metadata_locked();
+    if (metadata_error != FT_ERR_SUCCESS)
     {
         (void)cma_unlock_allocator(lock_acquired);
-        return (nullptr);
+        return (cma_record_malloc_failure(size, metadata_error));
     }
     instrumented_size = cma_debug_allocation_size(size);
     if (instrumented_size > FT_SYSTEM_SIZE_MAX - 15)
     {
         if (lock_acquired)
             cma_unlock_allocator(lock_acquired);
-        return (nullptr);
+        return (cma_record_malloc_failure(size, FT_ERR_OUT_OF_RANGE));
     }
     aligned_size = align16(instrumented_size);
     block = find_free_block(aligned_size);
@@ -89,7 +111,7 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
         {
             if (lock_acquired)
                 cma_unlock_allocator(lock_acquired);
-            return (nullptr);
+            return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY));
         }
         block = page->blocks;
     }
