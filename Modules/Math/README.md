@@ -9,6 +9,7 @@ The `Math` module contains scalar math, statistics, dice/roll parsing, interpola
 - `ft_clamp`, `ft_min`, `ft_max`, and `ft_swap` - Generic scalar utility helpers.
 - `ft_mean`, `ft_median`, `ft_mode`, `ft_geometric_mean`, and `ft_harmonic_mean` - Basic statistics over numeric arrays.
 - Angle conversion helpers - Convert between degrees and radians.
+- `math_big_gcd` and `math_big_lcm` take initialized big numbers and return an owning pointer. Delete the result when done. Calculation errors leave the result at zero and set its error. Overloads with `error_out` also report failures that prevent a result object from being allocated.
 
 ## Roll and Dice Helpers
 

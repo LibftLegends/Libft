@@ -81,3 +81,77 @@ FT_TEST(test_template_bitset_move_method_preserves_thread_safety)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_value.destroy());
     return (1);
 }
+
+FT_TEST(test_ft_bitset_busy_teardown_leaves_lock_and_data_for_retry)
+{
+    ft_bitset bits;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bits.initialize(12));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bits.enable_thread_safety());
+    bits.set(5);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, bits.lock(ft_nullptr));
+    ft_bool acquired = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bits.lock(&acquired));
+    FT_ASSERT_EQ(FT_TRUE, acquired);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, bits.disable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, bits.destroy());
+    bits.unlock(acquired);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bits.get_error());
+    bits.unlock(acquired);
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, bits.get_error());
+    FT_ASSERT_EQ(FT_TRUE, bits.is_thread_safe());
+    FT_ASSERT_EQ(FT_TRUE, bits.test(5));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bits.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bits.initialize());
+    FT_ASSERT_EQ(12U, bits.size());
+    FT_ASSERT_EQ(FT_FALSE, bits.test(5));
+    return (1);
+}
+
+FT_TEST(test_ft_bitset_move_rejects_callers_source_lock)
+{
+    ft_bitset source;
+    ft_bitset destination;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(12));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
+    source.set(4);
+    ft_bool acquired = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.lock(&acquired));
+    const int32_t move_status = destination.move(source);
+    const int32_t move_error = destination.get_error();
+    if (move_status == FT_ERR_SUCCESS)
+        destination.unlock(acquired);
+    else
+        source.unlock(acquired);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, move_status);
+    FT_ASSERT_EQ(move_status, move_error);
+    FT_ASSERT_EQ(FT_TRUE, source.test(4));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT_EQ(FT_TRUE, destination.test(4));
+    return (1);
+}
+
+FT_TEST(test_ft_bitset_copy_and_move_report_exact_source_lock_failures)
+{
+    ft_bitset source;
+    ft_bitset copy;
+    ft_bitset moved;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(12));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
+    source.set(4);
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_MUTEX_ALREADY_LOCKED);
+    const int32_t copy_status = copy.initialize(source);
+    const int32_t copy_error = copy.get_error();
+    const int32_t move_status = moved.move(source);
+    const int32_t move_error = moved.get_error();
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
+    FT_ASSERT_EQ(FT_ERR_MUTEX_ALREADY_LOCKED, copy_status);
+    FT_ASSERT_EQ(copy_status, copy_error);
+    FT_ASSERT_EQ(FT_ERR_MUTEX_ALREADY_LOCKED, move_status);
+    FT_ASSERT_EQ(move_status, move_error);
+    FT_ASSERT_EQ(FT_TRUE, source.test(4));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy.initialize(source));
+    FT_ASSERT_EQ(FT_TRUE, copy.test(4));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.move(source));
+    FT_ASSERT_EQ(FT_TRUE, moved.test(4));
+    return (1);
+}

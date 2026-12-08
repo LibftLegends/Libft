@@ -509,8 +509,14 @@ static int32_t deserialize_equipment_slot(json_group *group, const json_item *&c
     if (result != FT_ERR_SUCCESS)
         return (result);
     auto *loaded = new (std::nothrow) game_item();
-    if (loaded == ft_nullptr || item.initialize(loaded) != FT_ERR_SUCCESS)
+    if (loaded == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
+    result = item.initialize(loaded);
+    if (result != FT_ERR_SUCCESS)
+    {
+        delete loaded;
+        return (result);
+    }
     result = loaded->initialize(item_temp);
     if (result != FT_ERR_SUCCESS)
     {

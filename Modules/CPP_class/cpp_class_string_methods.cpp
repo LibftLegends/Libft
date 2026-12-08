@@ -462,18 +462,16 @@ ft_bool ft_string::is_initialised() const noexcept
 
 int32_t ft_string::move(ft_string& other) noexcept
 {
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
-        if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-            errno_abort_lifecycle(other._initialised_state, "ft_string::move source",
-                "called with uninitialised source object");
-        else
-            errno_abort_lifecycle(other._initialised_state, "ft_string::move source",
-                "called with destroyed source object");
+        errno_abort_lifecycle(other._initialised_state, "ft_string::move source",
+            "called with uninitialised source object");
         return (FT_ERR_INVALID_STATE);
     }
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (this->initialize(static_cast<ft_string &&>(other)));
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
     {
         int32_t initialize_error = this->initialize();

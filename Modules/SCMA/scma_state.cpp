@@ -27,6 +27,34 @@ static ft_size_t g_scma_compaction_target_offset = 0;
 static ft_bool g_scma_compaction_in_live_order = FT_FALSE;
 static int32_t g_scma_initialised = 0;
 
+#ifdef LIBFT_TEST_BUILD
+static thread_local scma_allocation_site g_scma_failing_site =
+    scma_allocation_site::none;
+static thread_local ft_size_t g_scma_failed_attempts = 0;
+
+void scma_test_fail_allocations_at(scma_allocation_site site)
+{
+    g_scma_failing_site = site;
+    g_scma_failed_attempts = 0;
+    return ;
+}
+
+ft_size_t scma_test_stop_failing_allocations(void)
+{
+    const ft_size_t failed_attempts = g_scma_failed_attempts;
+    scma_test_fail_allocations_at(scma_allocation_site::none);
+    return (failed_attempts);
+}
+
+ft_bool scma_should_fail_allocation(scma_allocation_site site)
+{
+    if (site != g_scma_failing_site)
+        return (FT_FALSE);
+    ++g_scma_failed_attempts;
+    return (FT_TRUE);
+}
+#endif
+
 int32_t    &scma_initialised_ref(void)
 {
     return (g_scma_initialised);
@@ -236,8 +264,10 @@ static int32_t scma_order_live_blocks(scma_block_span span,
 {
     if (live_count > SIZE_MAX / sizeof(ft_size_t))
         return (FT_ERR_NO_MEMORY);
-    ft_size_t *indices = static_cast<ft_size_t *>(std::malloc(
-            FT_UINT64_TO_NATIVE_SIZE_CAST(live_count * sizeof(ft_size_t))));
+    ft_size_t *indices = ft_nullptr;
+    if (!scma_should_fail_allocation(scma_allocation_site::compaction_order))
+        indices = static_cast<ft_size_t *>(std::malloc(
+                FT_UINT64_TO_NATIVE_SIZE_CAST(live_count * sizeof(ft_size_t))));
     if (indices == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     ft_size_t index = 0U;
@@ -683,6 +713,8 @@ int32_t scma_take_free_span(ft_size_t size, ft_size_t *index_out)
     if (expands_tail == FT_TRUE)
     {
         scma_discard_free_spans_from(block->offset);
+        std::memset(scma_get_heap_data() + block->offset + block->size, 0,
+            FT_UINT64_TO_NATIVE_SIZE_CAST(size - block->size));
         block->size = size;
     }
     else if (remainder_size > 0)
@@ -692,7 +724,7 @@ int32_t scma_take_free_span(ft_size_t size, ft_size_t *index_out)
         remainder_block->offset = remainder_offset;
         remainder_block->size = remainder_size;
         remainder_block->in_use = 0;
-        remainder_block->generation = 1;
+        remainder_block->generation = 0;
         remainder_block->prev_index = invalid_index;
         remainder_block->next_index = invalid_index;
         remainder_block->next_free_index = invalid_index;
@@ -819,13 +851,16 @@ int32_t    scma_ensure_block_capacity(ft_size_t required_count)
     if (block_capacity <= MAX_BLOCK_COUNT / 2U
         && block_capacity * 2U > new_capacity)
         new_capacity = block_capacity * 2U;
-    new_data = std::realloc(blocks_data,
-            FT_UINT64_TO_NATIVE_SIZE_CAST(new_capacity * sizeof(scma_block)));
+    new_data = ft_nullptr;
+    if (!scma_should_fail_allocation(scma_allocation_site::grow_block_table))
+        new_data = std::realloc(blocks_data,
+                FT_UINT64_TO_NATIVE_SIZE_CAST(new_capacity * sizeof(scma_block)));
     if (new_data == ft_nullptr && new_capacity > required_count)
     {
         new_capacity = required_count;
-        new_data = std::realloc(blocks_data,
-                FT_UINT64_TO_NATIVE_SIZE_CAST(new_capacity * sizeof(scma_block)));
+        if (!scma_should_fail_allocation(scma_allocation_site::grow_block_table))
+            new_data = std::realloc(blocks_data,
+                    FT_UINT64_TO_NATIVE_SIZE_CAST(new_capacity * sizeof(scma_block)));
     }
     if (!new_data)
         return (0);
@@ -865,7 +900,9 @@ int32_t    scma_ensure_capacity(ft_size_t required_size)
     {
         return (0);
     }
-    new_data = std::realloc(heap_data, new_capacity);
+    new_data = ft_nullptr;
+    if (!scma_should_fail_allocation(scma_allocation_site::grow_heap))
+        new_data = std::realloc(heap_data, FT_UINT64_TO_NATIVE_SIZE_CAST(new_capacity));
     if (!new_data)
     {
         return (0);
@@ -873,18 +910,6 @@ int32_t    scma_ensure_capacity(ft_size_t required_size)
     heap_data = static_cast<unsigned char *>(new_data);
     heap_capacity = new_capacity;
     return (1);
-}
-
-ft_size_t    scma_next_generation(ft_size_t generation)
-{
-    ft_size_t next_generation;
-
-    next_generation = generation + 1;
-    if (next_generation == static_cast<ft_size_t>(FT_SYSTEM_SIZE_MAX))
-        next_generation = 1;
-    if (next_generation == 0)
-        next_generation = 1;
-    return (next_generation);
 }
 
 int32_t    scma_unlock_and_return_int(int32_t value)

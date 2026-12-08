@@ -1,7 +1,6 @@
 #include "basic.hpp"
 #include "limits.hpp"
 #include "../Basic/class_nullptr.hpp"
-#include <climits>
 
 static int32_t ft_digit_value(char character)
 {
@@ -78,8 +77,14 @@ uint64_t ft_strtoul(const char *input_string, char **end_pointer, int32_t numeri
                 || (accumulated_value == limit_division
                     && digit_as_unsigned > limit_remainder))
         {
-            accumulated_value = limit_value;
-            break ;
+            do
+            {
+                ++current_character;
+                digit_value = ft_digit_value(*current_character);
+            } while (digit_value >= 0 && digit_value < numeric_base);
+            if (end_pointer != ft_nullptr)
+                *end_pointer = const_cast<char *>(current_character);
+            return (limit_value);
         }
         accumulated_value = accumulated_value * base_value
                           + digit_as_unsigned;
@@ -94,6 +99,6 @@ uint64_t ft_strtoul(const char *input_string, char **end_pointer, int32_t numeri
     if (end_pointer)
         *end_pointer = const_cast<char *>(current_character);
     if (sign_value < 0)
-        return (ULONG_MAX);
+        return (uint64_t{0} - accumulated_value);
     return (accumulated_value);
 }

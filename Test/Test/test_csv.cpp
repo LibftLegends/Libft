@@ -352,6 +352,24 @@ FT_TEST(test_csv_rejects_structural_delimiters)
     return (1);
 }
 
+FT_TEST(test_csv_document_uint64_rejects_negative_and_overflow)
+{
+    ft_csv_document document;
+    uint64_t value = 42U;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, document.initialize(
+        "-1,18446744073709551616,18446744073709551615", ',', FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        document.get_uint64(0, ft_size_t{0}, &value));
+    FT_ASSERT_EQ(static_cast<uint64_t>(42U), value);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, document.get_uint64(0, 1, &value));
+    FT_ASSERT_EQ(static_cast<uint64_t>(42U), value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, document.get_uint64(0, 2, &value));
+    FT_ASSERT_EQ(UINT64_MAX, value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, document.destroy());
+    return (1);
+}
+
 FT_TEST(test_csv_document_supports_header_lookup_typed_access_and_row_iteration)
 {
     ft_csv_document document;

@@ -1306,11 +1306,16 @@ int32_t game_inventory::transfer_to(game_inventory &destination,
     }
     else
     {
-        result = moved_item.initialize(new (std::nothrow) game_item());
-        if (result != FT_ERR_SUCCESS || !moved_item)
+        game_item *value = new (std::nothrow) game_item();
+        if (value == ft_nullptr)
         {
-            if (result == FT_ERR_SUCCESS)
-                result = FT_ERR_NO_MEMORY;
+            result = FT_ERR_NO_MEMORY;
+            goto transfer_cleanup;
+        }
+        result = moved_item.initialize(value);
+        if (result != FT_ERR_SUCCESS)
+        {
+            delete value;
             goto transfer_cleanup;
         }
         result = moved_item->initialize(*source_entry->value);
@@ -1373,11 +1378,17 @@ int32_t game_inventory::transfer_to(game_inventory &destination,
             result = stack.move(moved_item);
         else
         {
-            result = stack.initialize(new (std::nothrow) game_item());
-            if (result == FT_ERR_SUCCESS && !stack)
+            game_item *value = new (std::nothrow) game_item();
+            if (value == ft_nullptr)
                 result = FT_ERR_NO_MEMORY;
-            if (result == FT_ERR_SUCCESS)
-                result = stack->initialize(*moved_item);
+            else
+            {
+                result = stack.initialize(value);
+                if (result == FT_ERR_SUCCESS)
+                    result = value->initialize(*moved_item);
+                else
+                    delete value;
+            }
         }
         if (result != FT_ERR_SUCCESS)
             goto transfer_cleanup;

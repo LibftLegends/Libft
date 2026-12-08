@@ -58,12 +58,10 @@ ft_fd_istream::ft_fd_istream() noexcept
 
 ft_fd_istream::~ft_fd_istream() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return ;
-    }
+    const int32_t previous_error = ft_istream::_last_error;
     (void)this->destroy();
+    ft_istream::_last_error = previous_error;
+    this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
     return ;
 }
 
@@ -94,11 +92,7 @@ int32_t ft_fd_istream::destroy() noexcept
     int32_t base_destroy_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        (void)ft_istream::destroy();
         return (FT_ERR_SUCCESS);
-    }
     disable_error = this->disable_thread_safety();
     this->_file_descriptor = -1;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -110,27 +104,28 @@ int32_t ft_fd_istream::destroy() noexcept
 
 int32_t ft_fd_istream::move(ft_fd_istream &other) noexcept
 {
-    if (&other == this)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "ft_fd_istream::move",
             "called with uninitialised source object");
         return (FT_ERR_INVALID_STATE);
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = ft_istream::_last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         int32_t destroy_error = this->destroy();
         if (destroy_error != FT_ERR_SUCCESS)
             return (destroy_error);
     }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    this->ft_istream::_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        this->_file_descriptor = -1;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        ft_istream::_last_error = source_error;
+        return (ft_istream::move(other));
     }
-    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     pt_recursive_mutex *descriptor_mutex = other._mutex;
     pt_recursive_mutex *base_mutex = ft_nullptr;
     if (descriptor_mutex != ft_nullptr)
@@ -138,13 +133,14 @@ int32_t ft_fd_istream::move(ft_fd_istream &other) noexcept
     // Match read's lock order. The base move can reacquire its recursive mutex.
     const int32_t base_lock_error = pt_recursive_mutex_lock_if_not_null(base_mutex);
     if (base_lock_error != FT_ERR_SUCCESS)
-        return (base_lock_error);
+        return (ft_istream::set_error(base_lock_error));
     const int32_t descriptor_lock_error = pt_recursive_mutex_lock_if_not_null(descriptor_mutex);
     if (descriptor_lock_error != FT_ERR_SUCCESS)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(base_mutex);
-        return (descriptor_lock_error);
+        return (ft_istream::set_error(descriptor_lock_error));
     }
+    ft_istream::_last_error = source_error;
     const int32_t base_move_error = ft_istream::move(other);
     if (base_move_error == FT_ERR_SUCCESS)
     {
@@ -188,10 +184,22 @@ ssize_t ft_fd_istream::do_read(char *buffer, ft_size_t count)
 {
     int32_t file_descriptor;
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_fd_istream::do_read");
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)ft_istream::set_error(lock_error);
         return (-1);
+    }
     file_descriptor = this->_file_descriptor;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    const int64_t bytes_read = su_read(file_descriptor, buffer, count);
-    return (static_cast<ssize_t>(bytes_read));
+    if (file_descriptor < 0)
+    {
+        (void)ft_istream::set_error(FT_ERR_INVALID_HANDLE);
+        return (-1);
+    }
+    int32_t read_error;
+    const int64_t bytes_read = su_read_with_error(file_descriptor, buffer, count,
+        &read_error);
+    (void)ft_istream::set_error(read_error);
+    return (ft_platform_cast<ssize_t>(bytes_read));
 }

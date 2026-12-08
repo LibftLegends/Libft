@@ -11,6 +11,295 @@
 #ifndef LIBFT_TEST_BUILD
 #endif
 
+static time_timer g_time_timer_uninitialised_object;
+static time_timer g_time_timer_abort_object;
+static time_timer g_time_timer_copy_destination;
+
+static void time_timer_initialize_twice_aborts_operation()
+{
+    (void)g_time_timer_abort_object.initialize();
+    return ;
+}
+
+static void time_timer_start_uninitialised_aborts_operation()
+{
+    g_time_timer_uninitialised_object.start(1);
+    return ;
+}
+
+static void time_timer_update_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_uninitialised_object.update();
+    return ;
+}
+
+static void time_timer_add_time_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_uninitialised_object.add_time(1);
+    return ;
+}
+
+static void time_timer_remove_time_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_uninitialised_object.remove_time(1);
+    return ;
+}
+
+static void time_timer_sleep_remaining_uninitialised_aborts_operation()
+{
+    g_time_timer_uninitialised_object.sleep_remaining();
+    return ;
+}
+
+static void time_timer_enable_thread_safety_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_uninitialised_object.enable_thread_safety();
+    return ;
+}
+
+static void time_timer_start_destroyed_aborts_operation()
+{
+    g_time_timer_abort_object.start(1);
+    return ;
+}
+
+static void time_timer_update_destroyed_aborts_operation()
+{
+    (void)g_time_timer_abort_object.update();
+    return ;
+}
+
+static void time_timer_add_time_destroyed_aborts_operation()
+{
+    (void)g_time_timer_abort_object.add_time(1);
+    return ;
+}
+
+static void time_timer_remove_time_destroyed_aborts_operation()
+{
+    (void)g_time_timer_abort_object.remove_time(1);
+    return ;
+}
+
+static void time_timer_sleep_remaining_destroyed_aborts_operation()
+{
+    g_time_timer_abort_object.sleep_remaining();
+    return ;
+}
+
+static void time_timer_enable_thread_safety_destroyed_aborts_operation()
+{
+    (void)g_time_timer_abort_object.enable_thread_safety();
+    return ;
+}
+
+static void time_timer_initialize_copy_from_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_copy_destination.initialize(
+        g_time_timer_uninitialised_object);
+    return ;
+}
+
+static void time_timer_initialize_move_from_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_copy_destination.initialize(
+        static_cast<time_timer &&>(g_time_timer_uninitialised_object));
+    return ;
+}
+
+static void time_timer_move_from_uninitialised_aborts_operation()
+{
+    (void)g_time_timer_copy_destination.move(g_time_timer_uninitialised_object);
+    return ;
+}
+
+static int time_timer_expect_destroyed_abort(void (*operation)(void))
+{
+    int32_t initialize_error;
+    int32_t destroy_error;
+    int abort_result;
+
+    (void)g_time_timer_abort_object.destroy();
+    initialize_error = g_time_timer_abort_object.initialize();
+    destroy_error = FT_ERR_INTERNAL;
+    abort_result = 0;
+    if (initialize_error == FT_ERR_SUCCESS)
+    {
+        destroy_error = g_time_timer_abort_object.destroy();
+        if (destroy_error == FT_ERR_SUCCESS)
+            abort_result = test_expect_sigabrt_signal(operation);
+    }
+    if (abort_result == 0)
+        (void)g_time_timer_abort_object.destroy();
+    if (initialize_error != FT_ERR_SUCCESS
+        || destroy_error != FT_ERR_SUCCESS)
+        return (0);
+    return (abort_result);
+}
+
+static int time_timer_expect_initialize_twice_abort(void)
+{
+    int32_t initialize_error;
+    int abort_result;
+
+    (void)g_time_timer_abort_object.destroy();
+    initialize_error = g_time_timer_abort_object.initialize();
+    abort_result = 0;
+    if (initialize_error == FT_ERR_SUCCESS)
+        abort_result = test_expect_sigabrt_signal(
+            time_timer_initialize_twice_aborts_operation);
+    (void)g_time_timer_abort_object.destroy();
+    if (initialize_error != FT_ERR_SUCCESS)
+        return (0);
+    return (abort_result);
+}
+
+FT_TEST(test_time_timer_initialize_twice_aborts)
+{
+    FT_ASSERT_EQ(1, time_timer_expect_initialize_twice_abort());
+    return (1);
+}
+
+FT_TEST(test_time_timer_uninitialised_lifecycle_operations_abort)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_start_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_update_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_add_time_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_remove_time_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_sleep_remaining_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_enable_thread_safety_uninitialised_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_time_timer_destroyed_lifecycle_operations_abort)
+{
+    FT_ASSERT_EQ(1, time_timer_expect_destroyed_abort(
+        time_timer_start_destroyed_aborts_operation));
+    FT_ASSERT_EQ(1, time_timer_expect_destroyed_abort(
+        time_timer_update_destroyed_aborts_operation));
+    FT_ASSERT_EQ(1, time_timer_expect_destroyed_abort(
+        time_timer_add_time_destroyed_aborts_operation));
+    FT_ASSERT_EQ(1, time_timer_expect_destroyed_abort(
+        time_timer_remove_time_destroyed_aborts_operation));
+    FT_ASSERT_EQ(1, time_timer_expect_destroyed_abort(
+        time_timer_sleep_remaining_destroyed_aborts_operation));
+    FT_ASSERT_EQ(1, time_timer_expect_destroyed_abort(
+        time_timer_enable_thread_safety_destroyed_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_time_timer_copy_move_from_uninitialised_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_initialize_copy_from_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_initialize_move_from_uninitialised_aborts_operation));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
+        time_timer_move_from_uninitialised_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_time_timer_destroy_is_idempotent_and_reinitializable)
+{
+    time_timer timer;
+    int32_t uninitialised_destroy_error;
+    int32_t initialize_error;
+    int32_t first_destroy_error;
+    int32_t second_destroy_error;
+    int32_t reinitialize_error;
+    int32_t final_destroy_error;
+
+    uninitialised_destroy_error = timer.destroy();
+    initialize_error = timer.initialize();
+    first_destroy_error = timer.destroy();
+    second_destroy_error = timer.destroy();
+    reinitialize_error = timer.initialize();
+    final_destroy_error = timer.destroy();
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, uninitialised_destroy_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, initialize_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first_destroy_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second_destroy_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, reinitialize_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, final_destroy_error);
+    return (1);
+}
+
+FT_TEST(test_time_timer_copy_and_move_from_destroyed_source_are_legal)
+{
+    time_timer source;
+    time_timer copy_destination;
+    time_timer move_destination;
+    int32_t source_initialize_error;
+    int32_t source_destroy_error;
+    int32_t copy_error;
+    int32_t move_error;
+
+    source_initialize_error = source.initialize();
+    source_destroy_error = source.destroy();
+    copy_error = copy_destination.initialize(source);
+    move_error = move_destination.move(source);
+    (void)copy_destination.destroy();
+    (void)move_destination.destroy();
+    (void)source.destroy();
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_initialize_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_destroy_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy_error);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
+        copy_destination._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, move_error);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
+        move_destination._initialised_state);
+    return (1);
+}
+
+FT_TEST(test_time_timer_thread_safety_queries_are_legal_in_uninitialised_state)
+{
+    time_timer timer;
+    int32_t disable_error;
+    ft_bool thread_safe;
+
+    disable_error = timer.disable_thread_safety();
+    thread_safe = timer.is_thread_safe();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, disable_error);
+    FT_ASSERT_EQ(FT_FALSE, thread_safe);
+    return (1);
+}
+
+FT_TEST(test_time_timer_thread_safety_queries_are_legal_in_destroyed_state)
+{
+    time_timer timer;
+    int32_t initialize_error;
+    int32_t destroy_error;
+    int32_t disable_error;
+    ft_bool thread_safe;
+
+    initialize_error = timer.initialize();
+    destroy_error = timer.destroy();
+    disable_error = timer.disable_thread_safety();
+    thread_safe = timer.is_thread_safe();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, initialize_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destroy_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, disable_error);
+    FT_ASSERT_EQ(FT_FALSE, thread_safe);
+    return (1);
+}
+
+FT_TEST(test_time_timer_uninitialised_destructor_succeeds)
+{
+    time_timer timer;
+
+    (void)timer;
+    return (1);
+}
+
 FT_TEST(test_time_timer_start_rejects_negative_duration)
 {
     time_timer timer;

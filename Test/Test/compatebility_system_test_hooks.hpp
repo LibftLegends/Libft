@@ -3,6 +3,10 @@
 
 #include <cstdint>
 
+#ifdef LIBFT_TEST_BUILD
+extern thread_local int32_t cmp_gmtime_override_for_test;
+#endif
+
 void    cmp_set_force_cross_device_move(int force_cross_device_move);
 
 void    cmp_set_force_cpu_count_success(unsigned int cpu_count);

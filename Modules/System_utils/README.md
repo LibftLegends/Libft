@@ -7,7 +7,7 @@ The `System_utils` module wraps environment variables, low-level file descriptor
 - `su_getenv`, `su_setenv`, `su_unsetenv`, and `su_putenv` - Read or modify process environment variables.
 - `t_su_environment_snapshot` - Owns a vector of `KEY=VALUE` entries captured from the environment.
 - `su_environment_snapshot_capture(...)`, `restore(...)`, and `dispose(...)` - Capture, restore, and release environment snapshots.
-- `su_environment_sandbox_begin(...)` / `su_environment_sandbox_end(...)` - Begin and end an environment sandbox.
+- `su_environment_sandbox_begin(...)` / `su_environment_sandbox_end(...)` - Begin and end an environment sandbox. Successful end releases the snapshot. Begin again before reusing it.
 - `su_environment_enable_thread_safety()` / `su_environment_disable_thread_safety()` - Manage environment synchronization.
 - `su_get_home_directory()` - Returns an allocated home-directory path.
 
@@ -17,7 +17,7 @@ The `System_utils` module wraps environment variables, low-level file descriptor
 - `su_open_with_error(...)` - Opens once and returns the captured, mapped
   platform error without a later library call overwriting it.
 - `su_read(...)` / `su_write(...)` / `su_lseek(...)` / `su_close(...)` - Low-level descriptor IO.
-- `su_write_with_error(...)` - Writes with the exact mapped error returned
+- `su_read_with_error(...)` / `su_write_with_error(...)` - Read or write with the exact mapped error returned
   through an output parameter while retaining the normal EINTR retry behavior.
 - Under `LIBFT_TEST_BUILD`, the open-error and interrupted-write injectors
   exercise the same mapping/retry paths without adding production symbols.
@@ -35,7 +35,7 @@ The `System_utils` module wraps environment variables, low-level file descriptor
 - `su_assert(ft_bool condition, const char *message)` - Aborts with a message when a condition is false.
 - `t_su_resource_tracer` - Callback invoked before abort/resource diagnostics.
 - `su_register_resource_tracer(...)`, `su_unregister_resource_tracer(...)`, `su_clear_resource_tracers()`, and `su_run_resource_tracers(...)` - Manage resource tracer callbacks.
-- `su_internal_set_abort_reason(...)` / `su_internal_take_abort_reason()` - Store and consume the current abort reason.
+- `su_internal_set_abort_reason(...)` / `su_internal_take_abort_reason()` - Store and consume the calling thread’s abort reason.
 
 ## Locale, Filesystem, and Services
 

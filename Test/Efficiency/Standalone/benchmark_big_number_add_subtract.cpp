@@ -15,10 +15,10 @@ static int32_t measure_signed_arithmetic(const char *label, const char *left_dig
         || result.initialize() != FT_ERR_SUCCESS)
         return (1);
     left.assign(left_digits);
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (left.get_error() != FT_ERR_SUCCESS)
         return (1);
     right.assign(right_digits);
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (right.get_error() != FT_ERR_SUCCESS)
         return (1);
     ft_size_t allocations_before;
     ft_size_t allocations_after;
@@ -31,11 +31,11 @@ static int32_t measure_signed_arithmetic(const char *label, const char *left_dig
     while (iteration < ITERATIONS)
     {
         result = left + right;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (result.get_error() != FT_ERR_SUCCESS)
             return (1);
         checksum = checksum * 31U + static_cast<uint8_t>(result.c_str()[0]) + result.size();
         result = right - left;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (result.get_error() != FT_ERR_SUCCESS)
             return (1);
         checksum = checksum * 31U + static_cast<uint8_t>(result.c_str()[0]) + result.is_negative();
         iteration += 1U;

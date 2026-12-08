@@ -372,8 +372,7 @@ void su_environment_snapshot_dispose(t_su_environment_snapshot *snapshot)
 {
     if (snapshot == ft_nullptr)
         return ;
-    if (snapshot->entries.is_initialised() == FT_CLASS_STATE_INITIALISED)
-        snapshot->entries.clear();
+    (void)snapshot->entries.destroy();
     return ;
 }
 

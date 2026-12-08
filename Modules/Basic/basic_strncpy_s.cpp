@@ -25,13 +25,11 @@ int32_t ft_strncpy_s(char *destination, ft_size_t destination_size,
     }
     if (destination_size == 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    ft_size_t source_length = ft_strlen_size_t(source);
-    if (source_length > maximum_copy_length)
-    {
-        zero_buffer(destination, destination_size);
-        return (FT_ERR_INVALID_ARGUMENT);
-    }
-    if (source_length + 1 > destination_size)
+    ft_size_t scan_limit = destination_size;
+    if (maximum_copy_length < scan_limit)
+        scan_limit = maximum_copy_length + 1U;
+    const ft_size_t source_length = ft_strnlen(source, scan_limit);
+    if (source_length == scan_limit)
     {
         zero_buffer(destination, destination_size);
         return (FT_ERR_INVALID_ARGUMENT);

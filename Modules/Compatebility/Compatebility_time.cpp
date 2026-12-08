@@ -19,6 +19,10 @@
 # include <profileapi.h>
 #endif
 
+#ifdef LIBFT_TEST_BUILD
+thread_local int32_t cmp_gmtime_override_for_test = FT_ERR_SUCCESS;
+#endif
+
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(_POSIX_VERSION)
 static int32_t cmp_localtime_from_shared_state(const std::time_t *time_value, std::tm *output)
 {
@@ -77,6 +81,14 @@ int32_t cmp_gmtime(const std::time_t *time_value, std::tm *output)
     {
         return (FT_ERR_INVALID_ARGUMENT);
     }
+#ifdef LIBFT_TEST_BUILD
+    if (cmp_gmtime_override_for_test != FT_ERR_SUCCESS)
+    {
+        const int32_t error = cmp_gmtime_override_for_test;
+        cmp_gmtime_override_for_test = FT_ERR_SUCCESS;
+        return (error);
+    }
+#endif
 #if defined(_WIN32) || defined(_WIN64)
     errno_t error_code;
 

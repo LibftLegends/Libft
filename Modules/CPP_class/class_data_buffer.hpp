@@ -14,6 +14,7 @@
 #include "class_string.hpp"
 #include "class_istringstream.hpp"
 #include <cstdint>
+#include <new>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -66,7 +67,7 @@ class DataBuffer
         int32_t _operation_error;
         static thread_local int32_t _last_error;
 
-        static int32_t set_last_error(int32_t error_code) noexcept;
+        int32_t set_error(int32_t error_code) noexcept;
         void set_operation_error(int32_t error_code) noexcept;
         int32_t write_record_locked(const char *bytes, ft_size_t length) noexcept;
         int32_t read_length_locked(ft_size_t &length) noexcept;
@@ -111,8 +112,8 @@ class DataBuffer
         int32_t disable_thread_safety(void) noexcept;
         ft_bool is_thread_safe(void) const noexcept;
 
-        static int32_t get_error() noexcept;
-        static const char *get_error_str() noexcept;
+        int32_t get_error() const noexcept;
+        const char *get_error_str() const noexcept;
         int32_t get_operation_error() const noexcept;
         const char *get_operation_error_str() const noexcept;
 
@@ -121,14 +122,30 @@ class DataBuffer
 template <typename ValueType>
 int32_t DataBuffer::write_value(const ValueType &value) noexcept
 {
-    std::ostringstream output_stream;
-    output_stream << value;
-    const std::string bytes = output_stream.str();
-    const std::string::size_type terminator = bytes.find('\0');
-    ft_size_t length = bytes.size();
-    if (terminator != std::string::npos)
-        length = terminator;
-    return (this->write_record_locked(bytes.data(), length));
+    try
+    {
+        std::ostringstream output_stream;
+        output_stream.exceptions(std::ios::badbit | std::ios::failbit);
+        output_stream << value;
+        const std::string bytes = output_stream.str();
+        const std::string::size_type terminator = bytes.find('\0');
+        ft_size_t length = bytes.size();
+        if (terminator != std::string::npos)
+            length = terminator;
+        return (this->write_record_locked(bytes.data(), length));
+    }
+    catch (const std::bad_alloc &)
+    {
+        return (FT_ERR_NO_MEMORY);
+    }
+    catch (const std::ios_base::failure &)
+    {
+        return (FT_ERR_IO);
+    }
+    catch (...)
+    {
+        return (FT_ERR_INTERNAL);
+    }
 }
 
 template <typename ValueType>
@@ -159,7 +176,16 @@ int32_t DataBuffer::read_value(ValueType &value) noexcept
     }
     else if constexpr (std::is_same_v<ValueType, int32_t>)
     {
-        value = ft_atoi(string_value.c_str());
+        char *end;
+        int64_t number;
+        const int32_t parse_error = ft_parse_int64(string_value.c_str(), &end, &number);
+        if (parse_error != FT_ERR_SUCCESS)
+            return (parse_error);
+        if (*end != '\0')
+            return (FT_ERR_INVALID_ARGUMENT);
+        if (number < FT_INT32_MIN || number > FT_INT32_MAX)
+            return (FT_ERR_OUT_OF_RANGE);
+        value = static_cast<int32_t>(number);
         return (FT_ERR_SUCCESS);
     }
     else
@@ -200,7 +226,10 @@ data_buffer_proxy DataBuffer::operator>>(ValueType &value) noexcept
         this->set_operation_error(lock_error);
         return (data_buffer_proxy(this, lock_error));
     }
-    int32_t read_error = this->read_value(value);
+    const ft_size_t previous_position = this->_read_pos;
+    const int32_t read_error = this->read_value(value);
+    if (read_error != FT_ERR_SUCCESS)
+        this->_read_pos = previous_position;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     int32_t final_error = read_error;
     this->set_operation_error(final_error);
@@ -212,12 +241,10 @@ data_buffer_proxy data_buffer_proxy::operator<<(const ValueType &value) const no
 {
     if (this->_error_code != FT_ERR_SUCCESS)
     {
-        DataBuffer::set_last_error(this->_error_code);
         return (data_buffer_proxy(this->_data_buffer, this->_error_code));
     }
     if (this->_data_buffer == ft_nullptr)
     {
-        DataBuffer::set_last_error(FT_ERR_INVALID_ARGUMENT);
         return (data_buffer_proxy(this->_data_buffer, FT_ERR_INVALID_ARGUMENT));
     }
     return (this->_data_buffer->operator<<(value));
@@ -228,12 +255,10 @@ data_buffer_proxy data_buffer_proxy::operator>>(ValueType &value) const noexcept
 {
     if (this->_error_code != FT_ERR_SUCCESS)
     {
-        DataBuffer::set_last_error(this->_error_code);
         return (data_buffer_proxy(this->_data_buffer, this->_error_code));
     }
     if (this->_data_buffer == ft_nullptr)
     {
-        DataBuffer::set_last_error(FT_ERR_INVALID_ARGUMENT);
         return (data_buffer_proxy(this->_data_buffer, FT_ERR_INVALID_ARGUMENT));
     }
     return (this->_data_buffer->operator>>(value));

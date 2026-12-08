@@ -25,12 +25,10 @@ ft_stringbuf::ft_stringbuf() noexcept
 
 ft_stringbuf::~ft_stringbuf() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return ;
-    }
+    const int32_t previous_error = _last_error;
     (void)this->destroy();
+    _last_error = previous_error;
+    this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
     return ;
 }
 
@@ -69,10 +67,7 @@ int32_t ft_stringbuf::destroy() noexcept
     int32_t mutex_destroy_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
-    }
+        return (FT_ERR_SUCCESS);
     mutex_destroy_error = this->disable_thread_safety();
     storage_destroy_error = this->_storage.destroy();
     this->_position = 0;
@@ -84,14 +79,15 @@ int32_t ft_stringbuf::destroy() noexcept
 
 int32_t ft_stringbuf::move(ft_stringbuf &other) noexcept
 {
-    if (&other == this)
-        return (set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "ft_stringbuf::move",
             "called with uninitialised source object");
         return (set_error(FT_ERR_INVALID_STATE));
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         int32_t destroy_error = this->destroy();
@@ -102,7 +98,8 @@ int32_t ft_stringbuf::move(ft_stringbuf &other) noexcept
     {
         this->_position = 0;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     pt_recursive_mutex *source_mutex = other._mutex;
@@ -124,7 +121,8 @@ int32_t ft_stringbuf::move(ft_stringbuf &other) noexcept
     other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
     (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
-    return (set_error(FT_ERR_SUCCESS));
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 int64_t ft_stringbuf::read(char *buffer, ft_size_t count) noexcept
@@ -140,9 +138,10 @@ int64_t ft_stringbuf::read(char *buffer, ft_size_t count) noexcept
         (void)set_error(FT_ERR_SUCCESS);
         return (0);
     }
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
     {
-        (void)set_error(FT_ERR_INVALID_STATE);
+        (void)set_error(lock_error);
         return (-1);
     }
     const ft_size_t remaining = this->_storage.size() - this->_position;

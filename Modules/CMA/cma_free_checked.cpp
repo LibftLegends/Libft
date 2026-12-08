@@ -14,6 +14,8 @@ int32_t cma_checked_free(void* memory_pointer)
     }
     if (!memory_pointer)
         return (FT_ERR_SUCCESS);
+    if (cma_backend_is_enabled() && cma_backend_owns_pointer(memory_pointer))
+        return (cma_backend_deallocate(memory_pointer));
     ft_bool lock_acquired = FT_FALSE;
     int32_t lock_error = cma_lock_allocator_arena(&lock_acquired);
 
@@ -39,7 +41,7 @@ int32_t cma_checked_free(void* memory_pointer)
         return (FT_ERR_INVALID_ARGUMENT);
     }
     cma_validate_block(found, "cma_checked_free", memory_pointer);
-    if (static_cast<void *>(cma_block_user_pointer(found)) != memory_pointer)
+    if (cma_block_is_free(found))
     {
         if (lock_acquired)
             cma_unlock_allocator(lock_acquired);

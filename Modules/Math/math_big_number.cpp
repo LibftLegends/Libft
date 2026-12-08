@@ -8,20 +8,20 @@ static int32_t math_big_assign_proxy(ft_big_number &destination,
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     destination = value;
-    return (ft_big_number::get_error());
+    return (destination.get_error());
 }
 
 static int32_t math_big_store_absolute(ft_big_number &destination,
     const ft_big_number &value, const ft_big_number &zero)
 {
     const ft_bool negative = value.is_negative();
-    const int32_t error_code = ft_big_number::get_error();
+    const int32_t error_code = value.get_error();
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     if (negative == FT_TRUE)
         return (math_big_assign_proxy(destination, zero - value));
     destination = value;
-    return (ft_big_number::get_error());
+    return (destination.get_error());
 }
 
 static int32_t math_big_gcd_value(const ft_big_number &first_input,
@@ -42,7 +42,7 @@ static int32_t math_big_gcd_value(const ft_big_number &first_input,
     while (FT_TRUE)
     {
         const ft_bool finished = *second == zero;
-        const int32_t comparison_error = ft_big_number::get_error();
+        const int32_t comparison_error = second->get_error();
         if (comparison_error != FT_ERR_SUCCESS)
             return (comparison_error);
         if (finished == FT_TRUE)
@@ -100,17 +100,22 @@ static int32_t math_big_calculate(const ft_big_number &first_number,
 }
 
 static ft_big_number *math_big_result(const ft_big_number &first,
-    const ft_big_number &second, ft_bool calculate_lcm)
+    const ft_big_number &second, ft_bool calculate_lcm, int32_t &error_out)
 {
     ft_big_number *result = new (std::nothrow) ft_big_number();
     if (result == ft_nullptr)
+    {
+        error_out = FT_ERR_NO_MEMORY;
         return (ft_nullptr);
-    if (result->initialize() != FT_ERR_SUCCESS)
+    }
+    error_out = result->initialize();
+    if (error_out != FT_ERR_SUCCESS)
     {
         delete result;
         return (ft_nullptr);
     }
-    if (math_big_calculate(first, second, calculate_lcm, *result) != FT_ERR_SUCCESS)
+    error_out = math_big_calculate(first, second, calculate_lcm, *result);
+    if (error_out != FT_ERR_SUCCESS)
         result->clear();
     return (result);
 }
@@ -118,11 +123,33 @@ static ft_big_number *math_big_result(const ft_big_number &first,
 ft_big_number *math_big_gcd(const ft_big_number &first_number,
     const ft_big_number &second_number)
 {
-    return (math_big_result(first_number, second_number, FT_FALSE));
+    int32_t error_out;
+    return (math_big_gcd(first_number, second_number, error_out));
+}
+
+ft_big_number *math_big_gcd(const ft_big_number &first_number,
+    const ft_big_number &second_number, int32_t &error_out)
+{
+    errno_abort_if_uninitialised_or_destroyed(first_number._initialised_state, "math_big_gcd first operand");
+    errno_abort_if_uninitialised_or_destroyed(second_number._initialised_state, "math_big_gcd second operand");
+    ft_big_number *result = math_big_result(first_number, second_number, FT_FALSE, error_out);
+    (void)ft_big_number::set_error(error_out);
+    return (result);
 }
 
 ft_big_number *math_big_lcm(const ft_big_number &first_number,
     const ft_big_number &second_number)
 {
-    return (math_big_result(first_number, second_number, FT_TRUE));
+    int32_t error_out;
+    return (math_big_lcm(first_number, second_number, error_out));
+}
+
+ft_big_number *math_big_lcm(const ft_big_number &first_number,
+    const ft_big_number &second_number, int32_t &error_out)
+{
+    errno_abort_if_uninitialised_or_destroyed(first_number._initialised_state, "math_big_lcm first operand");
+    errno_abort_if_uninitialised_or_destroyed(second_number._initialised_state, "math_big_lcm second operand");
+    ft_big_number *result = math_big_result(first_number, second_number, FT_TRUE, error_out);
+    (void)ft_big_number::set_error(error_out);
+    return (result);
 }

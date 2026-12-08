@@ -20,3 +20,18 @@ FT_TEST(test_basic_parse_uint32)
         ft_parse_uint32("-1", ft_nullptr, &value));
     return (1);
 }
+
+FT_TEST(test_basic_parse_uint32_preserves_output_on_failure)
+{
+    uint32_t value;
+
+    value = 123U;
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
+        ft_parse_uint32("4294967296", ft_nullptr, &value));
+    FT_ASSERT_EQ(123U, value);
+    value = 456U;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        ft_parse_uint32("no digits", ft_nullptr, &value));
+    FT_ASSERT_EQ(456U, value);
+    return (1);
+}

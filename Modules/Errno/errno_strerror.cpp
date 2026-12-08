@@ -81,6 +81,12 @@ static constexpr t_ft_error_string DENSE_ERROR_STRINGS[] =
     {FT_ERR_SYS_MUTEX_UNLOCK_FAILED, "Mutex unlock failed"},
     {FT_ERR_SYS_INTERNAL, "Internal system error"},
     {FT_ERR_NOT_INITIALISED, "Object not initialised"},
+    {FT_ERR_PERMISSION_DENIED, "Permission denied"},
+    {FT_ERR_NOT_DIRECTORY, "Not a directory"},
+    {FT_ERR_IS_DIRECTORY, "Is a directory"},
+    {FT_ERR_PATH_TOO_LONG, "Path too long"},
+    {FT_ERR_INVALID_PATH, "Invalid path"},
+    {FT_ERR_DISK_FULL, "Disk full"},
     {FT_ERR_RWLOCK_READER_CAPACITY, "RW-lock reader ownership capacity reached"},
     {FT_ERR_SSL_SYSCALL_ERROR, "SSL system call error"}
 };

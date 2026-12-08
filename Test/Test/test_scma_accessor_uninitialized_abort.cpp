@@ -24,43 +24,44 @@ static int scma_expect_sigabrt_uninitialised(void (*operation)(scma_handle_acces
 {
     struct sigaction action;
     struct sigaction backup;
-    memset(&action, 0, sizeof(action));
-    action.sa_handler = scma_accessor_uninitialised_handler;
-    sigemptyset(&action.sa_mask);
-    int result = 0;
+    alignas(scma_handle_accessor<int>) unsigned char storage[
+        sizeof(scma_handle_accessor<int>)];
+    scma_handle_accessor<int> *accessor_pointer;
+    volatile sig_atomic_t result;
+    int capture_result;
+    int restore_result;
     int32_t saved_stderr;
     int32_t pipe_read_descriptor;
     int32_t pipe_write_descriptor;
     char output_buffer[8192];
 
+    accessor_pointer = new (storage) scma_handle_accessor<int>();
+    result = 0;
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = scma_accessor_uninitialised_handler;
+    sigemptyset(&action.sa_mask);
     if (sigaction(SIGABRT, &action, &backup) != 0)
+    {
+        accessor_pointer->~scma_handle_accessor<int>();
         return (0);
+    }
     if (test_capture_abort_output_begin(saved_stderr,
             pipe_read_descriptor, pipe_write_descriptor) == 0)
     {
-        if (sigaction(SIGABRT, &backup, ft_nullptr) != 0)
-            return (0);
+        (void)sigaction(SIGABRT, &backup, ft_nullptr);
+        accessor_pointer->~scma_handle_accessor<int>();
         return (0);
     }
     if (sigsetjmp(g_scma_accessor_uninitialised_jump, 1) == 0)
-    {
-        alignas(scma_handle_accessor<int>) unsigned char storage[
-            sizeof(scma_handle_accessor<int>)];
-        scma_handle_accessor<int> *accessor_pointer;
-
-        accessor_pointer = new (storage) scma_handle_accessor<int>();
         operation(*accessor_pointer);
-        accessor_pointer->~scma_handle_accessor<int>();
-        result = 0;
-    }
     else
-    {
         result = 1;
-    }
-    if (test_capture_abort_output_end(saved_stderr, pipe_read_descriptor,
-            pipe_write_descriptor, output_buffer, sizeof(output_buffer)) == 0)
-        return (0);
-    if (sigaction(SIGABRT, &backup, ft_nullptr) != 0)
+    capture_result = test_capture_abort_output_end(saved_stderr,
+        pipe_read_descriptor, pipe_write_descriptor, output_buffer,
+        sizeof(output_buffer));
+    restore_result = sigaction(SIGABRT, &backup, ft_nullptr);
+    accessor_pointer->~scma_handle_accessor<int>();
+    if (capture_result == 0 || restore_result != 0)
         return (0);
     return (result);
 }
@@ -99,6 +100,30 @@ static void scma_call_get_error(scma_handle_accessor<int> &accessor)
     return ;
 }
 
+static void scma_call_get_error_str(scma_handle_accessor<int> &accessor)
+{
+    (void)accessor.get_error_str();
+    return ;
+}
+
+static void scma_call_enable_thread_safety(scma_handle_accessor<int> &accessor)
+{
+    (void)accessor.enable_thread_safety();
+    return ;
+}
+
+static void scma_call_disable_thread_safety(scma_handle_accessor<int> &accessor)
+{
+    (void)accessor.disable_thread_safety();
+    return ;
+}
+
+static void scma_call_is_thread_safe(scma_handle_accessor<int> &accessor)
+{
+    (void)accessor.is_thread_safe();
+    return ;
+}
+
 static void scma_call_noop(scma_handle_accessor<int> &accessor)
 {
     (void)accessor;
@@ -134,7 +159,34 @@ FT_TEST(test_scma_accessor_uninitialised_get_error_aborts)
     return (1);
 }
 
-FT_TEST(test_scma_accessor_uninitialised_destroy_returns_invalid_state)
+FT_TEST(test_scma_accessor_uninitialised_get_error_str_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised(scma_call_get_error_str));
+    return (1);
+}
+
+FT_TEST(test_scma_accessor_uninitialised_enable_thread_safety_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised(
+        scma_call_enable_thread_safety));
+    return (1);
+}
+
+FT_TEST(test_scma_accessor_uninitialised_disable_thread_safety_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised(
+        scma_call_disable_thread_safety));
+    return (1);
+}
+
+FT_TEST(test_scma_accessor_uninitialised_is_thread_safe_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised(
+        scma_call_is_thread_safe));
+    return (1);
+}
+
+FT_TEST(test_scma_accessor_uninitialised_destroy_returns_success)
 {
     scma_handle_accessor<int> accessor;
 

@@ -14,8 +14,13 @@
 
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
+#include "../../Modules/PThread/pthread_internal.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
 #ifndef LIBFT_TEST_BUILD
+#endif
+
+#ifdef LIBFT_TEST_BUILD
+int32_t su_take_file_stream_cleanup_close_result_for_test(void);
 #endif
 
 static void create_test_file_stream_file(void)
@@ -29,6 +34,25 @@ static void create_test_file_stream_file(void)
         std::fclose(file_handle);
     }
     return ;
+}
+
+static int32_t verify_test_file_stream_file(void)
+{
+    FILE *file_handle;
+    char content[4];
+    size_t read_count;
+    int close_status;
+
+    file_handle = std::fopen("build_logs/test_su_file_stream.txt", "rb");
+    if (file_handle == ft_nullptr)
+        return (FT_ERR_INVALID_STATE);
+    read_count = std::fread(content, 1U, sizeof(content), file_handle);
+    close_status = std::fclose(file_handle);
+    if (read_count != sizeof(content) || close_status != 0)
+        return (FT_ERR_INVALID_STATE);
+    if (std::memcmp(content, "data", sizeof(content)) != 0)
+        return (FT_ERR_INVALID_STATE);
+    return (FT_ERR_SUCCESS);
 }
 
 FT_TEST(test_su_file_prepare_thread_safety_initializes_mutex)
@@ -76,12 +100,83 @@ FT_TEST(test_su_fopen_propagates_open_error)
 FT_TEST(test_su_fopen_allocation_failure_sets_ft_ealloc)
 {
     su_file *file_stream;
+    int32_t fixture_status;
+    int32_t cleanup_close_status;
 
     create_test_file_stream_file();
-    su_force_file_stream_allocation_failure(true);
-    file_stream = su_fopen("build_logs/test_su_file_stream.txt");
-    su_force_file_stream_allocation_failure(false);
+    fixture_status = verify_test_file_stream_file();
+    (void)su_take_file_stream_cleanup_close_result_for_test();
+    file_stream = ft_nullptr;
+    if (fixture_status == FT_ERR_SUCCESS)
+    {
+        su_force_file_stream_allocation_failure(FT_TRUE);
+        file_stream = su_fopen("build_logs/test_su_file_stream.txt");
+        su_force_file_stream_allocation_failure(FT_FALSE);
+    }
+    else
+        su_force_file_stream_allocation_failure(FT_FALSE);
+    cleanup_close_status = su_take_file_stream_cleanup_close_result_for_test();
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_status);
     FT_ASSERT_EQ(ft_nullptr, file_stream);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup_close_status);
+    return (1);
+}
+
+FT_TEST(test_su_fopen_mutex_initialization_failure_closes_and_allows_retry)
+{
+    su_file *failed_stream;
+    su_file *retry_stream;
+    int32_t fixture_status;
+    int32_t cleanup_close_status;
+    int32_t failed_stream_close_status;
+    int32_t retry_close_status;
+    ft_bool allocation_failure_was_consumed;
+    ft_bool failed_stream_was_null;
+    ft_bool retry_open_succeeded;
+
+    create_test_file_stream_file();
+    fixture_status = verify_test_file_stream_file();
+    (void)su_take_file_stream_cleanup_close_result_for_test();
+    pt_mutex_fail_native_allocation_for_test = false;
+    failed_stream = ft_nullptr;
+    retry_stream = ft_nullptr;
+    cleanup_close_status = FT_ERR_INVALID_STATE;
+    failed_stream_close_status = FT_ERR_INVALID_STATE;
+    retry_close_status = FT_ERR_INVALID_STATE;
+    allocation_failure_was_consumed = FT_FALSE;
+    failed_stream_was_null = FT_FALSE;
+    retry_open_succeeded = FT_FALSE;
+    if (fixture_status == FT_ERR_SUCCESS)
+    {
+        pt_mutex_fail_native_allocation_for_test = true;
+        failed_stream = su_fopen("build_logs/test_su_file_stream.txt");
+        if (pt_mutex_fail_native_allocation_for_test == false)
+            allocation_failure_was_consumed = FT_TRUE;
+        if (failed_stream == ft_nullptr)
+            failed_stream_was_null = FT_TRUE;
+        pt_mutex_fail_native_allocation_for_test = false;
+        cleanup_close_status =
+            su_take_file_stream_cleanup_close_result_for_test();
+        if (failed_stream != ft_nullptr)
+            failed_stream_close_status = su_fclose(failed_stream);
+        retry_stream = su_fopen("build_logs/test_su_file_stream.txt");
+        if (retry_stream != ft_nullptr)
+        {
+            retry_open_succeeded = FT_TRUE;
+            retry_close_status = su_fclose(retry_stream);
+        }
+    }
+    pt_mutex_fail_native_allocation_for_test = false;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_status);
+    FT_ASSERT_EQ(FT_TRUE, failed_stream_was_null);
+    FT_ASSERT_EQ(FT_TRUE, allocation_failure_was_consumed);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup_close_status);
+    FT_ASSERT_EQ(FT_TRUE, retry_open_succeeded);
+    FT_ASSERT_EQ(0, retry_close_status);
+    if (failed_stream_was_null == FT_FALSE)
+        FT_ASSERT_EQ(0, failed_stream_close_status);
     return (1);
 }
 

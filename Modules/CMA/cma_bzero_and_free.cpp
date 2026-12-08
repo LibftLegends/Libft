@@ -9,12 +9,19 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_size_t g_cma_secure_wipe_size_for_test = 0U;
+#endif
+
 static void cma_secure_bzero(void *memory_pointer, ft_size_t size)
 {
     volatile unsigned char *pointer;
 
     if (memory_pointer == nullptr || size == 0)
         return ;
+#ifdef LIBFT_TEST_BUILD
+    g_cma_secure_wipe_size_for_test = size;
+#endif
     pointer = static_cast<volatile unsigned char *>(memory_pointer);
     while (size > 0)
     {
@@ -84,8 +91,9 @@ void cma_bzero_and_free(void* memory_pointer)
         su_sigabrt();
     }
     freed_size = block->size;
+    const ft_size_t user_size = cma_block_user_size(block);
     cma_debug_release_allocation(block, "cma_bzero_and_free", memory_pointer);
-    cma_secure_bzero(cma_block_user_pointer(block), freed_size);
+    cma_secure_bzero(cma_block_user_pointer(block), user_size);
     cma_mark_block_free(block);
 #ifdef LIBFT_TEST_BUILD
     block->leak_ignored = FT_FALSE;

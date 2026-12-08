@@ -158,11 +158,11 @@ int32_t voxel_world_chunk_coordinate::set_chunk_coordinates(
         || chunk_x == ft_nullptr || chunk_z == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     this->_chunk_x.assign(chunk_x);
-    const int32_t x_error = ft_big_number::get_error();
+    const int32_t x_error = this->_chunk_x.get_error();
     if (x_error != FT_ERR_SUCCESS)
         return (x_error);
     this->_chunk_z.assign(chunk_z);
-    const int32_t z_error = ft_big_number::get_error();
+    const int32_t z_error = this->_chunk_z.get_error();
     this->_hash = voxel_hash_world_coordinate(this->_chunk_x.c_str(), this->_chunk_z.c_str());
     return (z_error);
 }

@@ -271,6 +271,29 @@ FT_TEST(test_su_write_reports_zero_progress)
     return (1);
 }
 
+FT_TEST(test_su_read_with_error_captures_native_failure_and_success)
+{
+    char buffer[] = "!est";
+    int32_t read_error = FT_ERR_SUCCESS;
+    create_system_io_test_file();
+    const int32_t write_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_WRONLY);
+    FT_ASSERT(write_descriptor >= 0);
+    const int64_t failed_read = su_read_with_error(write_descriptor, buffer, 1, &read_error);
+    const int32_t close_error = cmp_close(write_descriptor);
+    FT_ASSERT_EQ(0, close_error);
+    FT_ASSERT_EQ(-1, failed_read);
+    FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, read_error);
+    FT_ASSERT_EQ('!', buffer[0]);
+    const int32_t read_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_RDONLY);
+    FT_ASSERT(read_descriptor >= 0);
+    const int64_t successful_read = su_read_with_error(read_descriptor, buffer, 1, &read_error);
+    FT_ASSERT_EQ(0, cmp_close(read_descriptor));
+    FT_ASSERT_EQ(1, successful_read);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, read_error);
+    FT_ASSERT_EQ('d', buffer[0]);
+    return (1);
+}
+
 FT_TEST(test_su_write_limits_would_block_retries)
 {
     const char test_byte = 'a';

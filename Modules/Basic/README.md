@@ -112,8 +112,9 @@ The `Basic` module provides C-style memory, string, character, numeric parsing, 
 - `ft_validate_int(const char *input)` - Validates that a string can be parsed as an integer.
 - `ft_atol(const char *string)` - Parses a decimal string into `int64_t`.
 - `ft_strtol(const char *input_string, char **end_pointer, int32_t numeric_base)` - Parses a signed integer with caller-selected base and end pointer reporting.
-- `ft_strtoul(const char *input_string, char **end_pointer, int32_t numeric_base)` - Parses an unsigned integer with caller-selected base and end pointer reporting.
+- `ft_strtoul(const char *input_string, char **end_pointer, int32_t numeric_base)` - Parses an unsigned 64-bit integer and reports where the digits end. A representable magnitude with a minus sign wraps modulo 2⁶⁴. Overflow saturates at the maximum value.
 - `ft_parse_uint32(const char *string, char **end_pointer, uint32_t *value_pointer)` - Parses a decimal `uint32_t` with explicit overflow reporting.
+- `ft_parse_uint64(const char *string, char **end_pointer, uint64_t *value_pointer)` - Parses a decimal `uint64_t`, rejects negative values, and leaves the output unchanged on invalid input or overflow.
 - `ft_parse_int64(const char *string, char **end_pointer, int64_t *value_pointer)` - Parses a decimal `int64_t` with explicit overflow reporting.
 
 ## UTF Helpers

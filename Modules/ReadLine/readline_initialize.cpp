@@ -13,12 +13,17 @@ static void rl_open_log_file(readline_state_t *state)
 {
     static int32_t file_reset;
 
-    if (file_reset == 0 && DEBUG == 1)
+    if (DEBUG != 1)
+        return ;
+    if (state->error_file.is_initialised() == FT_FALSE
+        && state->error_file.initialize() != FT_ERR_SUCCESS)
+        return ;
+    if (file_reset == 0)
     {
         state->error_file.open("data/data--log", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
         file_reset = 1;
     }
-    else if (DEBUG == 1)
+    else
         state->error_file.open("data/data--log", O_WRONLY | O_CREAT | O_APPEND, S_IRUSR | S_IWUSR);
     return ;
 }

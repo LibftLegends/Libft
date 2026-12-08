@@ -42,6 +42,8 @@ void        su_test_clear_write_interrupts(void);
 ft_bool     su_test_take_write_interrupt(void);
 #endif
 int64_t su_read(int32_t file_descriptor, void *buffer, ft_size_t count);
+int64_t su_read_with_error(int32_t file_descriptor, void *buffer, ft_size_t count,
+            int32_t *error_code_out);
 int64_t su_write(int32_t file_descriptor, const void *buffer, ft_size_t count);
 /* Retries EINTR and reports the terminal mapped error without losing it. */
 int64_t su_write_with_error(int32_t file_descriptor, const void *buffer,

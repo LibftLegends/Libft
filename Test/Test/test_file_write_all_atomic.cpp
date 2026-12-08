@@ -1,6 +1,8 @@
 #include "../test_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/File/file_utils.hpp"
+#include "../../Modules/File/file_internal.hpp"
+#include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/Filesystem/filesystem.hpp"
 #include "../../Modules/Template/vector.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -10,6 +12,7 @@
 #include "../../Modules/PThread/recursive_mutex.hpp"
 #include "compatebility_system_test_hooks.hpp"
 #include <atomic>
+#include <new>
 #include <string>
 #include <thread>
 #include <vector>
@@ -56,6 +59,47 @@ FT_TEST(test_file_write_all_atomic_cleans_up_after_failed_replacement)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_list_directory(root, entries, FILE_LIST_INCLUDE_ALL));
     FT_ASSERT_EQ(static_cast<ft_size_t>(1), entries.size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete_recursive(root));
+    return (1);
+}
+
+FT_TEST(test_file_write_all_atomic_stream_cleans_up_after_callback_allocation_failure)
+{
+    ft_string root;
+    ft_string target;
+    ft_string contents;
+    ft_vector<ft_string> entries;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, root.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path("libft_atomic_callback", "dir", &root));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.initialize(root));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.append("/value.bin"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, contents.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entries.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_create_directory(root.c_str(), 0700, ft_nullptr));
+    const int32_t setup_status = file_write_all(target.c_str(), "old", 3U);
+
+    int32_t staged_write = FT_ERR_INVALID_STATE;
+    int32_t status = FT_ERR_INVALID_STATE;
+    if (setup_status == FT_ERR_SUCCESS)
+    {
+        status = file_write_all_atomic_stream(target.c_str(), 3U,
+            [](int32_t descriptor, void *context) -> int32_t
+            {
+                *static_cast<int32_t *>(context) = file_write_all_to_descriptor(descriptor, "new", 3U);
+                throw std::bad_alloc();
+            }, &staged_write);
+    }
+    const int32_t read_status = file_read_all(target.c_str(), contents);
+    const int32_t list_status = file_list_directory(root.c_str(), entries, FILE_LIST_INCLUDE_ALL);
+    const int32_t cleanup_status = file_delete_recursive(root.c_str());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, setup_status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, staged_write);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, read_status);
+    FT_ASSERT(contents == "old");
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, list_status);
+    FT_ASSERT_EQ(1U, entries.size());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup_status);
     return (1);
 }
 

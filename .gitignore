@@ -39,6 +39,8 @@ Test/libft_efficiency_tests
 Test/libft_tests.exe
 Test/libft_tests_debug.exe
 Test/libft_efficiency_tests.exe
+/Test/crypto_x25519_million.exe
+/Test/tools/__pycache__/
 Test/performance_benchmarks.json
 Test/performance_benchmarks_failed.json
 Test/*.rsp

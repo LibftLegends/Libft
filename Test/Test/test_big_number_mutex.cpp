@@ -7,6 +7,7 @@
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/pthread.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
+#include <cstring>
 #include <thread>
 #ifndef LIBFT_TEST_BUILD
 #endif
@@ -171,21 +172,21 @@ FT_TEST(test_big_number_relations_report_lock_failure_and_retry)
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED,
         std::memory_order_release);
     results[0] = left == right;
-    errors[0] = ft_big_number::get_error();
+    errors[0] = left.get_error();
     results[1] = left != right;
-    errors[1] = ft_big_number::get_error();
+    errors[1] = left.get_error();
     results[2] = left < right;
-    errors[2] = ft_big_number::get_error();
+    errors[2] = left.get_error();
     results[3] = left <= right;
-    errors[3] = ft_big_number::get_error();
+    errors[3] = left.get_error();
     results[4] = left > right;
-    errors[4] = ft_big_number::get_error();
+    errors[4] = left.get_error();
     results[5] = left >= right;
-    errors[5] = ft_big_number::get_error();
+    errors[5] = left.get_error();
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS,
         std::memory_order_release);
     const ft_bool retry = left < right;
-    const int32_t retry_error = ft_big_number::get_error();
+    const int32_t retry_error = left.get_error();
 
     uint32_t index = 0U;
     while (index < 6U)
@@ -196,5 +197,48 @@ FT_TEST(test_big_number_relations_report_lock_failure_and_retry)
     }
     FT_ASSERT_EQ(FT_TRUE, retry);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_error);
+    return (1);
+}
+
+FT_TEST(test_big_number_reports_second_operand_lock_error_and_retries)
+{
+    ft_big_number operands[2];
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, operands[0].initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, operands[1].initialize());
+    operands[0].assign("2");
+    operands[1].assign("9");
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, operands[1].enable_thread_safety());
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_MUTEX_ALREADY_LOCKED);
+    const ft_bool failed_comparison = operands[0] < operands[1];
+    const int32_t comparison_error = operands[0].get_error();
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
+    FT_ASSERT_EQ(FT_FALSE, failed_comparison);
+    FT_ASSERT_EQ(FT_ERR_MUTEX_ALREADY_LOCKED, comparison_error);
+    FT_ASSERT_EQ(FT_TRUE, operands[0] < operands[1]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, operands[0].get_error());
+    return (1);
+}
+
+FT_TEST(test_big_number_busy_teardown_leaves_digits_and_mutex_for_retry)
+{
+    ft_big_number number;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.initialize());
+    number.assign("123");
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.enable_thread_safety());
+    pt_recursive_mutex *mutex = number._mutex;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex->lock());
+    const int32_t disable_status = number.disable_thread_safety();
+    const int32_t destroy_status = number.destroy();
+    const ft_bool kept_mutex = (number._mutex == mutex);
+    int32_t unlock_status = FT_ERR_INVALID_STATE;
+    if (kept_mutex == FT_TRUE)
+        unlock_status = mutex->unlock();
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, disable_status);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, destroy_status);
+    FT_ASSERT_EQ(FT_TRUE, kept_mutex);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, unlock_status);
+    FT_ASSERT_EQ(0, std::strcmp("123", number.c_str()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, number._initialised_state);
     return (1);
 }

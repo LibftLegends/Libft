@@ -61,7 +61,7 @@ int32_t data_buffer_proxy::get_error() const noexcept
     return (this->_error_code);
 }
 
-int32_t DataBuffer::set_last_error(int32_t error_code) noexcept
+int32_t DataBuffer::set_error(int32_t error_code) noexcept
 {
     DataBuffer::_last_error = error_code;
     return (error_code);
@@ -71,7 +71,7 @@ void DataBuffer::set_operation_error(int32_t error_code) noexcept
 {
     this->_operation_error = error_code;
     this->_ok = (error_code == FT_ERR_SUCCESS);
-    DataBuffer::set_last_error(error_code);
+    this->set_error(error_code);
     return ;
 }
 
@@ -115,7 +115,7 @@ DataBuffer::~DataBuffer() noexcept
     }
     int32_t destroy_error = this->destroy();
     if (destroy_error != FT_ERR_SUCCESS)
-        DataBuffer::set_last_error(destroy_error);
+        this->set_error(destroy_error);
     return ;
 }
 
@@ -139,7 +139,7 @@ int32_t DataBuffer::initialize() noexcept
     this->_ok = FT_TRUE;
     this->_operation_error = FT_ERR_SUCCESS;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    DataBuffer::set_last_error(FT_ERR_SUCCESS);
+    this->set_error(FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
 }
 
@@ -168,7 +168,7 @@ int32_t DataBuffer::initialize(const DataBuffer &other) noexcept
         this->_ok = FT_TRUE;
         this->_operation_error = FT_ERR_SUCCESS;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        DataBuffer::set_last_error(FT_ERR_SUCCESS);
+        this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
     if (&other == this)
@@ -219,6 +219,8 @@ int32_t DataBuffer::initialize(const DataBuffer &other) noexcept
     (void)pt_recursive_mutex_unlock_if_not_null(first_locked->_mutex);
     if (copy_error == FT_ERR_SUCCESS)
         this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    else
+        (void)this->_buffer.destroy();
     this->set_operation_error(copy_error);
     return (copy_error);
 }
@@ -309,31 +311,23 @@ int32_t DataBuffer::move(DataBuffer &other) noexcept
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    DataBuffer::set_last_error(this->_operation_error);
+    this->set_error(this->_operation_error);
     return (FT_ERR_SUCCESS);
 }
 
 int32_t DataBuffer::destroy() noexcept
 {
-    int32_t destroy_error;
-
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
-    }
-    destroy_error = this->disable_thread_safety();
-    this->_buffer.clear();
+    int32_t destroy_error = this->disable_thread_safety();
+    const int32_t storage_error = this->_buffer.destroy();
+    if (destroy_error == FT_ERR_SUCCESS)
+        destroy_error = storage_error;
     this->_read_pos = 0;
     this->_ok = FT_TRUE;
     this->_operation_error = destroy_error;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    DataBuffer::set_last_error(this->_operation_error);
-    if (destroy_error != FT_ERR_SUCCESS)
-        return (destroy_error);
-    this->_operation_error = FT_ERR_SUCCESS;
-    DataBuffer::set_last_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    return (this->set_error(destroy_error));
 }
 
 void DataBuffer::clear() noexcept
@@ -479,22 +473,24 @@ ft_bool DataBuffer::is_thread_safe(void) const noexcept
     return (this->_mutex != ft_nullptr);
 }
 
-int32_t DataBuffer::get_error() noexcept
+int32_t DataBuffer::get_error() const noexcept
 {
+    errno_abort_if_uninitialised(this->_initialised_state, "DataBuffer::get_error");
     return (DataBuffer::_last_error);
 }
 
-const char *DataBuffer::get_error_str() noexcept
+const char *DataBuffer::get_error_str() const noexcept
 {
-    return (ft_strerror(DataBuffer::get_error()));
+    return (ft_strerror(this->get_error()));
 }
 
 int32_t DataBuffer::get_operation_error() const noexcept
 {
+    errno_abort_if_uninitialised(this->_initialised_state, "DataBuffer::get_operation_error");
     return (this->_operation_error);
 }
 
 const char *DataBuffer::get_operation_error_str() const noexcept
 {
-    return (ft_strerror(this->_operation_error));
+    return (ft_strerror(this->get_operation_error()));
 }

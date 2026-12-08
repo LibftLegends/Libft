@@ -11,7 +11,12 @@ class ft_big_number
 {
     friend class ft_big_number_proxy;
     friend ft_string *big_number_to_hex_string(const ft_big_number &number) noexcept;
-    friend ft_big_number *big_number_from_hex_string(const char *hex_digits) noexcept;
+    friend ft_big_number *big_number_from_hex_string(const char *hex_digits,
+        int32_t &error_out) noexcept;
+    friend ft_big_number *math_big_gcd(const ft_big_number &first_number,
+        const ft_big_number &second_number, int32_t &error_out);
+    friend ft_big_number *math_big_lcm(const ft_big_number &first_number,
+        const ft_big_number &second_number, int32_t &error_out);
 
 #ifdef LIBFT_TEST_BUILD
     public:
@@ -26,7 +31,6 @@ class ft_big_number
         mutable uint8_t            _initialised_state;
         int32_t             _operation_error;
         static thread_local int32_t _last_error;
-        static thread_local uint8_t _last_initialised_state;
         static int32_t set_error(int32_t error_code) noexcept;
 
         void    reserve(ft_size_t new_capacity) noexcept;
@@ -35,7 +39,6 @@ class ft_big_number
                 const ft_big_number *&lower,
                 const ft_big_number *&upper) noexcept;
         static int32_t  unlock_pair(const ft_big_number *lower, const ft_big_number *upper) noexcept;
-        static void sleep_backoff() noexcept;
         void    clear_unlocked() noexcept;
         ft_size_t append_position() const noexcept;
         int32_t reserve_append(ft_size_t position, ft_size_t count) noexcept;
@@ -117,8 +120,8 @@ class ft_big_number
         ft_bool        is_positive() const noexcept;
         ft_string   *to_string_base(int32_t base) noexcept;
         ft_big_number *mod_pow(const ft_big_number& exponent, const ft_big_number& modulus) const noexcept;
-        static const char *get_error_str() noexcept;
-        static int32_t get_error() noexcept;
+        const char *get_error_str() const noexcept;
+        int32_t get_error() const noexcept;
         int32_t     enable_thread_safety(void) noexcept;
         int32_t     disable_thread_safety(void) noexcept;
         ft_bool    is_thread_safe(void) const noexcept;
@@ -167,5 +170,7 @@ ft_big_number_proxy operator%(const ft_big_number_proxy &left, const ft_big_numb
 
 ft_string       *big_number_to_hex_string(const ft_big_number& number) noexcept;
 ft_big_number   *big_number_from_hex_string(const char* hex_digits) noexcept;
+ft_big_number   *big_number_from_hex_string(const char *hex_digits,
+                    int32_t &error_out) noexcept;
 
 #endif

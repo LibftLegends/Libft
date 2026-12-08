@@ -29,6 +29,43 @@ FT_TEST(test_scma_allocation_roundtrip)
     return (1);
 }
 
+FT_TEST(test_scma_new_and_extended_bytes_are_zero_initialized)
+{
+    constexpr ft_size_t BLOCK_SIZE = 8U;
+    constexpr unsigned char PAYLOAD = 0x5AU;
+    unsigned char initial[BLOCK_SIZE] = {};
+    unsigned char resized[2U * BLOCK_SIZE] = {};
+    unsigned char relocated[4U * BLOCK_SIZE] = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_test_initialize(64U));
+    std::memset(scma_get_heap_data(), 0xA5, 64U);
+    const scma_handle first = scma_allocate(BLOCK_SIZE);
+    const int32_t initial_read = scma_read(first, 0U, initial, sizeof(initial));
+    const int32_t write_status = scma_write(first, 0U, &PAYLOAD, sizeof(PAYLOAD));
+    const int32_t tail_resize = scma_resize(first, sizeof(resized));
+    const int32_t resized_read = scma_read(first, 0U, resized, sizeof(resized));
+    const scma_handle barrier = scma_allocate(BLOCK_SIZE);
+    const int32_t barrier_valid = scma_handle_is_valid(barrier);
+    const int32_t moving_resize = scma_resize(first, sizeof(relocated));
+    const int32_t relocated_read = scma_read(first, 0U, relocated, sizeof(relocated));
+    scma_shutdown();
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, initial_read);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, write_status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, tail_resize);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, resized_read);
+    FT_ASSERT_EQ(1, barrier_valid);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moving_resize);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, relocated_read);
+    const unsigned char expected_initial[BLOCK_SIZE] = {};
+    const unsigned char expected_resized[2U * BLOCK_SIZE] = {PAYLOAD};
+    const unsigned char expected_relocated[4U * BLOCK_SIZE] = {PAYLOAD};
+    FT_ASSERT_EQ(0, std::memcmp(expected_initial, initial, sizeof(initial)));
+    FT_ASSERT_EQ(0, std::memcmp(expected_resized, resized, sizeof(resized)));
+    FT_ASSERT_EQ(0, std::memcmp(expected_relocated, relocated, sizeof(relocated)));
+    return (1);
+}
+
 FT_TEST(test_scma_batch_write_prevalidation_is_atomic)
 {
     scma_handle handles[2];
@@ -228,6 +265,7 @@ FT_TEST(test_scma_tail_free_coalesces_beyond_previous_high_water)
     static const ft_size_t BLOCK_SIZE = 8U;
     const uint32_t payload = 0x12345678U;
     uint32_t readback = 0U;
+    unsigned char new_tail[BLOCK_SIZE] = {};
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_test_initialize(64U));
     const scma_handle survivor = scma_allocate(BLOCK_SIZE);
@@ -250,6 +288,14 @@ FT_TEST(test_scma_tail_free_coalesces_beyond_previous_high_water)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_read(survivor, 0U, &readback,
         sizeof(readback)));
     FT_ASSERT_EQ(payload, readback);
+    std::memset(scma_get_heap_data() + BLOCK_SIZE * 4U, 0xA5, BLOCK_SIZE);
+    const scma_handle expanded = scma_allocate(BLOCK_SIZE * 4U);
+    FT_ASSERT_EQ(middle.index, expanded.index);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_read(expanded, BLOCK_SIZE * 3U,
+        new_tail, sizeof(new_tail)));
+    const unsigned char expected_tail[BLOCK_SIZE] = {};
+    FT_ASSERT_EQ(0, std::memcmp(expected_tail, new_tail, sizeof(new_tail)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_free(expanded));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_free(survivor));
     FT_ASSERT_EQ(0U, scma_used_size_ref());
     scma_shutdown();

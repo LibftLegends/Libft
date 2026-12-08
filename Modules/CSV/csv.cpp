@@ -900,8 +900,8 @@ static int32_t csv_parse_uint64_field(const char *field, uint64_t *value_out)
     if (field == ft_nullptr || value_out == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     end_pointer = ft_nullptr;
-    parsed_value = ft_strtoul(field, &end_pointer, 10);
-    if (end_pointer == ft_nullptr || end_pointer == field || *end_pointer != '\0')
+    if (ft_parse_uint64(field, &end_pointer, &parsed_value) != FT_ERR_SUCCESS
+        || *end_pointer != '\0')
         return (FT_ERR_INVALID_ARGUMENT);
     *value_out = parsed_value;
     return (FT_ERR_SUCCESS);

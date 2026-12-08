@@ -76,6 +76,24 @@ FT_TEST(test_su_environment_snapshot_restore_rejects_uninitialized_snapshot)
     return (1);
 }
 
+FT_TEST(test_su_environment_ended_sandbox_requires_a_new_capture)
+{
+    t_su_environment_snapshot snapshot;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_environment_sandbox_begin(&snapshot));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, su_environment_sandbox_end(&snapshot));
+
+    cmp_set_force_unsetenv_result(-1, 0);
+    const int32_t repeated_end = su_environment_sandbox_end(&snapshot);
+    cmp_clear_force_unsetenv_result();
+    const int32_t new_begin = su_environment_sandbox_begin(&snapshot);
+    const int32_t new_end = su_environment_sandbox_end(&snapshot);
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, repeated_end);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, new_begin);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, new_end);
+    return (1);
+}
+
 FT_TEST(test_su_environment_snapshot_restore_does_not_unset_matching_variables)
 {
     const char *name = "LIBFT_SNAPSHOT_UPDATE_TEST";

@@ -4,6 +4,7 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/Template/move.hpp"
+#include "test_cma_failure_injection.hpp"
 #include <cstring>
 
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -44,15 +45,15 @@ FT_TEST(test_big_number_addition_handles_unequal_width_carry_chains)
     wide.assign("246824682468246824682468999");
     narrow.assign("7");
     result = wide + narrow;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_STR_EQ("246824682468246824682469006", result.c_str());
     result = narrow + wide;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_STR_EQ("246824682468246824682469006", result.c_str());
     wide.assign("999999999999999999999999999");
     narrow.assign("1");
     result = wide + narrow;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_STR_EQ("1000000000000000000000000000", result.c_str());
     return (1);
 }
@@ -133,7 +134,7 @@ FT_TEST(test_big_number_subtraction_trims_zero_batches_and_keeps_the_suffix)
     std::memset(right_digits, '4', WIDTH);
     right_digits[WIDTH] = '\0';
     right.assign(right_digits);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, right.get_error());
 
     ft_size_t fixture = 0U;
     while (fixture < sizeof(FIRST_DIFFERENCES) / sizeof(FIRST_DIFFERENCES[0]))
@@ -142,9 +143,9 @@ FT_TEST(test_big_number_subtraction_trims_zero_batches_and_keeps_the_suffix)
         std::memcpy(left_digits, right_digits, sizeof(left_digits));
         left_digits[first_difference] = '5';
         left.assign(left_digits);
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, left.get_error());
         result = left - right;
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
         const ft_size_t expected_size = WIDTH - first_difference;
         FT_ASSERT_EQ(expected_size, result.size());
         const char *digits = result.c_str();
@@ -159,7 +160,7 @@ FT_TEST(test_big_number_subtraction_trims_zero_batches_and_keeps_the_suffix)
     left.assign(left_digits);
     right.assign("85");
     result = left - right;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_EQ(WIDTH, result.size());
     const char *digits = result.c_str();
     ft_size_t prefix_index = 0U;
@@ -172,7 +173,7 @@ FT_TEST(test_big_number_subtraction_trims_zero_batches_and_keeps_the_suffix)
     left.assign(left_digits);
     right.assign("1");
     result = left - right;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_EQ(WIDTH, result.size());
     digits = result.c_str();
     FT_ASSERT_EQ('8', digits[0]);
@@ -266,11 +267,11 @@ FT_TEST(test_big_number_signed_sum_reports_allocation_failure_and_can_retry)
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, subtraction.get_error());
 
     result = right - left;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_EQ(FT_TRUE, result.is_negative());
     FT_ASSERT_EQ(0, std::strcmp(result.c_str(), "123456789012345678901234567889"));
     result = left + right;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     FT_ASSERT_EQ(FT_FALSE, result.is_negative());
     FT_ASSERT_EQ(0, std::strcmp(result.c_str(), "123456789012345678901234567891"));
     return (1);
@@ -328,7 +329,7 @@ FT_TEST(test_big_number_grouped_multiply_handles_sparse_digits_and_allocation_fa
     FT_ASSERT_EQ(0U, result.size());
 
     result = left * left;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     char expected[2U * OPERAND_DIGITS];
     std::memset(expected, '0', sizeof(expected) - 1U);
     expected[0] = '1';
@@ -347,7 +348,7 @@ FT_TEST(test_big_number_grouped_multiply_handles_sparse_digits_and_allocation_fa
     operand[CARRY_DIGITS] = '\0';
     left.assign(operand);
     result = left * left;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.get_error());
     std::memset(expected, '9', CARRY_DIGITS - 1U);
     expected[CARRY_DIGITS - 1U] = '8';
     std::memset(expected + CARRY_DIGITS, '0', CARRY_DIGITS - 1U);
@@ -640,7 +641,7 @@ FT_TEST(test_big_number_modular_exponentiation)
     exponent_one.assign("1");
     ft_big_number *modulus_error = base_number.mod_pow(exponent_one, zero_modulus);
     FT_ASSERT(modulus_error != ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_DIVIDE_BY_ZERO, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_DIVIDE_BY_ZERO, base_number.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, modulus_error->destroy());
     delete modulus_error;
 
@@ -651,7 +652,7 @@ FT_TEST(test_big_number_modular_exponentiation)
     ft_big_number *exponent_error
         = base_number.mod_pow(negative_exponent, modulus_number);
     FT_ASSERT(exponent_error != ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, base_number.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, exponent_error->destroy());
     delete exponent_error;
     return (1);
@@ -674,7 +675,7 @@ FT_TEST(test_big_number_mod_pow_large_exponent_and_allocation_retry)
 
     cma_set_alloc_limit(128U);
     ft_big_number *failure = base.mod_pow(exponent, modulus);
-    const int32_t failure_error = ft_big_number::get_error();
+    const int32_t failure_error = base.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT(failure != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failure_error);
@@ -684,7 +685,7 @@ FT_TEST(test_big_number_mod_pow_large_exponent_and_allocation_retry)
     exponent.assign("100000000000000000000000000000000000000000000000123");
     ft_big_number *result = base.mod_pow(exponent, modulus);
     FT_ASSERT(result != ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, base.get_error());
     FT_ASSERT_EQ(FT_FALSE, result->is_negative());
     FT_ASSERT_EQ(0, std::strcmp(result->c_str(), "895680982089804569934957139271"));
     delete result;
@@ -692,9 +693,49 @@ FT_TEST(test_big_number_mod_pow_large_exponent_and_allocation_retry)
     modulus.assign("1");
     result = base.mod_pow(exponent, modulus);
     FT_ASSERT(result != ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, base.get_error());
     FT_ASSERT_EQ(0, std::strcmp(result->c_str(), "0"));
     delete result;
+    return (1);
+}
+
+FT_TEST(test_big_number_mod_pow_checks_domain_before_allocating_operand_copies)
+{
+    ft_big_number base;
+    ft_big_number exponent;
+    ft_big_number modulus;
+    INIT_BIG_NUMBER(base);
+    INIT_BIG_NUMBER(exponent);
+    INIT_BIG_NUMBER(modulus);
+    base.assign("2");
+    exponent.assign("-99999999999999999999999999999999");
+    modulus.assign("7");
+    test_cma_failure_controller controller = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    const int32_t injection_status = test_cma_failure_controller_fail_after(controller,
+        TEST_CMA_FAILURE_ALLOCATE, 1U);
+    ft_big_number *failed = base.mod_pow(exponent, modulus);
+    const int32_t operation_error = base.get_error();
+    const ft_size_t attempts = controller.allocation_attempts;
+    const ft_bool zero_result = (failed != ft_nullptr && failed->empty());
+    delete failed;
+    const ft_size_t remaining_slots = controller.allocation_slots;
+    const int32_t end_status = test_cma_failure_controller_end(controller);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, injection_status);
+    FT_ASSERT_EQ(1U, attempts);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, operation_error);
+    FT_ASSERT_EQ(FT_TRUE, zero_result);
+    FT_ASSERT_EQ(0U, remaining_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, end_status);
+    exponent.assign("3");
+    ft_big_number *retry = base.mod_pow(exponent, modulus);
+    const int32_t retry_error = base.get_error();
+    FT_ASSERT(retry != ft_nullptr);
+    const ft_bool correct_result = (std::strcmp(retry->c_str(), "1") == 0);
+    delete retry;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_error);
+    FT_ASSERT_EQ(FT_TRUE, correct_result);
     return (1);
 }
 

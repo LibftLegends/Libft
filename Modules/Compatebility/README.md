@@ -29,6 +29,7 @@ The `Compatebility` module contains platform-specific adapters used by higher-le
 
 - `cmp_retrieve_handle(...)` - Returns the platform handle tracked for a descriptor on Windows.
 - `cmp_lseek(...)` - Platform-specific descriptor seek helper used by `System_utils`.
+- `cmp_open(path, flags)` - On POSIX, the overload without a mode uses owner-only permissions (before the process umask) when creating a file. Pass an explicit mode to request different permissions.
 
 ## System Services
 

@@ -176,6 +176,8 @@ static int32_t rl_history_plain_load(void *context_pointer)
     path_context = static_cast<rl_history_path_context *>(context_pointer);
     if (path_context == ft_nullptr || path_context->path == ft_nullptr)
         return (FT_ERR_INTERNAL);
+    if (history_file.initialize() != FT_ERR_SUCCESS)
+        return (FT_ERR_INTERNAL);
     open_result = history_file.open(path_context->path, O_RDONLY);
     if (open_result != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);
@@ -210,6 +212,8 @@ static int32_t rl_history_plain_save(void *context_pointer)
     if (path_context == ft_nullptr || path_context->path == ft_nullptr)
         return (FT_ERR_INTERNAL);
     ft_file history_file;
+    if (history_file.initialize() != FT_ERR_SUCCESS)
+        return (FT_ERR_INTERNAL);
     if (history_file.open(path_context->path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR)
         != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);

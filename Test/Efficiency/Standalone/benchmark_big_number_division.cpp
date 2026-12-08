@@ -26,10 +26,10 @@ static int32_t measure_division(const char *label, const char *divisor_digits)
         || result.initialize() != FT_ERR_SUCCESS)
         return (1);
     numerator.assign("-98765432101234567890987654321012345678909876543210123456789098765432101234567890");
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (numerator.get_error() != FT_ERR_SUCCESS)
         return (1);
     divisor.assign(divisor_digits);
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (divisor.get_error() != FT_ERR_SUCCESS)
         return (1);
     ft_size_t allocations_before;
     ft_size_t allocations_after;
@@ -42,11 +42,11 @@ static int32_t measure_division(const char *label, const char *divisor_digits)
     while (iteration < ITERATIONS)
     {
         result = numerator / divisor;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (result.get_error() != FT_ERR_SUCCESS)
             return (1);
         checksum = hash_result(result, checksum);
         result = numerator % divisor;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (result.get_error() != FT_ERR_SUCCESS)
             return (1);
         checksum = hash_result(result, checksum);
         iteration += 1U;

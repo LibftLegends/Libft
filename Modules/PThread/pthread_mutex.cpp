@@ -6,6 +6,11 @@
 #include "pthread_lock_tracking.hpp"
 #include <system_error>
 #include "../Basic/class_nullptr.hpp"
+#include "pthread_internal.hpp"
+
+#ifdef LIBFT_TEST_BUILD
+thread_local bool pt_mutex_fail_native_allocation_for_test = false;
+#endif
 
 pt_mutex::pt_mutex()
     : _owner(0), _lock(false), _native_mutex(ft_nullptr), _initialised_state(pt_mutex::_state_uninitialised),
@@ -55,7 +60,12 @@ int pt_mutex::initialize()
         delete this->_native_mutex;
         this->_native_mutex = ft_nullptr;
     }
-    this->_native_mutex = new (std::nothrow) std::mutex();
+#ifdef LIBFT_TEST_BUILD
+    if (pt_mutex_fail_native_allocation_for_test)
+        pt_mutex_fail_native_allocation_for_test = false;
+    else
+#endif
+        this->_native_mutex = new (std::nothrow) std::mutex();
     if (this->_native_mutex == ft_nullptr)
     {
         this->_initialised_state = pt_mutex::_state_destroyed;
@@ -69,18 +79,13 @@ int pt_mutex::initialize()
 
 int pt_mutex::destroy()
 {
+    if (this->_initialised_state == pt_mutex::_state_uninitialised
+        || this->_initialised_state == pt_mutex::_state_destroyed)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state != pt_mutex::_state_initialised)
-    {
-        this->_initialised_state = pt_mutex::_state_destroyed;
-        this->teardown_thread_safety();
-        return (FT_ERR_SUCCESS);
-    }
-    if (this->_native_mutex == ft_nullptr)
-    {
-        this->_initialised_state = pt_mutex::_state_destroyed;
-        return (FT_ERR_SUCCESS);
-    }
-    if (this->_lock.load(std::memory_order_acquire))
+        return (FT_ERR_INVALID_STATE);
+    const bool native_mutex_missing = this->_native_mutex == ft_nullptr;
+    if (!native_mutex_missing && this->_lock.load(std::memory_order_acquire))
         return (FT_ERR_THREAD_BUSY);
     delete this->_native_mutex;
     this->_native_mutex = ft_nullptr;
@@ -89,6 +94,8 @@ int pt_mutex::destroy()
     this->_lock.store(false, std::memory_order_release);
     this->_owner.store(0, std::memory_order_release);
     this->teardown_thread_safety();
+    if (native_mutex_missing)
+        return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
 }
 
@@ -143,6 +150,8 @@ int pt_mutex::lock_state(bool *lock_acquired) const
         "pt_mutex::lock_state");
     int lock_error;
 
+    if (lock_acquired != ft_nullptr)
+        *lock_acquired = false;
     lock_error = this->lock();
     if (lock_error != FT_ERR_SUCCESS)
         return (-1);

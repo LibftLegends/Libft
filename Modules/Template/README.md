@@ -51,6 +51,10 @@ The `Template` module provides the library's generic containers, ownership wrapp
 
 - `ft_sharedptr<T>` - Reference-counted pointer with copy/move/value semantics, dereference/arrow/reference proxies, reset/release-like operations, error accessors, and optional thread safety.
 - `ft_uniqueptr<T>` - Unique ownership pointer with move semantics, dereference/arrow proxies, release/reset behavior, error accessors, and optional thread safety.
+- Explicit raw-pointer initialization and reset transfer ownership on success. A failed reset keeps the current owner intact, and the caller keeps the replacement pointer. Resetting with the pointer already held preserves its ownership and array metadata. The raw-pointer `ft_sharedptr<T>` constructor disposes of the supplied pointer if it cannot create a reference count.
+- Release explicit wrapper locks and finish outstanding operations before destroying the wrapper or disabling thread safety. Use `visit_retained` when a shared handle can be reset while a caller is using its value.
+- Shared-pointer copy assignment and swap acquire the enabled wrapper locks in a consistent order. If either lock fails, both owners keep their current values and `get_error()` reports the lock error.
+- Pass an acquisition flag to the wrapper's `lock()`. A move reports `FT_ERR_THREAD_BUSY` when the caller holds the source lock. Array initialization reports an unrepresentable count as `FT_ERR_OUT_OF_RANGE`. Managed constructors that throw `std::bad_alloc` report `FT_ERR_NO_MEMORY`, and other constructor exceptions report `FT_ERR_INTERNAL`.
 - `ft_function<Signature>` - Lightweight callable wrapper with copy/move construction and assignment, call operator, and boolean conversion.
 - `ft_promise<ValueType>` / `ft_promise<void>` - Promise state for asynchronous completion, value/error setting, future retrieval, lifecycle, error accessors, and optional thread safety.
 - `ft_future<ValueType>` / `ft_future<void>` - Future endpoint with `get`, `wait`, `valid`, lifecycle, error accessors, lock helpers, and optional thread safety.

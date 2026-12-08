@@ -37,7 +37,8 @@ static ft_bool su_retry_file_io(int32_t system_error, uint32_t &retry_attempts)
     return (FT_TRUE);
 }
 
-int64_t su_read(int32_t file_descriptor, void *buffer, ft_size_t count)
+static int64_t su_read_internal(int32_t file_descriptor, void *buffer,
+    ft_size_t count, int32_t *error_code_out)
 {
     uint32_t retry_attempts = 0U;
     while (1)
@@ -46,11 +47,26 @@ int64_t su_read(int32_t file_descriptor, void *buffer, ft_size_t count)
         int32_t system_error;
         const int32_t error_code = cmp_read(file_descriptor, buffer, count,
             &bytes_read_value, &system_error);
+        if (error_code_out != ft_nullptr)
+            *error_code_out = error_code;
         if (error_code == FT_ERR_SUCCESS)
             return (bytes_read_value);
         if (su_retry_file_io(system_error, retry_attempts) == FT_FALSE)
             return (-1);
     }
+}
+
+int64_t su_read(int32_t file_descriptor, void *buffer, ft_size_t count)
+{
+    return (su_read_internal(file_descriptor, buffer, count, ft_nullptr));
+}
+
+int64_t su_read_with_error(int32_t file_descriptor, void *buffer, ft_size_t count,
+    int32_t *error_code_out)
+{
+    if (error_code_out == ft_nullptr)
+        return (-1);
+    return (su_read_internal(file_descriptor, buffer, count, error_code_out));
 }
 
 static int64_t su_write_internal(int32_t file_descriptor,

@@ -15,10 +15,10 @@ static int32_t measure_arithmetic(const char *name, const char *left_digits, con
         || result.initialize() != FT_ERR_SUCCESS)
         return (1);
     left.assign(left_digits);
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (left.get_error() != FT_ERR_SUCCESS)
         return (1);
     right.assign(right_digits);
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (right.get_error() != FT_ERR_SUCCESS)
         return (1);
     ft_size_t allocations_before = 0U;
     ft_size_t allocations_after = 0U;
@@ -32,7 +32,7 @@ static int32_t measure_arithmetic(const char *name, const char *left_digits, con
             result = left - right;
         else
             result = left + right;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (result.get_error() != FT_ERR_SUCCESS)
             return (1);
         ++index;
     }

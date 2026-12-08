@@ -47,10 +47,10 @@ int32_t time_fps::initialize(const time_fps &other) noexcept
 {
     int32_t destroy_error;
 
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "time_fps::initialize(copy)", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_error = this->destroy();
@@ -62,59 +62,60 @@ int32_t time_fps::initialize(const time_fps &other) noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (lock_error);
+    }
     this->_frame_duration_ms = other._frame_duration_ms;
     this->_frames_per_second = other._frames_per_second;
     this->_last_frame_time = other._last_frame_time;
+    (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
 }
 
 int32_t time_fps::initialize(time_fps &&other) noexcept
 {
-    int32_t destroy_error;
-    int32_t move_error;
-
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
-    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        errno_abort_lifecycle(other._initialised_state, "time_fps::initialize(move)", "source is uninitialised");
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        destroy_error = this->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
-    }
-    move_error = this->move(other);
-    if (move_error != FT_ERR_SUCCESS)
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (move_error);
+    return (this->move(other));
 }
 
 int32_t time_fps::move(time_fps &other) noexcept
 {
-    int32_t lock_error;
-
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "time_fps::move", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+    {
+        const int32_t destroy_error = this->destroy();
+        if (destroy_error != FT_ERR_SUCCESS)
+            return (destroy_error);
+    }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
-    lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
+    pt_recursive_mutex *source_mutex = other._mutex;
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(source_mutex);
     if (lock_error != FT_ERR_SUCCESS)
-        return (FT_ERR_INTERNAL);
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (lock_error);
+    }
     this->_frame_duration_ms = other._frame_duration_ms;
     this->_frames_per_second = other._frames_per_second;
     this->_last_frame_time = other._last_frame_time;
+    this->_mutex = source_mutex;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    other._mutex = ft_nullptr;
     other._frame_duration_ms = 0.0;
     other._frames_per_second = static_cast<int64_t>(0);
     other._last_frame_time = std::chrono::steady_clock::time_point();
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
+    (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
     return (FT_ERR_SUCCESS);
 }
 

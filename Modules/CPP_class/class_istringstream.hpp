@@ -16,6 +16,9 @@ class ft_istringstream : public ft_istream
     private:
 #endif
         ft_stringbuf _buffer;
+        using ft_istream::set_error;
+        void require_initialised(const char *method_name) const noexcept;
+        int32_t copy_remaining(ft_string &value) const noexcept;
 
     public:
         ft_istringstream() noexcept;

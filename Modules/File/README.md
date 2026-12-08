@@ -29,7 +29,7 @@ The `File` module provides filesystem operations, directory iteration, path help
 - `file_metadata_diff(...)` - Compares file type, size, permissions, and missing-state metadata into a bitmask.
 - `file_write_all(...)` - Writes a full buffer to a file.
 - `file_write_all_atomic(...)` - Writes through a unique temporary file in the target directory and requires an atomic rename. Use `file_replace_safe(...)` when the write must also be synced for crash durability.
-- `file_secure_temp_file(...)` - Creates a temporary file and returns both path and descriptor.
+- `file_secure_temp_file(...)` - Creates a temporary file and returns both path and descriptor. The prefix is part of the filename and cannot contain a separator or colon.
 - `file_close_descriptor(...)` - Closes a raw file descriptor.
 - `file_replace_safe(...)` - Safely replaces file content with caller data, flushing the temporary file and destination directory before reporting durable replacement success. Directory-sync failures are returned to the caller.
 

@@ -47,10 +47,10 @@ int32_t time_timer::initialize(const time_timer &other) noexcept
 {
     int32_t destroy_error;
 
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "time_timer::initialize(copy)", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_error = this->destroy();
@@ -62,59 +62,60 @@ int32_t time_timer::initialize(const time_timer &other) noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (lock_error);
+    }
     this->_duration_ms = other._duration_ms;
     this->_start_time = other._start_time;
     this->_running = other._running;
+    (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
 }
 
 int32_t time_timer::initialize(time_timer &&other) noexcept
 {
-    int32_t destroy_error;
-    int32_t move_error;
-
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
-    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        errno_abort_lifecycle(other._initialised_state, "time_timer::initialize(move)", "source is uninitialised");
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        destroy_error = this->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
-    }
-    move_error = this->move(other);
-    if (move_error != FT_ERR_SUCCESS)
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (move_error);
+    return (this->move(other));
 }
 
 int32_t time_timer::move(time_timer &other) noexcept
 {
-    int32_t lock_error;
-
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "time_timer::move", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+    {
+        const int32_t destroy_error = this->destroy();
+        if (destroy_error != FT_ERR_SUCCESS)
+            return (destroy_error);
+    }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
-    lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
+    pt_recursive_mutex *source_mutex = other._mutex;
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(source_mutex);
     if (lock_error != FT_ERR_SUCCESS)
-        return (FT_ERR_INTERNAL);
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (lock_error);
+    }
     this->_duration_ms = other._duration_ms;
     this->_start_time = other._start_time;
     this->_running = other._running;
+    this->_mutex = source_mutex;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    other._mutex = ft_nullptr;
     other._duration_ms = static_cast<int64_t>(0);
     other._start_time = std::chrono::steady_clock::time_point();
     other._running = FT_FALSE;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
+    (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
     return (FT_ERR_SUCCESS);
 }
 

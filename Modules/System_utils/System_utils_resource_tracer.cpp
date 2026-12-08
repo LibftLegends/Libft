@@ -15,8 +15,7 @@ typedef std::vector<t_su_resource_tracer> t_tracer_vector;
 
 static t_tracer_vector    g_su_resource_tracers;
 static std::mutex                         g_su_resource_tracers_mutex;
-static const char                        *g_su_abort_reason = ft_nullptr;
-static std::mutex                         g_su_abort_reason_mutex;
+static thread_local const char            *g_su_abort_reason = ft_nullptr;
 
 static void su_log_resource_tracing_event(const char *reason)
 {
@@ -141,19 +140,13 @@ void su_run_resource_tracers(const char *reason)
 
 void su_internal_set_abort_reason(const char *reason)
 {
-    g_su_abort_reason_mutex.lock();
     g_su_abort_reason = reason;
-    g_su_abort_reason_mutex.unlock();
     return ;
 }
 
 const char *su_internal_take_abort_reason(void)
 {
-    const char *reason;
-
-    g_su_abort_reason_mutex.lock();
-    reason = g_su_abort_reason;
+    const char *reason = g_su_abort_reason;
     g_su_abort_reason = ft_nullptr;
-    g_su_abort_reason_mutex.unlock();
     return (reason);
 }

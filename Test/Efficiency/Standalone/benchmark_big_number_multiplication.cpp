@@ -47,7 +47,7 @@ static int32_t measure_multiplication(const char *label, uint32_t left_size,
     while (index < iterations)
     {
         product = left * right;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (product.get_error() != FT_ERR_SUCCESS)
             return (1);
         index += 1U;
     }

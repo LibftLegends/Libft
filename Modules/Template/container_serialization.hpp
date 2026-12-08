@@ -121,8 +121,8 @@ int32_t default_string_deserializer(const char *value_string, ElementType &outpu
         {
             uint64_t parsed_value;
 
-            parsed_value = ft_strtoul(value_string, &end_pointer, 10);
-            if (end_pointer == value_string || end_pointer == ft_nullptr)
+            if (ft_parse_uint64(value_string, ft_nullptr, &parsed_value)
+                != FT_ERR_SUCCESS)
                 return (FT_ERR_INVALID_ARGUMENT);
             if (parsed_value > static_cast<uint64_t>(std::numeric_limits<ElementType>::max()))
                 return (FT_ERR_INVALID_ARGUMENT);

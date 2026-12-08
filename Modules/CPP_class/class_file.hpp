@@ -39,6 +39,7 @@ class ft_file
         ft_file& operator=(ft_file&& other) = delete;
 
         int32_t            initialize() noexcept;
+        ft_bool            is_initialised() const noexcept;
         int32_t             destroy() noexcept;
         int32_t             move(ft_file &other) noexcept;
         int32_t            get_file_descriptor() const;

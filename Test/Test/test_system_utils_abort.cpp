@@ -4,6 +4,7 @@
 #include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include <thread>
 
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
@@ -38,5 +39,28 @@ FT_TEST(test_su_internal_set_abort_reason_overwrites_previous)
         return (0);
     if (ft_strcmp(captured_reason, "second reason") != 0)
         return (0);
+    return (1);
+}
+
+FT_TEST(test_su_internal_abort_reason_is_isolated_by_thread)
+{
+    const char *main_reason = "main thread reason";
+    const char *worker_reason = "worker thread reason";
+    const char *worker_initial = ft_nullptr;
+    const char *worker_observed = ft_nullptr;
+
+    su_internal_set_abort_reason(main_reason);
+    std::thread worker([&]() {
+        worker_initial = su_internal_take_abort_reason();
+        su_internal_set_abort_reason(worker_reason);
+        worker_observed = su_internal_take_abort_reason();
+    });
+    worker.join();
+    const char *main_observed = su_internal_take_abort_reason();
+
+    FT_ASSERT_EQ(ft_nullptr, worker_initial);
+    FT_ASSERT(worker_observed == worker_reason);
+    FT_ASSERT(main_observed == main_reason);
+    FT_ASSERT_EQ(ft_nullptr, su_internal_take_abort_reason());
     return (1);
 }

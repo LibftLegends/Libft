@@ -25,16 +25,14 @@ int32_t ft_strncat_s(char *destination, ft_size_t destination_size,
     }
     if (destination_size == 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    ft_size_t destination_length = ft_strlen_size_t(destination);
-    ft_size_t source_length = ft_strlen_size_t(source);
-    if (destination_length >= destination_size)
+    const ft_size_t destination_length = ft_strnlen(destination, destination_size);
+    if (destination_length == destination_size)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (source_length > maximum_append_length)
-    {
-        zero_buffer(destination, destination_size);
-        return (FT_ERR_INVALID_ARGUMENT);
-    }
-    if (destination_length + source_length + 1 > destination_size)
+    ft_size_t scan_limit = destination_size - destination_length;
+    if (maximum_append_length < scan_limit)
+        scan_limit = maximum_append_length + 1U;
+    const ft_size_t source_length = ft_strnlen(source, scan_limit);
+    if (source_length == scan_limit)
     {
         zero_buffer(destination, destination_size);
         return (FT_ERR_INVALID_ARGUMENT);

@@ -4,6 +4,10 @@
 # include "file_utils.hpp"
 # include "../Observability/observability.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+extern thread_local int32_t (*file_temp_entropy_for_test)(unsigned char *, ft_size_t);
+#endif
+
 int32_t file_replace_contents(const char *path, const char *data, ft_size_t size,
     ft_bool durable);
 typedef int32_t (*file_replace_write_callback)(int32_t descriptor, void *context);

@@ -44,7 +44,8 @@ int32_t rl_handle_backspace(readline_state_t *state, const char *prompt)
             if (rl_update_display_metrics(state) != FT_ERR_SUCCESS
                 || rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
             {
-                state->error_file.printf("clear line failed");
+                if (state->error_file.is_initialised() == FT_TRUE)
+                    state->error_file.printf("clear line failed");
                 result = FT_ERR_INTERNAL;
                 goto cleanup;
             }

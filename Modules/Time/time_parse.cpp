@@ -3,7 +3,6 @@
 #include "../Errno/errno.hpp"
 #include "../Basic/basic.hpp"
 #include <ctime>
-#include <cstdio>
 #include <sstream>
 #include <iomanip>
 #include <limits>
@@ -30,84 +29,50 @@ static int32_t get_days_in_month(int32_t year, int32_t month)
     return (MONTH_DAYS[month - 1]);
 }
 
-static ft_bool parse_timezone_offset(const char *timezone_buffer, int32_t *offset_seconds)
+static ft_bool time_read_timestamp_digits(const char *&cursor, uint32_t count,
+    int32_t &value)
 {
-    const char  *offset_part;
-    ft_size_t      offset_length;
-    int32_t         offset_hours;
-    int32_t         offset_minutes;
-    int32_t         sign_multiplier;
-
-    if (!timezone_buffer || !offset_seconds)
+    value = 0;
+    while (count != 0U)
     {
-        (void)(FT_ERR_INVALID_ARGUMENT);
-        return (FT_FALSE);
+        if (*cursor < '0' || *cursor > '9')
+            return (FT_FALSE);
+        value = value * 10 + (*cursor - '0');
+        ++cursor;
+        --count;
     }
-    if ((timezone_buffer[0] == 'Z' || timezone_buffer[0] == 'z')
-        && timezone_buffer[1] == '\0')
+    return (FT_TRUE);
+}
+
+static ft_bool time_parse_timestamp_offset(const char *cursor, ft_bool require_rfc3339,
+    int32_t &offset_minutes)
+{
+    if (require_rfc3339 == FT_TRUE)
+        return (*cursor != 'z' && time_parse_timezone_offset(cursor, &offset_minutes));
+    if ((*cursor == 'Z' || *cursor == 'z') && cursor[1] == '\0')
     {
-        *offset_seconds = 0;
+        offset_minutes = 0;
         return (FT_TRUE);
     }
-    if (timezone_buffer[0] != '+' && timezone_buffer[0] != '-')
-    {
-        (void)(FT_ERR_INVALID_ARGUMENT);
+    if (*cursor != '+' && *cursor != '-')
         return (FT_FALSE);
-    }
-    sign_multiplier = 1;
-    if (timezone_buffer[0] == '-')
-        sign_multiplier = -1;
-    offset_part = timezone_buffer + 1;
-    offset_length = ft_strlen(offset_part);
-    if (offset_length == 0)
-    {
-        (void)(FT_ERR_INVALID_ARGUMENT);
+    const ft_bool negative = *cursor++ == '-';
+    int32_t hours;
+    int32_t minutes = 0;
+    if (!time_read_timestamp_digits(cursor, 2U, hours))
         return (FT_FALSE);
-    }
-    offset_hours = 0;
-    offset_minutes = 0;
-    if (ft_strchr(offset_part, ':'))
+    if (*cursor != '\0')
     {
-        if (std::sscanf(offset_part, "%d:%d", &offset_hours, &offset_minutes) != 2)
-        {
-            (void)(FT_ERR_INVALID_ARGUMENT);
+        if (*cursor == ':')
+            ++cursor;
+        if (!time_read_timestamp_digits(cursor, 2U, minutes))
             return (FT_FALSE);
-        }
     }
-    else if (offset_length == 2)
-    {
-        if (std::sscanf(offset_part, "%d", &offset_hours) != 1)
-        {
-            (void)(FT_ERR_INVALID_ARGUMENT);
-            return (FT_FALSE);
-        }
-        offset_minutes = 0;
-    }
-    else if (offset_length == 4)
-    {
-        if (std::sscanf(offset_part, "%2d%2d", &offset_hours, &offset_minutes) != 2)
-        {
-            (void)(FT_ERR_INVALID_ARGUMENT);
-            return (FT_FALSE);
-        }
-    }
-    else
-    {
-        (void)(FT_ERR_INVALID_ARGUMENT);
+    if (*cursor != '\0' || hours > 23 || minutes > 59)
         return (FT_FALSE);
-    }
-    if (offset_hours < 0 || offset_hours > 23)
-    {
-        (void)(FT_ERR_OUT_OF_RANGE);
-        return (FT_FALSE);
-    }
-    if (offset_minutes < 0 || offset_minutes > 59)
-    {
-        (void)(FT_ERR_OUT_OF_RANGE);
-        return (FT_FALSE);
-    }
-    *offset_seconds = sign_multiplier * ((offset_hours * 60) + offset_minutes) * 60;
-    (void)(FT_ERR_SUCCESS);
+    offset_minutes = hours * 60 + minutes;
+    if (negative == FT_TRUE)
+        offset_minutes = -offset_minutes;
     return (FT_TRUE);
 }
 
@@ -122,24 +87,19 @@ static ft_bool time_parse_timestamp(const char *input, std::tm *time_output,
     int32_t hours;
     int32_t minutes;
     int32_t seconds;
-    char timezone_text[7]{};
-    if (std::sscanf(input, "%d-%d-%dT%d:%d:%d%6s", &year, &month, &day,
-            &hours, &minutes, &seconds, timezone_text) != 7)
+    const char *cursor = input;
+    if (!time_read_timestamp_digits(cursor, 4U, year) || *cursor++ != '-'
+        || !time_read_timestamp_digits(cursor, 2U, month) || *cursor++ != '-'
+        || !time_read_timestamp_digits(cursor, 2U, day) || *cursor++ != 'T'
+        || !time_read_timestamp_digits(cursor, 2U, hours) || *cursor++ != ':'
+        || !time_read_timestamp_digits(cursor, 2U, minutes) || *cursor++ != ':'
+        || !time_read_timestamp_digits(cursor, 2U, seconds))
         return (FT_FALSE);
-    if (year < INT32_MIN + 1900 || month < 1 || month > 12
-        || day < 1 || day > get_days_in_month(year, month)
-        || hours < 0 || hours > 23 || minutes < 0 || minutes > 59
-        || seconds < 0 || seconds > 60)
+    if (month < 1 || month > 12 || day < 1 || day > get_days_in_month(year, month)
+        || hours > 23 || minutes > 59 || seconds > 60)
         return (FT_FALSE);
-    int32_t offset_seconds = 0;
-    if (require_rfc3339_offset == FT_TRUE)
-    {
-        int32_t offset_minutes = 0;
-        if (timezone_text[0] == 'z' || !time_parse_timezone_offset(timezone_text, &offset_minutes))
-            return (FT_FALSE);
-        offset_seconds = offset_minutes * 60;
-    }
-    else if (!parse_timezone_offset(timezone_text, &offset_seconds))
+    int32_t offset_minutes;
+    if (!time_parse_timestamp_offset(cursor, require_rfc3339_offset, offset_minutes))
         return (FT_FALSE);
     std::tm parsed_time{};
     parsed_time.tm_year = year - 1900;
@@ -151,13 +111,11 @@ static ft_bool time_parse_timestamp(const char *input, std::tm *time_output,
     const std::time_t epoch = cmp_timegm(&parsed_time);
     if (epoch == static_cast<std::time_t>(-1))
         return (FT_FALSE);
-    const __int128 adjusted = static_cast<__int128>(epoch) - offset_seconds;
+    const __int128 adjusted = static_cast<__int128>(epoch) - offset_minutes * 60;
     if (adjusted < std::numeric_limits<std::time_t>::min()
         || adjusted > std::numeric_limits<std::time_t>::max())
         return (FT_FALSE);
     const std::time_t adjusted_epoch = static_cast<std::time_t>(adjusted);
-    if (timestamp_output != ft_nullptr)
-        *timestamp_output = adjusted_epoch;
     if (time_output != ft_nullptr)
     {
         std::tm utc_time;
@@ -165,6 +123,8 @@ static ft_bool time_parse_timestamp(const char *input, std::tm *time_output,
             return (FT_FALSE);
         *time_output = utc_time;
     }
+    if (timestamp_output != ft_nullptr)
+        *timestamp_output = adjusted_epoch;
     return (FT_TRUE);
 }
 
@@ -614,27 +574,20 @@ ft_bool    time_parse_custom(const char *string_input, const char *format, std::
             return (FT_FALSE);
         }
     }
-    if (timestamp_output)
-        *timestamp_output = epoch_time;
     if (time_output)
     {
         if (interpret_as_utc)
         {
-            std::time_t epoch_copy;
-            std::tm *utc_time;
-
-            epoch_copy = epoch_time;
-            utc_time = std::gmtime(&epoch_copy);
-            if (!utc_time)
-            {
-                (void)(FT_ERR_OUT_OF_RANGE);
+            std::tm utc_time;
+            if (cmp_gmtime(&epoch_time, &utc_time) != FT_ERR_SUCCESS)
                 return (FT_FALSE);
-            }
-            *time_output = *utc_time;
+            *time_output = utc_time;
         }
         else
             *time_output = parsed_time;
     }
+    if (timestamp_output)
+        *timestamp_output = epoch_time;
     (void)(FT_ERR_SUCCESS);
     return (FT_TRUE);
 }

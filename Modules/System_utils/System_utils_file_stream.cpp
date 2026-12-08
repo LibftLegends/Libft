@@ -11,7 +11,10 @@
 #include "../Basic/limits.hpp"
 
 #ifdef LIBFT_TEST_BUILD
+int32_t su_take_file_stream_cleanup_close_result_for_test(void);
+
 static std::atomic<ft_bool> g_force_file_stream_allocation_failure{FT_FALSE};
+static thread_local int32_t g_file_stream_cleanup_close_result = FT_ERR_INVALID_STATE;
 #endif
 
 int32_t su_file_prepare_thread_safety(su_file *stream)
@@ -54,6 +57,13 @@ void su_force_file_stream_allocation_failure(ft_bool should_fail)
     g_force_file_stream_allocation_failure.store(should_fail, std::memory_order_relaxed);
     return ;
 }
+
+int32_t su_take_file_stream_cleanup_close_result_for_test(void)
+{
+    const int32_t close_result = g_file_stream_cleanup_close_result;
+    g_file_stream_cleanup_close_result = FT_ERR_INVALID_STATE;
+    return (close_result);
+}
 #endif
 
 int32_t su_file_lock(su_file *stream, ft_bool *lock_acquired)
@@ -82,33 +92,30 @@ void su_file_unlock(su_file *stream, ft_bool lock_acquired)
 
 static su_file *create_file_stream(int32_t file_descriptor)
 {
-    su_file  *file_stream;
+    su_file *file_stream = ft_nullptr;
 
     if (file_descriptor < 0)
         return (ft_nullptr);
 #ifdef LIBFT_TEST_BUILD
-    if (g_force_file_stream_allocation_failure.load(std::memory_order_relaxed) == FT_TRUE)
-    {
-        (void)cmp_close(file_descriptor);
-        return (ft_nullptr);
-    }
+    if (g_force_file_stream_allocation_failure.load(std::memory_order_relaxed) == FT_FALSE)
 #endif
-    file_stream = static_cast<su_file*>(std::malloc(sizeof(su_file)));
-    if (file_stream == ft_nullptr)
+        file_stream = static_cast<su_file *>(std::malloc(sizeof(su_file)));
+    if (file_stream != ft_nullptr)
     {
-        (void)cmp_close(file_descriptor);
-        return (ft_nullptr);
-    }
-    file_stream->mutex = ft_nullptr;
-    file_stream->closed = FT_FALSE;
-    file_stream->_descriptor = file_descriptor;
-    if (su_file_prepare_thread_safety(file_stream) != 0)
-    {
-        (void)cmp_close(file_descriptor);
+        file_stream->mutex = ft_nullptr;
+        file_stream->closed = FT_FALSE;
+        file_stream->_descriptor = file_descriptor;
+        if (su_file_prepare_thread_safety(file_stream) == 0)
+            return (file_stream);
         std::free(file_stream);
-        return (ft_nullptr);
     }
-    return (file_stream);
+    const int32_t close_result = cmp_close(file_descriptor);
+#ifdef LIBFT_TEST_BUILD
+    g_file_stream_cleanup_close_result = close_result;
+#else
+    (void)close_result;
+#endif
+    return (ft_nullptr);
 }
 
 su_file *su_fopen(const char *path_name)

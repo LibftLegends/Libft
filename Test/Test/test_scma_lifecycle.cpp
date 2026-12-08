@@ -52,6 +52,7 @@ FT_TEST(test_scma_double_free_and_bounds_errors)
 FT_TEST(test_scma_handle_invalid_after_shutdown)
 {
     scma_handle handle;
+    scma_handle replacement;
 
     scma_test_reset();
     FT_ASSERT_EQ(0, scma_test_initialize(sizeof(int)));
@@ -59,6 +60,13 @@ FT_TEST(test_scma_handle_invalid_after_shutdown)
     FT_ASSERT_EQ(1, scma_handle_is_valid(handle));
     scma_shutdown();
     FT_ASSERT_EQ(0, scma_handle_is_valid(handle));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_initialize(sizeof(int)));
+    replacement = scma_allocate(sizeof(int));
+    const int32_t replacement_valid = scma_handle_is_valid(replacement);
+    scma_shutdown();
+    FT_ASSERT_EQ(1, replacement_valid);
+    FT_ASSERT_EQ(handle.index, replacement.index);
+    FT_ASSERT(handle.generation != replacement.generation);
     return (1);
 }
 

@@ -24,9 +24,10 @@ ft_ofstream::ft_ofstream() noexcept
 
 ft_ofstream::~ft_ofstream() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return ;
+    const int32_t previous_error = _last_error;
     (void)this->destroy();
+    _last_error = previous_error;
+    this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
     return ;
 }
 
@@ -56,10 +57,7 @@ int32_t ft_ofstream::destroy() noexcept
     int32_t file_destroy_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
-    }
+        return (FT_ERR_SUCCESS);
     destroy_error = this->disable_thread_safety();
     file_destroy_error = this->_file.destroy();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -70,14 +68,15 @@ int32_t ft_ofstream::destroy() noexcept
 
 int32_t ft_ofstream::move(ft_ofstream &other) noexcept
 {
-    if (&other == this)
-        return (set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "ft_ofstream::move",
             "called with uninitialised source object");
         return (set_error(FT_ERR_INVALID_STATE));
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         int32_t destroy_error = this->destroy();
@@ -87,7 +86,8 @@ int32_t ft_ofstream::move(ft_ofstream &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     pt_recursive_mutex *source_mutex = other._mutex;
@@ -103,7 +103,10 @@ int32_t ft_ofstream::move(ft_ofstream &other) noexcept
         other._initialised_state = FT_CLASS_STATE_DESTROYED;
     }
     (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
-    return (set_error(file_move_error));
+    if (file_move_error != FT_ERR_SUCCESS)
+        return (set_error(file_move_error));
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t ft_ofstream::enable_thread_safety(void) noexcept
@@ -173,9 +176,7 @@ int32_t ft_ofstream::open(const char *filename) noexcept
         return (set_error(open_error));
     open_error = this->_file.open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    if (open_error != FT_ERR_SUCCESS)
-        return (set_error(FT_ERR_INVALID_HANDLE));
-    return (set_error(FT_ERR_SUCCESS));
+    return (set_error(open_error));
 }
 
 ssize_t ft_ofstream::write(const char *string) noexcept
@@ -188,16 +189,17 @@ ssize_t ft_ofstream::write(const char *string) noexcept
         (void)set_error(FT_ERR_INVALID_ARGUMENT);
         return (-1);
     }
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
     {
-        (void)set_error(FT_ERR_INVALID_STATE);
+        (void)set_error(lock_error);
         return (-1);
     }
     bytes_written = this->_file.write(string);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     if (bytes_written < 0)
     {
-        (void)set_error(FT_ERR_IO);
+        (void)set_error(this->_file.get_error());
         return (-1);
     }
     (void)set_error(FT_ERR_SUCCESS);

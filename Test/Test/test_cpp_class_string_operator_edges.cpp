@@ -79,6 +79,22 @@ FT_TEST(test_ft_string_operator_assign_move_from_destroyed_source_succeeds)
     return (1);
 }
 
+FT_TEST(test_ft_string_explicit_move_from_destroyed_source_propagates_state)
+{
+    ft_string source;
+    ft_string destination;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize("source"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize("destination"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_error());
+    FT_ASSERT_EQ(FT_FALSE, destination.is_initialised());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize("recovered"));
+    FT_ASSERT(destination == "recovered");
+    return (1);
+}
+
 FT_TEST(test_ft_string_operator_plus_equal_nullptr_sets_invalid_argument)
 {
     ft_string value;

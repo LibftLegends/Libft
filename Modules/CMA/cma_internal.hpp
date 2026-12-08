@@ -139,6 +139,7 @@ struct cma_malloc_failure
 
 extern thread_local cma_malloc_failure g_cma_malloc_failure_for_test;
 extern thread_local int32_t g_cma_last_arena_mutex_error_for_test;
+extern thread_local ft_size_t g_cma_secure_wipe_size_for_test;
 #endif
 void cma_set_alloc_logging(ft_bool enable);
 ft_bool cma_get_alloc_logging(void);

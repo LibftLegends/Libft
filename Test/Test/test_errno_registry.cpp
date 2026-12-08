@@ -99,3 +99,14 @@ FT_TEST(test_errno_lookup_handles_dense_edges_gaps_and_sparse_codes)
     FT_ASSERT(std::strcmp("Unrecognized error code", ft_strerror(ERRNO_OFFSET + 2)) != 0);
     return (1);
 }
+
+FT_TEST(test_errno_lookup_describes_file_system_failures)
+{
+    FT_ASSERT_EQ(0, std::strcmp("Permission denied", ft_strerror(FT_ERR_PERMISSION_DENIED)));
+    FT_ASSERT_EQ(0, std::strcmp("Not a directory", ft_strerror(FT_ERR_NOT_DIRECTORY)));
+    FT_ASSERT_EQ(0, std::strcmp("Is a directory", ft_strerror(FT_ERR_IS_DIRECTORY)));
+    FT_ASSERT_EQ(0, std::strcmp("Path too long", ft_strerror(FT_ERR_PATH_TOO_LONG)));
+    FT_ASSERT_EQ(0, std::strcmp("Invalid path", ft_strerror(FT_ERR_INVALID_PATH)));
+    FT_ASSERT_EQ(0, std::strcmp("Disk full", ft_strerror(FT_ERR_DISK_FULL)));
+    return (1);
+}

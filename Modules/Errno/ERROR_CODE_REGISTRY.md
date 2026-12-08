@@ -1,11 +1,11 @@
 # Libft Error Code Registry
 
-This registry enumerates every error code defined in [`Errno/errno.hpp`](errno.hpp) and summarizes the modules that are expected to set each value. All codes are relative to `ERRNO_OFFSET` (2000) when mirroring `errno` symbols. Helpers must restore `FT_ERR_SUCCESS` after success paths to avoid leaking stale failures.
+This registry enumerates every error code defined in [`Errno/errno.hpp`](errno.hpp) and summarizes the modules that are expected to set each value. The table lists the signed values declared by `PTErrorCode`. `ft_strerror` first resolves registered project values, including the HTTP and API entries at 2006 and 2007. If a value above `ERRNO_OFFSET` (2000) has no registered message, the platform fallback subtracts the offset and looks up the resulting native code.
 
 | Code | Value | Summary | Primary modules |
 | --- | --- | --- | --- |
 | `FT_ERR_SUCCESS` | 0 | Operation completed successfully. | All modules |
-| `FT_ERR_NO_MEMORY` | 1 | Memory allocation failed or resources were exhausted. | Libft allocation helpers, CMA allocators, containers |
+| `FT_ERR_NO_MEMORY` | -1 | Memory allocation failed or resources were exhausted. | Libft allocation helpers, CMA allocators, containers |
 | `FT_ERR_FILE_OPEN_FAILED` | 2 | File open failed. | File module |
 | `FT_ERR_INVALID_ARGUMENT` | 3 | Arguments failed validation (null pointers, invalid flags, etc.). | Libft string/memory helpers, System_utils, Networking |
 | `FT_ERR_INVALID_POINTER` | 4 | Pointer values were malformed or not owned by the caller. | Libft memory helpers, CMA guard checks |
@@ -18,14 +18,14 @@ This registry enumerates every error code defined in [`Errno/errno.hpp`](errno.h
 | `FT_ERR_EMPTY` | 11 | Operation requires data but the container/resource is empty. | Template containers, Queue helpers |
 | `FT_ERR_FULL` | 12 | Container cannot accept more data. | Template circular buffer, CMA bounded allocators |
 | `FT_ERR_IO` | 13 | General I/O failure. | File module, System_utils file helpers, Networking streams |
-| `FT_ERR_SYSTEM` | 14 | System-level error propagated from platform `errno`. | System_utils, Compatebility wrappers |
+| `FT_ERR_SYSTEM` | -2 | System-level error propagated from platform `errno`. | System_utils, Compatebility wrappers |
 | `FT_ERR_OVERLAP` | 15 | Source and destination buffers overlap when not allowed. | Libft memcpy/memmove safe wrappers |
 | `FT_ERR_TERMINATED` | 16 | Operation aborted due to cancellation or shutdown. | Thread pools, Task schedulers, Networking shutdown |
-| `FT_ERR_INTERNAL` | 17 | Internal invariant violated (should not happen). | All modules (guarded assertions) |
+| `FT_ERR_INTERNAL` | -3 | Internal invariant violated (should not happen). | All modules (guarded assertions) |
 | `FT_ERR_CONFIGURATION` | 18 | Configuration invalid or missing required fields. | Config module, Logger, Networking setup |
 | `FT_ERR_UNSUPPORTED_TYPE` | 19 | Requested type or algorithm not supported. | Serialization helpers, Compression |
 | `FT_ERR_ALREADY_INITIALISED` | 20 | Component already initialised. | CMA allocator toggles, Logger, Networking sockets |
-| `FT_ERR_INITIALIZATION_FAILED` | 21 | Initialization routine failed. | Logger, Networking, RNG |
+| `FT_ERR_INITIALIZATION_FAILED` | -4 | Initialization routine failed. | Logger, Networking, RNG |
 | `FT_ERR_END_OF_FILE` | 22 | Reached end-of-file or stream. | File and ReadLine modules |
 | `FT_ERR_DIVIDE_BY_ZERO` | 23 | Division by zero attempted. | Math helpers |
 | `FT_ERR_BROKEN_PROMISE` | 24 | Promise or future was abandoned. | Template promise/future utilities |
@@ -58,19 +58,19 @@ This registry enumerates every error code defined in [`Errno/errno.hpp`](errno.h
 | `FT_ERR_SSL_WANT_READ` | 51 | SSL layer needs more data to read. | Networking TLS wrappers |
 | `FT_ERR_SSL_WANT_WRITE` | 52 | SSL layer needs to flush writes. | Networking TLS wrappers |
 | `FT_ERR_SSL_ZERO_RETURN` | 53 | SSL connection closed cleanly. | Networking TLS wrappers |
-| `FT_ERR_BITSET_NO_MEMORY` | 54 | Bitset allocation failed. | Template bitset |
+| `FT_ERR_BITSET_NO_MEMORY` | -12 | Bitset allocation failed. | Template bitset |
 | `FT_ERR_PRIORITY_QUEUE_EMPTY` | 55 | Priority queue pop on empty container. | Template priority queue |
-| `FT_ERR_PRIORITY_QUEUE_NO_MEMORY` | 56 | Priority queue allocation failed. | Template priority queue |
+| `FT_ERR_PRIORITY_QUEUE_NO_MEMORY` | -13 | Priority queue allocation failed. | Template priority queue |
 | `FT_ERR_CRYPTO_INVALID_PADDING` | 57 | Cryptographic operation encountered invalid padding. | Encryption module |
-| `FT_ERR_DATABASE_UNAVAILABLE` | 58 | Database unavailable. | Database integrations |
+| `FT_ERR_DATABASE_UNAVAILABLE` | -14 | Database unavailable. | Database integrations |
 | `FT_ERR_TIMEOUT` | 59 | Operation timed out. | Networking timeouts, API clients |
-| `FT_ERR_SYS_NO_MEMORY` | 60 | System memory allocation failed. | Errno module (system wrappers) |
-| `FT_ERR_SYS_INVALID_STATE` | 61 | System state was invalid. | Errno module (system wrappers) |
-| `FT_ERR_SYS_MUTEX_LOCK_FAILED` | 62 | System mutex lock failed. | Errno module (mutex wrappers) |
-| `FT_ERR_SYS_MUTEX_ALREADY_LOCKED` | 63 | System mutex was already locked. | Errno module (mutex wrappers) |
-| `FT_ERR_SYS_MUTEX_NOT_OWNER` | 64 | System mutex unlock attempted by non-owner. | Errno module (mutex wrappers) |
-| `FT_ERR_SYS_MUTEX_UNLOCK_FAILED` | 65 | System mutex unlock failed. | Errno module (mutex wrappers) |
-| `FT_ERR_SYS_INTERNAL` | 66 | Internal system error. | Errno module (system wrappers) |
+| `FT_ERR_SYS_NO_MEMORY` | -5 | System memory allocation failed. | Errno module (system wrappers) |
+| `FT_ERR_SYS_INVALID_STATE` | -6 | System state was invalid. | Errno module (system wrappers) |
+| `FT_ERR_SYS_MUTEX_LOCK_FAILED` | -7 | System mutex lock failed. | Errno module (mutex wrappers) |
+| `FT_ERR_SYS_MUTEX_ALREADY_LOCKED` | -8 | System mutex was already locked. | Errno module (mutex wrappers) |
+| `FT_ERR_SYS_MUTEX_NOT_OWNER` | -9 | System mutex unlock attempted by non-owner. | Errno module (mutex wrappers) |
+| `FT_ERR_SYS_MUTEX_UNLOCK_FAILED` | -10 | System mutex unlock failed. | Errno module (mutex wrappers) |
+| `FT_ERR_SYS_INTERNAL` | -11 | Internal system error. | Errno module (system wrappers) |
 | `FT_ERR_NOT_INITIALISED` | 67 | Lifecycle operation requires an initialized object. | Lifecycle classes across Libft |
 | `FT_ERR_PERMISSION_DENIED` | 68 | Operation was rejected by an authorization or authentication policy. | Crypto, Networking |
 | `FT_ERR_NOT_DIRECTORY` | 69 | A path component is not a directory. | Filesystem, Compatebility, System_utils |
@@ -79,7 +79,7 @@ This registry enumerates every error code defined in [`Errno/errno.hpp`](errno.h
 | `FT_ERR_INVALID_PATH` | 72 | Path syntax or components are invalid. Windows `ERROR_INVALID_NAME` and `ERROR_BAD_PATHNAME` map here. | Filesystem, Compatebility, System_utils |
 | `FT_ERR_DISK_FULL` | 73 | Storage device has insufficient capacity. | Filesystem, Compatebility, System_utils |
 | `FT_ERR_RWLOCK_READER_CAPACITY` | 74 | Thread-local RW-lock reader ownership capacity reached. | PThread optimized RW-lock |
-| `FT_ERR_SSL_SYSCALL_ERROR` | 2005 | SSL syscall failure propagated from platform `errno`. | Networking TLS wrappers |
+| `FT_ERR_SSL_SYSCALL_ERROR` | -15 | SSL syscall failure propagated from platform `errno`. | Networking TLS wrappers |
 | `FT_ERR_HTTP_PROTOCOL_MISMATCH` | 2006 | Server replied with a different HTTP version than requested. | API HTTP clients |
 | `FT_ERR_API_CIRCUIT_OPEN` | 2007 | API circuit breaker prevented request execution. | API HTTP clients |
 

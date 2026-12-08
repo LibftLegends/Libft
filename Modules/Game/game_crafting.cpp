@@ -1717,11 +1717,15 @@ static int32_t game_crafting_clone_item(
 {
     if (!source || destination == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    int32_t result = destination->initialize(new (std::nothrow) game_item());
-    if (result != FT_ERR_SUCCESS)
-        return (result);
-    if (!*destination)
+    game_item *item = new (std::nothrow) game_item();
+    if (item == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
+    const int32_t result = destination->initialize(item);
+    if (result != FT_ERR_SUCCESS)
+    {
+        delete item;
+        return (result);
+    }
     return ((*destination)->initialize(*source));
 }
 
@@ -1797,11 +1801,15 @@ int32_t game_crafting::stage_product(game_inventory &staged,
     const game_crafting_product_snapshot &product) noexcept
 {
     ft_sharedptr<game_item> item;
-    int32_t result = item.initialize(new (std::nothrow) game_item());
-    if (result != FT_ERR_SUCCESS)
-        return (result);
-    if (!item)
+    game_item *value = new (std::nothrow) game_item();
+    if (value == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
+    int32_t result = item.initialize(value);
+    if (result != FT_ERR_SUCCESS)
+    {
+        delete value;
+        return (result);
+    }
     result = item->initialize();
     if (result != FT_ERR_SUCCESS)
         return (result);

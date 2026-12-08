@@ -103,14 +103,14 @@ static int32_t measure_append(const char *label, const char *digits, ft_size_t e
         if (prefix != ft_nullptr)
         {
             number.assign(prefix);
-            if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+            if (number.get_error() != FT_ERR_SUCCESS)
                 return (1);
         }
         const auto started = std::chrono::steady_clock::now();
         append(number, digits);
         elapsed += std::chrono::duration<double, std::nano>(
             std::chrono::steady_clock::now() - started).count();
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS || number.size() != expected_length)
+        if (number.get_error() != FT_ERR_SUCCESS || number.size() != expected_length)
             return (1);
         const char *output = number.c_str();
         while (*output != '\0')

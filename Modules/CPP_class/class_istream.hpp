@@ -11,6 +11,7 @@
 class ft_istream
 {
     friend class ft_fd_istream;
+    friend class ft_istringstream;
 
 #ifdef LIBFT_TEST_BUILD
     public:
@@ -23,6 +24,7 @@ class ft_istream
         uint8_t _initialised_state;
         static thread_local int32_t _last_error;
         static int32_t set_error(int32_t error_code) noexcept;
+        void take_stream_state(ft_istream &other) noexcept;
 
     protected:
         ft_istream() noexcept;

@@ -27,7 +27,7 @@ int main()
         if (destination.initialize() != FT_ERR_SUCCESS)
             return (1);
         destination = left + right;
-        if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+        if (destination.get_error() != FT_ERR_SUCCESS)
             return (1);
         checksum = checksum * 31U + destination.size();
         checksum = checksum * 31U + static_cast<uint8_t>(destination.c_str()[29]);

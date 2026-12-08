@@ -1,10 +1,12 @@
 #include "compatebility_internal.hpp"
 
+#include <cstddef>
 #include <limits>
 #if !defined(_WIN32) && !defined(_WIN64)
 # include <cerrno>
 # include <fcntl.h>
 # include <sys/mman.h>
+# include <sys/stat.h>
 # include <unistd.h>
 #endif
 
@@ -13,6 +15,8 @@ int32_t cmp_storage_write_memory_mapped_descriptor(int32_t descriptor,
 {
     if (descriptor < 0 || (buffer == ft_nullptr && length != 0))
         return (FT_ERR_INVALID_ARGUMENT);
+    if (length > SIZE_MAX)
+        return (FT_ERR_OUT_OF_RANGE);
 #if defined(_WIN32) || defined(_WIN64)
     if (length > static_cast<ft_size_t>(std::numeric_limits<int64_t>::max()))
         return (FT_ERR_OUT_OF_RANGE);
@@ -28,12 +32,13 @@ int32_t cmp_storage_write_memory_mapped_descriptor(int32_t descriptor,
     const HANDLE mapping = CreateFileMappingA(file, ft_nullptr, PAGE_READWRITE, 0, 0, ft_nullptr);
     if (mapping == ft_nullptr)
         return (FT_ERR_IO);
-    void *view = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, length);
+    const size_t native_length = static_cast<size_t>(length);
+    void *view = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, native_length);
     int32_t error_code = FT_ERR_IO;
     if (view != ft_nullptr)
     {
         ft_memcpy(view, buffer, length);
-        const ft_bool flushed = FlushViewOfFile(view, length) != FALSE;
+        const ft_bool flushed = FlushViewOfFile(view, native_length) != FALSE;
         const ft_bool unmapped = UnmapViewOfFile(view) != FALSE;
         if (flushed == FT_TRUE && unmapped == FT_TRUE)
             error_code = FT_ERR_SUCCESS;
@@ -47,12 +52,13 @@ int32_t cmp_storage_write_memory_mapped_descriptor(int32_t descriptor,
         return (FT_ERR_IO);
     if (length == 0)
         return (FT_ERR_SUCCESS);
-    void *view = mmap(ft_nullptr, length, PROT_WRITE, MAP_SHARED, descriptor, 0);
+    const size_t native_length = static_cast<size_t>(length);
+    void *view = mmap(ft_nullptr, native_length, PROT_WRITE, MAP_SHARED, descriptor, 0);
     if (view == MAP_FAILED)
         return (FT_ERR_IO);
     ft_memcpy(view, buffer, length);
-    const int32_t sync_result = msync(view, length, MS_SYNC);
-    const int32_t unmap_result = munmap(view, length);
+    const int32_t sync_result = msync(view, native_length, MS_SYNC);
+    const int32_t unmap_result = munmap(view, native_length);
     if (sync_result != 0 || unmap_result != 0)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
@@ -74,11 +80,15 @@ int32_t cmp_storage_read_memory_mapped_file(const char *location,
         return (FT_ERR_INVALID_OPERATION);
     }
     LARGE_INTEGER size;
-    if (GetFileSizeEx(file, &size) == FALSE || size.QuadPart < 0
-        || static_cast<uint64_t>(size.QuadPart) > FT_SYSTEM_SIZE_MAX)
+    if (GetFileSizeEx(file, &size) == FALSE || size.QuadPart < 0)
     {
         CloseHandle(file);
         return (FT_ERR_INVALID_OPERATION);
+    }
+    if (static_cast<ft_size_t>(size.QuadPart) > SIZE_MAX)
+    {
+        CloseHandle(file);
+        return (FT_ERR_OUT_OF_RANGE);
     }
     if (size.QuadPart == 0)
     {
@@ -90,7 +100,8 @@ int32_t cmp_storage_read_memory_mapped_file(const char *location,
     if (mapping == ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
     const ft_size_t length = static_cast<ft_size_t>(size.QuadPart);
-    const char *view = static_cast<const char *>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, length));
+    const char *view = static_cast<const char *>(MapViewOfFile(mapping, FILE_MAP_READ,
+        0, 0, static_cast<size_t>(length)));
     CloseHandle(mapping);
     if (view == ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
@@ -106,18 +117,22 @@ int32_t cmp_storage_read_memory_mapped_file(const char *location,
         return (FT_ERR_INVALID_OPERATION);
     }
     struct stat status;
-    if (fstat(descriptor, &status) != 0 || status.st_size < 0
-        || static_cast<uint64_t>(status.st_size) > FT_SYSTEM_SIZE_MAX)
+    if (fstat(descriptor, &status) != 0 || status.st_size < 0)
     {
         close(descriptor);
         return (FT_ERR_INVALID_OPERATION);
+    }
+    if (static_cast<ft_size_t>(status.st_size) > SIZE_MAX)
+    {
+        close(descriptor);
+        return (FT_ERR_OUT_OF_RANGE);
     }
     if (status.st_size == 0)
     {
         close(descriptor);
         return (FT_ERR_EMPTY);
     }
-    const ft_size_t length = static_cast<ft_size_t>(status.st_size);
+    const size_t length = static_cast<size_t>(status.st_size);
     void *view = mmap(ft_nullptr, length, PROT_READ, MAP_SHARED, descriptor, 0);
     close(descriptor);
     if (view == MAP_FAILED)

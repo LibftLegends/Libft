@@ -5,6 +5,7 @@
 #include "../Errno/errno.hpp"
 #include "../RNG/rng.hpp"
 #include <fcntl.h>
+#include <new>
 
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
@@ -16,13 +17,24 @@
 # define FILE_SECURITY_BINARY_FLAG 0
 #endif
 
+#ifdef LIBFT_TEST_BUILD
+thread_local int32_t (*file_temp_entropy_for_test)(unsigned char *, ft_size_t) =
+    ft_nullptr;
+#endif
+
 static int32_t file_security_append_random_hex(ft_string &name)
 {
     static constexpr char HEX_DIGITS[] = "0123456789abcdef";
     uint8_t random_bytes[3];
     char suffix[sizeof(random_bytes) * 2];
 
-    const int32_t error_code = rng_secure_bytes(random_bytes, sizeof(random_bytes));
+    int32_t error_code;
+#ifdef LIBFT_TEST_BUILD
+    if (file_temp_entropy_for_test != ft_nullptr)
+        error_code = file_temp_entropy_for_test(random_bytes, sizeof(random_bytes));
+    else
+#endif
+        error_code = rng_secure_bytes(random_bytes, sizeof(random_bytes));
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     ft_size_t index = 0;
@@ -131,10 +143,18 @@ int32_t file_secure_temp_file(const char *directory_path, const char *prefix,
         return (FT_ERR_INVALID_POINTER);
     if (prefix == ft_nullptr || prefix[0] == '\0')
         prefix = "libft_secure";
+    const char *character = prefix;
+    while (*character != '\0')
+    {
+        if (*character == '/' || *character == '\\' || *character == ':')
+            return (FT_ERR_INVALID_PATH);
+        ++character;
+    }
     if (directory_path == ft_nullptr || directory_path[0] == '\0')
     {
-        if (cmp_get_temp_directory(&native_directory_path) != FT_ERR_SUCCESS)
-            return (FT_ERR_NO_MEMORY);
+        error_code = cmp_get_temp_directory(&native_directory_path);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
     }
     else
     {
@@ -416,7 +436,20 @@ int32_t file_replace_stream(const char *path, ft_bool durable,
         &file_descriptor);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    error_code = write_contents(file_descriptor, context);
+    try
+    {
+        error_code = write_contents(file_descriptor, context);
+    }
+    catch (const std::bad_alloc &)
+    {
+        error_code = FT_ERR_NO_MEMORY;
+    }
+    catch (...)
+    {
+        (void)cmp_close(file_descriptor);
+        (void)file_delete(temporary_path.c_str());
+        throw;
+    }
     if (error_code == FT_ERR_SUCCESS && durable == FT_TRUE)
         error_code = cmp_file_sync(file_descriptor, ft_nullptr);
     const int32_t close_error = cmp_close(file_descriptor);

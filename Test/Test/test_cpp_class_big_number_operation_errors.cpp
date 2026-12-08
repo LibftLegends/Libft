@@ -37,7 +37,7 @@ FT_TEST(test_ft_big_number_divide_by_zero_returns_zero_result)
     numerator.assign("25");
     denominator.assign("0");
     quotient = numerator / denominator;
-    FT_ASSERT_EQ(FT_ERR_DIVIDE_BY_ZERO, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_DIVIDE_BY_ZERO, quotient.get_error());
     FT_ASSERT_EQ(0, std::strcmp(quotient.c_str(), "0"));
     return (1);
 }
@@ -56,7 +56,7 @@ FT_TEST(test_big_number_temporary_proxy_transfers_digits_without_allocation)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, sum.get_error());
     cma_set_alloc_limit(16U);
     destination = static_cast<ft_big_number_proxy &&>(sum);
-    const int32_t assignment_error = ft_big_number::get_error();
+    const int32_t assignment_error = destination.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, assignment_error);
     FT_ASSERT_EQ(FT_ERR_INVALID_STATE, sum.get_error());
@@ -75,13 +75,13 @@ FT_TEST(test_big_number_proxy_preserves_failed_chain_status_at_assignment)
     numerator.assign("25");
     destination.assign("7");
     destination = (numerator / zero).operator+(numerator);
-    FT_ASSERT_EQ(FT_ERR_DIVIDE_BY_ZERO, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_DIVIDE_BY_ZERO, destination.get_error());
     FT_ASSERT_EQ(0, std::strcmp(destination.c_str(), "0"));
     ft_big_number_proxy empty;
     destination = empty;
-    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, destination.get_error());
     destination = numerator + numerator;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_error());
     FT_ASSERT_EQ(0, std::strcmp(destination.c_str(), "50"));
     return (1);
 }

@@ -5,6 +5,7 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <atomic>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <thread>
@@ -160,5 +161,43 @@ FT_TEST(test_errno_perror_preserves_long_prefix_and_final_newline)
     FT_ASSERT_EQ(0, count);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, write_status);
     FT_ASSERT(output == expected + "\n" || output == expected + "\r\n");
+    return (1);
+}
+
+FT_TEST(test_errno_perror_reports_write_failure_on_read_only_stderr)
+{
+    int32_t pipe_descriptors[2];
+    FT_ASSERT_EQ(0, std::fflush(stderr));
+    std::clearerr(stderr);
+    FT_ASSERT_EQ(0, pipe(pipe_descriptors));
+    const int32_t saved_stderr = dup(STDERR_FILENO);
+    if (saved_stderr < 0)
+    {
+        (void)close(pipe_descriptors[0]);
+        (void)close(pipe_descriptors[1]);
+        FT_ASSERT(saved_stderr >= 0);
+    }
+
+    const int32_t redirect_result = dup2(pipe_descriptors[0], STDERR_FILENO);
+    int32_t write_status = FT_ERR_SUCCESS;
+    int32_t stream_error = 0;
+    if (redirect_result >= 0)
+    {
+        write_status = ft_perror("write test", FT_ERR_IO);
+        stream_error = std::ferror(stderr);
+    }
+    const int32_t restore_result = dup2(saved_stderr, STDERR_FILENO);
+    std::clearerr(stderr);
+    const int32_t saved_close_result = close(saved_stderr);
+    const int32_t read_close_result = close(pipe_descriptors[0]);
+    const int32_t write_close_result = close(pipe_descriptors[1]);
+
+    FT_ASSERT(redirect_result >= 0);
+    FT_ASSERT(restore_result >= 0);
+    FT_ASSERT_EQ(0, saved_close_result);
+    FT_ASSERT_EQ(0, read_close_result);
+    FT_ASSERT_EQ(0, write_close_result);
+    FT_ASSERT(stream_error != 0);
+    FT_ASSERT_EQ(FT_ERR_SYSTEM, write_status);
     return (1);
 }

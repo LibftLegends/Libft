@@ -32,6 +32,10 @@ int32_t file_copy_using_buffer(const char *source_path, const char *destination_
         return (FT_ERR_INVALID_ARGUMENT);
     ft_file source_file;
     ft_file destination_file;
+
+    if (source_file.initialize() != FT_ERR_SUCCESS
+        || destination_file.initialize() != FT_ERR_SUCCESS)
+        return (FT_ERR_IO);
     source_flags = O_RDONLY | FILE_BINARY_FLAG;
     if (source_file.open(source_path, source_flags) != FT_ERR_SUCCESS)
         return (FT_ERR_IO);

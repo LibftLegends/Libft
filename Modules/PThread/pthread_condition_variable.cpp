@@ -204,11 +204,11 @@ int pt_condition_variable::wait(pt_mutex &mutex)
 {
     int initialize_error;
 
+    if (!mutex.is_owned_by_thread(pt_thread_self()))
+        return (FT_ERR_MUTEX_NOT_OWNER);
     initialize_error = this->ensure_native_sync_objects();
     if (initialize_error != FT_ERR_SUCCESS)
         return (initialize_error);
-    if (!mutex.lockState())
-        return (FT_ERR_MUTEX_NOT_OWNER);
 
     int native_lock_error = pthread_mutex_lock(&this->_mutex);
     if (native_lock_error != 0)
@@ -250,11 +250,11 @@ int pt_condition_variable::wait_until(pt_mutex &mutex, const struct timespec &ab
 {
     int initialize_error;
 
+    if (!mutex.is_owned_by_thread(pt_thread_self()))
+        return (FT_ERR_MUTEX_NOT_OWNER);
     initialize_error = this->ensure_native_sync_objects();
     if (initialize_error != FT_ERR_SUCCESS)
         return (initialize_error);
-    if (!mutex.lockState())
-        return (FT_ERR_MUTEX_NOT_OWNER);
 
     int native_lock_error = pthread_mutex_lock(&this->_mutex);
     if (native_lock_error != 0)

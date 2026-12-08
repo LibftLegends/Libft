@@ -8,6 +8,7 @@
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/System_utils/system_utils.hpp"
+#include "test_cma_failure_injection.hpp"
 #include <csetjmp>
 #include <unistd.h>
 #include <csignal>
@@ -277,16 +278,32 @@ FT_TEST(test_data_buffer_bulk_records_preserve_encoding_and_copy_cursor)
 FT_TEST(test_data_buffer_failed_payload_growth_leaves_previous_record_intact)
 {
     DataBuffer buffer_value;
+    test_cma_failure_controller controller = {};
+    char large_value[4096] = {};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer_value.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, (buffer_value << 19).get_error());
     const ft_size_t original_size = buffer_value.size();
-    const std::string large_value(4096, 'x');
-    buffer_value._buffer.reserve(original_size + sizeof(ft_size_t));
-    cma_set_alloc_limit(1);
-    const int32_t write_error = (buffer_value << large_value).get_error();
-    cma_set_alloc_limit(0);
+    const ft_size_t with_header = original_size + sizeof(ft_size_t);
+    buffer_value._buffer.reserve(with_header);
+    const ft_size_t capacity = buffer_value._buffer.capacity();
+    FT_ASSERT(capacity >= with_header);
+    FT_ASSERT(capacity < with_header + sizeof(large_value));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    const int32_t arm_status = test_cma_failure_controller_fail_next(controller,
+        TEST_CMA_FAILURE_ALLOCATE);
+    const ft_size_t before = controller.allocation_attempts;
+    const int32_t write_error = buffer_value.write_record_locked(large_value, sizeof(large_value));
+    const ft_size_t attempts = controller.allocation_attempts - before;
+    const ft_size_t failed_size = buffer_value.size();
+    if (write_error == FT_ERR_SUCCESS)
+        (void)buffer_value.destroy();
+    const int32_t end_status = test_cma_failure_controller_end(controller);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, arm_status);
+    FT_ASSERT_EQ(1U, attempts);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, write_error);
-    FT_ASSERT_EQ(original_size, buffer_value.size());
+    FT_ASSERT_EQ(original_size, failed_size);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, end_status);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, (buffer_value << 23).get_error());
     int32_t number = 0;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, (buffer_value >> number).get_error());
@@ -310,7 +327,7 @@ FT_TEST(test_data_buffer_rejects_out_of_bounds_record_lengths)
         int32_t output = 42;
         FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, (buffer_value >> output).get_error());
         FT_ASSERT_EQ(42, output);
-        FT_ASSERT_EQ(sizeof(ft_size_t), buffer_value.tell());
+        FT_ASSERT_EQ(0U, buffer_value.tell());
         ++index;
     }
     buffer_value.clear();

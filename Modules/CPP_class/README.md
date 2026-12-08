@@ -10,12 +10,13 @@ The `CPP_class` module contains lifecycle-managed C++ utility classes used acros
 
 ## Big Numbers
 
-- `ft_big_number` - Arbitrary-size integer-like value with lifecycle, assignment, arithmetic operators, comparison operators, `assign`, `assign_base`, append/reduce helpers, `clear`, `c_str`, `size`, `empty`, sign checks, base conversion, modular exponentiation, error accessors, and optional thread safety.
+- `ft_big_number` - Arbitrary-size integer with explicit initialization, arithmetic and comparisons, base conversion, modular exponentiation, and optional thread safety. Call `initialize()` before using a number as an operand or mutating it. Assignment from a valid number or arithmetic result can initialize the destination. Query the last error on an initialized or destroyed instance with `get_error()` or `get_error_str()`.
 - `ft_big_number_proxy` - Error-propagating arithmetic proxy with arithmetic operators, conversion to `ft_big_number *`, and `get_error`.
+- `big_number_from_hex_string` accepts a single optional sign, an optional `0x` or `0X` prefix, and at least one hexadecimal digit. Delete the returned value when done. A parse or digit allocation error leaves the returned value at zero. The overload with `error_out` reports the status even if allocation of the result object fails and the function returns null.
 
 ## Files and Streams
 
-- `ft_file` - Lifecycle wrapper around a file descriptor with `open`, `write`, `write_buffer`, `read`, `seek`, `printf`, `copy_to`, `copy_to_with_buffer`, `close`, descriptor access, error accessors, and optional thread safety.
+- `ft_file` - Lifecycle wrapper around a file descriptor. Call `initialize()` before opening a file or using descriptor operations. `close()` releases the descriptor and keeps the wrapper initialized for another open. `destroy()` releases the descriptor and optional mutex. `is_initialised()` is available in every lifecycle state.
 - `ft_istream` - Abstract lifecycle input stream with `read`, error accessors, and optional thread safety.
 - `ft_fd_istream` - `ft_istream` implementation that reads from a file descriptor.
 - `ft_istringstream` - `ft_istream` implementation that reads from in-memory string data.
@@ -25,7 +26,7 @@ The `CPP_class` module contains lifecycle-managed C++ utility classes used acros
 
 ## Buffers, Bitsets, and Utility Types
 
-- `DataBuffer` - Lifecycle serialization buffer backed by `ft_vector<uint8_t>`. It exposes `clear`, `size`, `data`, `tell`, `seek`, `good`, `bad`, stream-style `operator<<`/`operator>>`, error accessors, and optional thread safety.
+- `DataBuffer` - Lifecycle serialization buffer backed by `ft_vector<uint8_t>`. It exposes `clear`, `size`, `data`, `tell`, `seek`, `good`, `bad`, stream-style `operator<<`/`operator>>`, error accessors, and optional thread safety. Failed reads leave the cursor at the start of the record. `destroy()` releases backing storage.
 - `data_buffer_proxy` - Error-propagating proxy for chained `DataBuffer` stream operators.
-- `ft_bitset` - Lifecycle dynamic bitset with `set`, `reset`, `flip`, `test`, `size`, `clear`, error accessors, lock helpers, and optional thread safety.
+- `ft_bitset` - Lifecycle dynamic bitset with `set`, `reset`, `flip`, `test`, `size`, and `clear`. Pass a valid acquisition flag to `lock()` and release any acquired lock before the destructor runs. Finish concurrent operations before moving or destroying a bitset or disabling thread safety. Explicit destruction or disabling thread safety returns `FT_ERR_THREAD_BUSY` while the mutex is held. A move returns `FT_ERR_THREAD_BUSY` if the calling thread already holds the source lock.
 All lifecycle classes in this module use explicit `initialize`/`destroy` flows and expose `move(...)` instead of returning lifecycle objects by value.

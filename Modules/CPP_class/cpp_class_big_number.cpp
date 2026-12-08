@@ -16,7 +16,6 @@
 #include "../PThread/recursive_mutex.hpp"
 
 thread_local int32_t ft_big_number::_last_error = FT_ERR_SUCCESS;
-thread_local uint8_t ft_big_number::_last_initialised_state = FT_CLASS_STATE_UNINITIALISED;
 
 static constexpr char FT_BIG_NUMBER_DIGITS[] = "0123456789ABCDEF";
 
@@ -151,29 +150,20 @@ int32_t ft_big_number::lock_pair(const ft_big_number &first, const ft_big_number
     upper = &second;
     if (&first == &second)
         return (pt_recursive_mutex_lock_if_not_null(first._mutex));
-    if (lower > upper)
+    if (reinterpret_cast<uintptr_t>(lower) > reinterpret_cast<uintptr_t>(upper))
     {
         const ft_big_number *temporary = lower;
 
         lower = upper;
         upper = temporary;
     }
-    while (FT_TRUE)
-    {
-        int32_t lower_error = pt_recursive_mutex_lock_if_not_null(lower->_mutex);
-        if (lower_error != FT_ERR_SUCCESS)
-            return (lower_error);
-        int32_t upper_error = pt_recursive_mutex_lock_if_not_null(upper->_mutex);
-        if (upper_error == FT_ERR_SUCCESS)
-            return (FT_ERR_SUCCESS);
-        if (upper_error != FT_ERR_MUTEX_ALREADY_LOCKED)
-        {
-            (void)pt_recursive_mutex_unlock_if_not_null(lower->_mutex);
-            return (upper_error);
-        }
+    const int32_t lower_error = pt_recursive_mutex_lock_if_not_null(lower->_mutex);
+    if (lower_error != FT_ERR_SUCCESS)
+        return (lower_error);
+    const int32_t upper_error = pt_recursive_mutex_lock_if_not_null(upper->_mutex);
+    if (upper_error != FT_ERR_SUCCESS)
         (void)pt_recursive_mutex_unlock_if_not_null(lower->_mutex);
-        ft_big_number::sleep_backoff();
-    }
+    return (upper_error);
 }
 
 int32_t ft_big_number::unlock_pair(const ft_big_number *lower, const ft_big_number *upper) noexcept
@@ -217,6 +207,8 @@ int32_t ft_big_number::disable_thread_safety(void) noexcept
     if (this->_mutex == ft_nullptr)
         return (ft_big_number::set_error(FT_ERR_SUCCESS));
     destroy_error = this->_mutex->destroy();
+    if (destroy_error == FT_ERR_THREAD_BUSY)
+        return (ft_big_number::set_error(destroy_error));
     delete this->_mutex;
     this->_mutex = ft_nullptr;
     return (ft_big_number::set_error(destroy_error));
@@ -229,28 +221,22 @@ ft_bool ft_big_number::is_thread_safe(void) const noexcept
     return (this->_mutex != ft_nullptr);
 }
 
-void ft_big_number::sleep_backoff() noexcept
-{
-    pt_thread_sleep(1);
-    return ;
-}
-
 int32_t ft_big_number::set_error(int32_t error_code) noexcept
 {
     ft_big_number::_last_error = error_code;
     return (error_code);
 }
 
-int32_t ft_big_number::get_error() noexcept
+int32_t ft_big_number::get_error() const noexcept
 {
-    errno_abort_if_uninitialised(ft_big_number::_last_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "ft_big_number::get_error");
     return (ft_big_number::_last_error);
 }
 
-const char *ft_big_number::get_error_str() noexcept
+const char *ft_big_number::get_error_str() const noexcept
 {
-    errno_abort_if_uninitialised(ft_big_number::_last_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "ft_big_number::get_error_str");
     const char* error_string = ft_strerror(ft_big_number::_last_error);
 
@@ -474,7 +460,6 @@ ft_big_number::ft_big_number() noexcept
     , _initialised_state(FT_CLASS_STATE_UNINITIALISED)
     , _operation_error(FT_ERR_SUCCESS)
 {
-    ft_big_number::_last_initialised_state = this->_initialised_state;
     return ;
 }
 
@@ -492,7 +477,6 @@ int32_t ft_big_number::initialize() noexcept
     this->_is_negative = FT_FALSE;
     this->_operation_error = FT_ERR_SUCCESS;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    ft_big_number::_last_initialised_state = this->_initialised_state;
     return (ft_big_number::set_error(FT_ERR_SUCCESS));
 }
 
@@ -507,6 +491,9 @@ int32_t ft_big_number::initialize(const ft_big_number& other) noexcept
             "called with uninitialised source object");
         return (ft_big_number::set_error(FT_ERR_INVALID_STATE));
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -521,11 +508,9 @@ int32_t ft_big_number::initialize(const ft_big_number& other) noexcept
         this->_is_negative = FT_FALSE;
         this->_operation_error = FT_ERR_SUCCESS;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        ft_big_number::_last_initialised_state = this->_initialised_state;
-        return (ft_big_number::set_error(FT_ERR_SUCCESS));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
-    if (this == &other)
-        return (ft_big_number::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_error = this->destroy();
@@ -536,13 +521,12 @@ int32_t ft_big_number::initialize(const ft_big_number& other) noexcept
     if (copy_error != FT_ERR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        ft_big_number::_last_initialised_state = this->_initialised_state;
         return (ft_big_number::set_error(copy_error));
     }
     this->_operation_error = FT_ERR_SUCCESS;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    ft_big_number::_last_initialised_state = this->_initialised_state;
-    return (ft_big_number::set_error(FT_ERR_SUCCESS));
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t ft_big_number::initialize(ft_big_number &&other) noexcept
@@ -553,14 +537,12 @@ int32_t ft_big_number::initialize(ft_big_number &&other) noexcept
 int32_t ft_big_number::destroy() noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        ft_big_number::_last_initialised_state = this->_initialised_state;
-        return (ft_big_number::set_error(FT_ERR_SUCCESS));
-    }
+        return (FT_ERR_SUCCESS);
     int32_t disable_error = FT_ERR_SUCCESS;
     if (this->_mutex != ft_nullptr)
         disable_error = this->disable_thread_safety();
+    if (disable_error == FT_ERR_THREAD_BUSY)
+        return (disable_error);
     if (this->_digits != ft_nullptr)
         cma_free(this->_digits);
     this->_digits = ft_nullptr;
@@ -569,7 +551,6 @@ int32_t ft_big_number::destroy() noexcept
     this->_is_negative = FT_FALSE;
     this->_operation_error = FT_ERR_SUCCESS;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    ft_big_number::_last_initialised_state = this->_initialised_state;
     if (disable_error != FT_ERR_SUCCESS)
         return (ft_big_number::set_error(disable_error));
     return (ft_big_number::set_error(FT_ERR_SUCCESS));
@@ -577,14 +558,10 @@ int32_t ft_big_number::destroy() noexcept
 
 ft_big_number::~ft_big_number() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        ft_big_number::_last_initialised_state = this->_initialised_state;
-        return ;
-    }
-    (void)this->destroy();
+    const int32_t previous_error = _last_error;
+    if (this->destroy() != FT_ERR_THREAD_BUSY)
+        this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
+    _last_error = previous_error;
     return ;
 }
 
@@ -632,25 +609,30 @@ int32_t ft_big_number::copy_value(const ft_big_number &other) noexcept
 
 ft_big_number& ft_big_number::operator=(const ft_big_number &other) noexcept
 {
-    ft_big_number::set_error(this->copy_value(other));
+    errno_abort_if_uninitialised(other._initialised_state, "ft_big_number::operator=(copy)");
+    if (this == &other)
+        return (*this);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
+        || other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        (void)this->initialize(other);
+    else
+        ft_big_number::set_error(this->copy_value(other));
     return (*this);
 }
 
 ft_big_number& ft_big_number::operator=(ft_big_number&& other) noexcept
 {
-    int32_t move_error = this->move(other);
-
-    ft_big_number::set_error(move_error);
+    (void)this->move(other);
     return (*this);
 }
 
 ft_big_number& ft_big_number::operator=(const ft_big_number_proxy& other) noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        ft_big_number::_last_initialised_state = this->_initialised_state;
     const int32_t proxy_error = other.get_error();
     if (proxy_error == FT_ERR_SUCCESS)
         return (*this = other._value);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        (void)this->initialize();
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -685,7 +667,6 @@ ft_big_number& ft_big_number::operator=(ft_big_number_proxy &&other) noexcept
     value._capacity = 0U;
     value._is_negative = FT_FALSE;
     value._initialised_state = FT_CLASS_STATE_DESTROYED;
-    ft_big_number::_last_initialised_state = this->_initialised_state;
     ft_big_number::set_error(FT_ERR_SUCCESS);
     return (*this);
 }
@@ -699,7 +680,8 @@ int32_t ft_big_number::move(ft_big_number &other) noexcept
         return (ft_big_number::set_error(FT_ERR_INVALID_STATE));
     }
     if (this == &other)
-        return (ft_big_number::set_error(FT_ERR_SUCCESS));
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         const int32_t destroy_error = this->destroy();
@@ -709,8 +691,8 @@ int32_t ft_big_number::move(ft_big_number &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        ft_big_number::_last_initialised_state = this->_initialised_state;
-        return (ft_big_number::set_error(FT_ERR_SUCCESS));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
 
     pt_recursive_mutex *source_mutex = other._mutex;
@@ -718,7 +700,6 @@ int32_t ft_big_number::move(ft_big_number &other) noexcept
     if (lock_error != FT_ERR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        ft_big_number::_last_initialised_state = this->_initialised_state;
         return (ft_big_number::set_error(lock_error));
     }
 
@@ -738,8 +719,8 @@ int32_t ft_big_number::move(ft_big_number &other) noexcept
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
     (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
 
-    ft_big_number::_last_initialised_state = this->_initialised_state;
-    return (ft_big_number::set_error(FT_ERR_SUCCESS));
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 ft_bool ft_big_number::is_zero_value() const noexcept
@@ -980,6 +961,8 @@ static ft_bool ft_big_number_validate_decimal_tail(const char *digits,
 
 void ft_big_number::assign(const char* number) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::assign");
     int32_t lock_error;
     ft_bool parsed_negative;
 
@@ -1173,6 +1156,8 @@ int32_t ft_big_number::assign_base_digits(const char *digits, uint32_t base,
 
 int32_t ft_big_number::assign_base(const char *digits, int32_t base) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::assign_base");
     if (digits == ft_nullptr || *digits == '\0' || base < 2 || base > 16)
         return (ft_big_number::set_error(FT_ERR_INVALID_ARGUMENT));
     if (base == 10)
@@ -1187,6 +1172,8 @@ int32_t ft_big_number::assign_base(const char *digits, int32_t base) noexcept
 
 void ft_big_number::append_digit(char digit) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::append_digit");
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -1201,6 +1188,8 @@ void ft_big_number::append_digit(char digit) noexcept
 
 void ft_big_number::append(const char *digits) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::append");
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -1215,6 +1204,8 @@ void ft_big_number::append(const char *digits) noexcept
 
 void ft_big_number::append_unsigned(uint64_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::append_unsigned");
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -1229,6 +1220,8 @@ void ft_big_number::append_unsigned(uint64_t value) noexcept
 
 void ft_big_number::trim_leading_zeros() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::trim_leading_zeros");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -1245,6 +1238,8 @@ void ft_big_number::trim_leading_zeros() noexcept
 
 void ft_big_number::reduce_to(ft_size_t new_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::reduce_to");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -1261,6 +1256,8 @@ void ft_big_number::reduce_to(ft_size_t new_size) noexcept
 
 void ft_big_number::clear() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::clear");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -1278,6 +1275,10 @@ void ft_big_number::clear() noexcept
 ft_big_number_proxy ft_big_number::sum_or_difference(const ft_big_number &other,
     ft_bool subtract) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::sum_or_difference");
+    errno_abort_if_uninitialised_or_destroyed(other._initialised_state,
+        "ft_big_number::sum_or_difference right operand");
     ft_big_number_proxy result;
     const ft_big_number *lower = ft_nullptr;
     const ft_big_number *upper = ft_nullptr;
@@ -1423,6 +1424,10 @@ int32_t ft_big_number::multiply_magnitude(const ft_big_number &other,
 
 ft_big_number_proxy ft_big_number::operator*(const ft_big_number &other) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::operator*");
+    errno_abort_if_uninitialised_or_destroyed(other._initialised_state,
+        "ft_big_number::operator* right operand");
     ft_big_number_proxy result;
     const ft_big_number *lower = ft_nullptr;
     const ft_big_number *upper = ft_nullptr;
@@ -1591,6 +1596,10 @@ int32_t ft_big_number::divide_magnitude(const ft_big_number &divisor,
 ft_big_number_proxy ft_big_number::quotient_or_remainder(
     const ft_big_number &divisor, ft_bool remainder_only) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::quotient_or_remainder");
+    errno_abort_if_uninitialised_or_destroyed(divisor._initialised_state,
+        "ft_big_number::quotient_or_remainder divisor");
     ft_big_number_proxy result;
     const ft_big_number *lower = ft_nullptr;
     const ft_big_number *upper = ft_nullptr;
@@ -1659,6 +1668,10 @@ ft_big_number_proxy ft_big_number::operator%(const ft_big_number &other) const n
 
 int32_t ft_big_number::compare_value(const ft_big_number &other, int32_t &comparison) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::compare_value");
+    errno_abort_if_uninitialised_or_destroyed(other._initialised_state,
+        "ft_big_number::compare_value right operand");
     const ft_big_number *lower = ft_nullptr;
     const ft_big_number *upper = ft_nullptr;
     const int32_t lock_error = ft_big_number::lock_pair(*this, other, lower, upper);
@@ -1722,6 +1735,8 @@ ft_bool ft_big_number::operator>=(const ft_big_number &other) const noexcept
 
 const char* ft_big_number::c_str() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::c_str");
     const char* digits_pointer;
     int32_t lock_error;
 
@@ -1742,6 +1757,8 @@ const char* ft_big_number::c_str() const noexcept
 
 ft_size_t ft_big_number::size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::size");
     ft_size_t current_size;
     int32_t lock_error;
 
@@ -1759,6 +1776,8 @@ ft_size_t ft_big_number::size() const noexcept
 
 ft_bool ft_big_number::empty() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::empty");
     ft_bool is_empty_result;
     int32_t lock_error;
 
@@ -1776,6 +1795,8 @@ ft_bool ft_big_number::empty() const noexcept
 
 ft_bool ft_big_number::is_negative() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::is_negative");
     ft_bool result;
     int32_t lock_error;
 
@@ -1796,6 +1817,8 @@ ft_bool ft_big_number::is_negative() const noexcept
 
 ft_bool ft_big_number::is_positive() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::is_positive");
     ft_bool result;
     int32_t lock_error;
 
@@ -1913,6 +1936,8 @@ static int32_t ft_big_number_format_nondecimal(const char *digits, ft_size_t dig
 
 ft_string *ft_big_number::format_base(int32_t base) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::to_string_base");
     if (base < 2 || base > 16)
     {
         ft_big_number::set_error(FT_ERR_INVALID_ARGUMENT);
@@ -2018,20 +2043,28 @@ ft_bool ft_big_number::halve_exponent() noexcept
 int32_t ft_big_number::mod_pow_value(const ft_big_number &exponent,
     const ft_big_number &modulus, ft_big_number &result) const noexcept
 {
-    ft_big_number exponent_value;
-    ft_big_number modulus_value;
-    int32_t error_code = exponent_value.initialize(exponent);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = modulus_value.initialize(modulus);
+    const ft_big_number *lower = ft_nullptr;
+    const ft_big_number *upper = ft_nullptr;
+    int32_t error_code = ft_big_number::lock_pair(exponent, modulus, lower, upper);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    if (modulus_value.is_zero_value() == FT_TRUE)
-        return (FT_ERR_DIVIDE_BY_ZERO);
-    if (modulus_value._is_negative == FT_TRUE
-        || (exponent_value._is_negative == FT_TRUE && exponent_value.is_zero_value() == FT_FALSE))
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (modulus_value._size == 1U && modulus_value._digits[0] == '1')
-        return (FT_ERR_SUCCESS);
+    if (modulus.is_zero_value() == FT_TRUE)
+        error_code = FT_ERR_DIVIDE_BY_ZERO;
+    else if (modulus._is_negative == FT_TRUE
+        || (exponent._is_negative == FT_TRUE && exponent.is_zero_value() == FT_FALSE))
+        error_code = FT_ERR_INVALID_ARGUMENT;
+    const ft_bool modulus_is_one = (modulus._size == 1U && modulus._digits[0] == '1');
+    ft_big_number exponent_value;
+    ft_big_number modulus_value;
+    if (error_code == FT_ERR_SUCCESS && modulus_is_one == FT_FALSE)
+    {
+        error_code = exponent_value.initialize(exponent);
+        if (error_code == FT_ERR_SUCCESS)
+            error_code = modulus_value.initialize(modulus);
+    }
+    (void)ft_big_number::unlock_pair(lower, upper);
+    if (error_code != FT_ERR_SUCCESS || modulus_is_one == FT_TRUE)
+        return (error_code);
     result.assign("1");
     if (ft_big_number::_last_error != FT_ERR_SUCCESS || exponent_value.is_zero_value() == FT_TRUE)
         return (ft_big_number::_last_error);
@@ -2088,13 +2121,12 @@ int32_t ft_big_number::mod_pow_value(const ft_big_number &exponent,
 ft_big_number *ft_big_number::mod_pow(const ft_big_number &exponent,
     const ft_big_number &modulus) const noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-    {
-        errno_abort_lifecycle(this->_initialised_state,
-            "ft_big_number::mod_pow", "called with uninitialised base");
-        ft_big_number::set_error(FT_ERR_INVALID_STATE);
-        return (ft_nullptr);
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_big_number::mod_pow base");
+    errno_abort_if_uninitialised_or_destroyed(exponent._initialised_state,
+        "ft_big_number::mod_pow exponent");
+    errno_abort_if_uninitialised_or_destroyed(modulus._initialised_state,
+        "ft_big_number::mod_pow modulus");
     ft_big_number *result = new (std::nothrow) ft_big_number();
     if (result == ft_nullptr)
     {
@@ -2179,15 +2211,6 @@ ft_big_number_proxy::ft_big_number_proxy(ft_big_number_proxy &&other) noexcept
 
 ft_big_number_proxy::~ft_big_number_proxy()
 {
-    if (this->_value._initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        const int32_t operation_error = ft_big_number::_last_error;
-        if (operation_error != FT_ERR_SUCCESS)
-        {
-            (void)this->_value.destroy();
-            ft_big_number::set_error(operation_error);
-        }
-    }
     return ;
 }
 

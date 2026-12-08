@@ -33,19 +33,19 @@ FT_TEST(test_big_number_decimal_assign_reports_invalid_input_and_failed_growth)
     ft_big_number number;
     INIT_BIG_NUMBER(number);
     number.assign("123");
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     number.assign("4x");
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, number.get_error());
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "123"));
     cma_set_alloc_limit(16U);
     number.assign("12345678901234567890123456789012345678901234567890");
-    const int32_t error_code = ft_big_number::get_error();
+    const int32_t error_code = number.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error_code);
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "123"));
     cma_set_alloc_limit(16U);
     number.assign("000000000000000000000000000000000000000000000042");
-    const int32_t padded_error = ft_big_number::get_error();
+    const int32_t padded_error = number.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, padded_error);
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "42"));
@@ -67,7 +67,7 @@ FT_TEST(test_big_number_decimal_assign_checks_every_byte_in_a_batch)
             number.assign("-42");
             digits[index] = static_cast<char>(byte_value);
             number.assign(digits);
-            const int32_t result = ft_big_number::get_error();
+            const int32_t result = number.get_error();
             if (byte_value >= static_cast<uint32_t>('0')
                 && byte_value <= static_cast<uint32_t>('9'))
             {
@@ -86,16 +86,16 @@ FT_TEST(test_big_number_decimal_assign_checks_every_byte_in_a_batch)
     }
     digits[sizeof(digits) - 2U] = '.';
     number.assign(digits);
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, number.get_error());
     char long_digits[300];
     std::memset(long_digits, '7', sizeof(long_digits) - 1U);
     long_digits[sizeof(long_digits) - 1U] = '\0';
     number.assign(long_digits);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     FT_ASSERT_EQ(sizeof(long_digits) - 1U, number.size());
     long_digits[24U + 256U] = '.';
     number.assign(long_digits);
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, number.get_error());
     FT_ASSERT_EQ(sizeof(long_digits) - 1U, number.size());
     FT_ASSERT_EQ('7', number.c_str()[24U + 256U]);
     return (1);
@@ -117,7 +117,7 @@ FT_TEST(test_big_number_copy_preserves_values_on_failure_and_reuses_storage)
 
     cma_set_alloc_limit(16U);
     destination = source;
-    const int32_t assignment_error = ft_big_number::get_error();
+    const int32_t assignment_error = destination.get_error();
     const ft_bool assignment_preserved_mutex = destination.is_thread_safe();
     const ft_bool assignment_preserved_value = destination.is_negative()
         && std::strcmp(destination.c_str(), "7") == 0;
@@ -139,7 +139,7 @@ FT_TEST(test_big_number_copy_preserves_values_on_failure_and_reuses_storage)
     FT_ASSERT_EQ(FT_TRUE, destination.empty());
     cma_set_alloc_limit(16U);
     destination = source;
-    const int32_t reuse_error = ft_big_number::get_error();
+    const int32_t reuse_error = destination.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, reuse_error);
     source.assign("11");
@@ -277,11 +277,11 @@ FT_TEST(test_big_number_append_is_atomic_and_supports_borrowed_digits)
     number.assign("123456789012345");
     cma_set_alloc_limit(16U);
     number.append_digit('6');
-    const int32_t digit_error = ft_big_number::get_error();
+    const int32_t digit_error = number.get_error();
     number.append("a67b8");
-    const int32_t text_error = ft_big_number::get_error();
+    const int32_t text_error = number.get_error();
     number.append_unsigned(1234U);
-    const int32_t unsigned_error = ft_big_number::get_error();
+    const int32_t unsigned_error = number.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, digit_error);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, text_error);
@@ -290,11 +290,11 @@ FT_TEST(test_big_number_append_is_atomic_and_supports_borrowed_digits)
 
     cma_set_alloc_limit(18U);
     number.append_digit('6');
-    const int32_t exact_capacity_error = ft_big_number::get_error();
+    const int32_t exact_capacity_error = number.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, exact_capacity_error);
     number.append(number.c_str());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "12345678901234561234567890123456"));
     return (1);
 }
@@ -304,19 +304,19 @@ FT_TEST(test_big_number_append_borrowed_suffix_survives_failed_growth)
     ft_big_number number;
     INIT_BIG_NUMBER(number);
     number.assign("-12345678901234567890123456789012");
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     const ft_size_t suffix_offset = 20U;
     const char *suffix = number.c_str() + suffix_offset;
     cma_set_alloc_limit(1U);
     number.append(suffix);
-    const int32_t append_error = ft_big_number::get_error();
+    const int32_t append_error = number.get_error();
     cma_set_alloc_limit(0U);
 
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, append_error);
     FT_ASSERT_STR_EQ("12345678901234567890123456789012", number.c_str());
     FT_ASSERT_EQ(FT_TRUE, number.is_negative());
     number.append(number.c_str() + suffix_offset);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     FT_ASSERT_STR_EQ("12345678901234567890123456789012123456789012", number.c_str());
     FT_ASSERT_EQ(FT_TRUE, number.is_negative());
     return (1);
@@ -331,7 +331,7 @@ FT_TEST(test_big_number_append_filters_text_and_normalizes_leading_zeros)
     number.append("a0001b2c3");
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "123"));
     number.append_unsigned(UINT64_MAX);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "12318446744073709551615"));
     return (1);
 }
@@ -354,13 +354,13 @@ FT_TEST(test_big_number_append_unsigned_preserves_decimal_pair_boundaries)
     number.assign("-12345678901234");
     cma_set_alloc_limit(1U);
     number.append_unsigned(UINT64_MAX);
-    const int32_t failed_append = ft_big_number::get_error();
+    const int32_t failed_append = number.get_error();
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_append);
     FT_ASSERT_STR_EQ("12345678901234", number.c_str());
     FT_ASSERT_EQ(FT_TRUE, number.is_negative());
     number.append_unsigned(UINT64_MAX);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_big_number::get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
     FT_ASSERT_STR_EQ("1234567890123418446744073709551615", number.c_str());
     FT_ASSERT_EQ(FT_TRUE, number.is_negative());
     return (1);
@@ -431,7 +431,7 @@ FT_TEST(test_big_number_decimal_format_preserves_sign_zero_and_allocation_errors
     delete zero;
     cma_set_alloc_limit(1U);
     ft_string *failure = number.to_string_base(10);
-    const int32_t error = ft_big_number::get_error();
+    const int32_t error = number.get_error();
     cma_set_alloc_limit(0U);
     if (failure != ft_nullptr)
         delete failure;

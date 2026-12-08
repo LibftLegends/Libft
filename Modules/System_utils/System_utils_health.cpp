@@ -53,13 +53,16 @@ static int32_t su_health_execute_entry(const s_su_health_check_entry &entry,
     }
     if (result != ft_nullptr)
     {
-        if (result->name.is_initialised() != FT_CLASS_STATE_INITIALISED)
-            (void)result->name.initialize();
-        if (result->detail.is_initialised() != FT_CLASS_STATE_INITIALISED)
-            (void)result->detail.initialize();
-        result->name = entry.name;
+        const int32_t name_status = result->name.initialize(entry.name);
+        int32_t detail_status = FT_ERR_SUCCESS;
+        if (detail.is_initialised() == FT_TRUE)
+            detail_status = result->detail.initialize(detail);
+        if (error_code == FT_ERR_SUCCESS && name_status != FT_ERR_SUCCESS)
+            error_code = name_status;
+        if (error_code == FT_ERR_SUCCESS && detail_status != FT_ERR_SUCCESS)
+            error_code = detail_status;
+        healthy = error_code == FT_ERR_SUCCESS;
         result->healthy = healthy;
-        result->detail = detail;
         result->error_code = error_code;
     }
     if (healthy == FT_FALSE)

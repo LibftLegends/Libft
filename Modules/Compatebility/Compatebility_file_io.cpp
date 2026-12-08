@@ -181,7 +181,7 @@ int32_t cmp_read(int32_t file_descriptor, void *buffer, ft_size_t count,
         return (FT_ERR_INVALID_ARGUMENT);
     if (file_descriptor < 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (count > static_cast<ft_size_t>(UINT32_MAX))
+    if (count > static_cast<ft_size_t>(FT_INT32_MAX))
         return (FT_ERR_OUT_OF_RANGE);
 
     const int32_t read_result = _read(file_descriptor, buffer, static_cast<unsigned int>(count));
@@ -203,7 +203,7 @@ int32_t cmp_write(int32_t file_descriptor, const void *buffer, ft_size_t count,
         return (FT_ERR_INVALID_ARGUMENT);
     if (file_descriptor < 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (count > static_cast<ft_size_t>(UINT32_MAX))
+    if (count > static_cast<ft_size_t>(FT_INT32_MAX))
         return (FT_ERR_OUT_OF_RANGE);
 
     const int32_t write_result = _write(file_descriptor, buffer, static_cast<unsigned int>(count));
@@ -306,7 +306,7 @@ int32_t cmp_open(const char *path_name, int32_t flags)
         errno = EINVAL;
         return (-1);
     }
-    int32_t file_descriptor = open(path_name, flags);
+    int32_t file_descriptor = open(path_name, flags, static_cast<mode_t>(0600));
     if (file_descriptor == -1)
     {
         return (-1);
@@ -342,7 +342,9 @@ int32_t cmp_read(int32_t file_descriptor, void *buffer, ft_size_t count,
         return (FT_ERR_INVALID_ARGUMENT);
     if (file_descriptor < 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    bytes_read = read(file_descriptor, buffer, count);
+    if (count > static_cast<ft_size_t>(std::numeric_limits<ssize_t>::max()))
+        return (FT_ERR_OUT_OF_RANGE);
+    bytes_read = read(file_descriptor, buffer, static_cast<size_t>(count));
     if (bytes_read == -1)
         return (cmp_report_file_io_error(errno, system_error_out));
     if (bytes_read_out != ft_nullptr)
@@ -363,7 +365,9 @@ int32_t cmp_write(int32_t file_descriptor, const void *buffer, ft_size_t count,
         return (FT_ERR_INVALID_ARGUMENT);
     if (file_descriptor < 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    bytes_written = write(file_descriptor, buffer, count);
+    if (count > static_cast<ft_size_t>(std::numeric_limits<ssize_t>::max()))
+        return (FT_ERR_OUT_OF_RANGE);
+    bytes_written = write(file_descriptor, buffer, static_cast<size_t>(count));
     if (bytes_written == -1)
         return (cmp_report_file_io_error(errno, system_error_out));
     if (bytes_written_out != ft_nullptr)

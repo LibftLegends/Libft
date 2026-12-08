@@ -219,7 +219,7 @@ LIBFT_GLOBAL_TEST_DEBUG_DEPENDENCY_FILES := $(foreach module_name,$(LIBFT_GLOBAL
 LIBFT_GLOBAL_DEPENDENCY_FILES := $(LIBFT_GLOBAL_RELEASE_DEPENDENCY_FILES)
 LIBFT_GLOBAL_DEPENDENCY_ROOTS := $(LIBFT_GLOBAL_RELEASE_ROOT)
 ifeq ($(strip $(LIBFT_GLOBAL_GRAPH_PREFIX)),)
-    ifneq ($(filter debug global-debug,$(MAKECMDGOALS)),)
+    ifneq ($(filter debug global-debug internal-debug,$(MAKECMDGOALS)),)
         LIBFT_GLOBAL_DEPENDENCY_FILES := $(LIBFT_GLOBAL_DEBUG_DEPENDENCY_FILES)
         LIBFT_GLOBAL_DEPENDENCY_ROOTS := $(LIBFT_GLOBAL_DEBUG_ROOT)
     endif
@@ -229,7 +229,7 @@ ifeq ($(strip $(LIBFT_GLOBAL_GRAPH_PREFIX)),)
         LIBFT_GLOBAL_DEPENDENCY_ROOTS := $(LIBFT_GLOBAL_RELEASE_ROOT) \
             $(LIBFT_GLOBAL_DEBUG_ROOT)
     endif
-    ifneq ($(filter tests global-tests test-executable run-tests asan-tests run-asan-tests ubsan-tests run-ubsan-tests asan-ubsan-tests run-asan-ubsan-tests re-tests Test/libft_tests%,$(MAKECMDGOALS)),)
+    ifneq ($(filter tests global-tests internal-tests test-executable run-tests asan-tests run-asan-tests ubsan-tests run-ubsan-tests asan-ubsan-tests run-asan-ubsan-tests re-tests Test/libft_tests%,$(MAKECMDGOALS)),)
         LIBFT_GLOBAL_DEPENDENCY_FILES := $(LIBFT_GLOBAL_TEST_DEPENDENCY_FILES)
         LIBFT_GLOBAL_DEPENDENCY_ROOTS := $(LIBFT_GLOBAL_TEST_ROOT)
     endif

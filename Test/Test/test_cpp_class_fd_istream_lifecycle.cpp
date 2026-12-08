@@ -11,6 +11,8 @@
 #ifndef LIBFT_TEST_BUILD
 #endif
 
+static ft_fd_istream g_fd_istream_lifecycle_object;
+
 static int fd_istream_expect_sigabrt(void (*operation)(void))
 {
     return (test_expect_sigabrt_signal(operation));
@@ -48,6 +50,66 @@ static void fd_istream_get_error_str_uninitialised_operation(void)
     g_fd_istream_get_error_str_result = stream_value.get_error_str();
     g_fd_istream_get_error_str_returned = FT_TRUE;
     return ;
+}
+
+static void fd_istream_move_uninitialised_self_operation(void)
+{
+    ft_fd_istream stream_value;
+
+    (void)stream_value.move(stream_value);
+    return ;
+}
+
+static void fd_istream_initialize_twice_operation(void)
+{
+    (void)g_fd_istream_lifecycle_object.initialize();
+    return ;
+}
+
+FT_TEST(test_cpp_class_fd_istream_destroy_uninitialised_is_no_op)
+{
+    ft_fd_istream stream_value;
+
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, stream_value._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED,
+        stream_value.ft_istream::_initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, stream_value._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED,
+        stream_value.ft_istream::_initialised_state);
+    return (1);
+}
+
+FT_TEST(test_cpp_class_fd_istream_move_uninitialised_self_aborts)
+{
+    FT_ASSERT_EQ(1, fd_istream_expect_sigabrt(
+        fd_istream_move_uninitialised_self_operation));
+    return (1);
+}
+
+FT_TEST(test_cpp_class_fd_istream_initialize_twice_aborts)
+{
+    (void)g_fd_istream_lifecycle_object.destroy();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_fd_istream_lifecycle_object.initialize());
+    FT_ASSERT_EQ(1, fd_istream_expect_sigabrt(
+        fd_istream_initialize_twice_operation));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED,
+        g_fd_istream_lifecycle_object._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_fd_istream_lifecycle_object.destroy());
+    return (1);
+}
+
+FT_TEST(test_cpp_class_fd_istream_move_initialised_self_is_no_op)
+{
+    ft_fd_istream stream_value;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.move(stream_value));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, stream_value._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED,
+        stream_value.ft_istream::_initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.destroy());
+    return (1);
 }
 
 FT_TEST(test_cpp_class_fd_istream_lifecycle_read_destroy_reinitialize)
@@ -235,6 +297,9 @@ FT_TEST(test_cpp_class_fd_istream_failed_descriptor_lock_keeps_source_for_retry)
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, result);
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
+        destination.ft_istream::_initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, destination.get_error());
     FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, source.ft_istream::_initialised_state);
     FT_ASSERT_EQ(descriptor_mutex, source._mutex);
     FT_ASSERT_EQ(17, source.get_file_descriptor());
@@ -335,5 +400,73 @@ FT_TEST(test_cpp_class_fd_istream_copy_and_move_from_destroyed_source_produce_de
         FT_ASSERT_EQ(-1, moved_stream._file_descriptor);
         FT_ASSERT_EQ(ft_nullptr, moved_stream._mutex);
     }
+    return (1);
+}
+
+FT_TEST(test_cpp_class_fd_istream_move_destroyed_source_to_fresh_destination)
+{
+    ft_fd_istream source_stream;
+    ft_fd_istream destination_stream;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stream.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stream.destroy());
+    ft_istream::_last_error = FT_ERR_INVALID_HANDLE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.move(source_stream));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_stream._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
+        destination_stream.ft_istream::_initialised_state);
+    FT_ASSERT_EQ(-1, destination_stream._file_descriptor);
+    FT_ASSERT_EQ(ft_nullptr, destination_stream._mutex);
+    FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, destination_stream.get_error());
+    return (1);
+}
+
+FT_TEST(test_cpp_class_fd_istream_move_destroyed_source_replaces_initialised_destination)
+{
+    ft_fd_istream source_stream;
+    ft_fd_istream destination_stream;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stream.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stream.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.initialize());
+    destination_stream.set_file_descriptor(23);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.move(source_stream));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_stream._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
+        destination_stream.ft_istream::_initialised_state);
+    FT_ASSERT_EQ(-1, destination_stream._file_descriptor);
+    FT_ASSERT_EQ(ft_nullptr, destination_stream._mutex);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.destroy());
+    return (1);
+}
+
+FT_TEST(test_cpp_class_fd_istream_native_read_error_can_be_retried)
+{
+    int read_descriptor;
+    int write_descriptor;
+    char buffer[2];
+    ft_fd_istream stream_value;
+
+    read_descriptor = -1;
+    write_descriptor = -1;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, create_pipe_descriptors(read_descriptor, write_descriptor));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.initialize());
+    stream_value.set_file_descriptor(write_descriptor);
+    buffer[0] = '\0';
+    buffer[1] = '\0';
+    FT_ASSERT_EQ(-1, static_cast<int>(stream_value.read(buffer, 1)));
+    FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, stream_value.get_error());
+    FT_ASSERT_EQ(0U, stream_value.gcount());
+    FT_ASSERT_EQ(FT_FALSE, stream_value.is_valid());
+    stream_value.set_file_descriptor(read_descriptor);
+    FT_ASSERT_EQ(1, write(write_descriptor, "r", 1));
+    FT_ASSERT_EQ(1, static_cast<int>(stream_value.read(buffer, 1)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.get_error());
+    FT_ASSERT_EQ('r', buffer[0]);
+    FT_ASSERT_EQ(1U, stream_value.gcount());
+    FT_ASSERT_EQ(FT_TRUE, stream_value.is_valid());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.destroy());
+    close(read_descriptor);
+    close(write_descriptor);
     return (1);
 }

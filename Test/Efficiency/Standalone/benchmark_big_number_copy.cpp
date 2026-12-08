@@ -14,7 +14,7 @@ static int32_t measure_big_number_copy(const char *label, ft_bool reinitialize)
     source.assign("-9223372036854775808123456789092233720368547758081234567890"
         "9223372036854775808123456789092233720368547758081234567890");
     destination = source;
-    if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+    if (destination.get_error() != FT_ERR_SUCCESS)
         return (1);
     ft_size_t allocations_before;
     ft_size_t allocations_after;
@@ -33,7 +33,7 @@ static int32_t measure_big_number_copy(const char *label, ft_bool reinitialize)
         else
         {
             destination = source;
-            if (ft_big_number::get_error() != FT_ERR_SUCCESS)
+            if (destination.get_error() != FT_ERR_SUCCESS)
                 return (1);
         }
         index += 1U;

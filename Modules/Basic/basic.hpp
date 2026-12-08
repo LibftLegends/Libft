@@ -243,6 +243,8 @@ void            *ft_memmem(const void *haystack, ft_size_t haystack_size,
                     const void *needle, ft_size_t needle_size);
 int32_t         ft_parse_uint32(const char *string, char **end_pointer,
                     uint32_t *value_pointer);
+int32_t         ft_parse_uint64(const char *string, char **end_pointer,
+                    uint64_t *value_pointer);
 int32_t         ft_parse_int64(const char *string, char **end_pointer,
                     int64_t *value_pointer);
 int32_t         ft_utf8_validate(const char *string, ft_size_t length);

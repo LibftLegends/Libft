@@ -52,6 +52,7 @@ BASIC_TEST_FILES := \
 	Test/test_basic_memswap.cpp \
 	Test/test_basic_memmem.cpp \
 	Test/test_basic_parse_uint32.cpp \
+	Test/test_basic_parse_uint64.cpp \
 	Test/test_basic_parse_int64.cpp \
 	Test/test_basic_utf8_validate.cpp
 
@@ -60,6 +61,8 @@ TIME_TEST_FILES := \
 
 CMA_TEST_FILES := \
 	Test/test_cma_failure_injection.cpp \
+	Test/test_cma_checked_free_backend.cpp \
+	Test/test_cma_bzero_and_free.cpp \
 	Test/test_cma_alloc.cpp \
 	Test/test_cma_arena.cpp \
 	Test/test_cma_backend.cpp \
@@ -72,6 +75,8 @@ CMA_TEST_FILES := \
 	Test/test_cma_scma_secure_wipe.cpp \
 	Test/test_cma_transition_timeout.cpp \
 	Test/test_scma_accessor.cpp \
+	Test/test_scma_allocation_failure.cpp \
+	Test/test_scma_compaction_failure.cpp \
 	Test/test_scma_accessor_lifecycle.cpp \
 	Test/test_scma_accessor_proxy_chain_errors.cpp \
 	Test/test_scma_accessor_uninitialized_abort.cpp \

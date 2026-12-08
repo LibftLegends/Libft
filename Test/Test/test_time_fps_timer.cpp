@@ -10,6 +10,51 @@
 #ifndef LIBFT_TEST_BUILD
 #endif
 
+#ifdef LIBFT_TEST_BUILD
+template <typename TimeType>
+static int32_t check_time_copy_move_mutex_failure(void)
+{
+    TimeType source;
+    TimeType copy;
+    TimeType destination;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.enable_thread_safety());
+    pt_recursive_mutex *const source_mutex = source._mutex;
+
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    const int32_t copy_status = copy.initialize(source);
+    const int32_t move_status = destination.move(source);
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
+
+    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, copy_status);
+    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, move_status);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, copy._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
+    FT_ASSERT_EQ(FT_FALSE, destination.is_thread_safe());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, source._initialised_state);
+    FT_ASSERT(source._mutex == source_mutex);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT(destination._mutex == source_mutex);
+    FT_ASSERT_EQ(FT_FALSE, source.is_thread_safe());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.destroy());
+    return (1);
+}
+
+FT_TEST(test_time_fps_copy_move_failure_preserves_source_mutex)
+{
+    return (check_time_copy_move_mutex_failure<time_fps>());
+}
+
+FT_TEST(test_time_timer_copy_move_failure_preserves_source_mutex)
+{
+    return (check_time_copy_move_mutex_failure<time_timer>());
+}
+#endif
+
 FT_TEST(test_time_fps_get_frames_sets_errno_success)
 {
     time_fps    frames_per_second;

@@ -26,8 +26,8 @@ int32_t ft_strcpy_s(char *destination, ft_size_t destination_size, const char *s
     {
         return (FT_ERR_INVALID_ARGUMENT);
     }
-    ft_size_t source_length = ft_strlen_size_t(source);
-    if (source_length + 1 > destination_size)
+    const ft_size_t source_length = ft_strnlen(source, destination_size);
+    if (source_length == destination_size)
     {
         zero_buffer(destination, destination_size);
         return (FT_ERR_INVALID_ARGUMENT);

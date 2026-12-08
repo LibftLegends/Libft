@@ -29,7 +29,7 @@ static int32_t measure_power(const char *label, const char *exponent_digits)
         ft_big_number *result = base.mod_pow(exponent, modulus);
         if (result == ft_nullptr)
             return (1);
-        const int32_t error_code = ft_big_number::get_error();
+        const int32_t error_code = base.get_error();
         checksum = checksum * 31U + result->is_negative();
         const char *digits = result->c_str();
         while (*digits != '\0')

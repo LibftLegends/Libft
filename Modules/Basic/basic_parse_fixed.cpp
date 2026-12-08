@@ -2,6 +2,7 @@
 #include "limits.hpp"
 #include "../Errno/errno.hpp"
 #include "../Basic/class_nullptr.hpp"
+#include <limits>
 
 static void parse_set_end(char **end_pointer, const char *position)
 {
@@ -10,13 +11,14 @@ static void parse_set_end(char **end_pointer, const char *position)
     return ;
 }
 
-int32_t ft_parse_uint32(const char *string, char **end_pointer,
-    uint32_t *value_pointer)
+template <typename UnsignedType>
+static int32_t parse_unsigned_decimal(const char *string, char **end_pointer,
+    UnsignedType *value_pointer)
 {
-    constexpr uint64_t CUTOFF = UINT32_MAX / 10U;
-    constexpr uint32_t LAST_DIGIT = UINT32_MAX % 10U;
+    constexpr UnsignedType CUTOFF = std::numeric_limits<UnsignedType>::max() / 10U;
+    constexpr UnsignedType LAST_DIGIT = std::numeric_limits<UnsignedType>::max() % 10U;
     ft_size_t index;
-    uint64_t accumulator;
+    UnsignedType accumulator;
     uint32_t digit;
 
     if (string == ft_nullptr || value_pointer == ft_nullptr)
@@ -43,12 +45,24 @@ int32_t ft_parse_uint32(const char *string, char **end_pointer,
             parse_set_end(end_pointer, string + index);
             return (FT_ERR_OUT_OF_RANGE);
         }
-        accumulator = accumulator * 10ULL + digit;
+        accumulator = accumulator * 10U + digit;
         index++;
     }
-    *value_pointer = static_cast<uint32_t>(accumulator);
+    *value_pointer = accumulator;
     parse_set_end(end_pointer, string + index);
     return (FT_ERR_SUCCESS);
+}
+
+int32_t ft_parse_uint32(const char *string, char **end_pointer,
+    uint32_t *value_pointer)
+{
+    return (parse_unsigned_decimal(string, end_pointer, value_pointer));
+}
+
+int32_t ft_parse_uint64(const char *string, char **end_pointer,
+    uint64_t *value_pointer)
+{
+    return (parse_unsigned_decimal(string, end_pointer, value_pointer));
 }
 
 int32_t ft_parse_int64(const char *string, char **end_pointer,

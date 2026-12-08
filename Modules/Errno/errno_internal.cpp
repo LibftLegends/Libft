@@ -16,7 +16,7 @@ int32_t errno_write_stderr(const char *string) noexcept
     write_result = std::fwrite(string, 1, write_length, stderr);
     if (write_result != write_length)
         return (FT_ERR_SYSTEM);
-    if (std::fflush(stderr) != 0)
+    if (std::fflush(stderr) != 0 || std::ferror(stderr) != 0)
         return (FT_ERR_SYSTEM);
     return (FT_ERR_SUCCESS);
 }
@@ -51,7 +51,7 @@ int32_t errno_write_stderr_fragments(const char *const *fragments,
     if (buffered_size != 0U
         && std::fwrite(buffer, 1U, buffered_size, stderr) != buffered_size)
         return (FT_ERR_SYSTEM);
-    if (std::fflush(stderr) != 0)
+    if (std::fflush(stderr) != 0 || std::ferror(stderr) != 0)
         return (FT_ERR_SYSTEM);
     return (FT_ERR_SUCCESS);
 }
