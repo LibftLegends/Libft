@@ -7,7 +7,7 @@ void time_local(t_time time_value, t_time_info *out)
     if (out == ft_nullptr || time_value < std::numeric_limits<std::time_t>::min()
         || time_value > std::numeric_limits<std::time_t>::max())
         return ;
-    const std::time_t standard_time = static_cast<std::time_t>(time_value);
+    const std::time_t standard_time = ft_platform_cast<std::time_t>(time_value);
     std::tm temporary;
     if (cmp_localtime(&standard_time, &temporary) != FT_ERR_SUCCESS)
         return ;

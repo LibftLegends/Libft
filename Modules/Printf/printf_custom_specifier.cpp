@@ -12,7 +12,10 @@ struct s_pf_custom_specifier_entry
     void *context = ft_nullptr;
 };
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_pf_custom_specifiers_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 static s_pf_custom_specifier_entry g_pf_custom_specifiers[UCHAR_MAX + 1];
 
 int32_t pf_enable_thread_safety(void)

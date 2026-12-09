@@ -19,7 +19,10 @@ struct s_logger_waiter_snapshot
     }
 };
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_lock_contention_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 static s_logger_waiter_snapshot g_lock_contention_snapshot;
 static ft_bool g_lock_contention_sampling_enabled = FT_TRUE;
 static uint32_t g_lock_contention_sample_interval_ms = 250U;

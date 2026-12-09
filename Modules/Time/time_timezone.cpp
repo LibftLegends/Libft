@@ -10,7 +10,7 @@ ft_bool time_get_local_offset(t_time time_value, int32_t *offset_minutes,
         || time_value < std::numeric_limits<std::time_t>::min()
         || time_value > std::numeric_limits<std::time_t>::max())
         return (FT_FALSE);
-    const std::time_t standard_time = static_cast<std::time_t>(time_value);
+    const std::time_t standard_time = ft_platform_cast<std::time_t>(time_value);
     std::tm local_time;
     if (cmp_localtime(&standard_time, &local_time) != FT_ERR_SUCCESS)
         return (FT_FALSE);

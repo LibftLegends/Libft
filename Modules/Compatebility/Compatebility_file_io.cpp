@@ -344,7 +344,7 @@ int32_t cmp_read(int32_t file_descriptor, void *buffer, ft_size_t count,
         return (FT_ERR_INVALID_ARGUMENT);
     if (count > static_cast<ft_size_t>(std::numeric_limits<ssize_t>::max()))
         return (FT_ERR_OUT_OF_RANGE);
-    bytes_read = read(file_descriptor, buffer, static_cast<size_t>(count));
+    bytes_read = read(file_descriptor, buffer, ft_platform_cast<std::size_t>(count));
     if (bytes_read == -1)
         return (cmp_report_file_io_error(errno, system_error_out));
     if (bytes_read_out != ft_nullptr)
@@ -367,7 +367,7 @@ int32_t cmp_write(int32_t file_descriptor, const void *buffer, ft_size_t count,
         return (FT_ERR_INVALID_ARGUMENT);
     if (count > static_cast<ft_size_t>(std::numeric_limits<ssize_t>::max()))
         return (FT_ERR_OUT_OF_RANGE);
-    bytes_written = write(file_descriptor, buffer, static_cast<size_t>(count));
+    bytes_written = write(file_descriptor, buffer, ft_platform_cast<std::size_t>(count));
     if (bytes_written == -1)
         return (cmp_report_file_io_error(errno, system_error_out));
     if (bytes_written_out != ft_nullptr)

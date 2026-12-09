@@ -779,7 +779,7 @@ static int32_t card_game_snapshot_wire_size(const card_game_snapshot &snapshot,
     bytes += 3U * U32 + snapshot.usage_limits.count * (8U * U32 + U64);
     if (bytes > FT_CARD_GAME_MAX_SNAPSHOT_BYTES)
         return (FT_ERR_OUT_OF_RANGE);
-    *size = static_cast<std::size_t>(bytes);
+    *size = ft_platform_cast<std::size_t>(bytes);
     return (FT_ERR_SUCCESS);
 }
 

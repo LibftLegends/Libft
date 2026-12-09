@@ -149,19 +149,22 @@ inline void *ft_memcpy_fixed(void *destination, const void *source)
 {
     if constexpr (Size == 0)
         return (destination);
-    if (destination == ft_nullptr || source == ft_nullptr)
-        return (ft_nullptr);
-    if (destination == source)
-        return (destination);
-    if constexpr (Size <= 32)
+    else
     {
-        const uintptr_t destination_address = reinterpret_cast<uintptr_t>(destination);
-        const uintptr_t source_address = reinterpret_cast<uintptr_t>(source);
-        if (destination_address - source_address >= Size)
-            return (ft_memmove_fixed<Size>(destination, source));
+        if (destination == ft_nullptr || source == ft_nullptr)
+            return (ft_nullptr);
+        if (destination == source)
+            return (destination);
+        if constexpr (Size <= 32)
+        {
+            const uintptr_t destination_address = reinterpret_cast<uintptr_t>(destination);
+            const uintptr_t source_address = reinterpret_cast<uintptr_t>(source);
+            if (destination_address - source_address >= Size)
+                return (ft_memmove_fixed<Size>(destination, source));
+        }
+        // Preserve the runtime copy's forward-overlap behavior.
+        return (ft_memcpy(destination, source, Size));
     }
-    // Preserve the runtime copy's forward-overlap behavior.
-    return (ft_memcpy(destination, source, Size));
 }
 
 int32_t         ft_memcpy_s(void *destination, ft_size_t destination_size,

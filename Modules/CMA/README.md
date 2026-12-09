@@ -45,6 +45,12 @@ The `CMA` module is the project allocator layer. It wraps allocation, reallocati
 - `cma_get_stats(ft_size_t *allocation_count, ft_size_t *free_count)` - Returns allocation and free counters.
 - `cma_get_extended_stats(ft_size_t *allocation_count, ft_size_t *free_count, ft_size_t *current_bytes, ft_size_t *peak_bytes)` - Returns counters plus current and peak tracked bytes.
 
+## Lock Diagnostics
+
+- `cma_set_lock_diagnostics(enabled)` enables wait and hold sampling in analytics and test builds. It is disabled by default.
+- `cma_set_lock_diagnostic_thread_name(name)` labels the calling thread in diagnostic records. It copies at most 23 characters and replaces characters outside letters, numbers, underscores, and hyphens with underscores.
+- `cma_drain_lock_diagnostics(samples, capacity)` copies pending `cma_lock_diagnostic` records to caller-owned storage. Include `cma_lock_diagnostics.hpp` to use these functions. The records use steady-clock timestamps and analytics thread identifiers. The bounded queue records waits and holds of at least four milliseconds. A slow wait can include an overlapping slow hold as suspected ownership. A record with zero wait time describes a hold on its own. Recording and draining use fixed storage and never wait for the diagnostics buffer.
+
 ## Test-Build Leak API
 
 The test suite also provides `Test/Test/test_cma_failure_injection.hpp`. It

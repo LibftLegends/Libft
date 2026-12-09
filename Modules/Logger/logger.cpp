@@ -15,7 +15,10 @@
 #include "../Errno/errno.hpp"
 
 static std::atomic<ft_logger *> g_logger{nullptr};
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_logger_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 
 void logger_set_global_logging(ft_bool allocation, ft_bool enable)
 {

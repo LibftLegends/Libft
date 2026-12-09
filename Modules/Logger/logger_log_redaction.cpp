@@ -23,7 +23,10 @@ struct s_log_redaction_state
 };
 
 static s_log_redaction_state g_redaction_state;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_redaction_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 
 void logger_release_redaction_snapshot(s_log_redaction_snapshot *snapshot)
 {

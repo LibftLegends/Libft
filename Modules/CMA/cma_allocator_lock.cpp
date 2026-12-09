@@ -3,6 +3,7 @@
 #include "../PThread/pthread_internal.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include "cma_internal.hpp"
+#include "cma_lock_diagnostics.hpp"
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -10,6 +11,10 @@
 #include <cstdlib>
 #include <cstdio>
 #include <new>
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+# include <functional>
+# include <thread>
+#endif
 
 #include "../PThread/mutex.hpp"
 #if defined(LIBFT_ENABLE_ANALYTICS)
@@ -34,7 +39,166 @@ struct s_cma_operation_context
     ft_size_t metadata_guard_depth;
     pt_recursive_mutex *mutex;
     ft_bool mutex_locked;
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+    uint64_t diagnostic_acquired_at;
+    uint32_t diagnostic_thread;
+#endif
 };
+
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+static const uint64_t CMA_SLOW_LOCK_NANOSECONDS = 4000000U;
+static const ft_size_t CMA_LOCK_DIAGNOSTIC_CAPACITY = 128U;
+static std::atomic<ft_bool> g_cma_diagnostics_enabled(FT_FALSE);
+static std::atomic_flag g_cma_diagnostics_guard = ATOMIC_FLAG_INIT;
+static cma_lock_diagnostic g_cma_diagnostics[CMA_LOCK_DIAGNOSTIC_CAPACITY];
+static ft_size_t g_cma_diagnostics_begin = 0U;
+static ft_size_t g_cma_diagnostics_count = 0U;
+static thread_local char g_cma_diagnostic_thread_name[CMA_LOCK_DIAGNOSTIC_NAME_CAPACITY] = {};
+/* Accessed by the allocator mutex owner only. */
+static cma_lock_diagnostic g_cma_last_slow_hold = {};
+
+static uint64_t cma_diagnostic_clock(void) noexcept
+{
+    return (static_cast<uint64_t>(std::chrono::duration_cast<
+        std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count()));
+}
+
+static void cma_record_lock_diagnostic(const cma_lock_diagnostic &sample) noexcept
+{
+    ft_size_t index;
+
+    if (g_cma_diagnostics_guard.test_and_set(std::memory_order_acquire))
+        return ;
+    index = (g_cma_diagnostics_begin + g_cma_diagnostics_count)
+        % CMA_LOCK_DIAGNOSTIC_CAPACITY;
+    g_cma_diagnostics[index] = sample;
+    if (g_cma_diagnostics_count == CMA_LOCK_DIAGNOSTIC_CAPACITY)
+        g_cma_diagnostics_begin = (g_cma_diagnostics_begin + 1U)
+            % CMA_LOCK_DIAGNOSTIC_CAPACITY;
+    else
+        g_cma_diagnostics_count += 1U;
+    g_cma_diagnostics_guard.clear(std::memory_order_release);
+    return ;
+}
+#endif
+
+void cma_set_lock_diagnostics(ft_bool enabled) noexcept
+{
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+    g_cma_diagnostics_enabled.store(enabled, std::memory_order_relaxed);
+#else
+    (void)enabled;
+#endif
+    return ;
+}
+
+void cma_set_lock_diagnostic_thread_name(const char *name) noexcept
+{
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+    ft_size_t index = 0U;
+
+    if (name != nullptr)
+    {
+        while (index + 1U < CMA_LOCK_DIAGNOSTIC_NAME_CAPACITY
+            && name[index] != '\0')
+        {
+            const char character = name[index];
+
+            if ((character >= 'a' && character <= 'z')
+                || (character >= 'A' && character <= 'Z')
+                || (character >= '0' && character <= '9')
+                || character == '_' || character == '-')
+                g_cma_diagnostic_thread_name[index] = character;
+            else
+                g_cma_diagnostic_thread_name[index] = '_';
+            index += 1U;
+        }
+    }
+    g_cma_diagnostic_thread_name[index] = '\0';
+#else
+    (void)name;
+#endif
+    return ;
+}
+
+ft_size_t cma_drain_lock_diagnostics(cma_lock_diagnostic *samples,
+    ft_size_t capacity) noexcept
+{
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+    ft_size_t count;
+
+    if (samples == nullptr || capacity == 0U
+        || g_cma_diagnostics_guard.test_and_set(std::memory_order_acquire))
+        return (0U);
+    count = 0U;
+    while (count < capacity && g_cma_diagnostics_count != 0U)
+    {
+        samples[count] = g_cma_diagnostics[g_cma_diagnostics_begin];
+        g_cma_diagnostics_begin = (g_cma_diagnostics_begin + 1U)
+            % CMA_LOCK_DIAGNOSTIC_CAPACITY;
+        g_cma_diagnostics_count -= 1U;
+        count += 1U;
+    }
+    g_cma_diagnostics_guard.clear(std::memory_order_release);
+    return (count);
+#else
+    (void)samples;
+    (void)capacity;
+    return (0U);
+#endif
+}
+
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+static void cma_diagnostic_lock_acquired(s_cma_operation_context &context,
+    uint64_t wait_started) noexcept
+{
+    static thread_local const uint32_t thread_id = static_cast<uint32_t>(
+        std::hash<std::thread::id>()(std::this_thread::get_id()));
+    cma_lock_diagnostic sample = {};
+
+    context.diagnostic_acquired_at = cma_diagnostic_clock();
+    context.diagnostic_thread = thread_id;
+    sample.timestamp_nanoseconds = context.diagnostic_acquired_at;
+    sample.wait_nanoseconds = sample.timestamp_nanoseconds - wait_started;
+    if (sample.wait_nanoseconds < CMA_SLOW_LOCK_NANOSECONDS)
+        return ;
+    sample.waiting_thread = thread_id;
+    ft_strlcpy(sample.waiting_name, g_cma_diagnostic_thread_name,
+        sizeof(sample.waiting_name));
+    /* A waiter may be overtaken by another caller. Match the latest slow
+       hold by time, even if a shorter hold followed it. */
+    if (g_cma_last_slow_hold.timestamp_nanoseconds > wait_started)
+    {
+        sample.owner_hold_nanoseconds = g_cma_last_slow_hold.owner_hold_nanoseconds;
+        sample.owner_thread = g_cma_last_slow_hold.owner_thread;
+        ft_strlcpy(sample.owner_name, g_cma_last_slow_hold.owner_name,
+            sizeof(sample.owner_name));
+    }
+    cma_record_lock_diagnostic(sample);
+    return ;
+}
+
+static void cma_diagnostic_lock_released(s_cma_operation_context &context) noexcept
+{
+    cma_lock_diagnostic sample = {};
+
+    if (context.diagnostic_acquired_at == 0U)
+        return ;
+    sample.timestamp_nanoseconds = cma_diagnostic_clock();
+    sample.owner_hold_nanoseconds = sample.timestamp_nanoseconds
+        - context.diagnostic_acquired_at;
+    context.diagnostic_acquired_at = 0U;
+    if (sample.owner_hold_nanoseconds < CMA_SLOW_LOCK_NANOSECONDS)
+        return ;
+    sample.owner_thread = context.diagnostic_thread;
+    ft_strlcpy(sample.owner_name, g_cma_diagnostic_thread_name,
+        sizeof(sample.owner_name));
+    g_cma_last_slow_hold = sample;
+    cma_record_lock_diagnostic(sample);
+    return ;
+}
+#endif
 
 static int32_t cma_unlock_operation(s_cma_operation_context &context);
 
@@ -459,6 +623,12 @@ static int32_t cma_lock_allocator_uninstrumented(ft_bool *lock_acquired,
             }
             mutex_pointer = g_cma_allocator_mutex.load(std::memory_order_acquire);
         }
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+        uint64_t wait_started = 0U;
+
+        if (g_cma_diagnostics_enabled.load(std::memory_order_relaxed) != FT_FALSE)
+            wait_started = cma_diagnostic_clock();
+#endif
         mutex_error = pt_recursive_mutex_lock_if_not_null(mutex_pointer);
         if (mutex_error != FT_ERR_SUCCESS)
         {
@@ -468,12 +638,21 @@ static int32_t cma_lock_allocator_uninstrumented(ft_bool *lock_acquired,
             cma_finish_operation();
             return (FT_ERR_INVALID_STATE);
         }
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+        if (wait_started != 0U)
+            cma_diagnostic_lock_acquired(context, wait_started);
+#endif
     }
     if (require_metadata == FT_TRUE
         && cma_begin_metadata_guard(context, 1U) != FT_ERR_SUCCESS)
     {
         if (thread_safety_enabled == FT_TRUE)
+        {
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+            cma_diagnostic_lock_released(context);
+#endif
             (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
+        }
         cma_finish_operation();
         return (FT_ERR_INVALID_STATE);
     }
@@ -505,8 +684,12 @@ static int32_t cma_unlock_operation(s_cma_operation_context &context)
     }
     mutex_error = FT_ERR_SUCCESS;
     if (context.mutex_locked == FT_TRUE)
-        mutex_error = pt_recursive_mutex_unlock_if_not_null(
-            context.mutex);
+    {
+#if defined(LIBFT_ENABLE_ANALYTICS) || defined(LIBFT_TEST_BUILD)
+        cma_diagnostic_lock_released(context);
+#endif
+        mutex_error = pt_recursive_mutex_unlock_if_not_null(context.mutex);
+    }
     context.mutex = nullptr;
     context.mutex_locked = FT_FALSE;
     cma_finish_operation();

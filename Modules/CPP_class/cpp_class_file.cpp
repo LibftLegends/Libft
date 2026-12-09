@@ -343,7 +343,7 @@ int32_t ft_file::seek(off_t offset, int32_t whence) noexcept
         final_error = FT_ERR_INVALID_HANDLE;
     else
     {
-        result = cmp_file_seek(this->_file_descriptor, static_cast<int64_t>(offset), whence);
+        result = cmp_file_seek(this->_file_descriptor, ft_platform_cast<int64_t>(offset), whence);
         if (result == -1)
             final_error = cmp_map_system_error_to_ft(errno);
     }

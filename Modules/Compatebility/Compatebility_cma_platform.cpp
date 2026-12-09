@@ -93,7 +93,7 @@ void *cmp_cma_memory_map_read_write(ft_size_t mapping_size)
 
     if (!cmp_cma_mapping_size_is_valid(mapping_size))
         return (ft_nullptr);
-    memory_pointer = mmap(ft_nullptr, static_cast<size_t>(mapping_size), PROT_READ | PROT_WRITE,
+    memory_pointer = mmap(ft_nullptr, ft_platform_cast<std::size_t>(mapping_size), PROT_READ | PROT_WRITE,
             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (memory_pointer == MAP_FAILED)
         return (ft_nullptr);
@@ -104,7 +104,7 @@ int32_t cmp_cma_memory_protect_none(void *memory_pointer, ft_size_t mapping_size
 {
     if (memory_pointer == ft_nullptr || !cmp_cma_mapping_size_is_valid(mapping_size))
         return (FT_ERR_INVALID_ARGUMENT);
-    if (mprotect(memory_pointer, static_cast<size_t>(mapping_size), PROT_NONE) != 0)
+    if (mprotect(memory_pointer, ft_platform_cast<std::size_t>(mapping_size), PROT_NONE) != 0)
         return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
 }
@@ -114,7 +114,7 @@ int32_t cmp_cma_memory_protect_read_write(void *memory_pointer,
 {
     if (memory_pointer == ft_nullptr || !cmp_cma_mapping_size_is_valid(mapping_size))
         return (FT_ERR_INVALID_ARGUMENT);
-    if (mprotect(memory_pointer, static_cast<size_t>(mapping_size), PROT_READ | PROT_WRITE) != 0)
+    if (mprotect(memory_pointer, ft_platform_cast<std::size_t>(mapping_size), PROT_READ | PROT_WRITE) != 0)
         return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
 }
@@ -123,7 +123,7 @@ int32_t cmp_cma_memory_unmap(void *memory_pointer, ft_size_t mapping_size)
 {
     if (memory_pointer == ft_nullptr || !cmp_cma_mapping_size_is_valid(mapping_size))
         return (FT_ERR_INVALID_ARGUMENT);
-    if (munmap(memory_pointer, static_cast<size_t>(mapping_size)) != 0)
+    if (munmap(memory_pointer, ft_platform_cast<std::size_t>(mapping_size)) != 0)
         return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
 }

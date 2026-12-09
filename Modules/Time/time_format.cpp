@@ -59,7 +59,7 @@ static ft_size_t time_format_calendar(char *buffer, ft_size_t size,
     if (time_value < std::numeric_limits<std::time_t>::min()
         || time_value > std::numeric_limits<std::time_t>::max())
         return (0U);
-    const std::time_t standard_time = static_cast<std::time_t>(time_value);
+    const std::time_t standard_time = ft_platform_cast<std::time_t>(time_value);
     std::tm date;
     if (cmp_gmtime(&standard_time, &date) != FT_ERR_SUCCESS)
         return (0U);

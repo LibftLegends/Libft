@@ -76,7 +76,10 @@ struct s_network_sink_snapshot
 };
 
 static pthread_mutex_t g_health_mutex;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_health_control_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 static pthread_cond_t g_health_condition = PTHREAD_COND_INITIALIZER;
 static thread_local ft_bool g_is_health_worker = FT_FALSE;
 static pthread_once_t g_health_mutex_once = PTHREAD_ONCE_INIT;

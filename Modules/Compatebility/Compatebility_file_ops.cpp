@@ -966,7 +966,7 @@ int32_t cmp_file_get_size_and_mtime(const char *path, ft_size_t *size_out,
             if (size_out != ft_nullptr)
                 *size_out = static_cast<ft_size_t>(metadata.st_size);
             if (modification_time_out != ft_nullptr)
-                *modification_time_out = static_cast<t_time>(metadata.st_mtime);
+                *modification_time_out = ft_platform_cast<t_time>(metadata.st_mtime);
             error_code = FT_ERR_SUCCESS;
         }
         else if (errno != 0)

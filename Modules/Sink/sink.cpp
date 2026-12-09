@@ -5,7 +5,10 @@
 #include <limits>
 #include <new>
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_sink_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 static pt_buffer<sink_record *> g_sink_records{};
 
 int32_t sink_record_message(int32_t level, const char *message, ft_size_t length) noexcept

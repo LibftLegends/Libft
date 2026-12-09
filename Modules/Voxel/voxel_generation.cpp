@@ -831,7 +831,7 @@ static void voxel_prepare_biome_sites(voxel_biome_site_cache &cache,
 template <ft_bool CacheSites>
 static void voxel_sample_biomes(const voxel_generation_config &config,
     uint64_t seed_value, int32_t world_block_x, int32_t world_block_z,
-    voxel_biome_sample *sample, const voxel_biome_site_cache *site_cache) noexcept
+    voxel_biome_sample *sample, [[maybe_unused]] const voxel_biome_site_cache *site_cache) noexcept
 {
     int32_t cell_x;
     int32_t cell_z;
@@ -1213,7 +1213,8 @@ static void voxel_prepare_height_samples(uint64_t seed_value,
 template <ft_bool ReuseHeights>
 static int32_t voxel_smooth_heightfield(uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_z, const voxel_generation_config &config,
-    const int32_t *heights, int32_t local_x, int32_t local_z) noexcept
+    [[maybe_unused]] const int32_t *heights, [[maybe_unused]] int32_t local_x,
+    [[maybe_unused]] int32_t local_z) noexcept
 {
     int32_t offset_x;
     int32_t offset_z;

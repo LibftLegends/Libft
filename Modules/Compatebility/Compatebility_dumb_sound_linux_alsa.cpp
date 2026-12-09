@@ -23,7 +23,7 @@ void *ft_sound_device_alsa::sound_thread(void *argument)
     {
         snd_pcm_uframes_t requested = sound_device->_period_frames;
         if (remaining_frames < requested)
-            requested = static_cast<snd_pcm_uframes_t>(remaining_frames);
+            requested = ft_platform_cast<snd_pcm_uframes_t>(remaining_frames);
         const snd_pcm_sframes_t written = snd_pcm_writei(sound_device->_pcm_handle,
             data, requested);
         if (written < 0)

@@ -16,7 +16,10 @@
 #include "../Errno/errno_internal.hpp"
 #include "../Template/vector.hpp"
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 static pthread_mutex_t g_env_mutex = PTHREAD_MUTEX_INITIALIZER;
+#pragma GCC diagnostic pop
 
 static int32_t su_environment_lock_mutex(void)
 {

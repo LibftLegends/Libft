@@ -52,7 +52,7 @@ int32_t cmp_storage_write_memory_mapped_descriptor(int32_t descriptor,
         return (FT_ERR_IO);
     if (length == 0)
         return (FT_ERR_SUCCESS);
-    const size_t native_length = static_cast<size_t>(length);
+    const size_t native_length = ft_platform_cast<std::size_t>(length);
     void *view = mmap(ft_nullptr, native_length, PROT_WRITE, MAP_SHARED, descriptor, 0);
     if (view == MAP_FAILED)
         return (FT_ERR_IO);
