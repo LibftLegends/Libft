@@ -17,7 +17,7 @@ class ft_gpu_window_windows : public ft_gpu_window
     int32_t _height;
     int32_t _mouse_x;
     int32_t _mouse_y;
-    ft_bool _mouse_clicked;
+    uint32_t _primary_presses;
     ft_bool _settings_key_pressed;
     ft_bool _cursor_visible;
 
@@ -26,7 +26,7 @@ class ft_gpu_window_windows : public ft_gpu_window
             : _hwnd(nullptr), _dc(nullptr), _ctx(nullptr),
               _initialised_state(FT_CLASS_STATE_UNINITIALISED),
               _close_flag(FT_FALSE), _width(0), _height(0), _mouse_x(0),
-              _mouse_y(0), _mouse_clicked(FT_FALSE),
+              _mouse_y(0), _primary_presses(0U),
               _settings_key_pressed(FT_FALSE), _cursor_visible(FT_TRUE) {}
         ft_gpu_window_windows(const ft_gpu_window_windows &other) = delete;
         ft_gpu_window_windows(ft_gpu_window_windows &&other) = delete;
@@ -71,11 +71,12 @@ class ft_gpu_window_windows : public ft_gpu_window
                 "ft_gpu_window_windows::get_mouse_y");
             return (this->_mouse_y);
         }
+        uint32_t primary_press_count() const noexcept override;
         ft_bool was_mouse_clicked() const noexcept override
         {
             errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
                 "ft_gpu_window_windows::was_mouse_clicked");
-            return (this->_mouse_clicked);
+            return (this->_primary_presses != 0U);
         }
         void set_cursor_visible(ft_bool visible) noexcept override
         {
@@ -84,16 +85,9 @@ class ft_gpu_window_windows : public ft_gpu_window
             if (this->_cursor_visible == visible)
                 return ;
             if (visible == FT_TRUE)
-            {
-                ft_dumb_controls_win32_unregister_capture_window();
-                ShowCursor(TRUE);
-            }
-            else
-            {
-                ShowCursor(FALSE);
-                if (this->_hwnd != nullptr)
-                    ft_dumb_controls_win32_register_capture_window(this->_hwnd);
-            }
+                ft_dumb_controls_win32_unregister_capture_window(this->_hwnd);
+            else if (this->_hwnd != nullptr)
+                ft_dumb_controls_win32_register_capture_window(this->_hwnd);
             this->_cursor_visible = visible;
             return ;
         }
@@ -115,9 +109,10 @@ class ft_gpu_window_windows : public ft_gpu_window
             this->_mouse_x = x;
             this->_mouse_y = y;
         }
-        void set_mouse_clicked(ft_bool clicked) noexcept
+        void record_primary_press() noexcept
         {
-            this->_mouse_clicked = clicked;
+            if (this->_primary_presses < UINT32_MAX)
+                this->_primary_presses += 1U;
         }
         void set_settings_key_pressed(ft_bool pressed) noexcept
         {
@@ -148,30 +143,20 @@ static LRESULT CALLBACK gpgr_window_proc(HWND hwnd, UINT msg, WPARAM wparam,
         case WM_CLOSE:
             if (window != nullptr)
                 window->request_close();
-            DestroyWindow(hwnd);
             return (0);
         case WM_ACTIVATE:
             if (LOWORD(wparam) == WA_INACTIVE)
-                ft_dumb_controls_win32_unregister_capture_window();
+                ft_dumb_controls_win32_unregister_capture_window(hwnd);
             else if (window != nullptr && window->is_cursor_visible() == FT_FALSE)
                 ft_dumb_controls_win32_register_capture_window(hwnd);
             return (0);
         case WM_KEYDOWN:
-            if (window != nullptr)
-            {
-                if (wparam == VK_ESCAPE)
-                {
-                    window->request_close();
-                    DestroyWindow(hwnd);
-                    return (0);
-                }
-                if (wparam == VK_F1)
-                    window->set_settings_key_pressed(FT_TRUE);
-            }
+            if (window != nullptr && wparam == VK_F1)
+                window->set_settings_key_pressed(FT_TRUE);
             return (0);
         case WM_LBUTTONDOWN:
             if (window != nullptr)
-                window->set_mouse_clicked(FT_TRUE);
+                window->record_primary_press();
             return (0);
         case WM_MOUSEMOVE:
             if (window != nullptr)
@@ -179,8 +164,9 @@ static LRESULT CALLBACK gpgr_window_proc(HWND hwnd, UINT msg, WPARAM wparam,
                     GET_Y_LPARAM(lparam));
             return (0);
         case WM_DESTROY:
-            ft_dumb_controls_win32_unregister_capture_window();
-            PostQuitMessage(0);
+            ft_dumb_controls_win32_unregister_capture_window(hwnd);
+            if (window != nullptr)
+                window->request_close();
             return (0);
         case WM_SIZE:
             if (window != nullptr)
@@ -234,7 +220,7 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
     this->_close_flag = FT_FALSE;
     this->_mouse_x = 0;
     this->_mouse_y = 0;
-    this->_mouse_clicked = FT_FALSE;
+    this->_primary_presses = 0U;
     this->_settings_key_pressed = FT_FALSE;
     this->_cursor_visible = FT_TRUE;
     window_x = CW_USEDEFAULT;
@@ -306,7 +292,8 @@ int32_t ft_gpu_window_windows::destroy() noexcept
 {
     if (this->_ctx != nullptr)
     {
-        wglMakeCurrent(nullptr, nullptr);
+        if (wglGetCurrentContext() == this->_ctx)
+            wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(this->_ctx);
         this->_ctx = nullptr;
     }
@@ -317,7 +304,7 @@ int32_t ft_gpu_window_windows::destroy() noexcept
     }
     if (this->_hwnd != nullptr)
     {
-        ft_dumb_controls_win32_unregister_capture_window();
+        ft_dumb_controls_win32_unregister_capture_window(this->_hwnd);
         DestroyWindow(this->_hwnd);
         this->_hwnd = nullptr;
     }
@@ -337,6 +324,18 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
         errno_abort_lifecycle(other_window._initialised_state,
             "ft_gpu_window_windows::move", "source object is uninitialised");
     }
+    if (other_window._initialised_state == FT_CLASS_STATE_INITIALISED
+        && this->_ctx != nullptr && wglGetCurrentContext() == this->_ctx)
+    {
+        if (!wglMakeCurrent(other_window._dc, other_window._ctx))
+            return (FT_ERR_INTERNAL);
+        if (!gpgr_load_gl_functions())
+        {
+            if (wglMakeCurrent(this->_dc, this->_ctx))
+                (void)gpgr_load_gl_functions();
+            return (FT_ERR_INTERNAL);
+        }
+    }
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
     if (other_window._initialised_state == FT_CLASS_STATE_DESTROYED)
@@ -349,12 +348,16 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
         this->_height = 0;
         this->_mouse_x = 0;
         this->_mouse_y = 0;
-        this->_mouse_clicked = FT_FALSE;
+        this->_primary_presses = 0U;
         this->_settings_key_pressed = FT_FALSE;
         this->_cursor_visible = FT_TRUE;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
+    SetLastError(ERROR_SUCCESS);
+    if (SetWindowLongPtrA(other_window._hwnd, GWLP_USERDATA,
+            reinterpret_cast<LONG_PTR>(this)) == 0 && GetLastError() != ERROR_SUCCESS)
+        return (FT_ERR_INTERNAL);
     this->_hwnd = other_window._hwnd;
     this->_dc = other_window._dc;
     this->_ctx = other_window._ctx;
@@ -363,7 +366,7 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
     this->_height = other_window._height;
     this->_mouse_x = other_window._mouse_x;
     this->_mouse_y = other_window._mouse_y;
-    this->_mouse_clicked = other_window._mouse_clicked;
+    this->_primary_presses = other_window._primary_presses;
     this->_settings_key_pressed = other_window._settings_key_pressed;
     this->_cursor_visible = other_window._cursor_visible;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
@@ -375,18 +378,25 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
     other_window._height = 0;
     other_window._mouse_x = 0;
     other_window._mouse_y = 0;
-    other_window._mouse_clicked = FT_FALSE;
+    other_window._primary_presses = 0U;
     other_window._settings_key_pressed = FT_FALSE;
     other_window._cursor_visible = FT_TRUE;
     other_window._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
 
+uint32_t ft_gpu_window_windows::primary_press_count() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_window_windows::primary_press_count");
+    return (this->_primary_presses);
+}
+
 void ft_gpu_window_windows::poll_events() noexcept
 {
     MSG msg;
 
-    this->_mouse_clicked = FT_FALSE;
+    this->_primary_presses = 0U;
     this->_settings_key_pressed = FT_FALSE;
     while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
     {

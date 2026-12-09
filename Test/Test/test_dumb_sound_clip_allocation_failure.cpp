@@ -15,16 +15,6 @@
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
-#if defined(__has_include)
-#if __has_include(<valgrind/valgrind.h>)
-#include <valgrind/valgrind.h>
-#define FT_HAS_VALGRIND_HEADER 1
-#else
-#define FT_HAS_VALGRIND_HEADER 0
-#endif
-#else
-#define FT_HAS_VALGRIND_HEADER 0
-#endif
 
 #ifndef LIBFT_TEST_BUILD
 #endif
@@ -41,7 +31,17 @@ static int32_t dumb_prepare_sparse_wav_file(char *path_buffer, ft_size_t path_bu
             path_buffer_size, path_buffer);
     if (file_descriptor < 0)
         return (0);
-    truncate_status = ftruncate(file_descriptor, 16 * 1024 * 1024);
+    constexpr uint8_t PCM_HEADER[] = {
+        'R', 'I', 'F', 'F', 36, 0, 0, 1, 'W', 'A', 'V', 'E',
+        'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0,
+        68, 172, 0, 0, 136, 88, 1, 0, 2, 0, 16, 0,
+        'd', 'a', 't', 'a', 0, 0, 0, 1
+    };
+    truncate_status = -1;
+    const int64_t written = write(file_descriptor, PCM_HEADER, sizeof(PCM_HEADER));
+    if (written == static_cast<int64_t>(sizeof(PCM_HEADER)))
+        truncate_status = ftruncate(file_descriptor,
+            static_cast<off_t>(16 * 1024 * 1024 + sizeof(PCM_HEADER)));
     close(file_descriptor);
     if (truncate_status != 0)
     {
@@ -58,10 +58,6 @@ static int32_t dumb_expect_load_wav_allocation_failure_with_temp_limit(void)
     int32_t result_code;
     int32_t test_success;
 
-#if FT_HAS_VALGRIND_HEADER
-    if (RUNNING_ON_VALGRIND != 0)
-        return (1);
-#endif
     temporary_path[0] = '\0';
     test_success = 0;
     if (dumb_prepare_sparse_wav_file(temporary_path, sizeof(temporary_path)) == 0)
@@ -72,13 +68,17 @@ static int32_t dumb_expect_load_wav_allocation_failure_with_temp_limit(void)
     {
         test_success = 0;
     }
-    else
+    else if ((sound_clip_instance._data = static_cast<uint8_t *>(cma_malloc(4U))) != ft_nullptr)
     {
+        uint8_t *const previous_samples = sound_clip_instance._data;
+        sound_clip_instance._size = 4U;
+        sound_clip_instance._capacity = 4U;
+        ft_memset(previous_samples, 0x51, 4U);
         cma_set_alloc_limit(1);
         result_code = sound_clip_instance.load_wav(temporary_path);
         cma_set_alloc_limit(0);
-        (void)sound_clip_instance.destroy();
-        if (result_code == FT_ERR_IO)
+        if (result_code == FT_ERR_NO_MEMORY && sound_clip_instance.get_data() == previous_samples
+            && sound_clip_instance.get_size() == 4U && sound_clip_instance.get_data()[3] == 0x51U)
             test_success = 1;
     }
     if (temporary_path[0] != '\0')

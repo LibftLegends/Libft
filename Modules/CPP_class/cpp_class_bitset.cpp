@@ -2,6 +2,7 @@
 #include "../Basic/limits.hpp"
 #include "../Errno/errno_internal.hpp"
 #include "../PThread/mutex.hpp"
+#include "../PThread/pthread.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
 int32_t ft_bitset::set_error(int32_t error_code)
@@ -38,8 +39,9 @@ int32_t ft_bitset::lock_internal(ft_bool *lock_acquired) const
         *lock_acquired = FT_FALSE;
     if (this->_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
-        return (set_error(FT_ERR_SYS_MUTEX_LOCK_FAILED));
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (set_error(lock_error));
     if (lock_acquired != ft_nullptr)
         *lock_acquired = FT_TRUE;
     return (FT_ERR_SUCCESS);
@@ -49,8 +51,7 @@ int32_t ft_bitset::unlock_internal(ft_bool lock_acquired) const
 {
     if (lock_acquired == FT_FALSE || this->_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    return (FT_ERR_SUCCESS);
+    return (pt_recursive_mutex_unlock_if_not_null(this->_mutex));
 }
 
 ft_bitset::ft_bitset(ft_size_t bits)
@@ -66,34 +67,32 @@ ft_bitset::ft_bitset(ft_size_t bits)
 
 ft_bitset::~ft_bitset()
 {
-    uint32_t previous_error;
-
-    previous_error = _last_error;
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
-    (void)this->disable_thread_safety();
-    (void)set_error(previous_error);
+    const int32_t previous_error = _last_error;
+    if (this->destroy() != FT_ERR_THREAD_BUSY)
+    {
+        this->_configured_bits = 0;
+        this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
+    }
+    _last_error = previous_error;
     return ;
 }
 
-int32_t ft_bitset::initialize()
+int32_t ft_bitset::initialize_data(ft_size_t bits, const ft_size_t *source_data)
 {
-    ft_size_t index;
-
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         errno_abort_lifecycle(this->_initialised_state, "ft_bitset::initialize",
             "called while object is already initialised");
         return (set_error(FT_ERR_INVALID_STATE));
     }
-    this->_size = this->_configured_bits;
-    this->_block_count = (this->_configured_bits + BITS_PER_BLOCK - 1)
-        / BITS_PER_BLOCK;
+    this->_configured_bits = bits;
+    this->_size = bits;
+    this->_block_count = bits / BITS_PER_BLOCK + (bits % BITS_PER_BLOCK != 0);
     this->_data = ft_nullptr;
     if (this->_block_count > 0)
     {
-        this->_data = static_cast<ft_size_t*>(cma_malloc(sizeof(ft_size_t)
-                    * this->_block_count));
+        const ft_size_t byte_count = this->_block_count * sizeof(ft_size_t);
+        this->_data = static_cast<ft_size_t *>(cma_malloc(byte_count));
         if (this->_data == ft_nullptr)
         {
             this->_size = 0;
@@ -101,49 +100,61 @@ int32_t ft_bitset::initialize()
             this->_initialised_state = FT_CLASS_STATE_DESTROYED;
             return (set_error(FT_ERR_BITSET_NO_MEMORY));
         }
-        index = 0;
-        while (index < this->_block_count)
+        if (source_data == ft_nullptr)
         {
-            this->_data[index] = 0;
-            index += 1;
+            ft_size_t index = 0;
+            while (index < this->_block_count)
+            {
+                this->_data[index] = 0;
+                ++index;
+            }
         }
+        else
+            (void)ft_memcpy(this->_data, source_data, byte_count);
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (set_error(FT_ERR_SUCCESS));
 }
 
+int32_t ft_bitset::initialize()
+{
+    return (this->initialize_data(this->_configured_bits, ft_nullptr));
+}
+
 int32_t ft_bitset::initialize(ft_size_t bits)
 {
-    this->_configured_bits = bits;
-    return (this->initialize());
+    return (this->initialize_data(bits, ft_nullptr));
 }
 
 int32_t ft_bitset::initialize(const ft_bitset &other)
 {
-    ft_size_t index;
-
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state,
             "ft_bitset::initialize(copy)", "source object is not initialised");
     if (this == &other)
-        return (set_error(FT_ERR_SUCCESS));
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    {
+        const int32_t destroy_error = this->destroy();
+        if (destroy_error != FT_ERR_SUCCESS)
+            return (destroy_error);
+    }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(other._last_error));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
-    this->_configured_bits = other._size;
-    if (this->initialize() != FT_ERR_SUCCESS)
-        return (set_error(this->_last_error));
-    index = 0;
-    while (index < this->_block_count)
-    {
-        this->_data[index] = other._data[index];
-        index += 1;
-    }
-    return (set_error(other._last_error));
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (set_error(lock_error));
+    const int32_t copy_error = this->initialize_data(other._size, other._data);
+    (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
+    if (copy_error != FT_ERR_SUCCESS)
+        return (set_error(copy_error));
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t ft_bitset::initialize(ft_bitset &&other)
@@ -157,14 +168,26 @@ int32_t ft_bitset::move(ft_bitset &other)
         errno_abort_lifecycle(other._initialised_state,
             "ft_bitset::move", "source object is not initialised");
     if (this == &other)
-        return (set_error(FT_ERR_SUCCESS));
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    {
+        const int32_t destroy_error = this->destroy();
+        if (destroy_error != FT_ERR_SUCCESS)
+            return (destroy_error);
+    }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(other._last_error));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
+    pt_recursive_mutex *source_mutex = other._mutex;
+    if (source_mutex != ft_nullptr && source_mutex->is_owned_by_thread(pt_thread_self()))
+        return (set_error(FT_ERR_THREAD_BUSY));
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(source_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (set_error(lock_error));
     this->_size = other._size;
     this->_configured_bits = other._configured_bits;
     this->_block_count = other._block_count;
@@ -177,28 +200,21 @@ int32_t ft_bitset::move(ft_bitset &other)
     other._data = ft_nullptr;
     other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (set_error(other._last_error));
+    (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t ft_bitset::destroy()
 {
-    ft_bool lock_acquired;
-    int32_t lock_result;
-    int32_t disable_result;
-
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (set_error(FT_ERR_SUCCESS));
-    lock_acquired = FT_FALSE;
-    lock_result = this->lock_internal(&lock_acquired);
-    if (lock_result != FT_ERR_SUCCESS)
-        return (set_error(lock_result));
-    this->destroy_data();
-    (void)this->unlock_internal(lock_acquired);
-    disable_result = this->disable_thread_safety();
-    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    if (disable_result != FT_ERR_SUCCESS)
+        return (FT_ERR_SUCCESS);
+    const int32_t disable_result = this->disable_thread_safety();
+    if (disable_result == FT_ERR_THREAD_BUSY)
         return (set_error(disable_result));
-    return (set_error(FT_ERR_SUCCESS));
+    this->destroy_data();
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    return (set_error(disable_result));
 }
 
 void ft_bitset::set(ft_size_t position)
@@ -356,14 +372,15 @@ int32_t ft_bitset::disable_thread_safety()
     pt_recursive_mutex *mutex_pointer;
     int32_t destroy_result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        && this->_initialised_state != FT_CLASS_STATE_DESTROYED)
-        return (set_error(FT_ERR_INVALID_STATE));
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_bitset::disable_thread_safety");
     mutex_pointer = this->_mutex;
     if (mutex_pointer == ft_nullptr)
         return (set_error(FT_ERR_SUCCESS));
-    this->_mutex = ft_nullptr;
     destroy_result = mutex_pointer->destroy();
+    if (destroy_result == FT_ERR_THREAD_BUSY)
+        return (set_error(destroy_result));
+    this->_mutex = ft_nullptr;
     delete mutex_pointer;
     if (destroy_result != FT_ERR_SUCCESS)
         return (set_error(destroy_result));
@@ -380,14 +397,15 @@ ft_bool ft_bitset::is_thread_safe() const
 int32_t ft_bitset::lock(ft_bool *lock_acquired) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_bitset::lock");
+    if (lock_acquired == ft_nullptr)
+        return (set_error(FT_ERR_INVALID_ARGUMENT));
     return (set_error(this->lock_internal(lock_acquired)));
 }
 
 void ft_bitset::unlock(ft_bool lock_acquired) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_bitset::unlock");
-    (void)this->unlock_internal(lock_acquired);
-    set_error(FT_ERR_SUCCESS);
+    (void)set_error(this->unlock_internal(lock_acquired));
     return ;
 }
 

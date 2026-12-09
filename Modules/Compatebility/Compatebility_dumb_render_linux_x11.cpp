@@ -16,6 +16,8 @@ void ft_dumb_controls_linux_register_window(void *display_pointer,
     unsigned long window_id);
 void ft_dumb_controls_linux_unregister_window(unsigned long window_id);
 
+static constexpr int32_t FRAMEBUFFER_BYTES_PER_PIXEL = sizeof(uint32_t);
+
 struct ft_render_x11_state
 {
     Display             *display;
@@ -39,11 +41,21 @@ struct ft_render_x11_state
 static void ft_render_x11_setup_window_metadata(ft_render_x11_state *state,
     const char *title)
 {
-    state->wm_delete_window = XInternAtom(state->display, "WM_DELETE_WINDOW", False);
+    char delete_window[] = "WM_DELETE_WINDOW";
+    char window_state[] = "_NET_WM_STATE";
+    char fullscreen[] = "_NET_WM_STATE_FULLSCREEN";
+    char *names[] = {delete_window, window_state, fullscreen};
+    Atom atoms[3] = {};
+    if (XInternAtoms(state->display, names, 3, False, atoms) == 0)
+    {
+        atoms[0] = XInternAtom(state->display, delete_window, False);
+        atoms[1] = XInternAtom(state->display, window_state, False);
+        atoms[2] = XInternAtom(state->display, fullscreen, False);
+    }
+    state->wm_delete_window = atoms[0];
+    state->net_wm_state = atoms[1];
+    state->net_wm_state_fullscreen = atoms[2];
     XSetWMProtocols(state->display, state->window, &state->wm_delete_window, 1);
-    state->net_wm_state = XInternAtom(state->display, "_NET_WM_STATE", False);
-    state->net_wm_state_fullscreen = XInternAtom(state->display,
-        "_NET_WM_STATE_FULLSCREEN", False);
     XStoreName(state->display, state->window, title);
     return ;
 }
@@ -53,14 +65,12 @@ static ft_render_platform_result ft_render_x11_create_image(
     ft_render_framebuffer *out_framebuffer
 )
 {
-    int32_t             bytes_per_pixel;
     int32_t             bytes_per_row;
     char                *data;
 
-    bytes_per_pixel = 4;
-    bytes_per_row = state->width * bytes_per_pixel;
-    data = static_cast<char *>(malloc(static_cast<ft_size_t>(bytes_per_row
-        * state->height)));
+    bytes_per_row = state->width * FRAMEBUFFER_BYTES_PER_PIXEL;
+    data = static_cast<char *>(malloc(static_cast<ft_size_t>(bytes_per_row)
+        * static_cast<ft_size_t>(state->height)));
     if (data == NULL)
     {
         return ((ft_render_platform_result){ FT_ERR_NO_MEMORY, 0 });
@@ -196,6 +206,13 @@ ft_render_platform_result ft_render_platform_create_window(
     {
         return ((ft_render_platform_result){ FT_ERR_INVALID_ARGUMENT, 0 });
     }
+    if (desc.width <= 0 || desc.height <= 0)
+        return (ft_render_platform_result{FT_ERR_INVALID_ARGUMENT, 0});
+    const ft_size_t width = static_cast<ft_size_t>(desc.width);
+    const ft_size_t height = static_cast<ft_size_t>(desc.height);
+    if (width > FT_INT32_MAX / FRAMEBUFFER_BYTES_PER_PIXEL
+        || height > FT_SYSTEM_SIZE_MAX / (width * FRAMEBUFFER_BYTES_PER_PIXEL))
+        return (ft_render_platform_result{FT_ERR_OUT_OF_RANGE, 0});
     state = static_cast<ft_render_x11_state *>(calloc(1,
         sizeof(ft_render_x11_state)));
     if (state == NULL)
@@ -292,17 +309,18 @@ ft_render_platform_result ft_render_platform_poll_events(
     }
     state = static_cast<ft_render_x11_state *>(platform_state);
     *out_should_close = FT_FALSE;
-    while (XPending(state->display) > 0)
+    int32_t pending = XPending(state->display);
+    while (pending > 0)
     {
-        XNextEvent(state->display, &event);
-        if (event.type == ClientMessage)
+        while (pending > 0)
         {
-            if (static_cast<Atom>(event.xclient.data.l[0])
-                == state->wm_delete_window)
-            {
+            XNextEvent(state->display, &event);
+            if (event.type == ClientMessage && static_cast<Atom>(event.xclient.data.l[0])
+                    == state->wm_delete_window)
                 *out_should_close = FT_TRUE;
-            }
+            --pending;
         }
+        pending = XPending(state->display);
     }
     return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
 }

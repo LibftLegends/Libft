@@ -52,6 +52,7 @@ BASIC_TEST_FILES := \
 	Test/test_basic_memswap.cpp \
 	Test/test_basic_memmem.cpp \
 	Test/test_basic_parse_uint32.cpp \
+	Test/test_basic_parse_uint64.cpp \
 	Test/test_basic_parse_int64.cpp \
 	Test/test_basic_utf8_validate.cpp
 
@@ -60,6 +61,8 @@ TIME_TEST_FILES := \
 
 CMA_TEST_FILES := \
 	Test/test_cma_failure_injection.cpp \
+	Test/test_cma_checked_free_backend.cpp \
+	Test/test_cma_bzero_and_free.cpp \
 	Test/test_cma_alloc.cpp \
 	Test/test_cma_arena.cpp \
 	Test/test_cma_backend.cpp \
@@ -72,6 +75,8 @@ CMA_TEST_FILES := \
 	Test/test_cma_scma_secure_wipe.cpp \
 	Test/test_cma_transition_timeout.cpp \
 	Test/test_scma_accessor.cpp \
+	Test/test_scma_allocation_failure.cpp \
+	Test/test_scma_compaction_failure.cpp \
 	Test/test_scma_accessor_lifecycle.cpp \
 	Test/test_scma_accessor_proxy_chain_errors.cpp \
 	Test/test_scma_accessor_uninitialized_abort.cpp \
@@ -88,6 +93,9 @@ GET_NEXT_LINE_TEST_FILES := \
 
 BUFFER_TEST_FILES := \
 	Test/test_buffer_byte_buffer.cpp
+
+BMP_TEST_FILES := \
+	Test/test_bmp.cpp
 
 FILE_TEST_FILES := \
 	Test/test_file_copy.cpp \
@@ -114,10 +122,17 @@ VOXEL_TEST_FILES := \
 	Test/test_voxel_block_metadata.cpp \
 	Test/test_voxel_generator.cpp \
 	Test/test_voxel_terrain_transitions.cpp \
+	Test/test_voxel_lighting.cpp \
+	Test/test_voxel_lighting_mesh_boundaries.cpp \
+	Test/test_voxel_shadow.cpp \
 	Test/test_voxel_mesh.cpp \
 	Test/test_terrain_script_register_api.cpp \
 	Test/test_terrain_script_execute.cpp \
 	Test/test_terrain_runtime_blocks.cpp
+
+SCRIPTING_TEST_FILES := \
+	Test/test_scripting_engine.cpp \
+	Test/test_scripting_native_manifest.cpp
 
 CLI_TEST_FILES := \
 	Test/test_cli.cpp \

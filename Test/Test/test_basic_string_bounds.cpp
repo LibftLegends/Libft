@@ -248,3 +248,27 @@ FT_TEST(test_strncat_s_destination_too_small_for_terminator_zeroes_buffer)
         return (0);
     return (1);
 }
+
+FT_TEST(test_basic_strcat_s_preserves_bytes_outside_declared_capacity)
+{
+    char destination[] = {'a', 'b', 'G', '\0'};
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ft_strcat_s(destination, 2U, ""));
+    FT_ASSERT_EQ('\0', destination[0]);
+    FT_ASSERT_EQ('\0', destination[1]);
+    FT_ASSERT_EQ('G', destination[2]);
+    return (1);
+}
+
+FT_TEST(test_basic_strncat_s_full_length_limit_keeps_exact_fit)
+{
+    char destination[] = {'a', '\0', 'x', 'G'};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        ft_strncat_s(destination, 3U, "b", FT_ULLONG_MAX));
+    FT_ASSERT_EQ('a', destination[0]);
+    FT_ASSERT_EQ('b', destination[1]);
+    FT_ASSERT_EQ('\0', destination[2]);
+    FT_ASSERT_EQ('G', destination[3]);
+    return (1);
+}

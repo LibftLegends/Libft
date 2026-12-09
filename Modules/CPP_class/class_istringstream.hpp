@@ -7,12 +7,18 @@
 
 class ft_istringstream : public ft_istream
 {
+    friend ft_istringstream &operator>>(ft_istringstream &input, int32_t &value);
+    friend ft_istringstream &operator>>(ft_istringstream &input, ft_string &value);
+
 #ifdef LIBFT_TEST_BUILD
     public:
 #else
     private:
 #endif
         ft_stringbuf _buffer;
+        using ft_istream::set_error;
+        void require_initialised(const char *method_name) const noexcept;
+        int32_t copy_remaining(ft_string &value) const noexcept;
 
     public:
         ft_istringstream() noexcept;

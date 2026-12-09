@@ -10,6 +10,7 @@
 #include "../PThread/recursive_mutex.hpp"
 #include "../Template/vector.hpp"
 #include "../Networking/openssl_support.hpp"
+#include <atomic>
 #include <cstdint>
 
 typedef void (*api_callback)(char *body, int32_t status, void *user_data);
@@ -22,6 +23,10 @@ struct api_tls_certificate_diagnostics
     ft_string not_before;
     ft_string not_after;
     ft_string fingerprint_sha256;
+
+#if NETWORKING_HAS_OPENSSL
+    int32_t initialize(api_tls_certificate_diagnostics &&other) noexcept;
+#endif
 };
 
 struct api_tls_handshake_diagnostics
@@ -32,6 +37,9 @@ struct api_tls_handshake_diagnostics
 };
 
 #if NETWORKING_HAS_OPENSSL
+#include "../Networking/socket_handle.hpp"
+#include <openssl/ssl.h>
+
 class api_tls_client
 {
 #ifdef LIBFT_TEST_BUILD
@@ -39,21 +47,34 @@ class api_tls_client
 #else
     private:
 #endif
+        struct async_worker
+        {
+            ft_thread thread;
+            std::atomic<ft_bool> finished{FT_FALSE};
+            async_worker *next;
+        };
+
         uint8_t _initialised_state;
         SSL_CTX *_ctx;
         SSL *_ssl;
-        int32_t _sock;
+        ft_socket_handle _socket;
         ft_string _host;
         uint16_t _port;
         int32_t _timeout;
         mutable pt_recursive_mutex *_mutex;
-        ft_bool _is_shutting_down;
-        ft_vector<ft_thread> _async_workers;
+        std::atomic<ft_bool> _is_shutting_down;
+        async_worker *_async_workers;
         api_tls_handshake_diagnostics _handshake_diagnostics;
 
         void abort_lifecycle_error(const char *method_name,
             const char *reason) const noexcept;
         void abort_if_not_initialised(const char *method_name) const noexcept;
+        int32_t connect_session() noexcept;
+        int32_t configure_session_verification() noexcept;
+        int32_t stop_async_workers() noexcept;
+        int32_t reap_async_workers(ft_bool wait) noexcept;
+        char *request_locked(const char *method, const char *path,
+            json_group *payload, const char *headers, int32_t *status);
         ft_bool populate_handshake_diagnostics();
 
     public:

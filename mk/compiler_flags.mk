@@ -4,6 +4,7 @@ COMPILER_FLAGS_INCLUDED := 1
 OPT_LEVEL ?= 0
 LIBFT_ROOT_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 UNAME_S := $(shell uname -s 2>/dev/null)
+LIBFT_TARGET_PLATFORM ?= $(UNAME_S)-$(shell uname -m 2>/dev/null)
 
 ifeq ($(OPT_LEVEL),0)
     OPT_FLAGS = -O0 -g
@@ -52,7 +53,7 @@ ifneq ($(strip $(SANITIZERS)),)
         SANITIZER_FLAGS += -fsanitize=undefined
     endif
     ifneq ($(filter thread,$(SANITIZER_SELECTION)),)
-        SANITIZER_FLAGS += -fsanitize=thread
+        SANITIZER_FLAGS += -fsanitize=thread -DLIBFT_THREAD_SANITIZER
     endif
     SANITIZER_FLAGS += -fno-omit-frame-pointer
     EMPTY :=

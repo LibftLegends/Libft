@@ -8,6 +8,7 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include "../PThread/pthread_internal.hpp"
+#include "pointer_allocation.hpp"
 #include <new>
 #include <utility>
 
@@ -122,8 +123,9 @@ int32_t ft_uniqueptr<ManagedType>::lock_internal(ft_bool *lock_acquired) const n
         *lock_acquired = FT_FALSE;
     if (this->_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
-        return (set_error(FT_ERR_SYS_MUTEX_LOCK_FAILED));
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (set_error(lock_error));
     if (lock_acquired != ft_nullptr)
         *lock_acquired = FT_TRUE;
     return (FT_ERR_SUCCESS);
@@ -171,10 +173,11 @@ ft_uniqueptr<ManagedType>::reference_proxy::~reference_proxy()
 template <typename ManagedType>
 ft_uniqueptr<ManagedType>::reference_proxy::operator ManagedType&() const noexcept
 {
-    static ManagedType fallback = ManagedType();
-
     if (this->_pointer == ft_nullptr)
+    {
+        static ManagedType fallback = ManagedType();
         return (fallback);
+    }
     return (*this->_pointer);
 }
 
@@ -206,10 +209,11 @@ ft_uniqueptr<ManagedType>::const_reference_proxy::~const_reference_proxy()
 template <typename ManagedType>
 ft_uniqueptr<ManagedType>::const_reference_proxy::operator const ManagedType&() const noexcept
 {
-    static ManagedType fallback = ManagedType();
-
     if (this->_pointer == ft_nullptr)
+    {
+        static ManagedType fallback = ManagedType();
         return (fallback);
+    }
     return (*this->_pointer);
 }
 
@@ -236,13 +240,18 @@ ft_uniqueptr<ManagedType>::ft_uniqueptr() noexcept
 template <typename ManagedType>
 ft_uniqueptr<ManagedType>::ft_uniqueptr(ManagedType *pointer, ft_bool array_type,
     ft_size_t array_size) noexcept
-    : _managed_pointer(pointer), _array_size(array_size), _is_array_type(array_type),
-      _mutex(ft_nullptr), _initialised_state(FT_CLASS_STATE_INITIALISED)
+    : ft_uniqueptr()
 {
     int32_t previous_error;
 
     previous_error = _last_error;
-    (void)this->initialize(pointer, array_type, array_size);
+    if (this->initialize(pointer, array_type, array_size) != FT_ERR_SUCCESS)
+    {
+        if (array_type)
+            delete[] pointer;
+        else
+            delete pointer;
+    }
     (void)set_error(previous_error);
     return ;
 }
@@ -316,6 +325,11 @@ int32_t ft_uniqueptr<ManagedType>::initialize(ManagedType *pointer,
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         return (set_error(FT_ERR_INVALID_STATE));
+    if (array_type && ft_pointer_detail::array_count_fits<ManagedType>(array_size) == FT_FALSE)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(FT_ERR_OUT_OF_RANGE));
+    }
     this->_managed_pointer = pointer;
     this->_array_size = array_size;
     this->_is_array_type = array_type;
@@ -330,16 +344,13 @@ int32_t ft_uniqueptr<ManagedType>::initialize(ft_size_t size) noexcept
         return (set_error(FT_ERR_INVALID_STATE));
     this->_managed_pointer = ft_nullptr;
     this->_array_size = 0;
-    this->_is_array_type = FT_TRUE;
-    if (size > 0)
+    const int32_t allocation_error = ft_pointer_detail::allocate_array(this->_managed_pointer, size);
+    if (allocation_error != FT_ERR_SUCCESS)
     {
-        this->_managed_pointer = new (std::nothrow) ManagedType[size];
-        if (this->_managed_pointer == ft_nullptr)
-        {
-            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-            return (set_error(FT_ERR_NO_MEMORY));
-        }
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(allocation_error));
     }
+    this->_is_array_type = FT_TRUE;
     this->_array_size = size;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (set_error(FT_ERR_SUCCESS));
@@ -351,11 +362,14 @@ int32_t ft_uniqueptr<ManagedType>::initialize_value(Args&&... args) noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         return (set_error(FT_ERR_INVALID_STATE));
-    this->_managed_pointer = new (std::nothrow) ManagedType(std::forward<Args>(args)...);
-    if (this->_managed_pointer == ft_nullptr)
+    const int32_t allocation_error = ft_pointer_detail::allocate(this->_managed_pointer, [&]()
+    {
+        return (new (std::nothrow) ManagedType(std::forward<Args>(args)...));
+    });
+    if (allocation_error != FT_ERR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_NO_MEMORY));
+        return (set_error(allocation_error));
     }
     this->_array_size = 1;
     this->_is_array_type = FT_FALSE;
@@ -366,25 +380,14 @@ int32_t ft_uniqueptr<ManagedType>::initialize_value(Args&&... args) noexcept
 template <typename ManagedType>
 int32_t ft_uniqueptr<ManagedType>::destroy() noexcept
 {
-    int32_t first_error;
-    int32_t disable_result;
-    ft_bool lock_acquired;
-    int32_t lock_result;
-
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (set_error(FT_ERR_SUCCESS));
-    first_error = FT_ERR_SUCCESS;
-    disable_result = this->disable_thread_safety();
-    if (disable_result != FT_ERR_SUCCESS)
-        first_error = disable_result;
-    lock_acquired = FT_FALSE;
-    lock_result = this->lock_internal(&lock_acquired);
-    if (lock_result != FT_ERR_SUCCESS)
-        return (set_error(lock_result));
+    const int32_t disable_result = this->disable_thread_safety();
+    if (disable_result == FT_ERR_THREAD_BUSY)
+        return (disable_result);
     this->destroy_storage();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    this->unlock_internal(lock_acquired);
-    return (set_error(first_error));
+    return (this->set_error(disable_result));
 }
 
 template <typename ManagedType>
@@ -392,29 +395,33 @@ int32_t ft_uniqueptr<ManagedType>::move(ft_uniqueptr<ManagedType> &other) noexce
 {
     int32_t destroy_result;
 
-    if (this == &other)
-        return (set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "ft_uniqueptr::move",
             "source object is uninitialised");
         return (set_error(FT_ERR_INVALID_STATE));
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_result = this->destroy();
         if (destroy_result != FT_ERR_SUCCESS)
             return (set_error(destroy_result));
     }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        this->_managed_pointer = ft_nullptr;
-        this->_array_size = 1;
-        this->_is_array_type = FT_FALSE;
-        this->_mutex = ft_nullptr;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
+    pt_recursive_mutex *source_mutex = other._mutex;
+    if (source_mutex != ft_nullptr && source_mutex->is_owned_by_thread(pt_thread_self()))
+        return (set_error(FT_ERR_THREAD_BUSY));
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(source_mutex);
+    if (lock_error != FT_ERR_SUCCESS)
+        return (set_error(lock_error));
     this->_managed_pointer = other._managed_pointer;
     this->_array_size = other._array_size;
     this->_is_array_type = other._is_array_type;
@@ -425,7 +432,9 @@ int32_t ft_uniqueptr<ManagedType>::move(ft_uniqueptr<ManagedType> &other) noexce
     other._is_array_type = FT_FALSE;
     other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (set_error(FT_ERR_SUCCESS));
+    (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
 }
 
 template <typename ManagedType>
@@ -544,10 +553,14 @@ ManagedType *ft_uniqueptr<ManagedType>::release() noexcept
         set_error(FT_ERR_INVALID_STATE);
         return (ft_nullptr);
     }
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return (ft_nullptr);
     released_pointer = this->_managed_pointer;
     this->_managed_pointer = ft_nullptr;
     this->_array_size = 0;
     this->_is_array_type = FT_FALSE;
+    this->unlock_internal(lock_acquired);
     set_error(FT_ERR_SUCCESS);
     return (released_pointer);
 }
@@ -561,10 +574,30 @@ void ft_uniqueptr<ManagedType>::reset(ManagedType *pointer, ft_size_t size,
         set_error(FT_ERR_INVALID_STATE);
         return ;
     }
-    this->destroy_storage();
+    if (array_type && ft_pointer_detail::array_count_fits<ManagedType>(size) == FT_FALSE)
+    {
+        (void)set_error(FT_ERR_OUT_OF_RANGE);
+        return ;
+    }
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return ;
+    if (pointer == this->_managed_pointer)
+    {
+        this->unlock_internal(lock_acquired);
+        (void)set_error(FT_ERR_SUCCESS);
+        return ;
+    }
+    ManagedType *previous_pointer = this->_managed_pointer;
+    const ft_bool previous_is_array = this->_is_array_type;
     this->_managed_pointer = pointer;
     this->_array_size = size;
     this->_is_array_type = array_type;
+    this->unlock_internal(lock_acquired);
+    if (previous_is_array)
+        delete[] previous_pointer;
+    else
+        delete previous_pointer;
     set_error(FT_ERR_SUCCESS);
     return ;
 }
@@ -611,8 +644,10 @@ int32_t ft_uniqueptr<ManagedType>::disable_thread_safety() noexcept
     mutex_pointer = this->_mutex;
     if (mutex_pointer == ft_nullptr)
         return (set_error(FT_ERR_SUCCESS));
-    this->_mutex = ft_nullptr;
     destroy_result = mutex_pointer->destroy();
+    if (destroy_result == FT_ERR_THREAD_BUSY)
+        return (set_error(destroy_result));
+    this->_mutex = ft_nullptr;
     delete mutex_pointer;
     if (destroy_result != FT_ERR_SUCCESS)
         return (set_error(destroy_result));
@@ -629,10 +664,9 @@ ft_bool ft_uniqueptr<ManagedType>::is_thread_safe() const noexcept
 template <typename ManagedType>
 int32_t ft_uniqueptr<ManagedType>::lock(ft_bool *lock_acquired) const noexcept
 {
-    int32_t lock_result;
-
-    lock_result = this->lock_internal(lock_acquired);
-    return (set_error(lock_result));
+    if (lock_acquired == ft_nullptr)
+        return (set_error(FT_ERR_INVALID_ARGUMENT));
+    return (set_error(this->lock_internal(lock_acquired)));
 }
 
 template <typename ManagedType>
@@ -646,7 +680,7 @@ void ft_uniqueptr<ManagedType>::unlock(ft_bool lock_acquired) const noexcept
 template <typename ManagedType>
 int32_t ft_uniqueptr<ManagedType>::get_error() const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "ft_uniqueptr::get_error");
     return (_last_error);
 }
@@ -654,7 +688,7 @@ int32_t ft_uniqueptr<ManagedType>::get_error() const noexcept
 template <typename ManagedType>
 const char *ft_uniqueptr<ManagedType>::get_error_str() const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "ft_uniqueptr::get_error_str");
     return (ft_strerror(_last_error));
 }

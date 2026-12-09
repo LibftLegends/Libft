@@ -64,16 +64,17 @@ int32_t dbg_symbolize_address(const void *address, char *symbol_buffer,
     error_code = cmp_stack_trace_symbolize_address(address,
         symbol_buffer, symbol_buffer_size, location_buffer,
         location_buffer_size);
-    if (error_code == FT_ERR_SUCCESS
+    if ((error_code == FT_ERR_SUCCESS || error_code == FT_ERR_OUT_OF_RANGE)
         && location_buffer != ft_nullptr && location_buffer_size > 0
         && location_buffer[0] == '\0'
         && address == reinterpret_cast<const void *>(&dbg_print_stack_trace))
     {
-        if (std::snprintf(location_buffer, location_buffer_size, "%s",
-                __FILE__) < 0)
-        {
+        const int32_t length = std::snprintf(location_buffer,
+            FT_UINT64_TO_NATIVE_SIZE_CAST(location_buffer_size), "%s", __FILE__);
+        if (length < 0)
             error_code = FT_ERR_SYSTEM;
-        }
+        else if (static_cast<ft_size_t>(length) >= location_buffer_size)
+            error_code = FT_ERR_OUT_OF_RANGE;
     }
     return (dbg_set_error(error_code));
 }

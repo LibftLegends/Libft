@@ -1,5 +1,8 @@
 #include "../test_internal.hpp"
 #include "../../Modules/Math/math.hpp"
+#include "../../Modules/CMA/CMA.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
+#include "test_cma_failure_injection.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <cstring>
 
@@ -102,6 +105,99 @@ FT_TEST(test_math_big_lcm_large_operands)
     destroy_big_number_result(lcm_value);
     destroy_big_number_result(mixed_lcm_value);
     destroy_big_number_result(zero_lcm_value);
+    return (1);
+}
+
+FT_TEST(test_math_big_gcd_and_lcm_normalize_signed_results)
+{
+    ft_big_number first;
+    ft_big_number second;
+    ft_big_number zero;
+    INIT_BIG_NUMBER(first);
+    INIT_BIG_NUMBER(second);
+    INIT_BIG_NUMBER(zero);
+    first.assign("-3647175416613920351978753101033344378685538538950467392342133666030");
+    second.assign("5901253787014381058843742121224782001416869458843457462882945365313");
+    ft_big_number *gcd = math_big_gcd(first, second);
+    ft_big_number *lcm = math_big_lcm(first, second);
+    ft_big_number *zero_gcd = math_big_gcd(zero, first);
+    FT_ASSERT(gcd != ft_nullptr && lcm != ft_nullptr && zero_gcd != ft_nullptr);
+    FT_ASSERT_EQ(FT_FALSE, gcd->is_negative());
+    FT_ASSERT_EQ(FT_FALSE, lcm->is_negative());
+    FT_ASSERT_EQ(FT_FALSE, zero_gcd->is_negative());
+    FT_ASSERT_EQ(0, std::strcmp(gcd->c_str(), "928409183745670123450005432109876543219999111"));
+    FT_ASSERT_EQ(0, std::strcmp(lcm->c_str(),
+        "23182566605345719782496645043740923659288683912476847898713444982039038628515401016323490"));
+    FT_ASSERT_EQ(0, std::strcmp(zero_gcd->c_str(), first.c_str()));
+    destroy_big_number_result(gcd);
+    destroy_big_number_result(lcm);
+    destroy_big_number_result(zero_gcd);
+    return (1);
+}
+
+FT_TEST(test_math_big_gcd_and_lcm_retry_after_failed_operand_copy)
+{
+    ft_big_number first;
+    ft_big_number second;
+    INIT_BIG_NUMBER(first);
+    INIT_BIG_NUMBER(second);
+    first.assign("3");
+    char large_digits[161];
+    std::memset(large_digits, '9', sizeof(large_digits) - 1U);
+    large_digits[160] = '\0';
+    second.assign(large_digits);
+    ft_big_number *(*const calculate[])(const ft_big_number &,
+        const ft_big_number &, int32_t &) = {math_big_gcd, math_big_lcm};
+    ft_size_t index = 0;
+    while (index < sizeof(calculate) / sizeof(calculate[0]))
+    {
+        test_cma_failure_controller controller = {};
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+        int32_t object_error = FT_ERR_SUCCESS;
+        const int32_t fail_object = test_cma_failure_controller_fail_next(controller,
+            TEST_CMA_FAILURE_ALLOCATE);
+        ft_big_number *missing = calculate[index](first, second, object_error);
+        const ft_bool no_result = (missing == ft_nullptr);
+        delete missing;
+        const ft_size_t object_attempts = controller.allocation_attempts;
+        const int32_t injection_status = test_cma_failure_controller_fail_after(controller,
+            TEST_CMA_FAILURE_ALLOCATE, 2U);
+        int32_t operation_error = FT_ERR_SUCCESS;
+        ft_big_number *failed = calculate[index](first, second, operation_error);
+        const ft_size_t attempts = controller.allocation_attempts - object_attempts;
+        const ft_size_t failed_size = g_cma_malloc_failure_for_test.size;
+        int32_t reported_error = FT_ERR_SUCCESS;
+        ft_bool zero_result = FT_FALSE;
+        if (failed != ft_nullptr)
+        {
+            reported_error = failed->get_error();
+            zero_result = (std::strcmp(failed->c_str(), "0") == 0);
+        }
+        delete failed;
+        const ft_size_t remaining_slots = controller.allocation_slots;
+        const int32_t end_status = test_cma_failure_controller_end(controller);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, fail_object);
+        FT_ASSERT_EQ(FT_TRUE, no_result);
+        FT_ASSERT_EQ(1U, object_attempts);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, object_error);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, injection_status);
+        FT_ASSERT_EQ(3U, attempts);
+        FT_ASSERT_EQ(sizeof(large_digits), failed_size);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, operation_error);
+        FT_ASSERT_EQ(operation_error, reported_error);
+        FT_ASSERT_EQ(FT_TRUE, zero_result);
+        FT_ASSERT_EQ(0U, remaining_slots);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, end_status);
+        ++index;
+    }
+    ft_big_number *gcd = math_big_gcd(first, second);
+    ft_big_number *lcm = math_big_lcm(first, second);
+    FT_ASSERT(gcd != ft_nullptr && lcm != ft_nullptr);
+    FT_ASSERT_EQ(0, std::strcmp(gcd->c_str(), "3"));
+    FT_ASSERT_EQ(0, std::strcmp(lcm->c_str(), second.c_str()));
+    destroy_big_number_result(gcd);
+    destroy_big_number_result(lcm);
     return (1);
 }
 

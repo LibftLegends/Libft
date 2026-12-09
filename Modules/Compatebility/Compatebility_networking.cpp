@@ -2,6 +2,7 @@
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 #include "../Basic/limits.hpp"
+#include <algorithm>
 #include <cerrno>
 #include <cstdint>
 
@@ -12,26 +13,46 @@
 # include <ws2tcpip.h>
 #else
 # include <sys/socket.h>
+# include <sys/time.h>
 # include <unistd.h>
 #endif
 
-static int32_t cmp_socket_map_send_error(void)
-{
 #if defined(_WIN32) || defined(_WIN64)
-    return (cmp_map_system_error_to_ft(WSAGetLastError()));
-#else
-    return (cmp_map_system_error_to_ft(errno));
-#endif
-}
-
-static void cmp_socket_normalize_send_length(ft_size_t source,
-    int32_t *destination_out)
+void cmp_winsock_build_unique_fd_set(fd_set &set, const int32_t *descriptors,
+    int32_t count) noexcept
 {
-    if (source > static_cast<ft_size_t>(FT_INT32_MAX))
-        *destination_out = FT_INT32_MAX;
-    else
-        *destination_out = static_cast<int32_t>(source);
+    FD_ZERO(&set);
+    int32_t index = 0;
+    while (descriptors != ft_nullptr && index < count && set.fd_count < FD_SETSIZE)
+    {
+        if (descriptors[index] >= 0)
+            set.fd_array[set.fd_count++] = static_cast<SOCKET>(descriptors[index]);
+        ++index;
+    }
     return ;
+}
+#endif
+
+int32_t cmp_socket_set_io_timeout(intptr_t socket_handle, int32_t milliseconds)
+{
+    if (milliseconds < 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+#if defined(_WIN32) || defined(_WIN64)
+    const SOCKET descriptor = static_cast<SOCKET>(socket_handle);
+    const char *timeout = reinterpret_cast<const char *>(&milliseconds);
+    if (setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, timeout, sizeof(milliseconds)) != 0
+        || setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, timeout, sizeof(milliseconds)) != 0)
+        return (FT_ERR_CONFIGURATION);
+#else
+    const int32_t descriptor = static_cast<int32_t>(socket_handle);
+    timeval timeout{};
+    timeout.tv_sec = milliseconds / 1000;
+    timeout.tv_usec = (milliseconds % 1000) * 1000;
+    if (setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) != 0
+        || setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0)
+        return (FT_ERR_CONFIGURATION);
+#endif
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
@@ -50,8 +71,14 @@ int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
             *bytes_sent_out = 0;
         return (FT_ERR_SUCCESS);
     }
+    if (length > static_cast<ft_size_t>(INT64_MAX))
+    {
+        if (bytes_sent_out != ft_nullptr)
+            *bytes_sent_out = 0;
+        return (FT_ERR_OUT_OF_RANGE);
+    }
 #if defined(_WIN32) || defined(_WIN64)
-    SOCKET socket_descriptor = static_cast<SOCKET>(socket_handle);
+    const SOCKET socket_descriptor = static_cast<SOCKET>(socket_handle);
     if (socket_descriptor == INVALID_SOCKET)
     {
         if (bytes_sent_out != ft_nullptr)
@@ -59,33 +86,35 @@ int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
         return (FT_ERR_INVALID_HANDLE);
     }
 #else
-    int32_t socket_descriptor = static_cast<int32_t>(socket_handle);
-    if (socket_descriptor < 0)
+    if (socket_handle < 0 || socket_handle > FT_INT32_MAX)
     {
         if (bytes_sent_out != ft_nullptr)
             *bytes_sent_out = 0;
         return (FT_ERR_INVALID_HANDLE);
     }
+    const int32_t socket_descriptor = static_cast<int32_t>(socket_handle);
 #endif
     const char *data = static_cast<const char *>(buffer);
     ft_size_t total_sent = 0;
     while (total_sent < length)
     {
-        int32_t send_length;
-        int64_t chunk;
-
-        cmp_socket_normalize_send_length(length - total_sent, &send_length);
-#if defined(_WIN32) || defined(_WIN64)
-        chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
-#else
-        chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
-#endif
+        const int32_t send_length = static_cast<int32_t>(
+            std::min(length - total_sent, static_cast<ft_size_t>(FT_INT32_MAX)));
+        const int64_t chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
         if (chunk < 0)
         {
-            int32_t error_code = cmp_socket_map_send_error();
+#if defined(_WIN32) || defined(_WIN64)
+            const int32_t native_error = WSAGetLastError();
+#else
+            const int32_t native_error = errno;
+            if (native_error == EINTR)
+                continue ;
+#endif
             if (bytes_sent_out != ft_nullptr)
                 *bytes_sent_out = static_cast<int64_t>(total_sent);
-            return (error_code);
+            if (native_error == 0)
+                return (FT_ERR_IO);
+            return (cmp_map_system_error_to_ft(native_error));
         }
         if (chunk == 0)
         {

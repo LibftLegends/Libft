@@ -144,16 +144,18 @@ int32_t ft_gpu_shader::move(ft_gpu_shader &other) noexcept
 
 void ft_gpu_shader::use() const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "ft_gpu_shader::use");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "ft_gpu_shader::use");
     glUseProgram(this->_program);
     return ;
 }
 
 int32_t ft_gpu_shader::uniform(const char *name) const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "ft_gpu_shader::uniform");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "ft_gpu_shader::uniform");
     return (glGetUniformLocation(this->_program, name));
 }
 

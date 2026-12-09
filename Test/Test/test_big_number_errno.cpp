@@ -4,6 +4,7 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/Template/move.hpp"
+#include "test_cma_failure_injection.hpp"
 #include <cstring>
 
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -13,6 +14,159 @@
 #endif
 
 #define INIT_BIG_NUMBER(number) FT_ASSERT_EQ(FT_ERR_SUCCESS, number.initialize())
+
+static void big_number_assign_uninitialised(ft_big_number &number)
+{
+    number.assign("1");
+    return ;
+}
+
+static void big_number_append_uninitialised(ft_big_number &number)
+{
+    number.append("1");
+    return ;
+}
+
+static void big_number_c_str_uninitialised(ft_big_number &number)
+{
+    (void)number.c_str();
+    return ;
+}
+
+static void big_number_size_uninitialised(ft_big_number &number)
+{
+    (void)number.size();
+    return ;
+}
+
+static ft_big_number g_big_number_inactive_value;
+
+static void big_number_query_inactive_error()
+{
+    (void)g_big_number_inactive_value.get_error();
+    return ;
+}
+
+static void big_number_query_inactive_error_string()
+{
+    (void)g_big_number_inactive_value.get_error_str();
+    return ;
+}
+
+static void big_number_read_destroyed_value()
+{
+    (void)g_big_number_inactive_value.c_str();
+    return ;
+}
+
+FT_TEST(test_big_number_error_state_is_per_initialized_receiver)
+{
+    ft_big_number initialized_number;
+    INIT_BIG_NUMBER(initialized_number);
+    initialized_number.assign("invalid");
+    const char *error_string = initialized_number.get_error_str();
+
+    {
+        ft_big_number unrelated_default_number;
+        FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, initialized_number.get_error());
+        FT_ASSERT_EQ(0, std::strcmp(error_string, initialized_number.get_error_str()));
+    }
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, initialized_number.get_error());
+    FT_ASSERT_EQ(0, std::strcmp(error_string, initialized_number.get_error_str()));
+    {
+        ft_big_number unrelated_initialized_number;
+        INIT_BIG_NUMBER(unrelated_initialized_number);
+        initialized_number.assign("invalid");
+    }
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, initialized_number.get_error());
+    return (1);
+}
+
+FT_TEST(test_big_number_default_destroy_is_safe)
+{
+    ft_big_number number;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, number._initialised_state);
+    INIT_BIG_NUMBER(number);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, number._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, number.get_error());
+    return (1);
+}
+
+FT_TEST(test_big_number_data_access_aborts_when_uninitialised)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_big_number>(
+        big_number_assign_uninitialised));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_big_number>(
+        big_number_append_uninitialised));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_big_number>(
+        big_number_c_str_uninitialised));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_big_number>(
+        big_number_size_uninitialised));
+    return (1);
+}
+
+FT_TEST(test_big_number_error_queries_and_destroyed_access_follow_receiver_state)
+{
+    ft_big_number active;
+    INIT_BIG_NUMBER(active);
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(big_number_query_inactive_error));
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(big_number_query_inactive_error_string));
+    INIT_BIG_NUMBER(g_big_number_inactive_value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_big_number_inactive_value.destroy());
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(big_number_read_destroyed_value));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_big_number_inactive_value.get_error());
+    return (1);
+}
+
+FT_TEST(test_big_number_copy_initialize_releases_storage_and_retries)
+{
+    const char *digits = "1234567890123456789012345678901234567890";
+    ft_big_number source;
+    ft_big_number destination;
+    test_cma_failure_controller controller = {};
+    INIT_BIG_NUMBER(source);
+    source.assign(digits);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    const int32_t first_initialize = destination.initialize();
+    destination.assign("17");
+    const ft_size_t slots_before = controller.allocation_slots;
+    const int32_t inject_status = test_cma_failure_controller_fail_next(controller,
+        TEST_CMA_FAILURE_ALLOCATE);
+    const ft_size_t attempts_before = controller.allocation_attempts;
+    const int32_t copy_status = destination.initialize(source);
+    const int32_t copy_error = destination.get_error();
+    const uint8_t failed_state = destination._initialised_state;
+    const ft_size_t copy_attempts = controller.allocation_attempts - attempts_before;
+    const ft_size_t slots_after_failure = controller.allocation_slots;
+    const ft_bool source_kept_digits = (std::strcmp(source.c_str(), digits) == 0);
+    const int32_t retry_status = destination.initialize(source);
+    ft_bool retry_kept_digits = FT_FALSE;
+    if (retry_status == FT_ERR_SUCCESS)
+        retry_kept_digits = (std::strcmp(destination.c_str(), digits) == 0);
+    const int32_t destroy_status = destination.destroy();
+    const ft_size_t slots_after_cleanup = controller.allocation_slots;
+    const int32_t end_status = test_cma_failure_controller_end(controller);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first_initialize);
+    FT_ASSERT_EQ(1U, slots_before);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, inject_status);
+    FT_ASSERT_EQ(1U, copy_attempts);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_status);
+    FT_ASSERT_EQ(copy_status, copy_error);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, failed_state);
+    FT_ASSERT_EQ(0U, slots_after_failure);
+    FT_ASSERT_EQ(FT_TRUE, source_kept_digits);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_status);
+    FT_ASSERT_EQ(FT_TRUE, retry_kept_digits);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destroy_status);
+    FT_ASSERT_EQ(0U, slots_after_cleanup);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, end_status);
+    return (1);
+}
 
 FT_TEST(test_big_number_errno_resets_construction_and_assignment)
 {
