@@ -62,6 +62,49 @@ keeps the block and its loaded asset bytes alive while a registry entry is
 unregistered. Legacy raw-pointer accessors remain borrowed views and must not
 outlive the registry entry.
 
+## Built-in biomes
+
+The default generation config (`voxel_default_generation_config`) enables ten
+biomes (`VOXEL_BIOME_DEFAULT_COUNT`). Each has its own height profile, block
+palette, ground cover and tree set:
+
+| Biome | Character |
+|---|---|
+| `VOXEL_BIOME_PLAINS` | Gentle grassland, flowers and shrubs, small oaks. |
+| `VOXEL_BIOME_HILLS` | Rolling ridges, oaks. |
+| `VOXEL_BIOME_DESERT` | Sand dunes over canyon rock, cacti and dead bushes. |
+| `VOXEL_BIOME_SNOW` | Snow and permafrost, pines, sea ice. |
+| `VOXEL_BIOME_MOUNTAINS` | High slate peaks with snow caps. |
+| `VOXEL_BIOME_CANYON` | Stepped red-rock mesas cut by narrow, winding gorges. |
+| `VOXEL_BIOME_SWAMP` | Mud flats at sea level that flood into shallow pools, broad trees, mushrooms and ferns. |
+| `VOXEL_BIOME_SEQUOIA_FOREST` | Podzol floor, dense tall redwoods, ferns and mushrooms. |
+| `VOXEL_BIOME_SAVANNA` | Flat dry grassland, coarse soil, flat-topped acacias. |
+| `VOXEL_BIOME_ISLAND` | A drowned basin with islands, beaches and palms. |
+
+With the default ten biomes and no custom selector or per-biome size overrides,
+`voxel_select_biome` chooses the biome from four smooth noise fields:
+continentalness (low values become `VOXEL_BIOME_ISLAND`), temperature,
+humidity and relief. Neighbouring regions are therefore plausible (cold next to
+cold, deserts away from snow) and each biome covers roughly 6 to 18 percent of
+the world for any seed. Around the world origin the climate is pulled smoothly
+towards temperate flat land (a weight that is 1 within 250 blocks and fades to 0
+by 700 blocks), so spawn is always plains or hills, never sea, snow or desert.
+Configs with another `biome_count`, a custom `biome_selector`, or a per-biome
+size override keep the earlier site-based selection.
+
+Per-biome terrain shaping (canyon terraces and gorges, the island basin) is
+applied to the built-in ten-biome set only, before biomes are blended, so
+borders stay continuous.
+
+## Sea
+
+Every column whose terrain is below `sea_level` holds water up to
+`sea_level`; there is no depth limit for this sea. Seabeds and shores use the
+layer palette: columns below sea level, and dry columns up to one block above
+it, get beach sand (swamps keep their mud). This replaces the earlier
+behaviour where terrain under sea level stayed dry unless a river or lake
+candidate covered it.
+
 ## Fluid generation contract
 
 `voxel_fluid_config` exposes `surface_river_depth` and

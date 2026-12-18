@@ -209,8 +209,16 @@ enum voxel_biome
     VOXEL_BIOME_HILLS = 1,
     VOXEL_BIOME_DESERT = 2,
     VOXEL_BIOME_SNOW = 3,
-    VOXEL_BIOME_MOUNTAINS = 4
+    VOXEL_BIOME_MOUNTAINS = 4,
+    VOXEL_BIOME_CANYON = 5,
+    VOXEL_BIOME_SWAMP = 6,
+    VOXEL_BIOME_SEQUOIA_FOREST = 7,
+    VOXEL_BIOME_SAVANNA = 8,
+    VOXEL_BIOME_ISLAND = 9
 };
+
+/* Number of built-in biomes enabled by the default generation config. */
+# define VOXEL_BIOME_DEFAULT_COUNT 10U
 
 /* REPLACE truncates the target before writing. A write or close failure can
  * leave a partial file; this mode does not provide atomic replacement. */

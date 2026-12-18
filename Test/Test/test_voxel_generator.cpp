@@ -192,7 +192,8 @@ static int32_t test_voxel_surface_height(game_voxel_chunk &chunk,
 static ft_bool test_voxel_height_is_within_builtin_envelope(
     int32_t surface_height)
 {
-    if (surface_height < 66 || surface_height > 121)
+    /* The built-in world now reaches the sea floor of the island biome. */
+    if (surface_height < 48 || surface_height > 130)
         return (FT_FALSE);
     return (FT_TRUE);
 }
@@ -692,7 +693,15 @@ FT_TEST(test_voxel_default_config_owns_tree_templates_in_saved_order)
         &voxel_large_oak_tree_template_variant(0U),
         &voxel_large_oak_tree_template_variant(1U),
         &voxel_large_pine_tree_template_variant(0U),
-        &voxel_large_pine_tree_template_variant(1U)
+        &voxel_large_pine_tree_template_variant(1U),
+        &voxel_acacia_tree_template_variant(0U),
+        &voxel_acacia_tree_template_variant(1U),
+        &voxel_redwood_tree_template_variant(0U),
+        &voxel_redwood_tree_template_variant(1U),
+        &voxel_swamp_tree_template_variant(0U),
+        &voxel_swamp_tree_template_variant(1U),
+        &voxel_palm_tree_template_variant(0U),
+        &voxel_palm_tree_template_variant(1U)
     };
     voxel_generation_config config;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
@@ -738,6 +747,8 @@ FT_TEST(test_voxel_select_biome_with_size_ranges_at_coordinate_limits)
 {
     voxel_generation_config config;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.initialize());
+    /* The expected values below were taken over the first five biomes. */
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_count(5U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_control_enabled(FT_TRUE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_range(96, 96));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_size_range_for_biome(0U, 17, 17));
@@ -2296,7 +2307,7 @@ static int32_t test_voxel_unused_region_writer(int32_t, int32_t, int32_t,
 
 FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
 {
-    constexpr uint32_t SAVED_SIGNATURES[] = {99760242U, 2516897832U, 4099961194U, 670754166U};
+    constexpr uint32_t SAVED_SIGNATURES[] = {3898231745U, 2769838775U, 505867236U, 69470467U};
     voxel_generation_config config;
     voxel_generation_context context;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));

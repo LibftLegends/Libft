@@ -116,6 +116,14 @@ const voxel_tree_template &voxel_large_oak_tree_template_variant(
     uint32_t variant_index) noexcept;
 const voxel_tree_template &voxel_large_pine_tree_template_variant(
     uint32_t variant_index) noexcept;
+const voxel_tree_template &voxel_acacia_tree_template_variant(
+    uint32_t variant_index) noexcept;
+const voxel_tree_template &voxel_redwood_tree_template_variant(
+    uint32_t variant_index) noexcept;
+const voxel_tree_template &voxel_swamp_tree_template_variant(
+    uint32_t variant_index) noexcept;
+const voxel_tree_template &voxel_palm_tree_template_variant(
+    uint32_t variant_index) noexcept;
 const voxel_tree_template &voxel_tree_template_for_biome(
     voxel_biome biome) noexcept;
 const voxel_tree_template &voxel_tree_template_for_biome(

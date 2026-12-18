@@ -42,6 +42,7 @@ static const uint8_t VOXEL_SURFACE_WATER_NONE = 0U;
 static const uint8_t VOXEL_SURFACE_WATER_RIVER = 1U;
 static const uint8_t VOXEL_SURFACE_WATER_LAKE = 2U;
 static const uint8_t VOXEL_SURFACE_WATER_LEGACY = 3U;
+static const uint8_t VOXEL_SURFACE_WATER_OCEAN = 4U;
 
 static int32_t voxel_floor_division(int32_t value, int32_t divisor) noexcept
 {
@@ -449,6 +450,13 @@ static void voxel_stage_prepare_columns(uint64_t seed_value,
             column_cache[column_index].surface_water_kind =
                 voxel_surface_water_kind(seed_value, world_block_x,
                     world_block_z, config);
+            /* The sea: in the built-in world, every column below sea level
+             * holds water up to it. Custom configs keep the river and lake
+             * only behaviour. */
+            if (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT
+                && column_cache[column_index].column_height < config.sea_level)
+                column_cache[column_index].surface_water_kind =
+                    VOXEL_SURFACE_WATER_OCEAN;
             column_cache[column_index].has_surface_water =
                 column_cache[column_index].surface_water_kind
                     != VOXEL_SURFACE_WATER_NONE ? FT_TRUE : FT_FALSE;
@@ -525,6 +533,7 @@ static void voxel_stage_prepare_columns(uint64_t seed_value,
             column_index = (local_z * GAME_VOXEL_CHUNK_WIDTH) + local_x;
             voxel_column_cache &column = column_cache[column_index];
             if (column.has_surface_water == FT_TRUE
+                && column.surface_water_kind != VOXEL_SURFACE_WATER_OCEAN
                 && voxel_surface_water_has_neighbor(seed_value, world_block_origin_x,
                     world_block_origin_z, local_x, local_z, config, column_cache,
                     water_heights) == FT_FALSE)
@@ -1039,6 +1048,86 @@ static const voxel_tree_template *voxel_sample_tree_template(
     return (tree_template);
 }
 
+/* Per-biome terrain character, applied to the blended noise height of one
+ * biome before the biomes are weighted together (so borders stay smooth). */
+static double voxel_smooth_step(double value) noexcept
+{
+    if (value <= 0.0)
+        return (0.0);
+    if (value >= 1.0)
+        return (1.0);
+    return (value * value * (3.0 - 2.0 * value));
+}
+
+static double voxel_biome_shaped_height(uint32_t biome, uint64_t seed_value,
+    int32_t world_block_x, int32_t world_block_z, double height) noexcept
+{
+    double mesa;
+    double terrace_position;
+    double terrace_floor;
+    double terrace_fraction;
+    double gorge_noise;
+    double gorge_depth;
+    int32_t warped_x;
+    int32_t warped_z;
+    double island_noise;
+    double island_mask;
+
+    if (biome == VOXEL_BIOME_CANYON)
+    {
+        /* Stepped mesas: quantise to terraces with short steep risers. */
+        mesa = voxel_value_noise(seed_value ^ UINT64_C(0xA4093822299F31D0),
+            world_block_x, world_block_z, 70) * 16.0;
+        height += mesa;
+        terrace_position = (height - 74.0) / 6.0;
+        terrace_floor = std::floor(terrace_position);
+        terrace_fraction = terrace_position - terrace_floor;
+        terrace_position = terrace_floor
+            + voxel_smooth_step((terrace_fraction - 0.30) / 0.25);
+        height = 74.0 + terrace_position * 6.0;
+        /* Narrow winding gorges cut down towards the canyon floor. */
+        warped_x = world_block_x + static_cast<int32_t>(voxel_value_noise(
+            seed_value ^ UINT64_C(0xC0AC29B7C97C50DD), world_block_x,
+            world_block_z, 110) * 70.0);
+        warped_z = world_block_z + static_cast<int32_t>(voxel_value_noise(
+            seed_value ^ UINT64_C(0x3F84D5B5B5470917), world_block_x,
+            world_block_z, 110) * 70.0);
+        gorge_noise = voxel_value_noise(seed_value ^ UINT64_C(0x082EFA98EC4E6C89),
+            warped_x, warped_z, 340);
+        if (gorge_noise < 0.0)
+            gorge_noise = -gorge_noise;
+        gorge_depth = 1.0 - voxel_smooth_step(gorge_noise / 0.07);
+        height = (height * (1.0 - gorge_depth)) + (75.0 * gorge_depth);
+        return (height);
+    }
+    if (biome == VOXEL_BIOME_ISLAND)
+    {
+        /* A drowned basin with islands raised out of the sea floor. */
+        island_noise = voxel_value_noise(seed_value ^ UINT64_C(0x452821E638D01377),
+            world_block_x, world_block_z, 96)
+            + (0.45 * voxel_value_noise(seed_value ^ UINT64_C(0xBE5466CF34E90C6C),
+                world_block_x, world_block_z, 40));
+        island_mask = voxel_smooth_step((island_noise - 0.02) / 0.55);
+        return (height + (island_mask * 30.0));
+    }
+    return (height);
+}
+
+static void voxel_biome_height_extent(uint32_t biome, int32_t *below,
+    int32_t *above) noexcept
+{
+    *below = 0;
+    *above = 0;
+    if (biome == VOXEL_BIOME_CANYON)
+    {
+        *below = 24;
+        *above = 26;
+    }
+    else if (biome == VOXEL_BIOME_ISLAND)
+        *above = 34;
+    return ;
+}
+
 static int32_t voxel_height_from_biomes(uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_z,
     const voxel_biome_sample &sample,
@@ -1062,7 +1151,7 @@ static int32_t voxel_height_from_biomes(uint64_t seed_value,
             world_block_x, world_block_z, config.erosion_noise_scale);
     ft_bool have_mountain_noise = FT_FALSE;
     voxel_mountain_height_adjustment mountain = {};
-    int32_t height = 0;
+    double height_accumulator = 0.0;
     uint32_t index = 0U;
     while (index < sample.count)
     {
@@ -1085,11 +1174,16 @@ static int32_t voxel_height_from_biomes(uint64_t seed_value,
         }
         if (erosion_noise > 0.0)
             total_noise -= erosion_noise * static_cast<double>(config.erosion_strength);
-        const int32_t biome_height = biome.profile.surface_height + static_cast<int32_t>(total_noise);
-        height += static_cast<int32_t>(biome_height * sample.weights[index]);
+        double biome_height = static_cast<double>(biome.profile.surface_height)
+            + total_noise;
+        if (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT)
+            biome_height = voxel_biome_shaped_height(
+                sample.biome_indices[index], seed_value, world_block_x,
+                world_block_z, biome_height);
+        height_accumulator += biome_height * sample.weights[index];
         ++index;
     }
-    return (height);
+    return (static_cast<int32_t>(std::floor(height_accumulator)));
 }
 
 static int32_t voxel_estimate_slope(uint64_t seed_value,
@@ -1134,22 +1228,37 @@ static voxel_height_range voxel_height_range_for_config(
     int32_t maximum_height;
     int32_t candidate_minimum;
     int32_t candidate_maximum;
+    int32_t extent_below;
+    int32_t extent_above;
 
+    extent_below = 0;
+    extent_above = 0;
+    if (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT)
+        voxel_biome_height_extent(0U, &extent_below, &extent_above);
     minimum_height = config.biomes[0].profile.surface_height
         - config.biomes[0].profile.height_variation
         - (config.biomes[0].profile.height_variation / 2);
     maximum_height = config.biomes[0].profile.surface_height
         + config.biomes[0].profile.height_variation
         + (config.biomes[0].profile.height_variation / 2);
+    minimum_height -= extent_below;
+    maximum_height += extent_above;
     biome_index = 1U;
     while (biome_index < config.biome_count)
     {
+        extent_below = 0;
+        extent_above = 0;
+        if (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT)
+            voxel_biome_height_extent(biome_index, &extent_below,
+                &extent_above);
         candidate_minimum = config.biomes[biome_index].profile.surface_height
             - config.biomes[biome_index].profile.height_variation
-            - (config.biomes[biome_index].profile.height_variation / 2);
+            - (config.biomes[biome_index].profile.height_variation / 2)
+            - extent_below;
         candidate_maximum = config.biomes[biome_index].profile.surface_height
             + config.biomes[biome_index].profile.height_variation
-            + (config.biomes[biome_index].profile.height_variation / 2);
+            + (config.biomes[biome_index].profile.height_variation / 2)
+            + extent_above;
         if (candidate_minimum < minimum_height)
             minimum_height = candidate_minimum;
         if (candidate_maximum > maximum_height)
@@ -1318,6 +1427,58 @@ static uint32_t voxel_ground_cover_block_for_biome(uint32_t biome,
     }
     if (biome == VOXEL_BIOME_SNOW || biome == VOXEL_BIOME_MOUNTAINS)
         return (VOXEL_GENERATOR_DEAD_BUSH_BLOCK);
+    if (biome == VOXEL_BIOME_CANYON)
+    {
+        if (variant < 70U)
+            return (VOXEL_GENERATOR_DEAD_BUSH_BLOCK);
+        return (VOXEL_GENERATOR_SHRUB_BLOCK);
+    }
+    if (biome == VOXEL_BIOME_SWAMP)
+    {
+        if (variant < 30U)
+            return (VOXEL_GENERATOR_BROWN_MUSHROOM_BLOCK);
+        if (variant < 45U)
+            return (VOXEL_GENERATOR_RED_MUSHROOM_BLOCK);
+        if (variant < 75U)
+            return (VOXEL_GENERATOR_FERN_BLOCK);
+        if (variant < 92U)
+            return (VOXEL_GENERATOR_TALL_GRASS_BLOCK);
+        return (VOXEL_GENERATOR_RED_FLOWER_BLOCK);
+    }
+    if (biome == VOXEL_BIOME_SEQUOIA_FOREST)
+    {
+        if (variant < 50U)
+            return (VOXEL_GENERATOR_FERN_BLOCK);
+        if (variant < 68U)
+            return (VOXEL_GENERATOR_BROWN_MUSHROOM_BLOCK);
+        if (variant < 78U)
+            return (VOXEL_GENERATOR_RED_MUSHROOM_BLOCK);
+        if (variant < 94U)
+            return (VOXEL_GENERATOR_TALL_GRASS_BLOCK);
+        return (VOXEL_GENERATOR_SHRUB_BLOCK);
+    }
+    if (biome == VOXEL_BIOME_SAVANNA)
+    {
+        if (variant < 70U)
+            return (VOXEL_GENERATOR_TALL_GRASS_BLOCK);
+        if (variant < 82U)
+            return (VOXEL_GENERATOR_YELLOW_FLOWER_BLOCK);
+        if (variant < 92U)
+            return (VOXEL_GENERATOR_DEAD_BUSH_BLOCK);
+        return (VOXEL_GENERATOR_SHRUB_BLOCK);
+    }
+    if (biome == VOXEL_BIOME_ISLAND)
+    {
+        if (variant < 30U)
+            return (VOXEL_GENERATOR_TALL_GRASS_BLOCK);
+        if (variant < 50U)
+            return (VOXEL_GENERATOR_RED_FLOWER_BLOCK);
+        if (variant < 70U)
+            return (VOXEL_GENERATOR_YELLOW_FLOWER_BLOCK);
+        if (variant < 80U)
+            return (VOXEL_GENERATOR_FERN_BLOCK);
+        return (VOXEL_GENERATOR_SHRUB_BLOCK);
+    }
     if (variant < 25U)
         return (VOXEL_GENERATOR_RED_FLOWER_BLOCK);
     if (variant < 45U)
@@ -1593,6 +1754,8 @@ static int32_t voxel_surface_water_level(uint8_t water_kind,
 static uint32_t voxel_surface_water_max_depth(uint8_t water_kind,
     const voxel_generation_config &config) noexcept
 {
+    if (water_kind == VOXEL_SURFACE_WATER_OCEAN)
+        return (static_cast<uint32_t>(GAME_VOXEL_CHUNK_HEIGHT));
     if (water_kind == VOXEL_SURFACE_WATER_RIVER)
         return (config.fluids.surface_river_depth);
     return (config.fluids.surface_lake_depth);
@@ -2086,8 +2249,15 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
             }
             if (write_terrain == FT_TRUE
                 && config.layers.enable_beaches == FT_TRUE
-                && column_cache[column_index].has_surface_water == FT_FALSE
-                && column_height < config.sea_level)
+                && ((config.biome_count != VOXEL_BIOME_DEFAULT_COUNT
+                        && column_cache[column_index].has_surface_water
+                            == FT_FALSE
+                        && column_height < config.sea_level)
+                    || (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT
+                        && (column_height < config.sea_level
+                            || (column_height <= config.sea_level + 1
+                                && column_cache[column_index].biome
+                                    != VOXEL_BIOME_SWAMP)))))
             {
                 const int64_t beach_end = static_cast<int64_t>(column_height)
                     - config.layers.beach_depth;

@@ -122,6 +122,7 @@ VOXEL_TEST_FILES := \
 	Test/test_voxel_block_metadata.cpp \
 	Test/test_voxel_generator.cpp \
 	Test/test_voxel_terrain_transitions.cpp \
+	Test/test_voxel_biomes.cpp \
 	Test/test_voxel_lighting.cpp \
 	Test/test_voxel_lighting_mesh_boundaries.cpp \
 	Test/test_voxel_shadow.cpp \

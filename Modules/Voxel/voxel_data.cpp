@@ -1461,6 +1461,288 @@ static constexpr voxel_tree_template VOXEL_LARGE_PINE_TREE_TEMPLATE =
 static constexpr voxel_tree_template VOXEL_LARGE_PINE_TREE_TEMPLATE_VARIANT_1 =
     voxel_builtin_tree_template(VOXEL_LARGE_PINE_TREE_BLOCKS_VARIANT_1);
 
+/* Biome trees added with the canyon, swamp, sequoia, savanna and island
+ * biomes. Templates are capped at 32 blocks, so these are small silhouettes. */
+static const voxel_tree_template_block VOXEL_ACACIA_TREE_BLOCKS[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 4, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 5, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {-1, 6, -2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 6, -2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, -2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-2, 6, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 6, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 6, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 6, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-2, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-2, 6, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 6, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 6, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 6, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 6, 2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 6, 2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, 2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 7, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 7, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 7, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 7, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 7, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_ACACIA_TREE_BLOCKS_VARIANT_1[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {1, 4, 0, VOXEL_GENERATOR_BIRCH_LOG_BLOCK},
+    {0, 5, -2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 5, -2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 5, -2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 5, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 5, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 5, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 5, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {3, 5, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 5, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 5, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 5, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 5, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {3, 5, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {-1, 5, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 5, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 5, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 5, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {3, 5, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 5, 2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 5, 2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 5, 2, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {2, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {0, 6, 0, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, 1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK},
+    {1, 6, -1, VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_REDWOOD_TREE_BLOCKS[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 4, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 5, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 6, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 7, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 8, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 9, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 10, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 11, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 12, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 13, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {1, 7, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 7, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 7, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 7, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {1, 9, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 9, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 9, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 9, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {1, 11, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 11, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 11, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 11, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {1, 13, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 13, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 13, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 13, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 14, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_REDWOOD_TREE_BLOCKS_VARIANT_1[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 4, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 5, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 6, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 7, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 8, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 9, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 10, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 11, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 12, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 13, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 14, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 15, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {0, 16, 0, VOXEL_GENERATOR_PINE_LOG_BLOCK},
+    {1, 10, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 10, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 10, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 10, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {1, 12, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 12, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 12, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 12, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {1, 14, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {-1, 14, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 14, 1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 14, -1, VOXEL_GENERATOR_PINE_LEAVES_BLOCK},
+    {0, 17, 0, VOXEL_GENERATOR_PINE_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_SWAMP_TREE_BLOCKS[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 4, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 4, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 4, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 4, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 4, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {2, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-2, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, 2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, -2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 5, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 5, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 5, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 5, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 5, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 5, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 5, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 5, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 5, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {2, 3, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-2, 3, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 3, 2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 3, -2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_SWAMP_TREE_BLOCKS_VARIANT_1[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {-1, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 0, 1, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 0, -1, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 3, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 3, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 3, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 3, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 3, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 3, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 3, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 3, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {2, 3, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-2, 3, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 3, 2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 3, -2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 4, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 4, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 4, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 4, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 4, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 4, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {2, 2, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-2, 2, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_PALM_TREE_BLOCKS[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 4, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 5, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 6, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {1, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {2, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {3, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 7, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 7, 2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 7, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 7, -2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {4, 6, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 6, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 6, 3, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 6, -3, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 8, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK}
+};
+
+static const voxel_tree_template_block VOXEL_PALM_TREE_BLOCKS_VARIANT_1[] =
+{
+    {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 1, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 2, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {0, 3, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {-1, 4, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {-1, 5, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {-1, 6, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
+    {-1, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {0, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {1, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-2, 7, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 7, 1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 7, 2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 7, -1, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 7, -2, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {2, 6, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-3, 6, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 6, 3, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 6, -3, VOXEL_GENERATOR_OAK_LEAVES_BLOCK},
+    {-1, 8, 0, VOXEL_GENERATOR_OAK_LEAVES_BLOCK}
+};
+
+static constexpr voxel_tree_template VOXEL_ACACIA_TREE_TEMPLATE =
+    voxel_builtin_tree_template(VOXEL_ACACIA_TREE_BLOCKS);
+
+static constexpr voxel_tree_template VOXEL_ACACIA_TREE_TEMPLATE_VARIANT_1 =
+    voxel_builtin_tree_template(VOXEL_ACACIA_TREE_BLOCKS_VARIANT_1);
+
+static constexpr voxel_tree_template VOXEL_REDWOOD_TREE_TEMPLATE =
+    voxel_builtin_tree_template(VOXEL_REDWOOD_TREE_BLOCKS);
+
+static constexpr voxel_tree_template VOXEL_REDWOOD_TREE_TEMPLATE_VARIANT_1 =
+    voxel_builtin_tree_template(VOXEL_REDWOOD_TREE_BLOCKS_VARIANT_1);
+
+static constexpr voxel_tree_template VOXEL_SWAMP_TREE_TEMPLATE =
+    voxel_builtin_tree_template(VOXEL_SWAMP_TREE_BLOCKS);
+
+static constexpr voxel_tree_template VOXEL_SWAMP_TREE_TEMPLATE_VARIANT_1 =
+    voxel_builtin_tree_template(VOXEL_SWAMP_TREE_BLOCKS_VARIANT_1);
+
+static constexpr voxel_tree_template VOXEL_PALM_TREE_TEMPLATE =
+    voxel_builtin_tree_template(VOXEL_PALM_TREE_BLOCKS);
+
+static constexpr voxel_tree_template VOXEL_PALM_TREE_TEMPLATE_VARIANT_1 =
+    voxel_builtin_tree_template(VOXEL_PALM_TREE_BLOCKS_VARIANT_1);
+
 static const voxel_tree_template_block VOXEL_SMALL_OAK_TREE_BLOCKS_VARIANT_1[] =
 {
     {0, 0, 0, VOXEL_GENERATOR_OAK_LOG_BLOCK},
@@ -1646,24 +1928,18 @@ voxel_biome voxel_pick_biome(uint64_t seed_value,
     int32_t biome_zone_x;
     int32_t biome_zone_z;
     int64_t biome_selector;
+    const int64_t biome_total = static_cast<int64_t>(VOXEL_BIOME_DEFAULT_COUNT);
 
     biome_zone_x = voxel_floor_div(world_block_x, biome_zone_width);
     biome_zone_z = voxel_floor_div(world_block_z, biome_zone_width);
-    biome_selector = static_cast<int64_t>(seed_value % 5U)
+    biome_selector = static_cast<int64_t>(seed_value
+            % VOXEL_BIOME_DEFAULT_COUNT)
         + static_cast<int64_t>(biome_zone_x)
         + static_cast<int64_t>(biome_zone_z);
-    biome_selector %= 5;
+    biome_selector %= biome_total;
     if (biome_selector < 0)
-        biome_selector += 5;
-    if (biome_selector == 0)
-        return (VOXEL_BIOME_PLAINS);
-    if (biome_selector == 1)
-        return (VOXEL_BIOME_HILLS);
-    if (biome_selector == 2)
-        return (VOXEL_BIOME_DESERT);
-    if (biome_selector == 3)
-        return (VOXEL_BIOME_SNOW);
-    return (VOXEL_BIOME_MOUNTAINS);
+        biome_selector += biome_total;
+    return (static_cast<voxel_biome>(biome_selector));
 }
 
 static uint32_t voxel_pick_biome_with_individual_sizes(
@@ -1738,6 +2014,14 @@ static uint32_t voxel_pick_biome_with_individual_sizes(
 
 uint32_t voxel_surface_block_for_biome(voxel_biome biome) noexcept
 {
+    if (biome == VOXEL_BIOME_CANYON)
+        return (VOXEL_GENERATOR_CANYON_ROCK_BLOCK);
+    if (biome == VOXEL_BIOME_SWAMP)
+        return (VOXEL_GENERATOR_MUD_BLOCK);
+    if (biome == VOXEL_BIOME_SEQUOIA_FOREST)
+        return (VOXEL_GENERATOR_PODZOL_BLOCK);
+    if (biome == VOXEL_BIOME_SAVANNA)
+        return (VOXEL_GENERATOR_COARSE_DIRT_BLOCK);
     if (biome == VOXEL_BIOME_DESERT)
         return (VOXEL_GENERATOR_SAND_BLOCK);
     if (biome == VOXEL_BIOME_SNOW)
@@ -1749,6 +2033,12 @@ uint32_t voxel_surface_block_for_biome(voxel_biome biome) noexcept
 
 uint32_t voxel_subsurface_block_for_biome(voxel_biome biome) noexcept
 {
+    if (biome == VOXEL_BIOME_CANYON)
+        return (VOXEL_GENERATOR_CANYON_ROCK_BLOCK);
+    if (biome == VOXEL_BIOME_SWAMP)
+        return (VOXEL_GENERATOR_CLAY_BLOCK);
+    if (biome == VOXEL_BIOME_ISLAND)
+        return (VOXEL_GENERATOR_SAND_BLOCK);
     if (biome == VOXEL_BIOME_DESERT)
         return (VOXEL_GENERATOR_CANYON_ROCK_BLOCK);
     if (biome == VOXEL_BIOME_SNOW)
@@ -1760,6 +2050,8 @@ uint32_t voxel_subsurface_block_for_biome(voxel_biome biome) noexcept
 
 uint32_t voxel_deep_block_for_biome(voxel_biome biome) noexcept
 {
+    if (biome == VOXEL_BIOME_CANYON)
+        return (VOXEL_GENERATOR_LIMESTONE_BLOCK);
     if (biome == VOXEL_BIOME_MOUNTAINS)
         return (VOXEL_GENERATOR_BASALT_BLOCK);
     if (biome == VOXEL_BIOME_DESERT)
@@ -1773,6 +2065,10 @@ uint32_t voxel_deep_block_for_biome(voxel_biome biome) noexcept
 
 ft_bool voxel_biome_has_shrubs(voxel_biome biome) noexcept
 {
+    if (biome == VOXEL_BIOME_CANYON || biome == VOXEL_BIOME_SWAMP
+        || biome == VOXEL_BIOME_SEQUOIA_FOREST
+        || biome == VOXEL_BIOME_SAVANNA || biome == VOXEL_BIOME_ISLAND)
+        return (FT_TRUE);
     if (biome == VOXEL_BIOME_PLAINS)
         return (FT_TRUE);
     if (biome == VOXEL_BIOME_HILLS)
@@ -1784,6 +2080,10 @@ ft_bool voxel_biome_has_shrubs(voxel_biome biome) noexcept
 
 ft_bool voxel_biome_has_trees(voxel_biome biome) noexcept
 {
+    if (biome == VOXEL_BIOME_CANYON || biome == VOXEL_BIOME_SWAMP
+        || biome == VOXEL_BIOME_SEQUOIA_FOREST
+        || biome == VOXEL_BIOME_SAVANNA || biome == VOXEL_BIOME_ISLAND)
+        return (FT_TRUE);
     if (biome == VOXEL_BIOME_PLAINS)
         return (FT_TRUE);
     if (biome == VOXEL_BIOME_HILLS)
@@ -2039,6 +2339,42 @@ const voxel_tree_template &voxel_large_pine_tree_template_variant(
     return (VOXEL_LARGE_PINE_TREE_TEMPLATE);
 }
 
+const voxel_tree_template &voxel_acacia_tree_template_variant(
+    uint32_t variant_index) noexcept
+{
+    variant_index = voxel_normalise_tree_variant(variant_index, 2U);
+    if (variant_index == 1U)
+        return (VOXEL_ACACIA_TREE_TEMPLATE_VARIANT_1);
+    return (VOXEL_ACACIA_TREE_TEMPLATE);
+}
+
+const voxel_tree_template &voxel_redwood_tree_template_variant(
+    uint32_t variant_index) noexcept
+{
+    variant_index = voxel_normalise_tree_variant(variant_index, 2U);
+    if (variant_index == 1U)
+        return (VOXEL_REDWOOD_TREE_TEMPLATE_VARIANT_1);
+    return (VOXEL_REDWOOD_TREE_TEMPLATE);
+}
+
+const voxel_tree_template &voxel_swamp_tree_template_variant(
+    uint32_t variant_index) noexcept
+{
+    variant_index = voxel_normalise_tree_variant(variant_index, 2U);
+    if (variant_index == 1U)
+        return (VOXEL_SWAMP_TREE_TEMPLATE_VARIANT_1);
+    return (VOXEL_SWAMP_TREE_TEMPLATE);
+}
+
+const voxel_tree_template &voxel_palm_tree_template_variant(
+    uint32_t variant_index) noexcept
+{
+    variant_index = voxel_normalise_tree_variant(variant_index, 2U);
+    if (variant_index == 1U)
+        return (VOXEL_PALM_TREE_TEMPLATE_VARIANT_1);
+    return (VOXEL_PALM_TREE_TEMPLATE);
+}
+
 const voxel_tree_template &voxel_tree_template_for_biome(
     voxel_biome biome) noexcept
 {
@@ -2051,6 +2387,32 @@ const voxel_tree_template &voxel_tree_template_for_biome(
     uint32_t variant_index;
 
     variant_index = static_cast<uint32_t>(seed_value % 5U);
+    if (biome == VOXEL_BIOME_SAVANNA)
+    {
+        if (variant_index < 3U)
+            return (VOXEL_ACACIA_TREE_TEMPLATE);
+        return (VOXEL_ACACIA_TREE_TEMPLATE_VARIANT_1);
+    }
+    if (biome == VOXEL_BIOME_SEQUOIA_FOREST)
+    {
+        if (variant_index < 3U)
+            return (VOXEL_REDWOOD_TREE_TEMPLATE);
+        return (VOXEL_REDWOOD_TREE_TEMPLATE_VARIANT_1);
+    }
+    if (biome == VOXEL_BIOME_SWAMP)
+    {
+        if (variant_index < 3U)
+            return (VOXEL_SWAMP_TREE_TEMPLATE);
+        return (VOXEL_SWAMP_TREE_TEMPLATE_VARIANT_1);
+    }
+    if (biome == VOXEL_BIOME_ISLAND)
+    {
+        if (variant_index < 3U)
+            return (VOXEL_PALM_TREE_TEMPLATE);
+        return (VOXEL_PALM_TREE_TEMPLATE_VARIANT_1);
+    }
+    if (biome == VOXEL_BIOME_CANYON)
+        return (voxel_small_cactus_tree_template(variant_index));
     if (biome == VOXEL_BIOME_DESERT)
         return (voxel_small_cactus_tree_template(variant_index));
     if (biome == VOXEL_BIOME_SNOW)
@@ -2083,6 +2445,111 @@ voxel_biome voxel_get_biome(int32_t world_block_x, int32_t world_block_z,
         world_block_z, VOXEL_BIOME_ZONE_WIDTH));
 }
 
+/* Climate-driven biome choice for the built-in biome set. Four smooth noise
+ * fields (continentalness, temperature, humidity, relief) pick the biome, so
+ * neighbours are plausible: cold next to cold, deserts away from snow, and
+ * islands form where the continent noise is low. */
+static double voxel_climate_field(uint64_t seed_value, uint64_t salt,
+    int32_t world_block_x, int32_t world_block_z, int32_t scale) noexcept
+{
+    double broad;
+    double detail;
+
+    broad = voxel_value_noise(seed_value ^ salt, world_block_x,
+        world_block_z, scale);
+    detail = voxel_value_noise(seed_value ^ (salt * UINT64_C(0x9E3779B97F4A7C15)),
+        world_block_x, world_block_z, scale / 3);
+    return (broad + (detail * 0.35));
+}
+
+static ft_bool voxel_config_uses_climate_biomes(
+    const voxel_generation_config &config) noexcept
+{
+    uint32_t index;
+
+    /* Only the untouched built-in world: callers that customise the biome
+     * count, the size range, or the selector keep the site-based selection. */
+    if (config.biome_count != VOXEL_BIOME_DEFAULT_COUNT
+        || config.enable_biome_size_control != FT_TRUE
+        || config.biome_size_min != VOXEL_BIOME_ZONE_WIDTH
+        || config.biome_size_max != VOXEL_BIOME_ZONE_WIDTH)
+        return (FT_FALSE);
+    index = 0U;
+    while (index < config.biome_count)
+    {
+        if (config.biome_size_override_enabled[index] == FT_TRUE)
+            return (FT_FALSE);
+        index += 1U;
+    }
+    return (FT_TRUE);
+}
+
+/* 1.0 around the world origin, fading smoothly to 0.0 by 700 blocks out. The
+ * origin is where players spawn, so the climate is pulled towards temperate,
+ * flat land there: never open sea, snow, desert or mountains at spawn. */
+static double voxel_spawn_safety_weight(int32_t world_block_x,
+    int32_t world_block_z) noexcept
+{
+    double distance;
+    double fade;
+
+    distance = std::sqrt((static_cast<double>(world_block_x)
+            * static_cast<double>(world_block_x))
+        + (static_cast<double>(world_block_z)
+            * static_cast<double>(world_block_z)));
+    fade = (distance - 250.0) / 450.0;
+    if (fade <= 0.0)
+        return (1.0);
+    if (fade >= 1.0)
+        return (0.0);
+    return (1.0 - voxel_smooth_factor(fade));
+}
+
+static uint32_t voxel_select_climate_biome(uint64_t seed_value,
+    int32_t world_block_x, int32_t world_block_z) noexcept
+{
+    double continent;
+    double temperature;
+    double humidity;
+    double relief;
+    double spawn_weight;
+
+    spawn_weight = voxel_spawn_safety_weight(world_block_x, world_block_z);
+    continent = voxel_climate_field(seed_value, UINT64_C(0x1F83D9ABFB41BD6B),
+        world_block_x, world_block_z, 1100) + (spawn_weight * 1.8);
+    if (continent < -0.55)
+        return (VOXEL_BIOME_ISLAND);
+    temperature = voxel_climate_field(seed_value, UINT64_C(0x5BE0CD19137E2179),
+        world_block_x, world_block_z, 900) * (1.0 - spawn_weight);
+    humidity = voxel_climate_field(seed_value, UINT64_C(0xCBBB9D5DC1059ED8),
+        world_block_x, world_block_z, 760) * (1.0 - spawn_weight);
+    relief = voxel_climate_field(seed_value, UINT64_C(0x629A292A367CD507),
+        world_block_x, world_block_z, 520) * (1.0 - (0.85 * spawn_weight));
+    if (relief > 0.45)
+    {
+        if (temperature > 0.0 && humidity < 0.35)
+            return (VOXEL_BIOME_CANYON);
+        if (temperature < 0.55)
+            return (VOXEL_BIOME_MOUNTAINS);
+        return (VOXEL_BIOME_HILLS);
+    }
+    if (temperature < -0.45)
+        return (VOXEL_BIOME_SNOW);
+    if (temperature > 0.25)
+    {
+        if (humidity < -0.15)
+            return (VOXEL_BIOME_DESERT);
+        if (humidity < 0.30)
+            return (VOXEL_BIOME_SAVANNA);
+        return (VOXEL_BIOME_SWAMP);
+    }
+    if (humidity > 0.22)
+        return (VOXEL_BIOME_SEQUOIA_FOREST);
+    if (relief > 0.05)
+        return (VOXEL_BIOME_HILLS);
+    return (VOXEL_BIOME_PLAINS);
+}
+
 uint32_t voxel_select_biome(const voxel_generation_config &config,
     uint64_t seed_value, int32_t world_block_x, int32_t world_block_z) noexcept
 {
@@ -2093,6 +2560,9 @@ uint32_t voxel_select_biome(const voxel_generation_config &config,
     if (config.biome_selector != ft_nullptr)
         selected = config.biome_selector(seed_value, world_block_x,
             world_block_z, config.biome_count, config.biome_selector_user_data);
+    else if (voxel_config_uses_climate_biomes(config) == FT_TRUE)
+        selected = voxel_select_climate_biome(seed_value, world_block_x,
+            world_block_z);
     else if (config.enable_biome_size_control == FT_TRUE)
         selected = voxel_pick_biome_with_individual_sizes(config, seed_value,
             world_block_x, world_block_z);
@@ -2391,8 +2861,8 @@ static int32_t voxel_apply_default_generation_config(
         index += 1U;
     }
     config.water_chance_percent = 0U;
-    config.biome_count = 5U;
-    config.tree_template_count = 13U;
+    config.biome_count = VOXEL_BIOME_DEFAULT_COUNT;
+    config.tree_template_count = 21U;
     voxel_copy_tree_template(voxel_small_oak_tree_template_variant(0U),
         config.tree_template_blocks[0], &config.tree_templates[0]);
     voxel_copy_tree_template(voxel_small_oak_tree_template_variant(1U),
@@ -2419,6 +2889,22 @@ static int32_t voxel_apply_default_generation_config(
         config.tree_template_blocks[11], &config.tree_templates[11]);
     voxel_copy_tree_template(voxel_large_pine_tree_template_variant(1U),
         config.tree_template_blocks[12], &config.tree_templates[12]);
+    voxel_copy_tree_template(VOXEL_ACACIA_TREE_TEMPLATE,
+        config.tree_template_blocks[13], &config.tree_templates[13]);
+    voxel_copy_tree_template(VOXEL_ACACIA_TREE_TEMPLATE_VARIANT_1,
+        config.tree_template_blocks[14], &config.tree_templates[14]);
+    voxel_copy_tree_template(VOXEL_REDWOOD_TREE_TEMPLATE,
+        config.tree_template_blocks[15], &config.tree_templates[15]);
+    voxel_copy_tree_template(VOXEL_REDWOOD_TREE_TEMPLATE_VARIANT_1,
+        config.tree_template_blocks[16], &config.tree_templates[16]);
+    voxel_copy_tree_template(VOXEL_SWAMP_TREE_TEMPLATE,
+        config.tree_template_blocks[17], &config.tree_templates[17]);
+    voxel_copy_tree_template(VOXEL_SWAMP_TREE_TEMPLATE_VARIANT_1,
+        config.tree_template_blocks[18], &config.tree_templates[18]);
+    voxel_copy_tree_template(VOXEL_PALM_TREE_TEMPLATE,
+        config.tree_template_blocks[19], &config.tree_templates[19]);
+    voxel_copy_tree_template(VOXEL_PALM_TREE_TEMPLATE_VARIANT_1,
+        config.tree_template_blocks[20], &config.tree_templates[20]);
     config.biome_selector = ft_nullptr;
     config.biome_selector_user_data = ft_nullptr;
     config.ore_rule_count = 18U;
@@ -2586,6 +3072,41 @@ static int32_t voxel_apply_default_generation_config(
             = index + 6U;
         index += 1U;
     }
+    /* Canyon: sparse cacti on the plateau. */
+    config.biomes[VOXEL_BIOME_CANYON].tree_template_count = 3U;
+    index = 0U;
+    while (index < 3U)
+    {
+        config.biomes[VOXEL_BIOME_CANYON].tree_template_indices[index]
+            = index + 6U;
+        index += 1U;
+    }
+    config.biomes[VOXEL_BIOME_CANYON].tree_chance_percent = 3U;
+    config.biomes[VOXEL_BIOME_CANYON].shrub_chance_percent = 5U;
+    /* Swamp: broad, low trees with plenty of ground cover. */
+    config.biomes[VOXEL_BIOME_SWAMP].tree_template_count = 2U;
+    config.biomes[VOXEL_BIOME_SWAMP].tree_template_indices[0] = 17U;
+    config.biomes[VOXEL_BIOME_SWAMP].tree_template_indices[1] = 18U;
+    config.biomes[VOXEL_BIOME_SWAMP].tree_chance_percent = 12U;
+    config.biomes[VOXEL_BIOME_SWAMP].shrub_chance_percent = 16U;
+    /* Sequoia forest: dense, tall conifers. */
+    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_template_count = 2U;
+    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_template_indices[0] = 15U;
+    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_template_indices[1] = 16U;
+    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_chance_percent = 34U;
+    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].shrub_chance_percent = 10U;
+    /* Savanna: a few flat-topped acacias in open grass. */
+    config.biomes[VOXEL_BIOME_SAVANNA].tree_template_count = 2U;
+    config.biomes[VOXEL_BIOME_SAVANNA].tree_template_indices[0] = 13U;
+    config.biomes[VOXEL_BIOME_SAVANNA].tree_template_indices[1] = 14U;
+    config.biomes[VOXEL_BIOME_SAVANNA].tree_chance_percent = 3U;
+    config.biomes[VOXEL_BIOME_SAVANNA].shrub_chance_percent = 40U;
+    /* Island: palms on the beaches and interior. */
+    config.biomes[VOXEL_BIOME_ISLAND].tree_template_count = 2U;
+    config.biomes[VOXEL_BIOME_ISLAND].tree_template_indices[0] = 19U;
+    config.biomes[VOXEL_BIOME_ISLAND].tree_template_indices[1] = 20U;
+    config.biomes[VOXEL_BIOME_ISLAND].tree_chance_percent = 9U;
+    config.biomes[VOXEL_BIOME_ISLAND].shrub_chance_percent = 6U;
     return (FT_ERR_SUCCESS);
 }
 
@@ -3943,9 +4464,47 @@ voxel_biome_profile voxel_get_biome_profile(voxel_biome biome) noexcept
     }
     if (biome == VOXEL_BIOME_DESERT)
     {
-        biome_profile.surface_height = 70;
-        biome_profile.height_variation = 3;
+        biome_profile.surface_height = 78;
+        biome_profile.height_variation = 4;
         biome_profile.topsoil_depth = 5;
+        return (biome_profile);
+    }
+    if (biome == VOXEL_BIOME_CANYON)
+    {
+        /* Plateau; the terracing and gorges are shaped in generation. */
+        biome_profile.surface_height = 96;
+        biome_profile.height_variation = 5;
+        biome_profile.topsoil_depth = 6;
+        return (biome_profile);
+    }
+    if (biome == VOXEL_BIOME_SWAMP)
+    {
+        /* Just above sea level so only the low spots flood into pools. */
+        biome_profile.surface_height = 73;
+        biome_profile.height_variation = 3;
+        biome_profile.topsoil_depth = 3;
+        return (biome_profile);
+    }
+    if (biome == VOXEL_BIOME_SEQUOIA_FOREST)
+    {
+        biome_profile.surface_height = 88;
+        biome_profile.height_variation = 9;
+        biome_profile.topsoil_depth = 4;
+        return (biome_profile);
+    }
+    if (biome == VOXEL_BIOME_SAVANNA)
+    {
+        biome_profile.surface_height = 79;
+        biome_profile.height_variation = 3;
+        biome_profile.topsoil_depth = 3;
+        return (biome_profile);
+    }
+    if (biome == VOXEL_BIOME_ISLAND)
+    {
+        /* Sea floor; islands are lifted out of it in generation. */
+        biome_profile.surface_height = 56;
+        biome_profile.height_variation = 3;
+        biome_profile.topsoil_depth = 3;
         return (biome_profile);
     }
     if (biome == VOXEL_BIOME_SNOW)
@@ -3960,6 +4519,14 @@ voxel_biome_profile voxel_get_biome_profile(voxel_biome biome) noexcept
         biome_profile.surface_height = 100;
         biome_profile.height_variation = 14;
         biome_profile.topsoil_depth = 2;
+        return (biome_profile);
+    }
+    if (biome == VOXEL_BIOME_PLAINS)
+    {
+        /* Kept clear of sea level (72) so dips do not turn into puddles. */
+        biome_profile.surface_height = 79;
+        biome_profile.height_variation = 2;
+        biome_profile.topsoil_depth = 3;
         return (biome_profile);
     }
     biome_profile.surface_height = VOXEL_GENERATOR_SURFACE_HEIGHT;
