@@ -254,11 +254,6 @@ inline int32_t    scma_handle_accessor<TValue>::move(
     int32_t destroy_result;
     int32_t source_error;
 
-    if (this == &other)
-    {
-        this->set_error(FT_ERR_SUCCESS);
-        return (FT_ERR_SUCCESS);
-    }
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
@@ -266,6 +261,11 @@ inline int32_t    scma_handle_accessor<TValue>::move(
             "source object is uninitialised");
         this->set_error(FT_ERR_INVALID_STATE);
         return (FT_ERR_INVALID_STATE);
+    }
+    if (this == &other)
+    {
+        this->set_error(FT_ERR_SUCCESS);
+        return (FT_ERR_SUCCESS);
     }
     source_error = other.get_error();
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -295,20 +295,20 @@ inline int32_t    scma_handle_accessor<TValue>::move(
 template <typename TValue>
 inline int32_t    scma_handle_accessor<TValue>::destroy(void)
 {
+    int32_t lock_result;
+
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
     {
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
-    if (scma_mutex_lock() != FT_ERR_SUCCESS)
-    {
-        this->set_error(FT_ERR_SYS_MUTEX_LOCK_FAILED);
-        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    }
+    lock_result = scma_mutex_lock();
+    // The accessor owns only the binding. Never free the borrowed allocation.
     scma_secure_bzero(&this->_handle, sizeof(this->_handle));
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    this->set_error(FT_ERR_SUCCESS);
-    (void)scma_mutex_unlock();
+    if (lock_result == FT_ERR_SUCCESS)
+        (void)scma_mutex_unlock();
+    this->set_error(lock_result);
     return (this->get_error());
 }
 
@@ -508,7 +508,7 @@ inline int32_t    scma_handle_accessor<TValue>::write_struct(const TValue &sourc
     if (scma_mutex_lock() != FT_ERR_SUCCESS)
     {
         this->set_error(FT_ERR_SYS_MUTEX_LOCK_FAILED);
-        return (0);
+        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
     }
     if (!std::is_trivially_copyable<TValue>::value)
     {
@@ -954,12 +954,12 @@ inline scma_handle_accessor_element_proxy<TValue>    &scma_handle_accessor_eleme
         this->set_error(FT_ERR_INVALID_STATE);
         return (*this);
     }
-    this->_value = source;
-    if (!this->_parent->write_at(this->_value, this->_index))
+    if (this->_parent->write_at(source, this->_index) != FT_ERR_SUCCESS)
     {
         this->set_error(this->_parent->get_error());
         return (*this);
     }
+    this->_value = source;
     this->_should_write_back = 0;
     this->set_error(FT_ERR_SUCCESS);
     return (*this);

@@ -1,5 +1,7 @@
 # Errno public contract completion inventory
 
+**Linux verification, 2026-12-18** — ERR-MAC-01–06 (05a/b), ERR-REG-01–15, ERR-STD-01/02, ERR-LC-02, ERR-O-01, ERR-O-02a/b and ERR-O-03b/c/d passed. [Tests and execution details](../review_checkpoint.md#errno-test-progress). Windows remains pending. Earlier missing counts below describe the original audit.
+
 Native Windows source review only. No tests/builds were run and no source/test code was changed. Scope covers callable declarations in `Modules/Errno/errno.hpp`, documented public macros, `ft_strerror` registry behavior, public `ft_perror` stderr output, `ft_exit`, and the documented internal lifecycle-abort helper contract in `errno_internal.hpp`. Private writer helpers are included only as implementation paths reached through those public/helper contracts; no standalone unused-helper cases are proposed.
 
 ## Public callable APIs and test evidence

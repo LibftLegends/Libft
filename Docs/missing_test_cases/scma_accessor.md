@@ -1,5 +1,7 @@
 # SCMA handle accessor lifecycle test count
 
+**Implemented and passed on Linux, 2026-12-18** — SACC-L04, L11, L13–15, L17, L41–43 and L45. [Results and fixes](../review_checkpoint.md#scma-accessor-tests) supersede the historical findings below.
+
 The [accessor and proxy follow-up](scma_accessor_proxy_followup.md) admits SACC-L11, SACC-L43 and SACC-L45 as contract regressions and documents additional lifecycle guards. Counts below describe the earlier audit.
 
 Scope: public lifecycle and lifecycle-state behavior of `scma_handle_accessor<T>` only. Proxies and ordinary binding/read/write/access cases are excluded; their existing `ACC-*` rows remain in `allocators.md`. This is a source and test-body review. No source, test, or build files were changed; no tests/builds were run.

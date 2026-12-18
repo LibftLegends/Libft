@@ -1,5 +1,7 @@
 # SCMA typed accessor and proxy behavior
 
+**Implemented and passed on Linux, 2026-12-18** — SAC-G01–11 in both states, SAC-L01, SACC-L11/L43/L45 and SAC-O01–35. [Results and fixes](../review_checkpoint.md#scma-accessor-tests) supersede the historical findings below.
+
 This pass adds 61 individual runtime cases, comprising 26 lifecycle and 35 ordinary cases, plus three corrections to existing bodies. No historical MISSING parent is retired. The [accessor lifecycle ledger](scma_accessor.md) retains its seven previously accepted cases. The earlier ACC entries are broad aliases and do not add registrations.
 
 ## Lifecycle guards and rollback

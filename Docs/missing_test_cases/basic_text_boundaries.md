@@ -1,5 +1,7 @@
 # Basic trim, predicate and tokenizer boundary cases
 
+**Linux verification, 2026-12-18** — BTE-01–24 (24 new tests) passed. BTE-S01 now forces alternating tokenizer calls across threads. [Run details](../review_checkpoint.md#basic-test-progress)
+
 The [Basic README](../../Modules/Basic/README.md) defines the trim direction and ASCII whitespace contract. The source and test comparisons below cover the remaining cases in these function families. Each ID denotes one test registration. Existing null-argument gaps BR-01–06 remain in [the earlier Basic review](basic_remaining.md).
 
 ## In-place ASCII trim

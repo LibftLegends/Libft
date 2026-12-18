@@ -23,6 +23,12 @@ endif
 LIBFT_GLOBAL_GRAPH := 1
 include mk/compiler_flags.mk
 include mk/build_config.mk
+ifneq ($(CAMPUS_BUILD_DIR),)
+TARGET := $(CAMPUS_BUILD_DIR)/Libft/$(TARGET)
+DEBUG_TARGET := $(CAMPUS_BUILD_DIR)/Libft/$(DEBUG_TARGET)
+TEST_TARGET := $(CAMPUS_BUILD_DIR)/Libft/$(TEST_TARGET)
+TEST_DEBUG_TARGET := $(CAMPUS_BUILD_DIR)/Libft/$(TEST_DEBUG_TARGET)
+endif
 LIBFT_ROOT_TARGET := $(TARGET)
 LIBFT_ROOT_DEBUG_TARGET := $(DEBUG_TARGET)
 LIBFT_ROOT_TEST_TARGET := $(TEST_TARGET)
@@ -85,19 +91,21 @@ ssh:
 
 all: normal analytics
 
+include $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/campus.mk
+
 normal:
 	@sh mk/run_build_with_progress.sh "$(MAKE)" internal-all
 
 analytics:
 	@$(MAKE) --no-print-directory FT_VOX_ANALYTICS=1 BUILD_OUTPUT_SUFFIX=_analytics \
-		LIBFT_ARCHIVE_SUFFIX=_analytics TARGET=build/archives/Full_Libft_analytics.a \
-		DEBUG_TARGET=build/archives/Full_Libft_analytics_debug.a \
+		LIBFT_ARCHIVE_SUFFIX=_analytics TARGET=$(LIBFT_OUTPUT_PREFIX)build/archives/Full_Libft_analytics.a \
+		DEBUG_TARGET=$(LIBFT_OUTPUT_PREFIX)build/archives/Full_Libft_analytics_debug.a \
 		COMPILE_FLAGS="$(COMPILE_FLAGS) -DLIBFT_ENABLE_ANALYTICS=1" internal-all
 
 analytics-debug:
 	@$(MAKE) --no-print-directory FT_VOX_ANALYTICS=1 BUILD_OUTPUT_SUFFIX=_analytics \
-		LIBFT_ARCHIVE_SUFFIX=_analytics TARGET=build/archives/Full_Libft_analytics.a \
-		DEBUG_TARGET=build/archives/Full_Libft_analytics_debug.a \
+		LIBFT_ARCHIVE_SUFFIX=_analytics TARGET=$(LIBFT_OUTPUT_PREFIX)build/archives/Full_Libft_analytics.a \
+		DEBUG_TARGET=$(LIBFT_OUTPUT_PREFIX)build/archives/Full_Libft_analytics_debug.a \
 		COMPILE_FLAGS="$(COMPILE_FLAGS) -DLIBFT_ENABLE_ANALYTICS=1" internal-debug
 
 plan:

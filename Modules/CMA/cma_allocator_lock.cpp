@@ -330,6 +330,10 @@ static int32_t cma_create_allocator_mutex(pt_recursive_mutex **mutex_out)
     if (mutex_out == nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *mutex_out = nullptr;
+#ifdef LIBFT_TEST_BUILD
+    if (cma_fail_native_for_test(CMA_NATIVE_MUTEX))
+        return (FT_ERR_NO_MEMORY);
+#endif
     memory = std::malloc(sizeof(pt_recursive_mutex));
     if (memory == nullptr)
         return (FT_ERR_NO_MEMORY);
@@ -403,6 +407,11 @@ static void cma_finish_operation(void)
 
 #ifdef LIBFT_TEST_BUILD
 thread_local int32_t g_cma_last_arena_mutex_error_for_test = FT_ERR_SUCCESS;
+
+ft_bool cma_has_allocator_mutex_for_test(void)
+{
+    return (g_cma_allocator_mutex.load(std::memory_order_acquire) != nullptr);
+}
 
 ft_bool cma_allocator_transition_pending_for_test(void)
 {

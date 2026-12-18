@@ -1,5 +1,7 @@
 # Errno registry and Windows diagnostic fixture follow-up
 
+**Linux verification, 2026-12-18** — ERC-O01–06, ERC-C01–05 and the five existing-body corrections passed. [Tests and execution details](../review_checkpoint.md#errno-test-progress). Windows remains pending. Earlier missing counts below describe the original audit.
+
 This pass adds six independent runtime cases, five existing-body corrections and five compile-only assertions. It retires no historical MISSING parent. All runtime work remains pending the implementation and verification phases.
 
 ## Registry reconciliation

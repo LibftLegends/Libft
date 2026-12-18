@@ -1,5 +1,7 @@
 # Basic numeric conversion and fixed-parser audit
 
+**Linux verification, 2026-12-18** — BNUM-01 (1 new tests) passed. [Run details](../review_checkpoint.md#basic-test-progress)
+
 See the [numeric boundary and body audit](basic_numeric_boundary_bodies.md) for additional accepted cases, including exact `ft_atol` signed endpoints, and corrections to the direct Basic validation bodies.
 
 Native Windows static declaration/body audit of Basic numeric text conversion APIs (ft_atoi, ft_atol, ft_strtol, ft_strtoul, ft_validate_int, ft_parse_uint32, ft_parse_uint64, ft_parse_int64). This supplements existing Basic ledgers and does not duplicate their IDs. Source and FT_TEST bodies only; no source, tests, builds, or global tracker changed.

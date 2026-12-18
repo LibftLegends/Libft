@@ -1,5 +1,7 @@
 # Basic header support surface
 
+**Linux verification, 2026-12-18** — BHS-01–02 (2 new tests) passed. [Run details](../review_checkpoint.md#basic-test-progress)
+
 Native Windows static audit of Basic support headers [`class_nullptr.hpp`](../../Modules/Basic/class_nullptr.hpp), [`limits.hpp`](../../Modules/Basic/limits.hpp), and [`config.hpp`](../../Modules/Basic/config.hpp). This is documentation-only; no code, tests, or builds changed or ran. The global test graph discovers `Test/Test/*.cpp` through [`global_test_graph.mk`](../../mk/global_test_graph.mk), which confirms source inclusion, not execution.
 
 ## `ft_nullptr_t` / `ft_nullptr`

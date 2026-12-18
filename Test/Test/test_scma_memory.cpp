@@ -97,6 +97,10 @@ FT_TEST(test_scma_batch_write_prevalidation_is_atomic)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_read(handles[0], 0, &read_values[0],
             sizeof(int32_t)));
     FT_ASSERT_EQ(initial_values[0], read_values[0]);
+    read_values[1] = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_read(handles[1], 0, &read_values[1],
+            sizeof(int32_t)));
+    FT_ASSERT_EQ(initial_values[1], read_values[1]);
     write_requests[1].offset = 0;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_write_batch(write_requests, 2));
     read_requests[0] = {handles[0], 0, &read_values[0], sizeof(int32_t)};
@@ -681,7 +685,9 @@ FT_TEST(test_scma_read_bounds_checks)
     FT_ASSERT_EQ(1, scma_handle_is_valid(handle));
     value = 11;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_write(handle, 0, &value, sizeof(int)));
+    value = 42;
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, scma_read(handle, sizeof(int), &value, sizeof(int)));
+    FT_ASSERT_EQ(42, value);
     scma_shutdown();
     return (1);
 }

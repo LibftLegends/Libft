@@ -27,7 +27,7 @@ static void create_test_file_stream_file(void)
 {
     FILE *file_handle;
 
-    file_handle = std::fopen("build_logs/test_su_file_stream.txt", "w");
+    file_handle = std::fopen("tmp/build_logs/test_su_file_stream.txt", "w");
     if (file_handle != ft_nullptr)
     {
         std::fputs("data", file_handle);
@@ -43,7 +43,7 @@ static int32_t verify_test_file_stream_file(void)
     size_t read_count;
     int close_status;
 
-    file_handle = std::fopen("build_logs/test_su_file_stream.txt", "rb");
+    file_handle = std::fopen("tmp/build_logs/test_su_file_stream.txt", "rb");
     if (file_handle == ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     read_count = std::fread(content, 1U, sizeof(content), file_handle);
@@ -110,7 +110,7 @@ FT_TEST(test_su_fopen_allocation_failure_sets_ft_ealloc)
     if (fixture_status == FT_ERR_SUCCESS)
     {
         su_force_file_stream_allocation_failure(FT_TRUE);
-        file_stream = su_fopen("build_logs/test_su_file_stream.txt");
+        file_stream = su_fopen("tmp/build_logs/test_su_file_stream.txt");
         su_force_file_stream_allocation_failure(FT_FALSE);
     }
     else
@@ -150,7 +150,7 @@ FT_TEST(test_su_fopen_mutex_initialization_failure_closes_and_allows_retry)
     if (fixture_status == FT_ERR_SUCCESS)
     {
         pt_mutex_fail_native_allocation_for_test = true;
-        failed_stream = su_fopen("build_logs/test_su_file_stream.txt");
+        failed_stream = su_fopen("tmp/build_logs/test_su_file_stream.txt");
         if (pt_mutex_fail_native_allocation_for_test == false)
             allocation_failure_was_consumed = FT_TRUE;
         if (failed_stream == ft_nullptr)
@@ -160,7 +160,7 @@ FT_TEST(test_su_fopen_mutex_initialization_failure_closes_and_allows_retry)
             su_take_file_stream_cleanup_close_result_for_test();
         if (failed_stream != ft_nullptr)
             failed_stream_close_status = su_fclose(failed_stream);
-        retry_stream = su_fopen("build_logs/test_su_file_stream.txt");
+        retry_stream = su_fopen("tmp/build_logs/test_su_file_stream.txt");
         if (retry_stream != ft_nullptr)
         {
             retry_open_succeeded = FT_TRUE;
@@ -185,7 +185,7 @@ FT_TEST(test_su_fopen_success_clears_errno)
     su_file *file_stream;
 
     create_test_file_stream_file();
-    file_stream = su_fopen("build_logs/test_su_file_stream.txt");
+    file_stream = su_fopen("tmp/build_logs/test_su_file_stream.txt");
     if (file_stream == ft_nullptr)
         return (0);
     FT_ASSERT_EQ(0, su_fclose(file_stream));
@@ -272,7 +272,7 @@ FT_TEST(test_su_fread_success_clears_errno)
     size_t read_count;
 
     create_test_file_stream_file();
-    file_stream = su_fopen("build_logs/test_su_file_stream.txt");
+    file_stream = su_fopen("tmp/build_logs/test_su_file_stream.txt");
     if (file_stream == ft_nullptr)
         return (0);
     read_count = su_fread(buffer, 1, 4, file_stream);
@@ -358,7 +358,7 @@ FT_TEST(test_su_ftell_null_stream_sets_ft_einval)
 FT_TEST(test_su_file_seeks_64_bits_on_a_crt_descriptor)
 {
     create_test_file_stream_file();
-    FILE *backing = std::fopen("build_logs/test_su_file_stream.txt", "rb");
+    FILE *backing = std::fopen("tmp/build_logs/test_su_file_stream.txt", "rb");
     FT_ASSERT(backing != ft_nullptr);
     su_file stream{};
     stream._descriptor = _fileno(backing);

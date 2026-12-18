@@ -44,7 +44,7 @@ struct s_runtime_file_guard
         if (this->preserve_diagnostics == FT_FALSE)
         {
             (void)unlink("secure_wipe_runtime.err");
-            (void)unlink("secure_wipe_runtime.log");
+            (void)unlink("tmp/build_logs/secure_wipe_runtime.log");
             (void)unlink("secure_wipe_runtime.cmd");
         }
         return ;
@@ -252,7 +252,7 @@ static int32_t runtime_run_command(const std::string &command)
         return (1);
     if (system_status != 0)
     {
-        log_file = fopen("secure_wipe_runtime.log", "a");
+        log_file = fopen("tmp/build_logs/secure_wipe_runtime.log", "a");
         if (log_file != ft_nullptr)
         {
             fprintf(log_file, "command: %s\nstatus: %d\n", command.c_str(),
@@ -526,7 +526,7 @@ static int32_t runtime_compile_and_run_helper(void)
     (void)unlink(source_path.c_str());
     (void)unlink(executable_path.c_str());
     (void)unlink("secure_wipe_runtime.err");
-    (void)unlink("secure_wipe_runtime.log");
+    (void)unlink("tmp/build_logs/secure_wipe_runtime.log");
     (void)unlink("secure_wipe_runtime.cmd");
     formatted_length = pf_snprintf(file_guard.source_path,
         sizeof(file_guard.source_path), "%s",

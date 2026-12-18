@@ -397,6 +397,10 @@ Page *create_page(ft_size_t size)
     void* memory_pointer;
     if (use_heap)
     {
+#ifdef LIBFT_TEST_BUILD
+        if (cma_fail_native_for_test(CMA_NATIVE_PAYLOAD))
+            return (nullptr);
+#endif
         memory_pointer = std::malloc(page_size);
         if (!memory_pointer)
             return (nullptr);
@@ -407,11 +411,20 @@ Page *create_page(ft_size_t size)
         if (!memory_pointer)
             return (nullptr);
     }
-    Page* page = static_cast<Page*>(std::malloc(sizeof(Page)));
+    Page *page = nullptr;
+#ifdef LIBFT_TEST_BUILD
+    if (!cma_fail_native_for_test(CMA_NATIVE_DESCRIPTOR))
+#endif
+        page = static_cast<Page *>(std::malloc(sizeof(Page)));
     if (!page)
     {
         if (use_heap)
+        {
             std::free(memory_pointer);
+#ifdef LIBFT_TEST_BUILD
+            ++g_cma_native_probe.payload_releases;
+#endif
+        }
         return (nullptr);
     }
     std::memset(page, 0, sizeof(Page));
@@ -421,12 +434,23 @@ Page *create_page(ft_size_t size)
     page->alloc_size_type = determine_which_block_to_use(size);
     page->next = nullptr;
     page->prev = nullptr;
-    page->blocks = cma_metadata_allocate_block();
+#ifdef LIBFT_TEST_BUILD
+    if (!cma_fail_native_for_test(CMA_NATIVE_FIRST_BLOCK))
+#endif
+        page->blocks = cma_metadata_allocate_block();
     if (page->blocks == nullptr)
     {
         if (use_heap)
+        {
             std::free(memory_pointer);
+#ifdef LIBFT_TEST_BUILD
+            ++g_cma_native_probe.payload_releases;
+#endif
+        }
         std::free(page);
+#ifdef LIBFT_TEST_BUILD
+        ++g_cma_native_probe.descriptor_releases;
+#endif
         return (nullptr);
     }
     page->blocks->size = page_size;

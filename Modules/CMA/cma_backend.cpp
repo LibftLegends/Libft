@@ -74,6 +74,19 @@ ft_bool cma_backend_owns_pointer(const void *memory_pointer)
     return (cma_backend_query_ownership(memory_pointer));
 }
 
+static void cma_backend_record_allocation(void *memory_pointer)
+{
+    ft_size_t allocation_size = cma_backend_query_size(memory_pointer);
+    g_cma_allocation_count++;
+    if (allocation_size != 0)
+    {
+        g_cma_current_bytes += allocation_size;
+        if (g_cma_current_bytes > g_cma_peak_bytes)
+            g_cma_peak_bytes = g_cma_current_bytes;
+    }
+    return ;
+}
+
 void *cma_backend_allocate(ft_size_t size, int32_t *error_code)
 {
     if (!g_cma_backend_enabled)
@@ -95,14 +108,7 @@ void *cma_backend_allocate(ft_size_t size, int32_t *error_code)
         cma_backend_set_error(error_code, FT_ERR_NO_MEMORY);
         return (nullptr);
     }
-    ft_size_t allocation_size = cma_backend_query_size(memory_pointer);
-    g_cma_allocation_count++;
-    if (allocation_size != 0)
-    {
-        g_cma_current_bytes += allocation_size;
-        if (g_cma_current_bytes > g_cma_peak_bytes)
-            g_cma_peak_bytes = g_cma_current_bytes;
-    }
+    cma_backend_record_allocation(memory_pointer);
     cma_backend_set_error(error_code, FT_ERR_SUCCESS);
     return (memory_pointer);
 }
@@ -136,27 +142,27 @@ void *cma_backend_aligned_allocate(ft_size_t alignment, ft_size_t size,
         cma_backend_set_error(error_code, FT_ERR_INVALID_STATE);
         return (nullptr);
     }
+    void *memory_pointer;
     if (g_cma_backend_hooks.aligned_allocate)
-    {
-        void *memory_pointer = g_cma_backend_hooks.aligned_allocate(alignment,
+        memory_pointer = g_cma_backend_hooks.aligned_allocate(alignment,
                 size, g_cma_backend_hooks.user_data);
-        if (!memory_pointer)
-        {
-            cma_backend_set_error(error_code, FT_ERR_NO_MEMORY);
-            return (nullptr);
-        }
-        ft_size_t allocation_size = cma_backend_query_size(memory_pointer);
-        g_cma_allocation_count++;
-        if (allocation_size != 0)
-        {
-            g_cma_current_bytes += allocation_size;
-            if (g_cma_current_bytes > g_cma_peak_bytes)
-                g_cma_peak_bytes = g_cma_current_bytes;
-        }
-        cma_backend_set_error(error_code, FT_ERR_SUCCESS);
-        return (memory_pointer);
+    else
+        memory_pointer = g_cma_backend_hooks.allocate(size,
+                g_cma_backend_hooks.user_data);
+    if (!memory_pointer)
+    {
+        cma_backend_set_error(error_code, FT_ERR_NO_MEMORY);
+        return (nullptr);
     }
-    return (cma_backend_allocate(size, error_code));
+    if (alignment == 0U || reinterpret_cast<uintptr_t>(memory_pointer) % alignment != 0U)
+    {
+        g_cma_backend_hooks.deallocate(memory_pointer, g_cma_backend_hooks.user_data);
+        cma_backend_set_error(error_code, FT_ERR_INVALID_ARGUMENT);
+        return (nullptr);
+    }
+    cma_backend_record_allocation(memory_pointer);
+    cma_backend_set_error(error_code, FT_ERR_SUCCESS);
+    return (memory_pointer);
 }
 
 void *cma_backend_reallocate(void *memory_pointer, ft_size_t size,

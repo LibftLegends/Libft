@@ -1,5 +1,7 @@
 # Basic numeric boundaries and exact parser assertions
 
+**Implemented and passed on Linux, 2026-12-18** — BNB-01–20 (20 tests) and three wraparound regressions. [Test registrations](../../Test/Test/test_basic_numeric_boundaries.cpp) · [Focused run](../review_checkpoint.md#basic-test-progress)
+
 This follow-up accepts 20 ordinary runtime cases and eight corrections to existing test bodies. It retires no historical MISSING parent. All eight public numeric conversion entry points were checked against source and the actual registered test bodies. The [numeric conversion audit](basic_numeric_parse_audit.md) retains the prior pointer, cursor, and overflow cases.
 
 ## New runtime cases
@@ -7,7 +9,7 @@ This follow-up accepts 20 ordinary runtime cases and eight corrections to existi
 | ID | Independent test case |
 |---|---|
 | BNB-01 | Parse the exact signed 64-bit maximum with `ft_atol`. Expect INT64_MAX. Prior direct `ft_atol` tests use small magnitudes. |
-| BNB-02 | Parse the exact signed 64-bit minimum with `ft_atol`. Expect INT64_MIN. The current signed intermediate cannot represent its positive magnitude. |
+| BNB-02 | Parse the exact signed 64-bit minimum with `ft_atol`. Expect INT64_MIN. Unsigned accumulation avoids overflowing a signed intermediate. |
 | BNB-03 | Give `ft_atol` a negative sign with no digits after leading whitespace. Expect zero without a conversion. |
 | BNB-04 | Give `ft_atoi` an exact positive multiple of 2³². Expect zero under the documented modulo behavior. |
 | BNB-05 | Parse a decimal with a nonnumeric suffix using `ft_strtol` base zero and no octal or hex prefix. Verify decimal interpretation and exact suffix address. |
@@ -44,7 +46,7 @@ Use arrays with known offsets for exact cursor assertions. For cases with signed
 
 ## Source findings and existing IDs
 
-- `ft_atol` uses unchecked signed accumulation, so even the representable minimum goes through an overflowing positive intermediate. BNB-02 specifies the result for a representable value. The return policy for numbers outside the signed 64-bit range remains open. No out-of-range result is prescribed here. Search of `Modules` found no production call to `ft_atol` outside the definition.
+- Resolved on 2026-12-18. UBSan reproduced signed overflow during accumulation and negation at INT64_MIN. `ft_atol` now follows `ft_atoi` using unsigned arithmetic and defined conversion back to the signed range. Positive, negative and full 64-bit wraparound have separate tests.
 - The legacy sign-only registrations for `ft_strtol` and `ft_strtoul` assert only the zero result and input-start pointer. The implementations do not write errno, so the legacy names do not establish an errno contract.
 - Existing BTXT-12–15 own the base-zero `09` and explicit base-16 prefix-only cases. The new base-selection cases either convert a value or test overflow. Existing BNUM-01 still owns the unsigned 64-bit no-digits failure. BR-09–12c retain the fixed parser pointer-guard cases.
 - Some Basic test bodies call both Basic and Math validators. Their Math calls provide call-chain evidence for Math, and cannot credit the corresponding Basic input unless Basic is directly exercised. Prior status and sentinel corrections for the fixed parsers remain in the numeric conversion audit.

@@ -1,5 +1,7 @@
 # Basic byte-memory, range, and alignment census
 
+**Implemented and passed on Linux, 2026-12-18** — B-MEM-04a/b (2 tests). [Test registrations](../../Test/Test/test_basic_memory_boundaries.cpp) · [Focused run](../review_checkpoint.md#basic-test-progress)
+
 See the [memory contract and body audit](basic_memory_body_audit.md) for additional cases, exact fixture corrections, and the `ft_memmove_s` overlap discrepancy.
 
 Native Windows source and test-manifest review. Scope: applicable declarations in `Modules/Basic/basic.hpp` for byte memory, checked size arithmetic, and alignment, including header-only fixed-size copy/move templates. Source and `FT_TEST` bodies were inspected; no tests, builds, or code were changed/run. The security workflow prioritizes caller-controlled lengths, aliasing/overlap, overflow/alignment arithmetic, and exact boundary behavior.

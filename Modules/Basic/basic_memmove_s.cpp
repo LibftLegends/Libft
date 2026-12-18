@@ -32,14 +32,6 @@ int32_t ft_memmove_s(void *destination, ft_size_t destination_size, const void *
         zero_buffer(destination, destination_size);
         return (FT_ERR_INVALID_ARGUMENT);
     }
-    if ((static_cast<unsigned char *>(destination)
-                < static_cast<const unsigned char *>(source) + number_of_bytes)
-        && (static_cast<const unsigned char *>(source)
-            < static_cast<unsigned char *>(destination) + number_of_bytes))
-    {
-        zero_buffer(destination, destination_size);
-        return (FT_ERR_OVERLAP);
-    }
     ft_memmove(destination, source, number_of_bytes);
     return (FT_ERR_SUCCESS);
 }

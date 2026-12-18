@@ -1,5 +1,9 @@
 # CMA and SCMA atomic test case review
 
+**Implemented and passed on Linux, 2026-12-18** — SCMA-01, 03a, 08a/b, 50a/b, 51a–d, 52U, 53, 54a/b and 59a–d. [Tests and results](../review_checkpoint.md#scma-test-progress). The original audit follows.
+
+**Implementation update, 2026-12-18** — Added the 32 CMA rows marked MISSING in the original production table, plus CMA-32c from the free-double audit. The SCMA rows remain separate. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+
 ## Scope and counting rule
 
 This file is the method-level inventory for the two low-level allocators only. It maps public declarations in `Libft/Modules/CMA/CMA.hpp` and `Libft/Modules/SCMA/SCMA.hpp` to production behavior, independently runnable case IDs, and inspected `FT_TEST` bodies. It does not duplicate threading, time, logger, or broad module rollups. Every MISSING row is one proposed `FT_TEST`; do not combine separate rows into one registration. Multiple postcondition assertions for one operation stay together. COVERED means an existing body asserts the stated outcome. PROVISIONAL means the exact contract/platform failure site remains unresolved. DRAFTED means an existing unrun body.

@@ -1,5 +1,11 @@
 # Foundation atomic missing-test baseline
 
+**Linux verification, 2026-12-18** — ERR-O-01, ERR-O-02a/b and ERR-O-03b/c/d using the public-contract IDs passed. [Tests and execution details](../review_checkpoint.md#errno-test-progress). Windows remains pending. Earlier missing counts below describe the original audit.
+
+**Linux verification, 2026-12-18** — B-MEM-03a, FND-02a/b (3 new tests) passed. [Run details](../review_checkpoint.md#basic-test-progress)
+
+**Implemented and passed on Linux, 2026-12-18** — B-MEM-02a/b, B-MEM-03b.1–3 (5 tests). [Test registrations](../../Test/Test/test_basic_memory_boundaries.cpp) · [Focused run](../review_checkpoint.md#basic-test-progress)
+
 Native Windows static review, 2026-12-05. Each row below is one independently runnable `FT_TEST` setup, split by method/input/source or receiver state/failure site when those differ. Assertions that describe consequences of one invocation stay together. This durable list replaces grouped foundation gaps where stated. No source, tests, or builds were modified or run.
 
 ## Basic — 9 missing cases

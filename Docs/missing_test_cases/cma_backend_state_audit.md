@@ -1,5 +1,7 @@
 # CMA backend state and allocation-failure audit
 
+**Implementation update, 2026-12-18** — Implemented CMA-48a–e, CMA-63a–c, CMA-64 and CMA-65a–c. CMT-O01 and O02 cover the optional alignment hook and size lookup for an arena pointer. The policy for backend-owned pointers in `cma_block_size` remains unchanged. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+
 The [transition and dispatch review](cma_transition_and_dispatch.md) verifies the native recursive-mutex storage failure seam and specifies additional public routing cases. The counts below describe the earlier audit.
 
 Scope: production backend registration, ownership/query routing, failure evidence, and related historical aliases. This is an evidence supplement; it does not edit the allocator ledger or global totals. Native Windows source/body inspection only. No tests/builds run and no source/test code changed.

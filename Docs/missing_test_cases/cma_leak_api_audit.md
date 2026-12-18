@@ -1,5 +1,7 @@
 # CMA test-build leak API audit
 
+**Implementation update, 2026-12-18** — CMA-LEAK-01–06, 08–17 and 20–21 passed on Linux. The five small-arena cases also passed. CMA-LEAK-07, 18 and 19 retain their original hold or provisional status. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+
 The [native failure and leak follow-up](cma_native_failures_and_leak_scope.md#test-build-leak-helpers) specifies five additional small-arena cases. For the page-backed fixtures below, allocate above the small-arena cutoff to exercise the existing `page_list` traversal. This document's subtotal describes its original 18-case slice.
 
 Scope: atomic inventory of CMA leak inspection and tracking helpers. These declarations and implementations exist only under `LIBFT_TEST_BUILD` (`CMA.hpp:67-85`, `cma_debug.cpp:188-421`), so these candidates are supplemental and excluded from the production allocator denominator. Native Windows source/body review only; no tests/builds run and no production or test code changed.

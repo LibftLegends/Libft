@@ -3,6 +3,18 @@
 FullLibft collects the project's reusable C and C++ helper modules under a single build.
 Each module below has a short purpose statement to clarify its role in the tree.
 
+## Campus builds
+
+Run `make -j1 campus` for normal and analytics builds, `make -j1 campus-analytics`
+for analytics alone, or `make -j1 campus-tests` to build the tests.
+Use `make -j1 campus-plan` to preview the normal build.
+
+Each checkout gets its own `~/goinfre/voxel-build-*` directory for objects,
+dependencies, intermediate archives and compiler scratch space. The target
+stops if `~/goinfre` is unavailable. The combined archives are under `Libft/build/archives/` in that cache. The test executable stays in `Test/`.
+Run `make -j1 campus-clean` in the same checkout to remove its campus cache.
+Run `make -j1 clean-logs` to remove Libft diagnostics under `tmp/build_logs/`.
+
 ## GNU Make build and validation
 
 The canonical build is one GNU Make dependency graph. It schedules individual
@@ -55,8 +67,8 @@ build-system diagnostics that intentionally bypass the summary wrapper, use
 `make internal-all` or `make internal-tests`.
 
 Release and debug archives are stored in `build/archives/`. Test diagnostics
-are written to `build_logs/` under the test working directory, normally
-`Test/build_logs/` when started with `make run-tests`.
+are written to `tmp/build_logs/` under the test working directory, normally
+`Test/tmp/build_logs/` when started with `make run-tests`.
 
 ## Modules
 

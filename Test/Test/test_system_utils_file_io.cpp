@@ -25,7 +25,7 @@ static void create_system_io_test_file(void)
 {
     FILE *file_handle;
 
-    file_handle = std::fopen("build_logs/test_cmp_system_io.txt", "w");
+    file_handle = std::fopen("tmp/build_logs/test_cmp_system_io.txt", "w");
     if (file_handle != ft_nullptr)
     {
         std::fputs("data", file_handle);
@@ -84,7 +84,7 @@ FT_TEST(test_cmp_open_failure_sets_errno)
 FT_TEST(test_cmp_file_stream_size_preserves_position)
 {
     create_system_io_test_file();
-    FILE *stream = std::fopen("build_logs/test_cmp_system_io.txt", "rb");
+    FILE *stream = std::fopen("tmp/build_logs/test_cmp_system_io.txt", "rb");
     FT_ASSERT(stream != ft_nullptr);
     const int32_t first = std::fgetc(stream);
     ft_size_t size = 0U;
@@ -99,7 +99,7 @@ FT_TEST(test_cmp_file_stream_size_preserves_position)
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, cmp_file_stream_size(ft_nullptr, &size));
     FT_ASSERT_EQ(0U, size);
 
-    const int32_t descriptor = cmp_open("build_logs/test_cmp_system_io.txt");
+    const int32_t descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt");
     FT_ASSERT(descriptor >= 0);
     FT_ASSERT_EQ(2, cmp_file_seek(descriptor, 2, SEEK_SET));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_descriptor_size(descriptor, &size));
@@ -196,7 +196,7 @@ FT_TEST(test_cmp_windows_blocked_read_allows_unrelated_file_io)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         (void)CloseHandle(reader_handle);
     }
-    const char *path = "build_logs/test_cmp_blocked_read.txt";
+    const char *path = "tmp/build_logs/test_cmp_blocked_read.txt";
     auto writer = std::async(std::launch::async, [path]()
     {
         const int32_t descriptor = su_open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
@@ -231,7 +231,7 @@ FT_TEST(test_cmp_read_translates_errno)
     int32_t system_error = 0;
 
     create_system_io_test_file();
-    file_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_WRONLY);
+    file_descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt", O_WRONLY);
     FT_ASSERT(file_descriptor >= 0);
     bytes_read = 0;
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE,
@@ -249,7 +249,7 @@ FT_TEST(test_cmp_write_translates_errno)
     int64_t bytes_written;
 
     create_system_io_test_file();
-    file_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_RDONLY);
+    file_descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt", O_RDONLY);
     FT_ASSERT(file_descriptor >= 0);
     bytes_written = 0;
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE,
@@ -276,7 +276,7 @@ FT_TEST(test_su_read_with_error_captures_native_failure_and_success)
     char buffer[] = "!est";
     int32_t read_error = FT_ERR_SUCCESS;
     create_system_io_test_file();
-    const int32_t write_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_WRONLY);
+    const int32_t write_descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt", O_WRONLY);
     FT_ASSERT(write_descriptor >= 0);
     const int64_t failed_read = su_read_with_error(write_descriptor, buffer, 1, &read_error);
     const int32_t close_error = cmp_close(write_descriptor);
@@ -284,7 +284,7 @@ FT_TEST(test_su_read_with_error_captures_native_failure_and_success)
     FT_ASSERT_EQ(-1, failed_read);
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, read_error);
     FT_ASSERT_EQ('!', buffer[0]);
-    const int32_t read_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_RDONLY);
+    const int32_t read_descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt", O_RDONLY);
     FT_ASSERT(read_descriptor >= 0);
     const int64_t successful_read = su_read_with_error(read_descriptor, buffer, 1, &read_error);
     FT_ASSERT_EQ(0, cmp_close(read_descriptor));
@@ -329,7 +329,7 @@ FT_TEST(test_cmp_close_translates_errno)
     int file_descriptor;
 
     create_system_io_test_file();
-    file_descriptor = cmp_open("build_logs/test_cmp_system_io.txt", O_RDONLY);
+    file_descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt", O_RDONLY);
     FT_ASSERT(file_descriptor >= 0);
     FT_ASSERT_EQ(0, cmp_close(file_descriptor));
     errno = 0;

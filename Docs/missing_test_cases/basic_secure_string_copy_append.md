@@ -1,5 +1,7 @@
 # Basic secure bounded string copy/append audit
 
+**Linux verification, 2026-12-18** — BSC-01–02 (2 new tests) passed. [Run details](../review_checkpoint.md#basic-test-progress)
+
 Native Windows static declaration/body audit of `ft_strcpy_s`, `ft_strncpy_s`, `ft_strcat_s`, and `ft_strncat_s`. The broad Basic ledgers summarize these functions; this supplement checks each public method's own branches and historical FND overlap. Source/test review only: no code, tests, or builds changed or run.
 
 ## Declaration-to-body map

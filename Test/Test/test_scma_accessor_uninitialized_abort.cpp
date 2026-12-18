@@ -234,3 +234,130 @@ FT_TEST(test_scma_accessor_destructor_survives_mutex_lock_failure)
     FT_ASSERT_EQ(0, scma_expect_sigabrt_destructor_with_lock_failure());
     return (1);
 }
+
+// SAC-G01U
+FT_TEST(test_scma_accessor_uninitialised_read_struct_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.read_struct(value);
+    }));
+    return (1);
+}
+
+// SAC-G02U
+FT_TEST(test_scma_accessor_uninitialised_write_struct_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.write_struct(value);
+    }));
+    return (1);
+}
+
+// SAC-G03U
+FT_TEST(test_scma_accessor_uninitialised_read_at_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.read_at(value, 0U);
+    }));
+    return (1);
+}
+
+// SAC-G04U
+FT_TEST(test_scma_accessor_uninitialised_write_at_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.write_at(value, 0U);
+    }));
+    return (1);
+}
+
+// SAC-G05U
+FT_TEST(test_scma_accessor_uninitialised_get_count_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.get_count();
+    }));
+    return (1);
+}
+
+// SAC-G06U
+FT_TEST(test_scma_accessor_uninitialised_dereference_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.operator*();
+    }));
+    return (1);
+}
+
+// SAC-G07U
+FT_TEST(test_scma_accessor_uninitialised_const_dereference_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        const scma_handle_accessor<int> &view = accessor;
+        (void)view.operator*();
+    }));
+    return (1);
+}
+
+// SAC-G08U
+FT_TEST(test_scma_accessor_uninitialised_arrow_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.operator->();
+    }));
+    return (1);
+}
+
+// SAC-G09U
+FT_TEST(test_scma_accessor_uninitialised_const_arrow_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        const scma_handle_accessor<int> &view = accessor;
+        (void)view.operator->();
+    }));
+    return (1);
+}
+
+// SAC-G10U
+FT_TEST(test_scma_accessor_uninitialised_subscript_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.operator[](0U);
+    }));
+    return (1);
+}
+
+// SAC-G11U
+FT_TEST(test_scma_accessor_uninitialised_const_subscript_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        const scma_handle_accessor<int> &view = accessor;
+        (void)view.operator[](0U);
+    }));
+    return (1);
+}
+
+// SACC-L43
+FT_TEST(test_scma_accessor_uninitialised_self_move_aborts)
+{
+    FT_ASSERT_EQ(1, scma_expect_sigabrt_uninitialised([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.move(accessor);
+    }));
+    return (1);
+}

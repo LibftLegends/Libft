@@ -17,7 +17,7 @@ static constexpr char PCM_WAVE[] = {
 static int32_t test_dumb_load_wave(ft_sound_clip &clip, const char *bytes, ft_size_t size)
 {
     char path[128];
-    std::snprintf(path, sizeof(path), "build_logs/dumb_audio_" FT_UINT64_DECIMAL_FORMAT ".wav",
+    std::snprintf(path, sizeof(path), "tmp/build_logs/dumb_audio_" FT_UINT64_DECIMAL_FORMAT ".wav",
         cmp_get_process_id());
     const int32_t written = ft_write_file(path, bytes, size);
     if (written != FT_ERR_SUCCESS)

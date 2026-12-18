@@ -1,5 +1,7 @@
 # SCMA batch I/O and accessor/proxy supplement
 
+**Implemented and passed on Linux, 2026-12-18** — SCMA-BIO-07–10, 13–14 and 16R. [Tests and results](../review_checkpoint.md#scma-test-progress). The original audit follows.
+
 The [batch and leak review](scma_batch_and_leak_closure.md) adds direct multi-request cases. The [accessor and proxy follow-up](scma_accessor_proxy_followup.md) records the current dispositions for the earlier provisional ACC rows below.
 
 Scope: atomic, independently runnable `FT_TEST` scenarios for the public SCMA batch read/write functions and exact accessor/proxy cases left open by the existing ledger. Static production/body audit only; native Windows inclusion is assessed from source. No source, test, or build files changed and no tests/builds run.

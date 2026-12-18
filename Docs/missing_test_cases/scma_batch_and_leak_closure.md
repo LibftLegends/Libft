@@ -1,5 +1,7 @@
 # SCMA batch I/O and leak-helper review
 
+**Implemented and passed on Linux, 2026-12-18** — SCB-O01–12, SCB-T01–07 and SCMA-LH-13. [Tests and results](../review_checkpoint.md#scma-test-progress). The original audit follows.
+
 This pass adds 12 production-path cases and one existing-body correction. The separate test-build leak inventory now contains 22 cases, including eight admitted by this pass. No historical MISSING parent is retired.
 
 ## Production batch I/O

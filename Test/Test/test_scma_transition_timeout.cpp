@@ -194,3 +194,44 @@ cleanup:
     }
     return (1);
 }
+
+// SCMA-59d
+FT_TEST(test_scma_try_disable_active_worker)
+{
+    s_scma_transition_state state;
+    pthread_t worker;
+    int32_t status = FT_ERR_INVALID_STATE;
+    int32_t joined = FT_ERR_INVALID_STATE;
+
+    scma_test_reset();
+    const ft_bool initial = scma_is_thread_safe_enabled();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_enable_thread_safety_timed(1000U));
+    state.ready.store(0);
+    state.release.store(0);
+    state.lock_result.store(FT_ERR_INVALID_STATE);
+    state.unlock_result.store(FT_ERR_INVALID_STATE);
+    const int32_t created = pthread_create(&worker, ft_nullptr,
+        scma_transition_worker, &state);
+    if (created == 0)
+    {
+        uint32_t attempts = 0;
+        while (!state.ready.load() && attempts++ < 1000U)
+            (void)pt_thread_sleep(1);
+        if (state.ready.load())
+            status = scma_try_set_thread_safety(FT_FALSE);
+        state.release.store(1);
+        joined = pthread_join(worker, ft_nullptr);
+    }
+    const ft_bool enabled = scma_is_thread_safe_enabled();
+    const ft_bool pending = scma_allocator_transition_pending_for_test();
+    const int32_t restored = scma_try_set_thread_safety(initial);
+    FT_ASSERT_EQ(0, created);
+    FT_ASSERT_EQ(0, joined);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, state.lock_result.load());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, state.unlock_result.load());
+    FT_ASSERT_EQ(FT_ERR_TIMEOUT, status);
+    FT_ASSERT(enabled);
+    FT_ASSERT(!pending);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored);
+    return (1);
+}

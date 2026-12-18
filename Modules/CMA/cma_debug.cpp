@@ -206,17 +206,13 @@ static Block *cma_next_live_block(Block *block)
     return (nullptr);
 }
 
-int32_t cma_get_leak_summary(cma_leak_summary *out_summary)
+static void cma_collect_leak_summary_locked(cma_leak_summary &summary)
 {
-    ft_bool lock_acquired;
     Page *page;
-    cma_leak_summary summary;
+    ft_size_t size = 0;
+    ft_bool ignored = FT_FALSE;
+    void *pointer = nullptr;
 
-    if (out_summary == nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    lock_acquired = FT_FALSE;
-    if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
-        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
     summary.live_block_count = 0;
     summary.live_bytes = 0;
     summary.ignored_block_count = 0;
@@ -243,7 +239,33 @@ int32_t cma_get_leak_summary(cma_leak_summary *out_summary)
         }
         page = page->next;
     }
-    *out_summary = summary;
+    while ((pointer = cma_small_arena_next_leak_locked(pointer, &size,
+                &ignored)) != nullptr)
+    {
+        if (ignored)
+        {
+            ++summary.ignored_block_count;
+            summary.ignored_bytes += size;
+        }
+        else
+        {
+            ++summary.live_block_count;
+            summary.live_bytes += size;
+        }
+    }
+    return ;
+}
+
+int32_t cma_get_leak_summary(cma_leak_summary *out_summary)
+{
+    ft_bool lock_acquired;
+
+    if (out_summary == nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    lock_acquired = FT_FALSE;
+    if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
+        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    cma_collect_leak_summary_locked(*out_summary);
     cma_unlock_allocator(lock_acquired);
     return (FT_ERR_SUCCESS);
 }
@@ -263,21 +285,9 @@ int32_t cma_get_leak_entries(cma_leak_entry *entries, ft_size_t capacity,
     lock_acquired = FT_FALSE;
     if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
         return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    leak_count = 0;
-    page = page_list;
-    while (page != nullptr)
-    {
-        Block *block;
-
-        block = cma_next_live_block(page->blocks);
-        while (block != nullptr)
-        {
-            if (block->leak_ignored == FT_FALSE)
-                leak_count += 1;
-            block = cma_next_live_block(block->next);
-        }
-        page = page->next;
-    }
+    cma_leak_summary summary;
+    cma_collect_leak_summary_locked(summary);
+    leak_count = summary.live_block_count;
     *entry_count = leak_count;
     if (capacity < leak_count)
     {
@@ -303,6 +313,19 @@ int32_t cma_get_leak_entries(cma_leak_entry *entries, ft_size_t capacity,
         }
         page = page->next;
     }
+    ft_size_t size = 0;
+    ft_bool ignored = FT_FALSE;
+    void *pointer = nullptr;
+    while ((pointer = cma_small_arena_next_leak_locked(pointer, &size,
+                &ignored)) != nullptr)
+    {
+        if (!ignored)
+        {
+            entries[output_index].memory_pointer = pointer;
+            entries[output_index].size = size;
+            ++output_index;
+        }
+    }
     cma_unlock_allocator(lock_acquired);
     return (FT_ERR_SUCCESS);
 }
@@ -316,32 +339,7 @@ int32_t cma_report_leaks(void)
     lock_acquired = FT_FALSE;
     if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
         return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    summary.live_block_count = 0;
-    summary.live_bytes = 0;
-    summary.ignored_block_count = 0;
-    summary.ignored_bytes = 0;
-    page = page_list;
-    while (page != nullptr)
-    {
-        Block *block;
-
-        block = cma_next_live_block(page->blocks);
-        while (block != nullptr)
-        {
-            if (block->leak_ignored == FT_TRUE)
-            {
-                summary.ignored_block_count += 1;
-                summary.ignored_bytes += cma_block_user_size(block);
-            }
-            else
-            {
-                summary.live_block_count += 1;
-                summary.live_bytes += cma_block_user_size(block);
-            }
-            block = cma_next_live_block(block->next);
-        }
-        page = page->next;
-    }
+    cma_collect_leak_summary_locked(summary);
     std::printf("[cma] leak summary: live_blocks=%" PRIu64 " live_bytes=%" PRIu64
         " ignored_blocks=%" PRIu64 " ignored_bytes=%" PRIu64 "\n",
         summary.live_block_count, summary.live_bytes,
@@ -371,49 +369,53 @@ int32_t cma_report_leaks(void)
         }
         page = page->next;
     }
+    ft_size_t size = 0;
+    ft_bool ignored = FT_FALSE;
+    void *pointer = nullptr;
+    while ((pointer = cma_small_arena_next_leak_locked(pointer, &size,
+                &ignored)) != nullptr)
+    {
+        if (!ignored)
+            std::printf("  [leak] test=<unknown> pointer=%p size=%" PRIu64 "\n",
+                pointer, size);
+    }
+    cma_unlock_allocator(lock_acquired);
+    return (FT_ERR_SUCCESS);
+}
+
+static int32_t cma_set_leak_ignored(void *memory_pointer, ft_bool ignored)
+{
+    ft_bool lock_acquired;
+    Block *block;
+
+    if (memory_pointer == nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    lock_acquired = FT_FALSE;
+    if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
+        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    if (cma_small_arena_set_ignored_locked(memory_pointer, ignored))
+    {
+        cma_unlock_allocator(lock_acquired);
+        return (FT_ERR_SUCCESS);
+    }
+    block = cma_find_block_for_pointer(memory_pointer);
+    if (block == nullptr || cma_block_is_free(block) == FT_TRUE)
+    {
+        cma_unlock_allocator(lock_acquired);
+        return (FT_ERR_INVALID_HANDLE);
+    }
+    block->leak_ignored = ignored;
     cma_unlock_allocator(lock_acquired);
     return (FT_ERR_SUCCESS);
 }
 
 int32_t cma_untrack_leak(void *memory_pointer)
 {
-    ft_bool lock_acquired;
-    Block *block;
-
-    if (memory_pointer == nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    lock_acquired = FT_FALSE;
-    if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
-        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    block = cma_find_block_for_pointer(memory_pointer);
-    if (block == nullptr || cma_block_is_free(block) == FT_TRUE)
-    {
-        cma_unlock_allocator(lock_acquired);
-        return (FT_ERR_INVALID_HANDLE);
-    }
-    block->leak_ignored = FT_TRUE;
-    cma_unlock_allocator(lock_acquired);
-    return (FT_ERR_SUCCESS);
+    return (cma_set_leak_ignored(memory_pointer, FT_TRUE));
 }
 
 int32_t cma_track_leak(void *memory_pointer)
 {
-    ft_bool lock_acquired;
-    Block *block;
-
-    if (memory_pointer == nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    lock_acquired = FT_FALSE;
-    if (cma_lock_allocator(&lock_acquired) != FT_ERR_SUCCESS)
-        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    block = cma_find_block_for_pointer(memory_pointer);
-    if (block == nullptr || cma_block_is_free(block) == FT_TRUE)
-    {
-        cma_unlock_allocator(lock_acquired);
-        return (FT_ERR_INVALID_HANDLE);
-    }
-    block->leak_ignored = FT_FALSE;
-    cma_unlock_allocator(lock_acquired);
-    return (FT_ERR_SUCCESS);
+    return (cma_set_leak_ignored(memory_pointer, FT_FALSE));
 }
 #endif

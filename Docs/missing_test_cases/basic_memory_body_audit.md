@@ -1,5 +1,7 @@
 # Basic memory contracts and exact boundary assertions
 
+**Implemented and passed on Linux, 2026-12-18** — BMB-01–19 (19 tests). [Test registrations](../../Test/Test/test_basic_memory_boundaries.cpp) · [Focused run](../review_checkpoint.md#basic-test-progress)
+
 This audit adds 19 individual runtime cases and four corrections to existing bodies. No historical MISSING parent is retired. The [byte and memory census](basic_byte_memory.md) retains the existing fixed-copy, checked-arithmetic and null-operand cases.
 
 ## New runtime cases
@@ -28,7 +30,7 @@ This audit adds 19 individual runtime cases and four corrections to existing bod
 
 ## Contract and existing test corrections
 
-- The Basic README describes `ft_memmove_s` as overlap-safe. `basic_memmove_s.cpp` currently returns OVERLAP and zeroes the declared destination instead. There is no in-tree production caller of that wrapper outside its declaration and definition. When resolving the source/documentation discrepancy, update `test_basic_memmove_s_basic` in place to assert the documented right-overlap result, with bytes outside the written span preserved. BMB-06 and BMB-07 cover different valid alias layouts.
+- Resolved on 2026-12-18. All three alias layouts failed before the fix. Valid calls now delegate to `ft_memmove`. The updated `test_basic_memmove_s_basic` checks right overlap and untouched bytes. BMB-06 and BMB-07 verify left overlap and self-copy.
 - `test_basic_memmove_s_destination_too_small` supplies a source range one byte longer than the actual backing region. The capacity rejection occurs first, so that body currently tests rejection and sentinels, but cannot distinguish an unintended source check on that setup. Give it a real source span that overlaps a deliberately undersized declared destination, while preserving the original sentinel assertion. The separate `..._small_buffer_zeroes_entire_destination_size` body already checks clearing for disjoint buffers.
 - Extend `test_basic_memcpy_s_overlap_detected` by asserting that the sentinel before the right-overlapping destination survives. Its existing checks already verify every byte in the declared destination is cleared.
 - Use two distinct backing arrays in `test_basic_constant_time_equal_reports_equal_buffers`. The current two equal string literals can be pooled and share an address, which would let an incorrect pointer-identity check pass this fixture. These functional checks establish byte comparison semantics. They do not measure timing.

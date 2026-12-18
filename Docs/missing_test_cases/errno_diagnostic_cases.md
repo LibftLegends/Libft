@@ -1,5 +1,7 @@
 # Errno diagnostic and writer cases
 
+**Linux verification, 2026-12-18** — ERD-L01–07 and ERD-O01–03 passed. [Tests and execution details](../review_checkpoint.md#errno-test-progress). Windows remains pending. Earlier missing counts below describe the original audit.
+
 The public API inventory is in [Errno public contracts](errno_public_contracts.md). This review accounts for the production lifecycle diagnostics and the internal single-string writer used by Voxel. The entries describe missing coverage. Native execution and the production-linked fixture are still pending.
 
 ## Production lifecycle diagnostics
