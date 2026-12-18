@@ -1159,7 +1159,7 @@ typename ft_vector<ElementType>::iterator ft_vector<ElementType>::erase(iterator
         ft_vector<ElementType>::set_error(lock_error);
         return (this->_data + this->_size);
     }
-    const ft_size_t index = pos - this->_data;
+    const ft_size_t index = static_cast<ft_size_t>(pos - this->_data);
     const int32_t result = this->erase_at_unlocked(index);
     iterator next = this->_data + this->_size;
     if (result == FT_ERR_SUCCESS && index < this->_size)
