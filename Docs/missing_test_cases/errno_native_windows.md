@@ -1,5 +1,7 @@
 # Errno native Windows residual review
 
+**Linux verification, 2026-12-18** — ERR-O-01 and ERR-O-03b/c/d passed. [Tests and execution details](../review_checkpoint.md#errno-test-progress). Windows remains pending. Earlier missing counts below describe the original audit.
+
 Static source/build-graph review only. No tests, builds, or child processes were run. This supplement preserves the accepted **ERR-O-01** outcome check as a separate case and splits the `ft_exit` diagnostic branch coverage into independent outcomes.
 
 ## Native test source inclusion and stderr failure fixture

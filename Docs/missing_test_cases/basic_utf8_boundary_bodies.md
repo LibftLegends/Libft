@@ -1,5 +1,7 @@
 # Basic UTF-8 boundaries and exact output assertions
 
+**Implemented and passed on Linux, 2026-12-18** — BUB-01–32 (32 tests). [Test registrations](../../Test/Test/test_basic_utf8_boundaries.cpp) · [Focused run](../review_checkpoint.md#basic-test-progress)
+
 This pass adds 32 independent runtime cases, ten corrections to existing bodies, and one compile-only check. No historical MISSING parent is retired. Earlier accepted cases remain in the [text and numeric ledger](basic_text_utf_numeric.md) and [Basic declaration census](basic_declaration_census.md).
 
 ## New runtime cases

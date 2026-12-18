@@ -1,5 +1,7 @@
 # CMA `cma_free_double` audit
 
+**Implementation update, 2026-12-18** — Implemented CMA-32a/b/c. Both allocated-array cases check the live slot count before controller teardown. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+
 Scope: production `cma_free_double` and its direct size-query/deallocation dependencies. This supplements the accepted CMA-32a/b rows in `allocators.md`; it does not edit or renumber the global ledger. Native Windows source/body review only. No tests/builds run and no source/test code changed.
 
 ## Direct-body search and implementation map

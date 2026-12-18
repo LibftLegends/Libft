@@ -22,7 +22,7 @@ FT_TEST(test_file_write_all_atomic_replaces_content)
     const char *file_path;
     ft_string content;
 
-    file_path = "build_logs/test_file_write_all_atomic.txt";
+    file_path = "tmp/build_logs/test_file_write_all_atomic.txt";
     (void)file_delete(file_path);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(file_path, "old", 3));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all_atomic(file_path, "new-value", 9));

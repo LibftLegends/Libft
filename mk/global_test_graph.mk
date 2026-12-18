@@ -107,26 +107,28 @@ endef
 $(foreach source_file,$(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(eval $(call LIBFT_GLOBAL_DEFINE_TEST_OBJECT,$(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/%.o,$(source_file)),$(source_file))))
 $(foreach source_file,$(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(eval $(call LIBFT_GLOBAL_DEFINE_TEST_DEBUG_OBJECT,$(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/%.o,$(source_file)),$(source_file))))
 
+LIBFT_TEST_RESPONSE_FILE = $(if $(CAMPUS_BUILD_DIR),$(CAMPUS_BUILD_DIR)/$(notdir $@),$@).rsp
+
 $(LIBFT_GLOBAL_TEST_EXECUTABLE): $(LIBFT_GLOBAL_TEST_OBJECTS) \
 		$(LIBFT_GLOBAL_TEST_TARGET) mk/global_test_graph.mk
 	@if [ "$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|link|libft|Test|$@"; else printf '\033[1;35m[LIBFT][Test] Linking %s\033[0m\n' "$@"; fi
 	@$(MKDIR) "$(dir $@)"
-	@sh mk/write_object_response_file.sh "$@.rsp" "$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/Test" "Test" $(LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES) -- $(LIBFT_GLOBAL_TEST_EXCLUDED_OBJECTS)
-	@printf '%s\n' "$(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_TEST_TARGET) $(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_END)" >> "$@.rsp"
-	@$(CXX) $(LIBFT_GLOBAL_TEST_CXX_FLAGS) -o $@ @$@.rsp \
+	@sh mk/write_object_response_file.sh "$(LIBFT_TEST_RESPONSE_FILE)" "$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/Test" "Test" $(LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES) -- $(LIBFT_GLOBAL_TEST_EXCLUDED_OBJECTS)
+	@printf '%s\n' "$(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_TEST_TARGET) $(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_END)" >> "$(LIBFT_TEST_RESPONSE_FILE)"
+	@$(CXX) $(LIBFT_GLOBAL_TEST_CXX_FLAGS) -o $@ @$(LIBFT_TEST_RESPONSE_FILE) \
 		$(LIBFT_GLOBAL_TEST_LINK_FLAGS)
-	@$(RM) $@.rsp
+	@$(RM) $(LIBFT_TEST_RESPONSE_FILE)
 	@printf '\033[1;35m[LIBFT][Test] Link ready: %s\033[0m\n' "$@"
 
 $(LIBFT_GLOBAL_TEST_DEBUG_EXECUTABLE): $(LIBFT_GLOBAL_TEST_DEBUG_OBJECTS) \
 		$(LIBFT_GLOBAL_TEST_DEBUG_TARGET) mk/global_test_graph.mk
 	@if [ "$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|link|libft|TestDebug|$@"; else printf '\033[1;35m[LIBFT][TestDebug] Linking %s\033[0m\n' "$@"; fi
 	@$(MKDIR) "$(dir $@)"
-	@sh mk/write_object_response_file.sh "$@.rsp" "$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Test" "Test" $(LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES) -- $(LIBFT_GLOBAL_TEST_DEBUG_EXCLUDED_OBJECTS)
-	@printf '%s\n' "$(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_TEST_DEBUG_TARGET) $(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_END)" >> "$@.rsp"
-	@$(CXX) $(LIBFT_GLOBAL_TEST_DEBUG_CXX_FLAGS) -o $@ @$@.rsp \
+	@sh mk/write_object_response_file.sh "$(LIBFT_TEST_RESPONSE_FILE)" "$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Test" "Test" $(LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES) -- $(LIBFT_GLOBAL_TEST_DEBUG_EXCLUDED_OBJECTS)
+	@printf '%s\n' "$(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_TEST_DEBUG_TARGET) $(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_END)" >> "$(LIBFT_TEST_RESPONSE_FILE)"
+	@$(CXX) $(LIBFT_GLOBAL_TEST_DEBUG_CXX_FLAGS) -o $@ @$(LIBFT_TEST_RESPONSE_FILE) \
 		$(LIBFT_GLOBAL_TEST_LINK_FLAGS)
-	@$(RM) $@.rsp
+	@$(RM) $(LIBFT_TEST_RESPONSE_FILE)
 	@printf '\033[1;35m[LIBFT][TestDebug] Link ready: %s\033[0m\n' "$@"
 
 LIBFT_GLOBAL_TEST_ACTIVE_DEPENDENCIES := $(LIBFT_GLOBAL_TEST_DEPENDENCIES)
@@ -134,3 +136,21 @@ ifneq ($(filter debug-tests run-debug-tests,$(MAKECMDGOALS)),)
     LIBFT_GLOBAL_TEST_ACTIVE_DEPENDENCIES := $(LIBFT_GLOBAL_TEST_DEBUG_DEPENDENCIES)
 endif
 -include $(wildcard $(LIBFT_GLOBAL_TEST_ACTIVE_DEPENDENCIES))
+
+# Production diagnostics are compiled out of the aggregate test archive.
+LIBFT_ERRNO_CHILD := $(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/errno_child$(suffix $(LIBFT_GLOBAL_TEST_EXECUTABLE))
+.PHONY: test-errno-diagnostics
+test-errno-diagnostics: $(LIBFT_GLOBAL_TARGET)
+	@$(MKDIR) "$(dir $(LIBFT_ERRNO_CHILD))"
+	@$(CXX) $(COMPILE_FLAGS) -DLIBFT_INTERNAL_HEADERS Test/tools/test_errno_child.cpp \
+		$(LIBFT_GLOBAL_TARGET) $(LIBFT_GLOBAL_TEST_LINK_FLAGS) -o "$(LIBFT_ERRNO_CHILD)"
+	@python3 Test/tools/test_errno_diagnostics.py "$(LIBFT_ERRNO_CHILD)"
+
+# A broken allocator TLS destructor must not strand the shared runner.
+LIBFT_CMA_EXIT_TEST := $(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/cma_thread_exit$(suffix $(LIBFT_GLOBAL_TEST_EXECUTABLE))
+.PHONY: test-cma-thread-exit
+test-cma-thread-exit: $(LIBFT_GLOBAL_TEST_TARGET)
+	@$(MKDIR) "$(dir $(LIBFT_CMA_EXIT_TEST))"
+	@$(CXX) $(LIBFT_GLOBAL_TEST_CXX_FLAGS) Test/main.cpp Test/tools/test_cma_thread_exit.cpp \
+		$(LIBFT_GLOBAL_TEST_TARGET) $(LIBFT_GLOBAL_TEST_LINK_FLAGS) -o "$(LIBFT_CMA_EXIT_TEST)"
+	@FT_TEST_HIDE_SUCCESSFUL=1 python3 -c 'import subprocess, sys; subprocess.run([sys.argv[1]], check=True, timeout=15)' "$(LIBFT_CMA_EXIT_TEST)"

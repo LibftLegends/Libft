@@ -15,7 +15,9 @@ FT_TEST(test_basic_align_up_checked)
     FT_ASSERT_EQ(static_cast<ft_size_t>(16), result);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         ft_align_up_checked(4, 3, &result));
+    FT_ASSERT_EQ(16U, result);
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         ft_align_up_checked(FT_SYSTEM_SIZE_MAX, 2, &result));
+    FT_ASSERT_EQ(16U, result);
     return (1);
 }

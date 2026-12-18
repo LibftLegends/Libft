@@ -1,5 +1,7 @@
 # Basic string and ASCII boundary audit
 
+**Implemented and passed on Linux, 2026-12-18** — BSB-01–25 (25 tests). [Test registrations](../../Test/Test/test_basic_string_boundaries.cpp) · [Focused run](../review_checkpoint.md#basic-test-progress)
+
 This pass adds 25 individual runtime cases and three corrections to existing test bodies. No historical MISSING parent is retired. The registrable cases below supplement the [declaration census](basic_declaration_census.md), [ASCII classification review](basic_ascii_classification.md) and [text boundary review](basic_text_boundaries.md).
 
 ## New runtime cases

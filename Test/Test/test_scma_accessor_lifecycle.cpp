@@ -209,6 +209,7 @@ FT_TEST(test_scma_accessor_initialize_invalid_handle_sets_error_and_unbinds)
     invalid_handle.index = FT_SYSTEM_SIZE_MAX;
     invalid_handle.generation = FT_SYSTEM_SIZE_MAX;
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, accessor.initialize(invalid_handle));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, accessor._initialised_state);
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, accessor.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, accessor.initialize());
     FT_ASSERT_EQ(0, accessor.is_bound());
@@ -387,5 +388,122 @@ FT_TEST(test_scma_accessor_move_constructor_deleted)
 {
     FT_ASSERT_EQ(false,
         static_cast<bool>(std::is_move_constructible<scma_handle_accessor<int> >::value));
+    return (1);
+}
+
+// SAC-G01D
+FT_TEST(test_scma_accessor_destroyed_read_struct_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.read_struct(value);
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G02D
+FT_TEST(test_scma_accessor_destroyed_write_struct_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.write_struct(value);
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G03D
+FT_TEST(test_scma_accessor_destroyed_read_at_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.read_at(value, 0U);
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G04D
+FT_TEST(test_scma_accessor_destroyed_write_at_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        int value = 17;
+        (void)accessor.write_at(value, 0U);
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G05D
+FT_TEST(test_scma_accessor_destroyed_get_count_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.get_count();
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G06D
+FT_TEST(test_scma_accessor_destroyed_dereference_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.operator*();
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G07D
+FT_TEST(test_scma_accessor_destroyed_const_dereference_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        const scma_handle_accessor<int> &view = accessor;
+        (void)view.operator*();
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G08D
+FT_TEST(test_scma_accessor_destroyed_arrow_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.operator->();
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G09D
+FT_TEST(test_scma_accessor_destroyed_const_arrow_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        const scma_handle_accessor<int> &view = accessor;
+        (void)view.operator->();
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G10D
+FT_TEST(test_scma_accessor_destroyed_subscript_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        (void)accessor.operator[](0U);
+    }, FT_TRUE));
+    return (1);
+}
+
+// SAC-G11D
+FT_TEST(test_scma_accessor_destroyed_const_subscript_aborts)
+{
+    FT_ASSERT_EQ(1, scma_accessor_expect_sigabrt_in_state([](scma_handle_accessor<int> &accessor)
+    {
+        const scma_handle_accessor<int> &view = accessor;
+        (void)view.operator[](0U);
+    }, FT_TRUE));
     return (1);
 }

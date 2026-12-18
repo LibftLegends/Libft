@@ -8,7 +8,7 @@
 FT_TEST(test_dumb_io_read_file_preserves_binary_and_empty_files)
 {
     char path[128];
-    std::snprintf(path, sizeof(path), "build_logs/dumb_io_binary_" FT_UINT64_DECIMAL_FORMAT ".bin",
+    std::snprintf(path, sizeof(path), "tmp/build_logs/dumb_io_binary_" FT_UINT64_DECIMAL_FORMAT ".bin",
         cmp_get_process_id());
     const char payload[] = {'\0', 'a', '\r', '\n'};
     char *buffer = ft_nullptr;

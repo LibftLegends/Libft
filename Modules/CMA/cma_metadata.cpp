@@ -113,6 +113,10 @@ static int32_t cma_metadata_apply_protection(ft_bool make_inaccessible)
         }
         else
         {
+#ifdef LIBFT_TEST_BUILD
+            if (cma_fail_native_for_test(CMA_NATIVE_WRITE_ENABLE))
+                return (FT_ERR_INVALID_STATE);
+#endif
             if (cmp_cma_memory_protect_read_write(chunk->memory,
                     chunk->size) != FT_ERR_SUCCESS)
                 return (FT_ERR_INVALID_STATE);

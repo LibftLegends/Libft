@@ -14,7 +14,9 @@ FT_TEST(test_basic_size_multiply_checked)
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         ft_size_multiply_checked(0, FT_SYSTEM_SIZE_MAX, &result));
     FT_ASSERT_EQ(static_cast<ft_size_t>(0), result);
+    result = 37U;
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         ft_size_multiply_checked(FT_SYSTEM_SIZE_MAX, 2, &result));
+    FT_ASSERT_EQ(37U, result);
     return (1);
 }

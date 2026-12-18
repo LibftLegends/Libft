@@ -6,6 +6,9 @@
 #include "../CPP_class/class_big_number.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
 #include <charconv>
+#ifdef DEBUG
+#include <filesystem>
+#endif
 #include <cstddef>
 #include <limits>
 #include "../Basic/limits.hpp"
@@ -731,3 +734,15 @@ ft_bool api_http_stream_json_payload(json_group *payload,
         return (FT_FALSE);
     return (flush());
 }
+
+#ifdef DEBUG
+std::FILE *api_open_debug_log(const char *path)
+{
+    std::error_code directory_error;
+
+    std::filesystem::create_directories("tmp/build_logs", directory_error);
+    if (directory_error)
+        return (nullptr);
+    return (std::fopen(path, "a"));
+}
+#endif

@@ -5,6 +5,34 @@
 #include <charconv>
 #include <cstdio>
 
+#ifdef LIBFT_TEST_BUILD
+thread_local errno_flush_probe *g_errno_flush_probe = ft_nullptr;
+#endif
+
+static ft_size_t write_stderr_bytes(const char *data, ft_size_t length) noexcept
+{
+    const ft_size_t written = std::fwrite(data, 1U, length, stderr);
+
+#ifdef LIBFT_TEST_BUILD
+    if (g_errno_flush_probe != ft_nullptr)
+        g_errno_flush_probe->bytes_written += written;
+#endif
+    return (written);
+}
+
+static int32_t flush_stderr() noexcept
+{
+#ifdef LIBFT_TEST_BUILD
+    if (g_errno_flush_probe != ft_nullptr)
+    {
+        g_errno_flush_probe->bytes_at_flush = g_errno_flush_probe->bytes_written;
+        ++g_errno_flush_probe->flushes;
+        return (EOF);
+    }
+#endif
+    return (std::fflush(stderr));
+}
+
 int32_t errno_write_stderr(const char *string) noexcept
 {
     size_t write_length;
@@ -13,10 +41,10 @@ int32_t errno_write_stderr(const char *string) noexcept
     if (string == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     write_length = ft_strlen_size_t(string);
-    write_result = std::fwrite(string, 1, write_length, stderr);
+    write_result = write_stderr_bytes(string, write_length);
     if (write_result != write_length)
         return (FT_ERR_SYSTEM);
-    if (std::fflush(stderr) != 0 || std::ferror(stderr) != 0)
+    if (flush_stderr() != 0 || std::ferror(stderr) != 0)
         return (FT_ERR_SYSTEM);
     return (FT_ERR_SUCCESS);
 }
@@ -33,13 +61,13 @@ int32_t errno_write_stderr_fragments(const char *const *fragments,
         const ft_size_t size = ft_strlen_size_t(fragment);
         if (size > sizeof(buffer) - buffered_size && buffered_size != 0U)
         {
-            if (std::fwrite(buffer, 1U, buffered_size, stderr) != buffered_size)
+            if (write_stderr_bytes(buffer, buffered_size) != buffered_size)
                 return (FT_ERR_SYSTEM);
             buffered_size = 0U;
         }
         if (size > sizeof(buffer))
         {
-            if (std::fwrite(fragment, 1U, size, stderr) != size)
+            if (write_stderr_bytes(fragment, size) != size)
                 return (FT_ERR_SYSTEM);
         }
         else if (size != 0U)
@@ -49,9 +77,9 @@ int32_t errno_write_stderr_fragments(const char *const *fragments,
         }
     }
     if (buffered_size != 0U
-        && std::fwrite(buffer, 1U, buffered_size, stderr) != buffered_size)
+        && write_stderr_bytes(buffer, buffered_size) != buffered_size)
         return (FT_ERR_SYSTEM);
-    if (std::fflush(stderr) != 0 || std::ferror(stderr) != 0)
+    if (flush_stderr() != 0 || std::ferror(stderr) != 0)
         return (FT_ERR_SYSTEM);
     return (FT_ERR_SUCCESS);
 }

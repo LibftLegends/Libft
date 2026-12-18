@@ -59,7 +59,7 @@ static void api_retry_circuit_debug_log(const char *message)
 {
     std::FILE *file_pointer;
 
-    file_pointer = std::fopen("api_retry_debug.log", "a");
+    file_pointer = api_open_debug_log("tmp/build_logs/api_retry_debug.log");
     if (!file_pointer)
         return ;
     std::fprintf(file_pointer, "%s\n", message);

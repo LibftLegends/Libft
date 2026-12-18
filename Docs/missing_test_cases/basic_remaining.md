@@ -1,5 +1,7 @@
 # Basic remaining behavior census
 
+**Linux verification, 2026-12-18** — BR-01–06, BR-09–11, BR-12a/b/c, BR-13–14, BR-16a/b, BR-19, BR-21 (18 new tests) passed. Strengthened BR-15, BR-18, BR-20 and BR-22–23. [Run details](../review_checkpoint.md#basic-test-progress)
+
 Native Windows static review; documentation only. No code, tests, or builds changed or run. This file complements [`basic_errno.md`](basic_errno.md): it excludes all APIs and IDs already recorded there. It focuses on signed comparisons, searches/ranges, bounded strings, numeric conversion, and UTF/wide conversion. Each MISSING row names one independently runnable expected outcome; IDs are local to this nonoverlapping supplement.
 
 Test links are relative to `Libft/Test/Test`; implementation links are relative to `Libft/Modules/Basic` unless noted. A test name is counted as evidence only where its body assertion directly checks the stated outcome.

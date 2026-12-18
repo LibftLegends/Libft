@@ -28,18 +28,41 @@ int test_cma_checked_free_offset(void)
     memory_pointer = static_cast<char *>(cma_malloc(32));
     if (!memory_pointer)
         return (0);
-    if (cma_checked_free(memory_pointer + 10) == 0)
-        return (0);
-    cma_free(memory_pointer);
+    ft_memset(memory_pointer, 0x37, 32U);
+    const int32_t status = cma_checked_free(memory_pointer + 10);
+    const ft_bool owned = cma_alloc_size(memory_pointer) >= 32U;
+    ft_size_t index = 0;
+    while (owned && index < 32U && memory_pointer[index] == 0x37)
+        ++index;
+    if (owned)
+        cma_free(memory_pointer);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, status);
+    FT_ASSERT_EQ(32U, index);
     return (1);
 }
 
 int test_cma_checked_free_invalid(void)
 {
-    int local_variable;
+    int32_t local_variable = 0;
+    ft_size_t allocations = 0;
+    ft_size_t frees = 0;
+    ft_size_t current = 0;
+    ft_size_t peak = 0;
+    ft_size_t after_allocations = 0;
+    ft_size_t after_frees = 0;
+    ft_size_t after_current = 0;
+    ft_size_t after_peak = 0;
 
-    if (cma_checked_free(&local_variable) == 0)
-        return (0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        cma_get_extended_stats(&allocations, &frees, &current, &peak));
+    const int32_t status = cma_checked_free(&local_variable);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_extended_stats(&after_allocations,
+        &after_frees, &after_current, &after_peak));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, status);
+    FT_ASSERT_EQ(allocations, after_allocations);
+    FT_ASSERT_EQ(frees, after_frees);
+    FT_ASSERT_EQ(current, after_current);
+    FT_ASSERT_EQ(peak, after_peak);
     return (1);
 }
 

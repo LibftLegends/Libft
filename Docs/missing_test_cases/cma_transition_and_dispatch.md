@@ -1,5 +1,7 @@
 # CMA transition and backend dispatch follow-up
 
+**Implementation update, 2026-12-18** — CMT-L01–06 and CMT-O01–12 passed on Linux. CMT-L06 runs separately via `make -j1 test-cma-thread-exit`. Both checked-free corrections are in place. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+
 This pass adds 18 runtime cases comprising six allocator/control-state cases and 12 ordinary cases. Two existing checked-free bodies need stronger assertions. No historical MISSING parent is retired. The [allocator ledger](allocators.md) and [backend audit](cma_backend_state_audit.md) retain the previously accepted cases.
 
 ## Allocator and backend transitions

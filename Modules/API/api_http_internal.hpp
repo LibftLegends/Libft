@@ -12,6 +12,10 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include <limits.h>
+#ifdef DEBUG
+#include <cstdio>
+std::FILE *api_open_debug_log(const char *path);
+#endif
 
 class ft_string;
 

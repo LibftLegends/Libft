@@ -236,12 +236,15 @@ FT_TEST(test_basic_utf8_encode_emoji)
 
 FT_TEST(test_basic_utf8_encode_reports_small_buffer)
 {
-    char buffer[3];
+    char buffer[3] = {'a', 'b', 'c'};
+    ft_size_t length = 99U;
 
-    buffer[0] = '\0';
-    buffer[1] = '\0';
-    buffer[2] = '\0';
-    FT_ASSERT(FT_ERR_SUCCESS != ft_utf8_encode(0x20AC, buffer, sizeof(buffer), ft_nullptr));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
+        ft_utf8_encode(0x20AC, buffer, sizeof(buffer), &length));
+    FT_ASSERT_EQ(99U, length);
+    FT_ASSERT_EQ('a', buffer[0]);
+    FT_ASSERT_EQ('b', buffer[1]);
+    FT_ASSERT_EQ('c', buffer[2]);
     return (1);
 }
 

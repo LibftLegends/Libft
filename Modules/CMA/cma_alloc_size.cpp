@@ -13,7 +13,7 @@ ft_size_t cma_block_size(const void *memory_pointer)
 
     if (memory_pointer == nullptr)
         return (0);
-    if (cma_backend_is_enabled())
+    if (cma_backend_is_enabled() && cma_backend_owns_pointer(memory_pointer))
         return (0);
     if (cma_checked_block_size(memory_pointer, &block_size) != FT_ERR_SUCCESS)
         return (0);

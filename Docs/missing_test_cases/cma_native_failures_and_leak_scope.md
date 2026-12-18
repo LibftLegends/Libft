@@ -1,5 +1,7 @@
 # CMA native allocation failures and test-build leak coverage
 
+**Implementation update, 2026-12-18** — All 14 production cases (CNP-L01–02 and CNP-O01–12) and five test-support cases (CNP-T01–05) passed on Linux with metadata protection enabled. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+
 This closes the CMA source and test-body review for its public header. It adds 14 production-path cases (two control-state and 12 ordinary) to the prior 51. The separate test-build leak inventory contains 23 missing cases (18 existing proposals and five additions here), two provisional cases and one held case. Test-support counts stay separate from the production-path count.
 
 ## Production-path cases

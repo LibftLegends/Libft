@@ -128,6 +128,29 @@ int32_t cma_try_set_thread_safety(ft_bool enable);
 ft_bool cma_is_thread_safe_enabled(void);
 #ifdef LIBFT_TEST_BUILD
 ft_bool cma_allocator_transition_pending_for_test(void);
+ft_bool cma_has_allocator_mutex_for_test(void);
+
+enum cma_native_site
+{
+    CMA_NATIVE_NONE,
+    CMA_NATIVE_MUTEX,
+    CMA_NATIVE_PAYLOAD,
+    CMA_NATIVE_DESCRIPTOR,
+    CMA_NATIVE_FIRST_BLOCK,
+    CMA_NATIVE_WRITE_ENABLE
+};
+
+struct cma_native_probe
+{
+    cma_native_site pending;
+    cma_native_site hit;
+    uint32_t payload_releases;
+    uint32_t descriptor_releases;
+};
+
+extern thread_local cma_native_probe g_cma_native_probe;
+ft_bool cma_fail_native_for_test(cma_native_site site);
+
 
 struct cma_malloc_failure
 {
@@ -177,6 +200,9 @@ void    *cma_small_arena_reallocate_locked(void *memory_pointer,
             __attribute__ ((warn_unused_result, hot));
 #ifdef LIBFT_TEST_BUILD
 void    cma_small_arena_reset_for_tests(void);
+void    *cma_small_arena_next_leak_locked(const void *previous,
+            ft_size_t *size, ft_bool *ignored);
+ft_bool cma_small_arena_set_ignored_locked(void *pointer, ft_bool ignored);
 #endif
 #ifndef CMA_ENABLE_METADATA_PROTECTION
 # define CMA_ENABLE_METADATA_PROTECTION 1

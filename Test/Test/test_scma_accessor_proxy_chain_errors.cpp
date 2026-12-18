@@ -58,7 +58,7 @@ FT_TEST(test_scma_proxy_invalid_chain_arrow_returns_safe_pointer)
     scma_chain_value *element_pointer = element_proxy.operator->();
 
     FT_ASSERT(element_pointer != ft_nullptr);
-    element_pointer->number = 42;
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, element_proxy.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, accessor.read_at(read_value, 0));
     FT_ASSERT_EQ(11, read_value.number);
     scma_shutdown();

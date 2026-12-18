@@ -1,5 +1,7 @@
 # Basic, Errno, and Advanced test fixture review
 
+**Linux verification, 2026-12-18** — FND-03d.1, FND-03f.1 and FND-03g.1 passed. [Tests and execution details](../review_checkpoint.md#errno-test-progress). Windows remains pending. Earlier missing counts below describe the original audit.
+
 Each row specifies one missing `FT_TEST` registration. The evidence comes from the current implementations and existing test bodies. Native Windows compilation and execution remain pending.
 
 ## Basic conversion allocation failures

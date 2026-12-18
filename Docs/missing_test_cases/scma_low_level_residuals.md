@@ -1,5 +1,7 @@
 # SCMA low-level residual audit
 
+**Implemented and passed on Linux, 2026-12-18** — SCMA-52U, 53, 54a/b, 59a–d and SCMA-LH-01–11, 12a–c and 13. [Tests and results](../review_checkpoint.md#scma-test-progress). The original audit follows.
+
 The [batch and leak review](scma_batch_and_leak_closure.md#test-build-leak-helpers) admits the report-output fixture and seven more test-support cases. The test-only subtotal below describes the earlier slice.
 
 Scope: source/body audit of SCMA-53/54/59 proposal rows, stats and leak helpers, and tail-free/coalescing memory invariants. This supplements the allocator ledger; it does not replace or count its existing IDs. Native Windows source-only review; no tests/builds run and no production/test code changed.

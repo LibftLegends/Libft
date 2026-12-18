@@ -1,5 +1,7 @@
 # Basic text, UTF, predicate, and numeric follow-up
 
+**Linux verification, 2026-12-18** — BTXT-01–15 (15 new tests) passed. Strengthened BTXT-16. [Run details](../review_checkpoint.md#basic-test-progress)
+
 This is a nonoverlapping static census supplement. It does not duplicate IDs from [`basic_errno.md`](basic_errno.md), [`basic_remaining.md`](basic_remaining.md), the FND Basic rows, or arithmetic IDs BR-17 onward. Test body evidence is cited by exact `FT_TEST` name; no tests/builds were run and no code changed. Native source inclusion is from the global wildcard graph; execution on Windows is not asserted.
 
 ## Review basis and security scope

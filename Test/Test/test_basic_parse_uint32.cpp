@@ -16,8 +16,12 @@ FT_TEST(test_basic_parse_uint32)
     FT_ASSERT_EQ('x', *end_pointer);
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         ft_parse_uint32("4294967296", ft_nullptr, &value));
+    const char negative[] = "-1";
+    value = 42U;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
-        ft_parse_uint32("-1", ft_nullptr, &value));
+        ft_parse_uint32(negative, &end_pointer, &value));
+    FT_ASSERT(end_pointer == negative);
+    FT_ASSERT_EQ(42U, value);
     return (1);
 }
 
