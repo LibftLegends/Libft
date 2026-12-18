@@ -96,6 +96,22 @@ Per-biome terrain shaping (canyon terraces and gorges, the island basin) is
 applied to the built-in ten-biome set only, before biomes are blended, so
 borders stay continuous.
 
+## Wormhole caves and entrances
+
+In the built-in world, tunnels are carved in addition to the cave rooms and
+ravines. Each tunnel system is the meeting of two independent smooth 3D noise
+fields: every field is close to zero on a thin sheet, the sheets cross in a
+curve, and the blocks within a few blocks of that curve form a round, winding
+tunnel. Fields are stretched horizontally, so tunnels run mostly sideways and
+climb or drop gently. Two systems at different scales cross and branch, giving
+one large connected network (about 5 percent of the underground is air).
+
+Tunnels normally stay five blocks under the surface. Inside sparse "entrance
+zones" (a broad noise field above a threshold, never under water or near sea
+level) they may reach the surface, which opens natural cave mouths on hillsides
+and meadows. Trees, plants and snow caps skip any column whose ground was
+carved open.
+
 ## Rivers and lakes
 
 In the built-in world, rivers and lakes are carved into the terrain and the sea

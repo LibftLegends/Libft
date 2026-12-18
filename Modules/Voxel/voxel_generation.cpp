@@ -1767,6 +1767,126 @@ static ft_bool voxel_should_carve_ravine(uint64_t seed,
     return (FT_FALSE);
 }
 
+/* Wormhole tunnels. Two independent smooth 3D noise fields are each close to
+ * zero on a thin sheet; where both sheets meet they cross in a curve, and the
+ * blocks within a small distance of that curve form a winding tunnel with a
+ * round cross-section. The fields are stretched horizontally, so tunnels run
+ * mostly sideways and climb or fall gently. */
+static double voxel_worm_noise(uint64_t seed_value, int32_t world_block_x,
+    int32_t world_block_y, int32_t world_block_z, int32_t horizontal_scale,
+    int32_t vertical_scale) noexcept
+{
+    const int32_t cell_x = voxel_floor_div(world_block_x, horizontal_scale);
+    const int32_t cell_y = voxel_floor_div(world_block_y, vertical_scale);
+    const int32_t cell_z = voxel_floor_div(world_block_z, horizontal_scale);
+    const double fraction_x = voxel_smooth_factor(static_cast<double>(
+        world_block_x - cell_x * horizontal_scale)
+        / static_cast<double>(horizontal_scale));
+    const double fraction_y = voxel_smooth_factor(static_cast<double>(
+        world_block_y - cell_y * vertical_scale)
+        / static_cast<double>(vertical_scale));
+    const double fraction_z = voxel_smooth_factor(static_cast<double>(
+        world_block_z - cell_z * horizontal_scale)
+        / static_cast<double>(horizontal_scale));
+    double corner[2][2][2];
+    int32_t offset_x;
+    int32_t offset_y;
+    int32_t offset_z;
+
+    offset_z = 0;
+    while (offset_z < 2)
+    {
+        offset_y = 0;
+        while (offset_y < 2)
+        {
+            offset_x = 0;
+            while (offset_x < 2)
+            {
+                const uint64_t mixed = voxel_mix_u64(seed_value
+                    ^ (static_cast<uint64_t>(cell_x + offset_x)
+                        * UINT64_C(0x9E3779B97F4A7C15))
+                    ^ (static_cast<uint64_t>(cell_y + offset_y)
+                        * UINT64_C(0xC2B2AE3D27D4EB4F))
+                    ^ (static_cast<uint64_t>(cell_z + offset_z)
+                        * UINT64_C(0x165667B19E3779F9)));
+
+                corner[offset_z][offset_y][offset_x] = (static_cast<double>(
+                    mixed >> 11) * (2.0 / 9007199254740992.0)) - 1.0;
+                offset_x += 1;
+            }
+            offset_y += 1;
+        }
+        offset_z += 1;
+    }
+    return (voxel_lerp(
+        voxel_lerp(voxel_lerp(corner[0][0][0], corner[0][0][1], fraction_x),
+            voxel_lerp(corner[0][1][0], corner[0][1][1], fraction_x),
+            fraction_y),
+        voxel_lerp(voxel_lerp(corner[1][0][0], corner[1][0][1], fraction_x),
+            voxel_lerp(corner[1][1][0], corner[1][1][1], fraction_x),
+            fraction_y),
+        fraction_z));
+}
+
+static const uint64_t VOXEL_WORM_FIRST_SALT = UINT64_C(0x6C62272E07BB0142);
+static const uint64_t VOXEL_WORM_SECOND_SALT = UINT64_C(0x62B821756295C58D);
+static const uint64_t VOXEL_WORM_THIRD_SALT = UINT64_C(0xA0761D6478BD642F);
+static const uint64_t VOXEL_WORM_FOURTH_SALT = UINT64_C(0xE7037ED1A0B428DB);
+static const uint64_t VOXEL_WORM_ENTRANCE_SALT = UINT64_C(0x2545F4914F6CDD1D);
+static const int32_t VOXEL_WORM_MINIMUM_Y = 6;
+static const int32_t VOXEL_WORM_BURIED_MARGIN = 5;
+
+/* Entrances: tunnels may reach the surface only inside sparse zones, so most
+ * of the land stays intact while some hillsides and meadows open into caves. */
+static ft_bool voxel_worm_entrance_zone(uint64_t seed_value,
+    int32_t world_block_x, int32_t world_block_z) noexcept
+{
+    const double zone = voxel_value_noise(seed_value ^ VOXEL_WORM_ENTRANCE_SALT,
+        world_block_x, world_block_z, 150)
+        + (0.5 * voxel_value_noise(seed_value ^ VOXEL_WORM_ENTRANCE_SALT
+            ^ UINT64_C(0x9E3779B97F4A7C15), world_block_x, world_block_z, 60));
+
+    if (zone > 0.5)
+        return (FT_TRUE);
+    return (FT_FALSE);
+}
+
+static ft_bool voxel_worm_carves(uint64_t seed_value, int32_t world_block_x,
+    int32_t world_block_y, int32_t world_block_z, int32_t surface_height,
+    ft_bool may_reach_surface) noexcept
+{
+    int32_t highest;
+    double first;
+    double second;
+
+    highest = surface_height - VOXEL_WORM_BURIED_MARGIN;
+    if (may_reach_surface == FT_TRUE)
+        highest = surface_height;
+    if (world_block_y < VOXEL_WORM_MINIMUM_Y || world_block_y > highest)
+        return (FT_FALSE);
+    /* Two independent tunnel systems at different scales, so tunnels both
+     * cross and branch. Each is the meeting of two noise sheets. */
+    first = voxel_worm_noise(seed_value ^ VOXEL_WORM_FIRST_SALT, world_block_x,
+        world_block_y, world_block_z, 84, 44);
+    if (first >= -0.085 && first <= 0.085)
+    {
+        second = voxel_worm_noise(seed_value ^ VOXEL_WORM_SECOND_SALT,
+            world_block_x, world_block_y, world_block_z, 84, 44);
+        if (second >= -0.085 && second <= 0.085)
+            return (FT_TRUE);
+    }
+    first = voxel_worm_noise(seed_value ^ VOXEL_WORM_THIRD_SALT, world_block_x,
+        world_block_y, world_block_z, 60, 34);
+    if (first >= -0.07 && first <= 0.07)
+    {
+        second = voxel_worm_noise(seed_value ^ VOXEL_WORM_FOURTH_SALT,
+            world_block_x, world_block_y, world_block_z, 60, 34);
+        if (second >= -0.07 && second <= 0.07)
+            return (FT_TRUE);
+    }
+    return (FT_FALSE);
+}
+
 static void voxel_mark_room_column(ft_bool *carved, const voxel_cave_room &room,
     int32_t x, int32_t z, int32_t first_y, int32_t last_y, int32_t room_ceiling,
     uint32_t entrance_radius) noexcept
@@ -2324,6 +2444,13 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
     const ft_bool carve_caves = (requested_stage_mask & VOXEL_STAGE_CAVES) != 0U;
     const ft_bool can_carve_ravines = carve_caves == FT_TRUE
         && underground.enable_ravines == FT_TRUE && underground.ravine_chance_percent != 0U;
+    /* Wormhole tunnels belong to the built-in world; custom configs keep the
+     * rooms and ravines they configured. */
+    ft_bool carve_worms = FT_FALSE;
+    if (carve_caves == FT_TRUE
+        && config.biome_count == VOXEL_BIOME_DEFAULT_COUNT
+        && underground.enable_cave_rooms == FT_TRUE)
+        carve_worms = FT_TRUE;
     voxel_cave_room_cache cave_rooms;
     const voxel_cave_room_cache *room_cache = ft_nullptr;
     if (carve_caves == FT_TRUE && underground.enable_cave_rooms == FT_TRUE
@@ -2334,7 +2461,8 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
         room_cache = &cave_rooms;
     }
     local_z = 0;
-    while ((write_terrain == FT_TRUE || can_carve_ravines == FT_TRUE || room_cache != ft_nullptr)
+    while ((write_terrain == FT_TRUE || can_carve_ravines == FT_TRUE
+            || room_cache != ft_nullptr || carve_worms == FT_TRUE)
         && local_z < GAME_VOXEL_CHUNK_DEPTH)
     {
         world_block_z = world_block_origin_z + local_z;
@@ -2361,6 +2489,13 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
             const ft_bool ravine_column = can_carve_ravines == FT_TRUE
                 && voxel_should_place_feature(seed_value, world_block_x, world_block_z,
                     UINT64_C(0xD1CEB00C), underground.ravine_chance_percent) == FT_TRUE;
+            ft_bool worm_may_reach_surface = FT_FALSE;
+            if (carve_worms == FT_TRUE
+                && column_cache[column_index].has_surface_water == FT_FALSE
+                && column_height >= config.sea_level + 3
+                && voxel_worm_entrance_zone(seed_value, world_block_x,
+                    world_block_z) == FT_TRUE)
+                worm_may_reach_surface = FT_TRUE;
             ft_bool cave_column[GAME_VOXEL_CHUNK_HEIGHT];
             if (room_cache != ft_nullptr)
             {
@@ -2373,6 +2508,10 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
             {
                 if (carve_caves == FT_TRUE && local_y > VOXEL_BEDROCK_FLOOR_Y
                     && ((room_cache != ft_nullptr && cave_column[local_y] == FT_TRUE)
+                        || (carve_worms == FT_TRUE
+                            && voxel_worm_carves(seed_value, world_block_x,
+                                local_y, world_block_z, column_height,
+                                worm_may_reach_surface) == FT_TRUE)
                         || (ravine_column == FT_TRUE
                             && voxel_should_carve_ravine(seed_value, world_block_x,
                                 local_y, world_block_z, column_height, underground) == FT_TRUE)))
@@ -2619,7 +2758,13 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
             {
                 column_index = local_z * GAME_VOXEL_CHUNK_WIDTH + local_x;
                 column_height = column_cache[column_index].column_height;
+                uint32_t ground_block = VOXEL_GENERATOR_STONE_BLOCK;
+
+                if (column_height >= 0 && column_height < GAME_VOXEL_CHUNK_HEIGHT)
+                    (void)chunk.read_block(local_x, column_height, local_z,
+                        &ground_block);
                 if (column_cache[column_index].has_surface_water == FT_FALSE
+                    && ground_block != VOXEL_GENERATOR_AIR_BLOCK
                     && column_cache[column_index].can_place_snow == FT_TRUE
                     && column_height >= config.layers.snow_cap_minimum_height)
                 {
@@ -2651,6 +2796,19 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
             column_height = column_cache[column_index].column_height;
             place_shrub = column_cache[column_index].can_place_shrubs;
             mountain_active = FT_FALSE;
+            /* A cave mouth has no ground: nothing may stand over it. */
+            if (column_height >= 0 && column_height < GAME_VOXEL_CHUNK_HEIGHT)
+            {
+                uint32_t decoration_ground = VOXEL_GENERATOR_STONE_BLOCK;
+
+                if (chunk.read_block(local_x, column_height, local_z,
+                        &decoration_ground) == FT_ERR_SUCCESS
+                    && decoration_ground == VOXEL_GENERATOR_AIR_BLOCK)
+                {
+                    local_x += 4;
+                    continue ;
+                }
+            }
             if (config.enable_mountain_ridges == FT_TRUE
                 && column_cache[column_index].can_place_mountain_ridges
                     == FT_TRUE
