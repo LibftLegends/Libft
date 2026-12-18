@@ -955,27 +955,60 @@ static void voxel_sample_biomes(const voxel_generation_config &config,
     return ;
 }
 
+/* Quantiles (every 5 percent, from 0 to 100) of the smooth noise used to
+ * blend block types between biomes. Mapping a noise value through this table
+ * gives a uniform number, so each biome keeps exactly its blend weight. */
+static const double VOXEL_BLEND_NOISE_QUANTILES[21] =
+{
+    -0.9749, -0.5742, -0.4722, -0.3935, -0.3260, -0.2648, -0.2079, -0.1541,
+    -0.1020, -0.0510, -0.0007, 0.0497, 0.1004, 0.1523, 0.2062, 0.2626,
+    0.3239, 0.3915, 0.4705, 0.5729, 0.9618
+};
+
+static double voxel_blend_noise_to_uniform(double noise_value) noexcept
+{
+    uint32_t index;
+    double low;
+    double high;
+
+    if (noise_value <= VOXEL_BLEND_NOISE_QUANTILES[0])
+        return (0.0);
+    if (noise_value >= VOXEL_BLEND_NOISE_QUANTILES[20])
+        return (1.0);
+    index = 0U;
+    while (index < 19U && noise_value >= VOXEL_BLEND_NOISE_QUANTILES[index + 1U])
+        index += 1U;
+    low = VOXEL_BLEND_NOISE_QUANTILES[index];
+    high = VOXEL_BLEND_NOISE_QUANTILES[index + 1U];
+    return ((static_cast<double>(index)
+            + ((noise_value - low) / (high - low))) / 20.0);
+}
+
+/* Block types at a biome border are chosen from smooth noise instead of an
+ * independent roll per block, so the border becomes wavy patches of one block
+ * type or the other (like grass and dirt in the wild) rather than salt and
+ * pepper. A little fine noise keeps the patch edges from looking contoured. */
 static uint32_t voxel_sample_biome_block(
     const voxel_generation_config &config,
     const voxel_biome_sample &sample, uint64_t seed_value,
     int32_t world_block_x, int32_t world_block_y, int32_t world_block_z,
     uint64_t material_salt, ft_bool subsurface) noexcept
 {
-    uint64_t sample_seed;
     double sample_value;
     double accumulated_weight;
     uint32_t index;
     uint32_t biome;
 
-    sample_seed = seed_value ^ material_salt
-        ^ (static_cast<uint64_t>(static_cast<uint32_t>(world_block_x))
-            * UINT64_C(0xA24BAED4963EE407))
-        ^ (static_cast<uint64_t>(static_cast<uint32_t>(world_block_y))
-            * UINT64_C(0x9FB21C651E98DF25))
-        ^ (static_cast<uint64_t>(static_cast<uint32_t>(world_block_z))
-            * UINT64_C(0xC13FA9A902A6328F));
-    sample_value = static_cast<double>(voxel_mix_u64(sample_seed)
-        % 100000U) / 100000.0;
+    (void)world_block_y;
+    if (sample.count <= 1U)
+        sample_value = 0.0;
+    else
+        sample_value = voxel_blend_noise_to_uniform(
+            (voxel_value_noise(seed_value ^ material_salt, world_block_x,
+                world_block_z, 7) * 0.8)
+            + (voxel_value_noise(seed_value ^ material_salt
+                ^ UINT64_C(0x9E3779B97F4A7C15), world_block_x + 1,
+                world_block_z + 1, 3) * 0.2));
     accumulated_weight = 0.0;
     index = 0U;
     while (index < sample.count)

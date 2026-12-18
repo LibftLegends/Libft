@@ -96,6 +96,15 @@ Per-biome terrain shaping (canyon terraces and gorges, the island basin) is
 applied to the built-in ten-biome set only, before biomes are blended, so
 borders stay continuous.
 
+## Biome borders
+
+Where biomes meet, ground heights are blended by distance to the surrounding
+biome sites, so terrain is continuous across borders. The block types at a
+border (surface and subsurface) are chosen from smooth noise, mapped to a
+uniform value through the noise's own quantiles, so each biome keeps exactly
+its blend weight but appears as wavy patches (snow breaking up into grass)
+instead of a salt-and-pepper mix of single blocks.
+
 ## Sea
 
 Every column whose terrain is below `sea_level` holds water up to
