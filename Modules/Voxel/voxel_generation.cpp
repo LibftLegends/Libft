@@ -1026,6 +1026,698 @@ static uint32_t voxel_sample_biome_block(
     return (config.biomes[sample.biome_indices[0]].surface_block_id);
 }
 
+/* Procedural trees (built-in world). Every tree is built from a few random
+ * parameters drawn from its own seed (height, trunk girth, crown size, leaf
+ * density, lean and branching), so no two trees are alike, instead of copying
+ * one fixed template. The tree is first assembled in a small buffer around its
+ * trunk base, then written where the world is replaceable. */
+static const int32_t VOXEL_TREE_RADIUS = 9;
+static const int32_t VOXEL_TREE_HEIGHT = 44;
+static const uint32_t VOXEL_TREE_CAPACITY = 800U;
+
+enum voxel_tree_species
+{
+    VOXEL_TREE_OAK = 0,
+    VOXEL_TREE_BIRCH = 1,
+    VOXEL_TREE_BIG_OAK = 2,
+    VOXEL_TREE_PINE = 3,
+    VOXEL_TREE_REDWOOD = 4,
+    VOXEL_TREE_ACACIA = 5,
+    VOXEL_TREE_SWAMP = 6,
+    VOXEL_TREE_PALM = 7,
+    VOXEL_TREE_CACTUS = 8
+};
+
+struct voxel_tree_buffer
+{
+    voxel_tree_template_block blocks[VOXEL_TREE_CAPACITY];
+    uint32_t count;
+    uint8_t occupied[(2 * VOXEL_TREE_RADIUS + 1) * (2 * VOXEL_TREE_RADIUS + 1)
+        * VOXEL_TREE_HEIGHT];
+    uint64_t random_state;
+    uint32_t log_block;
+    uint32_t leaf_block;
+};
+
+static uint32_t voxel_tree_random(voxel_tree_buffer &tree,
+    uint32_t range) noexcept
+{
+    if (range == 0U)
+        return (0U);
+    tree.random_state = voxel_mix_u64(tree.random_state
+        + UINT64_C(0x9E3779B97F4A7C15));
+    return (static_cast<uint32_t>((tree.random_state >> 20) % range));
+}
+
+static int32_t voxel_tree_between(voxel_tree_buffer &tree, int32_t minimum,
+    int32_t maximum) noexcept
+{
+    return (minimum + static_cast<int32_t>(voxel_tree_random(tree,
+        static_cast<uint32_t>(maximum - minimum + 1))));
+}
+
+/* The first block placed at a position wins, so trunks added before leaves
+ * are never overwritten by foliage. */
+static void voxel_tree_put(voxel_tree_buffer &tree, int32_t offset_x,
+    int32_t offset_y, int32_t offset_z, uint32_t block_id) noexcept
+{
+    uint32_t index;
+
+    if (offset_x < -VOXEL_TREE_RADIUS || offset_x > VOXEL_TREE_RADIUS
+        || offset_z < -VOXEL_TREE_RADIUS || offset_z > VOXEL_TREE_RADIUS
+        || offset_y < 0 || offset_y >= VOXEL_TREE_HEIGHT
+        || tree.count >= VOXEL_TREE_CAPACITY)
+        return ;
+    index = (static_cast<uint32_t>(offset_z + VOXEL_TREE_RADIUS)
+            * static_cast<uint32_t>(2 * VOXEL_TREE_RADIUS + 1)
+            + static_cast<uint32_t>(offset_x + VOXEL_TREE_RADIUS))
+        * static_cast<uint32_t>(VOXEL_TREE_HEIGHT)
+        + static_cast<uint32_t>(offset_y);
+    if (tree.occupied[index] != 0U)
+        return ;
+    tree.occupied[index] = 1U;
+    tree.blocks[tree.count] = {offset_x, offset_y, offset_z, block_id};
+    tree.count += 1U;
+    return ;
+}
+
+static void voxel_tree_log(voxel_tree_buffer &tree, int32_t offset_x,
+    int32_t offset_y, int32_t offset_z) noexcept
+{
+    voxel_tree_put(tree, offset_x, offset_y, offset_z, tree.log_block);
+    return ;
+}
+
+static void voxel_tree_leaf(voxel_tree_buffer &tree, int32_t offset_x,
+    int32_t offset_y, int32_t offset_z) noexcept
+{
+    voxel_tree_put(tree, offset_x, offset_y, offset_z, tree.leaf_block);
+    return ;
+}
+
+/* An ellipsoid of leaves; density below 100 leaves natural gaps. Radii are in
+ * tenths of a block so crowns do not all share the same round outline. */
+static void voxel_tree_blob(voxel_tree_buffer &tree, int32_t center_x,
+    int32_t center_y, int32_t center_z, int32_t radius_x_tenths,
+    int32_t radius_y_tenths, int32_t radius_z_tenths, uint32_t density) noexcept
+{
+    int32_t offset_x;
+    int32_t offset_y;
+    int32_t offset_z;
+    int32_t limit_x;
+    int32_t limit_y;
+    int32_t limit_z;
+
+    limit_x = radius_x_tenths / 10 + 1;
+    limit_y = radius_y_tenths / 10 + 1;
+    limit_z = radius_z_tenths / 10 + 1;
+    offset_y = -limit_y;
+    while (offset_y <= limit_y)
+    {
+        offset_z = -limit_z;
+        while (offset_z <= limit_z)
+        {
+            offset_x = -limit_x;
+            while (offset_x <= limit_x)
+            {
+                const int64_t scaled_x = static_cast<int64_t>(offset_x) * 100;
+                const int64_t scaled_y = static_cast<int64_t>(offset_y) * 100;
+                const int64_t scaled_z = static_cast<int64_t>(offset_z) * 100;
+                const int64_t inside = (scaled_x * scaled_x * 100)
+                        / (static_cast<int64_t>(radius_x_tenths)
+                            * radius_x_tenths)
+                    + (scaled_y * scaled_y * 100)
+                        / (static_cast<int64_t>(radius_y_tenths)
+                            * radius_y_tenths)
+                    + (scaled_z * scaled_z * 100)
+                        / (static_cast<int64_t>(radius_z_tenths)
+                            * radius_z_tenths);
+
+                if (inside <= 10000 && voxel_tree_random(tree, 100U) < density)
+                    voxel_tree_leaf(tree, center_x + offset_x,
+                        center_y + offset_y, center_z + offset_z);
+                offset_x += 1;
+            }
+            offset_z += 1;
+        }
+        offset_y += 1;
+    }
+    return ;
+}
+
+/* A flat disc of leaves with a round outline. */
+static void voxel_tree_disc(voxel_tree_buffer &tree, int32_t center_x,
+    int32_t level, int32_t center_z, int32_t radius, uint32_t density) noexcept
+{
+    int32_t offset_x;
+    int32_t offset_z;
+
+    offset_z = -radius;
+    while (offset_z <= radius)
+    {
+        offset_x = -radius;
+        while (offset_x <= radius)
+        {
+            if (offset_x * offset_x + offset_z * offset_z
+                    <= radius * radius + radius / 2
+                && voxel_tree_random(tree, 100U) < density)
+                voxel_tree_leaf(tree, center_x + offset_x, level,
+                    center_z + offset_z);
+            offset_x += 1;
+        }
+        offset_z += 1;
+    }
+    return ;
+}
+
+static void voxel_tree_direction(voxel_tree_buffer &tree, int32_t *step_x,
+    int32_t *step_z) noexcept
+{
+    const uint32_t pick = voxel_tree_random(tree, 4U);
+
+    *step_x = 0;
+    *step_z = 0;
+    if (pick == 0U)
+        *step_x = 1;
+    else if (pick == 1U)
+        *step_x = -1;
+    else if (pick == 2U)
+        *step_z = 1;
+    else
+        *step_z = -1;
+    return ;
+}
+
+static void voxel_tree_build_oak(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 4, 8);
+    const int32_t crown_x = voxel_tree_between(tree, 20, 34);
+    const int32_t crown_z = crown_x + voxel_tree_between(tree, -4, 4);
+    const int32_t crown_y = voxel_tree_between(tree, 18, 28);
+    const uint32_t density = static_cast<uint32_t>(
+        voxel_tree_between(tree, 78, 100));
+    int32_t level;
+
+    level = 0;
+    while (level < height)
+    {
+        voxel_tree_log(tree, 0, level, 0);
+        level += 1;
+    }
+    voxel_tree_blob(tree, 0, height - 1, 0, crown_x, crown_y, crown_z, density);
+    /* A short branch with its own small tuft on taller trees. */
+    if (height >= 6 && voxel_tree_random(tree, 100U) < 55U)
+    {
+        int32_t step_x;
+        int32_t step_z;
+
+        voxel_tree_direction(tree, &step_x, &step_z);
+        voxel_tree_log(tree, step_x, height - 3, step_z);
+        voxel_tree_blob(tree, step_x * 2, height - 3, step_z * 2, 16, 14, 16,
+            density);
+    }
+    voxel_tree_leaf(tree, 0, height + 1, 0);
+    return ;
+}
+
+static void voxel_tree_build_big_oak(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 9, 14);
+    const int32_t crown = voxel_tree_between(tree, 38, 50);
+    const uint32_t density = static_cast<uint32_t>(
+        voxel_tree_between(tree, 82, 100));
+    int32_t level;
+    int32_t branch;
+    int32_t branches;
+    int32_t step_x;
+    int32_t step_z;
+
+    level = 0;
+    while (level < height)
+    {
+        voxel_tree_log(tree, 0, level, 0);
+        voxel_tree_log(tree, 1, level, 0);
+        voxel_tree_log(tree, 0, level, 1);
+        voxel_tree_log(tree, 1, level, 1);
+        level += 1;
+    }
+    voxel_tree_blob(tree, 0, height, 0, crown, crown - 8, crown, density);
+    branches = voxel_tree_between(tree, 2, 4);
+    branch = 0;
+    while (branch < branches)
+    {
+        voxel_tree_direction(tree, &step_x, &step_z);
+        level = height - voxel_tree_between(tree, 3, 5);
+        voxel_tree_log(tree, step_x * 2, level, step_z * 2);
+        voxel_tree_log(tree, step_x * 3, level + 1, step_z * 3);
+        voxel_tree_blob(tree, step_x * 4, level + 2, step_z * 4, 30, 24, 30,
+            density);
+        branch += 1;
+    }
+    return ;
+}
+
+static void voxel_tree_build_pine(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 7, 14);
+    const int32_t widest = voxel_tree_between(tree, 2, 3);
+    const uint32_t density = static_cast<uint32_t>(
+        voxel_tree_between(tree, 80, 100));
+    int32_t level;
+    int32_t radius;
+    int32_t span;
+
+    level = 0;
+    while (level < height)
+    {
+        voxel_tree_log(tree, 0, level, 0);
+        level += 1;
+    }
+    span = height - 2;
+    level = 2;
+    while (level <= height)
+    {
+        /* Conical crown; every other tier is slimmer, like drooping boughs. */
+        radius = (widest * (height - level) + span / 2) / span;
+        if (level % 2 == 0 && radius > 1)
+            radius -= 1;
+        voxel_tree_disc(tree, 0, level, 0, radius, density);
+        level += 1;
+    }
+    voxel_tree_leaf(tree, 0, height + 1, 0);
+    return ;
+}
+
+static void voxel_tree_build_redwood(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 18, 34);
+    int32_t thick = 0;
+    const int32_t crown_start = height * 35 / 100;
+    const int32_t widest = voxel_tree_between(tree, 3, 4);
+    const uint32_t density = static_cast<uint32_t>(
+        voxel_tree_between(tree, 85, 100));
+    int32_t level;
+    int32_t radius;
+    int32_t span;
+
+    if (height >= 26 && voxel_tree_random(tree, 100U) < 55U)
+        thick = 1;
+    level = 0;
+    while (level < height)
+    {
+        voxel_tree_log(tree, 0, level, 0);
+        if (thick == 1)
+        {
+            voxel_tree_log(tree, 1, level, 0);
+            voxel_tree_log(tree, 0, level, 1);
+            voxel_tree_log(tree, 1, level, 1);
+        }
+        level += 1;
+    }
+    span = height - crown_start;
+    level = crown_start;
+    while (level <= height)
+    {
+        radius = (widest * (height - level) + span / 2) / span;
+        if (radius < 1 && level < height)
+            radius = 1;
+        /* Every third tier reaches out a little further, like boughs. */
+        if ((level - crown_start) % 3 == 0 && radius >= 1)
+            radius += 1;
+        voxel_tree_disc(tree, thick, level, thick, radius, density);
+        level += 1;
+    }
+    voxel_tree_leaf(tree, thick, height + 1, thick);
+    return ;
+}
+
+static void voxel_tree_build_acacia(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 4, 7);
+    const int32_t bend_at = height - voxel_tree_between(tree, 2, 3);
+    const int32_t canopy = voxel_tree_between(tree, 3, 4);
+    const uint32_t density = static_cast<uint32_t>(
+        voxel_tree_between(tree, 88, 100));
+    int32_t step_x;
+    int32_t step_z;
+    int32_t level;
+    int32_t shift_x;
+    int32_t shift_z;
+
+    voxel_tree_direction(tree, &step_x, &step_z);
+    shift_x = 0;
+    shift_z = 0;
+    level = 0;
+    while (level < height)
+    {
+        if (level == bend_at)
+        {
+            shift_x += step_x;
+            shift_z += step_z;
+        }
+        voxel_tree_log(tree, shift_x, level, shift_z);
+        level += 1;
+    }
+    /* Flat, layered, umbrella-shaped canopy. */
+    voxel_tree_disc(tree, shift_x, height, shift_z, canopy, density);
+    voxel_tree_disc(tree, shift_x, height + 1, shift_z, canopy - 1, density);
+    voxel_tree_disc(tree, shift_x, height - 1, shift_z, canopy - 2, density);
+    return ;
+}
+
+static void voxel_tree_build_swamp(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 3, 6);
+    const int32_t crown = voxel_tree_between(tree, 30, 42);
+    const uint32_t density = static_cast<uint32_t>(
+        voxel_tree_between(tree, 80, 100));
+    int32_t step_x;
+    int32_t step_z;
+    int32_t level;
+    int32_t shift_x;
+    int32_t shift_z;
+    int32_t strand;
+    int32_t strands;
+    int32_t strand_x;
+    int32_t strand_z;
+    int32_t length;
+
+    voxel_tree_direction(tree, &step_x, &step_z);
+    shift_x = 0;
+    shift_z = 0;
+    /* Roots flare out at the base. */
+    voxel_tree_log(tree, 1, 0, 0);
+    voxel_tree_log(tree, -1, 0, 0);
+    voxel_tree_log(tree, 0, 0, 1);
+    voxel_tree_log(tree, 0, 0, -1);
+    level = 0;
+    while (level < height)
+    {
+        if (level == height / 2)
+        {
+            shift_x += step_x;
+            shift_z += step_z;
+        }
+        voxel_tree_log(tree, shift_x, level, shift_z);
+        level += 1;
+    }
+    voxel_tree_blob(tree, shift_x, height, shift_z, crown, 22, crown, density);
+    /* Strands of leaves hang from the rim of the crown. */
+    strands = voxel_tree_between(tree, 3, 6);
+    strand = 0;
+    while (strand < strands)
+    {
+        strand_x = shift_x + voxel_tree_between(tree, -3, 3);
+        strand_z = shift_z + voxel_tree_between(tree, -3, 3);
+        length = voxel_tree_between(tree, 2, 4);
+        level = 0;
+        while (level < length)
+        {
+            voxel_tree_leaf(tree, strand_x, height - 1 - level, strand_z);
+            level += 1;
+        }
+        strand += 1;
+    }
+    return ;
+}
+
+static void voxel_tree_build_palm(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 6, 11);
+    const int32_t arms = voxel_tree_between(tree, 6, 8);
+    const int32_t reach = voxel_tree_between(tree, 3, 4);
+    int32_t step_x;
+    int32_t step_z;
+    int32_t level;
+    int32_t shift_x;
+    int32_t shift_z;
+    int32_t arm;
+    int32_t distance;
+    int32_t arm_x;
+    int32_t arm_z;
+    int32_t drop;
+
+    voxel_tree_direction(tree, &step_x, &step_z);
+    shift_x = 0;
+    shift_z = 0;
+    level = 0;
+    while (level < height)
+    {
+        /* The trunk leans one block every few layers. */
+        if (level > 0 && level % 3 == 0)
+        {
+            shift_x += step_x;
+            shift_z += step_z;
+        }
+        voxel_tree_log(tree, shift_x, level, shift_z);
+        level += 1;
+    }
+    voxel_tree_leaf(tree, shift_x, height, shift_z);
+    voxel_tree_leaf(tree, shift_x, height + 1, shift_z);
+    arm = 0;
+    while (arm < arms)
+    {
+        /* Eight directions around the crown; fronds droop at their tips. */
+        const int32_t direction = (arm * 8) / arms;
+        int32_t unit_x = 0;
+        int32_t unit_z = 0;
+
+        if (direction == 0 || direction == 1 || direction == 7)
+            unit_x = 1;
+        else if (direction >= 3 && direction <= 5)
+            unit_x = -1;
+        if (direction >= 1 && direction <= 3)
+            unit_z = 1;
+        else if (direction >= 5 && direction <= 7)
+            unit_z = -1;
+
+        distance = 1;
+        while (distance <= reach)
+        {
+            arm_x = shift_x + unit_x * distance;
+            arm_z = shift_z + unit_z * distance;
+            drop = 0;
+            if (distance > reach - 2)
+                drop = distance - (reach - 2);
+            voxel_tree_leaf(tree, arm_x, height + 1 - drop, arm_z);
+            distance += 1;
+        }
+        arm += 1;
+    }
+    return ;
+}
+
+static void voxel_tree_build_cactus(voxel_tree_buffer &tree) noexcept
+{
+    const int32_t height = voxel_tree_between(tree, 2, 5);
+    int32_t level;
+    int32_t step_x;
+    int32_t step_z;
+    int32_t arm_height;
+
+    level = 0;
+    while (level < height)
+    {
+        voxel_tree_log(tree, 0, level, 0);
+        level += 1;
+    }
+    if (height >= 3 && voxel_tree_random(tree, 100U) < 70U)
+    {
+        voxel_tree_direction(tree, &step_x, &step_z);
+        arm_height = voxel_tree_between(tree, 1, height - 2);
+        voxel_tree_log(tree, step_x, arm_height, step_z);
+        voxel_tree_log(tree, step_x, arm_height + 1, step_z);
+        if (voxel_tree_random(tree, 100U) < 50U)
+            voxel_tree_log(tree, step_x, arm_height + 2, step_z);
+    }
+    return ;
+}
+
+static uint32_t voxel_tree_species_for_biome(uint32_t biome,
+    uint64_t tree_seed) noexcept
+{
+    const uint32_t roll = static_cast<uint32_t>(voxel_mix_u64(tree_seed
+        ^ UINT64_C(0xC13FA9A902A6328F)) % 100U);
+
+    if (biome == VOXEL_BIOME_PLAINS || biome == VOXEL_BIOME_HILLS)
+    {
+        if (roll < 6U)
+            return (VOXEL_TREE_BIG_OAK);
+        if (roll < 30U)
+            return (VOXEL_TREE_BIRCH);
+        return (VOXEL_TREE_OAK);
+    }
+    if (biome == VOXEL_BIOME_SNOW || biome == VOXEL_BIOME_MOUNTAINS)
+        return (VOXEL_TREE_PINE);
+    if (biome == VOXEL_BIOME_SEQUOIA_FOREST)
+        return (VOXEL_TREE_REDWOOD);
+    if (biome == VOXEL_BIOME_SAVANNA)
+        return (VOXEL_TREE_ACACIA);
+    if (biome == VOXEL_BIOME_SWAMP)
+        return (VOXEL_TREE_SWAMP);
+    if (biome == VOXEL_BIOME_ISLAND)
+        return (VOXEL_TREE_PALM);
+    return (VOXEL_TREE_CACTUS);
+}
+
+static void voxel_tree_build(voxel_tree_buffer &tree, uint32_t species,
+    uint64_t tree_seed) noexcept
+{
+    tree.count = 0U;
+    ft_memset(tree.occupied, 0, sizeof(tree.occupied));
+    tree.random_state = voxel_mix_u64(tree_seed ^ UINT64_C(0xD6E8FEB86659FD93));
+    tree.log_block = VOXEL_GENERATOR_OAK_LOG_BLOCK;
+    tree.leaf_block = VOXEL_GENERATOR_OAK_LEAVES_BLOCK;
+    if (species == VOXEL_TREE_BIRCH || species == VOXEL_TREE_ACACIA)
+    {
+        tree.log_block = VOXEL_GENERATOR_BIRCH_LOG_BLOCK;
+        tree.leaf_block = VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK;
+    }
+    if (species == VOXEL_TREE_PINE || species == VOXEL_TREE_REDWOOD)
+    {
+        tree.log_block = VOXEL_GENERATOR_PINE_LOG_BLOCK;
+        tree.leaf_block = VOXEL_GENERATOR_PINE_LEAVES_BLOCK;
+    }
+    if (species == VOXEL_TREE_CACTUS)
+        tree.log_block = VOXEL_GENERATOR_CACTUS_BLOCK;
+    if (species == VOXEL_TREE_OAK || species == VOXEL_TREE_BIRCH)
+        voxel_tree_build_oak(tree);
+    else if (species == VOXEL_TREE_BIG_OAK)
+        voxel_tree_build_big_oak(tree);
+    else if (species == VOXEL_TREE_PINE)
+        voxel_tree_build_pine(tree);
+    else if (species == VOXEL_TREE_REDWOOD)
+        voxel_tree_build_redwood(tree);
+    else if (species == VOXEL_TREE_ACACIA)
+        voxel_tree_build_acacia(tree);
+    else if (species == VOXEL_TREE_SWAMP)
+        voxel_tree_build_swamp(tree);
+    else if (species == VOXEL_TREE_PALM)
+        voxel_tree_build_palm(tree);
+    else
+        voxel_tree_build_cactus(tree);
+    return ;
+}
+
+/* Write a built tree. Blocks inside the chunk are written only where the world
+ * is replaceable (so crowns settle around hills and neighbouring trunks instead
+ * of the whole tree being rejected); blocks outside go through the cross-chunk
+ * writer. Without a writer a tree that does not fit is skipped, never clipped. */
+static int32_t voxel_tree_place(game_voxel_chunk &chunk,
+    const voxel_tree_buffer &tree, int32_t local_origin_x,
+    int32_t local_origin_y, int32_t local_origin_z,
+    int32_t world_block_origin_x, int32_t world_block_origin_z,
+    const voxel_cross_chunk_callbacks &callbacks) noexcept
+{
+    constexpr uint32_t BATCH = 64U;
+    game_voxel_generated_block batch[BATCH];
+    uint32_t batch_count;
+    uint32_t index;
+    int32_t error_code;
+
+    index = 0U;
+    while (index < tree.count)
+    {
+        const int64_t target_x = static_cast<int64_t>(local_origin_x)
+            + tree.blocks[index].offset_x;
+        const int64_t target_y = static_cast<int64_t>(local_origin_y)
+            + tree.blocks[index].offset_y;
+        const int64_t target_z = static_cast<int64_t>(local_origin_z)
+            + tree.blocks[index].offset_z;
+
+        if (target_y >= GAME_VOXEL_CHUNK_HEIGHT)
+            return (FT_ERR_SUCCESS);
+        if ((target_x < 0 || target_x >= GAME_VOXEL_CHUNK_WIDTH
+                || target_z < 0 || target_z >= GAME_VOXEL_CHUNK_DEPTH)
+            && (callbacks.features_enabled == FT_FALSE
+                || callbacks.writer == ft_nullptr))
+            return (FT_ERR_SUCCESS);
+        index += 1U;
+    }
+    batch_count = 0U;
+    index = 0U;
+    while (index < tree.count)
+    {
+        const int64_t target_x = static_cast<int64_t>(local_origin_x)
+            + tree.blocks[index].offset_x;
+        const int64_t target_y = static_cast<int64_t>(local_origin_y)
+            + tree.blocks[index].offset_y;
+        const int64_t target_z = static_cast<int64_t>(local_origin_z)
+            + tree.blocks[index].offset_z;
+
+        if (target_x >= 0 && target_x < GAME_VOXEL_CHUNK_WIDTH
+            && target_z >= 0 && target_z < GAME_VOXEL_CHUNK_DEPTH)
+        {
+            batch[batch_count] = {static_cast<int32_t>(target_x),
+                static_cast<int32_t>(target_y), static_cast<int32_t>(target_z),
+                tree.blocks[index].block_id};
+            batch_count += 1U;
+            if (batch_count == BATCH)
+            {
+                error_code = chunk.write_generated_blocks_if(batch,
+                    batch_count, voxel_block_is_replaceable);
+                if (error_code != FT_ERR_SUCCESS)
+                    return (error_code);
+                batch_count = 0U;
+            }
+        }
+        else
+        {
+            error_code = callbacks.writer(
+                world_block_origin_x + static_cast<int32_t>(target_x),
+                static_cast<int32_t>(target_y),
+                world_block_origin_z + static_cast<int32_t>(target_z),
+                tree.blocks[index].block_id, callbacks.writer_data);
+            if (error_code != FT_ERR_SUCCESS)
+                return (error_code);
+        }
+        index += 1U;
+    }
+    if (batch_count != 0U)
+        return (chunk.write_generated_blocks_if(batch, batch_count,
+            voxel_block_is_replaceable));
+    return (FT_ERR_SUCCESS);
+}
+
+/* Which biome's trees grow at a spot where biomes blend, weighted by the blend. */
+static uint32_t voxel_sample_tree_biome(const voxel_generation_config &config,
+    const voxel_biome_sample &sample, uint64_t seed_value) noexcept
+{
+    double total;
+    double pick;
+    double running;
+    uint32_t index;
+    uint32_t chosen;
+
+    total = 0.0;
+    index = 0U;
+    while (index < sample.count)
+    {
+        if (config.biomes[sample.biome_indices[index]].allow_trees == FT_TRUE)
+            total += sample.weights[index];
+        index += 1U;
+    }
+    chosen = sample.biome_indices[0];
+    if (total <= 0.0)
+        return (chosen);
+    pick = (static_cast<double>(voxel_mix_u64(seed_value
+        ^ UINT64_C(0x1F83D9ABFB41BD6B)) % 100000U) / 100000.0) * total;
+    running = 0.0;
+    index = 0U;
+    while (index < sample.count)
+    {
+        if (config.biomes[sample.biome_indices[index]].allow_trees == FT_TRUE)
+        {
+            chosen = sample.biome_indices[index];
+            running += sample.weights[index];
+            if (pick <= running)
+                return (chosen);
+        }
+        index += 1U;
+    }
+    return (chosen);
+}
+
 static const voxel_tree_template *voxel_sample_tree_template(
     const voxel_generation_config &config,
     const voxel_biome_sample &sample, uint64_t seed_value)
@@ -2963,7 +3655,61 @@ static int32_t voxel_generate_chunk_stages(game_voxel_chunk &chunk,
                 }
                 tree_feature_seed = voxel_feature_seed(seed_value,
                     world_block_x, world_block_z, VOXEL_FEATURE_TREE_SALT);
-                if ((tree_feature_seed % 100U)
+                if (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT)
+                {
+                    /* Procedural trees: jitter off the 4-block grid so forests
+                     * do not look planted in rows, and let every tree have its
+                     * own shape. */
+                    const uint64_t jitter = voxel_mix_u64(tree_feature_seed
+                        ^ UINT64_C(0x94D049BB133111EB));
+                    int32_t tree_x = local_x + static_cast<int32_t>(jitter % 3U) - 1;
+                    int32_t tree_z = local_z
+                        + static_cast<int32_t>((jitter >> 8) % 3U) - 1;
+                    uint32_t ground_block = GAME_VOXEL_AIR_BLOCK;
+
+                    if (tree_x < 0)
+                        tree_x = 0;
+                    if (tree_z < 0)
+                        tree_z = 0;
+                    if (tree_x >= GAME_VOXEL_CHUNK_WIDTH)
+                        tree_x = GAME_VOXEL_CHUNK_WIDTH - 1;
+                    if (tree_z >= GAME_VOXEL_CHUNK_DEPTH)
+                        tree_z = GAME_VOXEL_CHUNK_DEPTH - 1;
+                    const int32_t tree_column = tree_z * GAME_VOXEL_CHUNK_WIDTH
+                        + tree_x;
+
+                    column_height = column_cache[tree_column].column_height;
+                    if ((tree_feature_seed % 100U)
+                        < column_cache[tree_column].tree_chance_percent
+                        && column_cache[tree_column].can_place_trees == FT_TRUE
+                        && column_cache[tree_column].has_surface_water == FT_FALSE
+                        && column_height >= 0
+                        && column_height + 2 < GAME_VOXEL_CHUNK_HEIGHT
+                        && chunk.read_block(tree_x, column_height, tree_z,
+                            &ground_block) == FT_ERR_SUCCESS
+                        && ground_block != GAME_VOXEL_AIR_BLOCK
+                        && voxel_block_is_liquid(ground_block) == FT_FALSE)
+                    {
+                        voxel_tree_buffer tree;
+                        const uint32_t tree_biome = voxel_sample_tree_biome(config,
+                            column_cache[tree_column].biome_sample,
+                            tree_feature_seed);
+
+                        voxel_tree_build(tree, voxel_tree_species_for_biome(
+                            tree_biome, tree_feature_seed),
+                            tree_feature_seed ^ (static_cast<uint64_t>(
+                                static_cast<uint32_t>(world_block_origin_x
+                                    + tree_x)) << 20)
+                            ^ static_cast<uint64_t>(static_cast<uint32_t>(
+                                world_block_origin_z + tree_z)));
+                        error_code = voxel_tree_place(chunk, tree, tree_x,
+                            column_height + 1, tree_z, world_block_origin_x,
+                            world_block_origin_z, callbacks);
+                        if (error_code != FT_ERR_SUCCESS)
+                            return (error_code);
+                    }
+                }
+                else if ((tree_feature_seed % 100U)
                     < column_cache[column_index].tree_chance_percent)
                 {
                     tree_template = voxel_sample_tree_template(config,

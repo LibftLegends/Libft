@@ -3072,6 +3072,13 @@ static int32_t voxel_apply_default_generation_config(
             = index + 6U;
         index += 1U;
     }
+    /* Tree density per biome. Plains are open grass with the odd tree, hills
+     * and swamps carry more, deserts only a few cacti. */
+    config.biomes[VOXEL_BIOME_PLAINS].tree_chance_percent = 10U;
+    config.biomes[VOXEL_BIOME_HILLS].tree_chance_percent = 24U;
+    config.biomes[VOXEL_BIOME_DESERT].tree_chance_percent = 6U;
+    config.biomes[VOXEL_BIOME_SNOW].tree_chance_percent = 22U;
+    config.biomes[VOXEL_BIOME_MOUNTAINS].tree_chance_percent = 14U;
     /* Canyon: sparse cacti on the plateau. */
     config.biomes[VOXEL_BIOME_CANYON].tree_template_count = 3U;
     index = 0U;
@@ -3087,25 +3094,25 @@ static int32_t voxel_apply_default_generation_config(
     config.biomes[VOXEL_BIOME_SWAMP].tree_template_count = 2U;
     config.biomes[VOXEL_BIOME_SWAMP].tree_template_indices[0] = 17U;
     config.biomes[VOXEL_BIOME_SWAMP].tree_template_indices[1] = 18U;
-    config.biomes[VOXEL_BIOME_SWAMP].tree_chance_percent = 12U;
+    config.biomes[VOXEL_BIOME_SWAMP].tree_chance_percent = 24U;
     config.biomes[VOXEL_BIOME_SWAMP].shrub_chance_percent = 16U;
     /* Sequoia forest: dense, tall conifers. */
     config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_template_count = 2U;
     config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_template_indices[0] = 15U;
     config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_template_indices[1] = 16U;
-    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_chance_percent = 34U;
+    config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].tree_chance_percent = 72U;
     config.biomes[VOXEL_BIOME_SEQUOIA_FOREST].shrub_chance_percent = 10U;
     /* Savanna: a few flat-topped acacias in open grass. */
     config.biomes[VOXEL_BIOME_SAVANNA].tree_template_count = 2U;
     config.biomes[VOXEL_BIOME_SAVANNA].tree_template_indices[0] = 13U;
     config.biomes[VOXEL_BIOME_SAVANNA].tree_template_indices[1] = 14U;
-    config.biomes[VOXEL_BIOME_SAVANNA].tree_chance_percent = 3U;
+    config.biomes[VOXEL_BIOME_SAVANNA].tree_chance_percent = 5U;
     config.biomes[VOXEL_BIOME_SAVANNA].shrub_chance_percent = 40U;
     /* Island: palms on the beaches and interior. */
     config.biomes[VOXEL_BIOME_ISLAND].tree_template_count = 2U;
     config.biomes[VOXEL_BIOME_ISLAND].tree_template_indices[0] = 19U;
     config.biomes[VOXEL_BIOME_ISLAND].tree_template_indices[1] = 20U;
-    config.biomes[VOXEL_BIOME_ISLAND].tree_chance_percent = 9U;
+    config.biomes[VOXEL_BIOME_ISLAND].tree_chance_percent = 16U;
     config.biomes[VOXEL_BIOME_ISLAND].shrub_chance_percent = 6U;
     return (FT_ERR_SUCCESS);
 }

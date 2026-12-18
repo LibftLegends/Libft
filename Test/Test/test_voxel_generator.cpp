@@ -2307,7 +2307,7 @@ static int32_t test_voxel_unused_region_writer(int32_t, int32_t, int32_t,
 
 FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
 {
-    constexpr uint32_t SAVED_SIGNATURES[] = {3898231745U, 2769838775U, 505867236U, 69470467U};
+    constexpr uint32_t SAVED_SIGNATURES[] = {1535009481U, 511687453U, 1363379686U, 3587112900U};
     voxel_generation_config config;
     voxel_generation_context context;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));

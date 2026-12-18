@@ -96,6 +96,23 @@ Per-biome terrain shaping (canyon terraces and gorges, the island basin) is
 applied to the built-in ten-biome set only, before biomes are blended, so
 borders stay continuous.
 
+## Procedural trees
+
+In the built-in world every tree is generated from parameters drawn from its
+own seed instead of copied from a fixed template: height, trunk girth, crown
+size and shape, leaf density, lean and branching all vary. Species follow the
+biome: oak, birch and the occasional thick-trunked big oak on plains and hills;
+conical pines (snow, mountains); tall redwoods up to 34 blocks, some with a
+two-by-two trunk (sequoia forest); flat-topped acacias with a bent trunk
+(savanna); low swamp trees with flared roots and hanging leaf strands; palms
+with a leaning trunk and drooping fronds (islands); and cacti with arms. Trees
+are positioned with a one-block jitter off the four-block grid so forests do not
+look planted in rows. Blocks are written only where the world is replaceable, so
+crowns settle around hills and neighbouring trunks instead of the whole tree
+being rejected; blocks that fall in a neighbouring chunk use the cross-chunk
+writer, and without one a tree that does not fit is skipped rather than
+clipped. Configs with another `biome_count` keep the fixed templates.
+
 ## Wormhole caves and entrances
 
 In the built-in world, tunnels are carved in addition to the cave rooms and

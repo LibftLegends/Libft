@@ -308,6 +308,119 @@ FT_TEST(test_voxel_custom_biome_config_keeps_dry_terrain_below_sea_level)
     return (1);
 }
 
+FT_TEST(test_voxel_sequoia_forest_trees_differ_in_height_and_trunk)
+{
+    voxel_generation_config config;
+    game_voxel_chunk chunk;
+    const char *seed = "biome-tree-seed";
+    ft_bool seen_height[64];
+    uint32_t distinct_heights;
+    uint32_t thick_trunks;
+    int32_t x;
+    int32_t z;
+    ft_bool found;
+    int32_t chunk_x;
+    int32_t chunk_z;
+    int32_t local_x;
+    int32_t local_z;
+    int32_t y;
+    int32_t log_count;
+    uint32_t block_id;
+    uint32_t index;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
+    found = FT_FALSE;
+    x = 0;
+    z = 0;
+    while (found == FT_FALSE && x < 24000)
+    {
+        z = -x;
+        while (found == FT_FALSE && z <= x)
+        {
+            ft_bool uniform = FT_TRUE;
+            int32_t probe_z = -96;
+
+            while (uniform == FT_TRUE && probe_z <= 96)
+            {
+                int32_t probe_x = -96;
+
+                while (uniform == FT_TRUE && probe_x <= 96)
+                {
+                    if (voxel_get_biome_index(config, x + probe_x, z + probe_z,
+                            seed) != VOXEL_BIOME_SEQUOIA_FOREST)
+                        uniform = FT_FALSE;
+                    probe_x += 48;
+                }
+                probe_z += 48;
+            }
+            if (uniform == FT_TRUE)
+                found = FT_TRUE;
+            else
+                z += 96;
+        }
+        if (found == FT_FALSE)
+            x += 96;
+    }
+    FT_ASSERT_EQ(FT_TRUE, found);
+    index = 0U;
+    while (index < 64U)
+    {
+        seen_height[index] = FT_FALSE;
+        index += 1U;
+    }
+    distinct_heights = 0U;
+    thick_trunks = 0U;
+    chunk_z = -3;
+    while (chunk_z <= 3)
+    {
+        chunk_x = -3;
+        while (chunk_x <= 3)
+        {
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(chunk,
+                (x / 16 + chunk_x) * 16, (z / 16 + chunk_z) * 16, seed, config));
+            local_z = 1;
+            while (local_z < GAME_VOXEL_CHUNK_DEPTH - 1)
+            {
+                local_x = 1;
+                while (local_x < GAME_VOXEL_CHUNK_WIDTH - 1)
+                {
+                    log_count = 0;
+                    y = 0;
+                    while (y < GAME_VOXEL_CHUNK_HEIGHT)
+                    {
+                        block_id = GAME_VOXEL_AIR_BLOCK;
+                        FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.read_block(local_x, y,
+                            local_z, &block_id));
+                        if (block_id == VOXEL_GENERATOR_PINE_LOG_BLOCK)
+                            log_count += 1;
+                        y += 1;
+                    }
+                    if (log_count >= 8 && log_count < 64
+                        && seen_height[log_count] == FT_FALSE)
+                    {
+                        seen_height[log_count] = FT_TRUE;
+                        distinct_heights += 1U;
+                    }
+                    if (log_count >= 26)
+                        thick_trunks += 1U;
+                    local_x += 1;
+                }
+                local_z += 1;
+            }
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
+            chunk_x += 1;
+        }
+        chunk_z += 1;
+    }
+    /* Every tree draws its own height: a forest holds many different ones, and
+     * the tallest redwoods are far taller than the old fixed templates. */
+    FT_ASSERT(distinct_heights >= 6U);
+    FT_ASSERT(thick_trunks > 0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.destroy());
+    return (1);
+}
+
 FT_TEST(test_voxel_new_biomes_define_palettes_and_vegetation)
 {
     FT_ASSERT_EQ(VOXEL_GENERATOR_CANYON_ROCK_BLOCK,
