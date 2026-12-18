@@ -96,6 +96,20 @@ Per-biome terrain shaping (canyon terraces and gorges, the island basin) is
 applied to the built-in ten-biome set only, before biomes are blended, so
 borders stay continuous.
 
+## Rivers and lakes
+
+In the built-in world, rivers and lakes are carved into the terrain and the sea
+fill then floods them. Rivers follow the zero contour of a domain-warped noise
+field, so they meander and run on as continuous channels; the noise value is
+divided by its local gradient to estimate the distance to the contour, which
+keeps river width even (main rivers about 14 blocks wide, branches about 7)
+instead of ballooning where the field is flat. Lakes are round bowls cut where a
+broad noise field is high. Both fade out in the highlands (full strength up to
+height 88, none from 112), so rivers rise in valleys rather than cutting ravines
+through mountains. Within 48 blocks of the origin terrain is lifted to at least
+three blocks above sea level and waterways are absent (easing back to natural by
+128 blocks), so the spawn point is always dry.
+
 ## Biome borders
 
 Where biomes meet, ground heights are blended by distance to the surrounding

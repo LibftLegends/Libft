@@ -137,6 +137,65 @@ FT_TEST(test_voxel_spawn_area_is_always_plains_or_hills)
     return (1);
 }
 
+FT_TEST(test_voxel_spawn_point_is_dry_land_for_every_seed)
+{
+    voxel_generation_config config;
+    game_voxel_chunk chunk;
+    char seed[32];
+    uint32_t seed_index;
+    int32_t chunk_x;
+    int32_t chunk_z;
+    int32_t local_x;
+    int32_t local_z;
+    uint32_t top;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
+    seed_index = 0U;
+    while (seed_index < 12U)
+    {
+        std::snprintf(seed, sizeof(seed), "dry-spawn-seed-%u", seed_index);
+        chunk_z = -3;
+        while (chunk_z <= 2)
+        {
+            chunk_x = -3;
+            while (chunk_x <= 2)
+            {
+                FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+                FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(chunk,
+                    chunk_x * 16, chunk_z * 16, seed, config));
+                local_z = 0;
+                while (local_z < GAME_VOXEL_CHUNK_DEPTH)
+                {
+                    local_x = 0;
+                    while (local_x < GAME_VOXEL_CHUNK_WIDTH)
+                    {
+                        const int32_t world_x = chunk_x * 16 + local_x;
+                        const int32_t world_z = chunk_z * 16 + local_z;
+
+                        if (world_x * world_x + world_z * world_z <= 44 * 44)
+                        {
+                            top = voxel_biome_test_top_block(chunk, local_x,
+                                local_z);
+                            FT_ASSERT_NEQ(static_cast<uint32_t>(
+                                VOXEL_GENERATOR_WATER_BLOCK), top);
+                            FT_ASSERT_NEQ(static_cast<uint32_t>(
+                                VOXEL_GENERATOR_ICE_BLOCK), top);
+                        }
+                        local_x += 1;
+                    }
+                    local_z += 1;
+                }
+                FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
+                chunk_x += 1;
+            }
+            chunk_z += 1;
+        }
+        seed_index += 1U;
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.destroy());
+    return (1);
+}
+
 FT_TEST(test_voxel_builtin_world_fills_terrain_below_sea_level_with_water)
 {
     voxel_generation_config config;

@@ -1146,6 +1146,132 @@ static double voxel_biome_shaped_height(uint32_t biome, uint64_t seed_value,
     return (height);
 }
 
+/* Rivers and lakes are carved into the terrain, below sea level, and the sea
+ * fill then floods them. A river follows the zero contour of a domain-warped
+ * noise field, so it meanders and runs on as a continuous channel. The raw
+ * noise value is not a distance (it balloons where the field is flat), so it
+ * is divided by the local gradient to estimate the distance in blocks to the
+ * contour; that gives rivers of an even width. Both rivers and lakes fade out
+ * in the highlands, where water would cut a ravine instead of a valley. */
+static double voxel_river_noise_at(uint64_t seed_value, uint64_t warp_salt,
+    uint64_t noise_salt, int32_t warped_x, int32_t warped_z,
+    int32_t scale, int32_t detail_scale) noexcept
+{
+    double value;
+
+    value = voxel_value_noise(seed_value ^ noise_salt, warped_x, warped_z,
+        scale)
+        + (0.4 * voxel_value_noise(seed_value ^ noise_salt
+            ^ (warp_salt >> 1), warped_x, warped_z, detail_scale));
+    if (value < 0.0)
+        value = -value;
+    return (value);
+}
+
+static double voxel_river_distance(uint64_t seed_value, uint64_t warp_salt,
+    uint64_t noise_salt, int32_t world_block_x, int32_t world_block_z,
+    int32_t scale, int32_t detail_scale) noexcept
+{
+    int32_t warped_x;
+    int32_t warped_z;
+    double center;
+    double step_x;
+    double step_z;
+    double gradient;
+
+    warped_x = world_block_x + static_cast<int32_t>(voxel_value_noise(
+        seed_value ^ warp_salt, world_block_x, world_block_z, 260) * 150.0);
+    warped_z = world_block_z + static_cast<int32_t>(voxel_value_noise(
+        seed_value ^ (warp_salt * UINT64_C(0x9E3779B97F4A7C15)),
+        world_block_x, world_block_z, 260) * 150.0);
+    center = voxel_river_noise_at(seed_value, warp_salt, noise_salt,
+        warped_x, warped_z, scale, detail_scale);
+    step_x = voxel_river_noise_at(seed_value, warp_salt, noise_salt,
+        warped_x + 5, warped_z, scale, detail_scale) - center;
+    step_z = voxel_river_noise_at(seed_value, warp_salt, noise_salt,
+        warped_x, warped_z + 5, scale, detail_scale) - center;
+    gradient = std::sqrt((step_x * step_x) + (step_z * step_z)) / 5.0;
+    /* A nearly flat field has no meaningful contour: treat it as far away. */
+    if (gradient < 0.0005)
+        gradient = 0.0005;
+    return (center / gradient);
+}
+
+static double voxel_apply_waterways(uint64_t seed_value, int32_t world_block_x,
+    int32_t world_block_z, double height, int32_t sea_level) noexcept
+{
+    double highland_fade;
+    double spawn_distance;
+    double spawn_strength;
+    double river_bed;
+    double main_distance;
+    double branch_distance;
+    double bank;
+    double lake_noise;
+    double lake_mask;
+    double lake_bed;
+
+    /* The spawn point is always dry: within 48 blocks of the origin, terrain is
+     * lifted to at least three blocks above the sea, easing back to the
+     * natural height by 128 blocks. Waterways stay out of the same area. */
+    spawn_distance = std::sqrt(
+        (static_cast<double>(world_block_x) * static_cast<double>(world_block_x))
+        + (static_cast<double>(world_block_z) * static_cast<double>(world_block_z)));
+    spawn_strength = 1.0 - voxel_smooth_step((spawn_distance - 48.0) / 80.0);
+    if (spawn_strength > 0.0 && height < static_cast<double>(sea_level) + 3.0)
+        height += ((static_cast<double>(sea_level) + 3.0) - height)
+            * spawn_strength;
+    /* Highland fade: full strength up to 88, none from 112. */
+    highland_fade = (1.0 - voxel_smooth_step((height - 88.0) / 24.0))
+        * (1.0 - spawn_strength);
+    if (highland_fade <= 0.0)
+        return (height);
+    /* Channel floor four blocks under the sea; banks rise to the terrain.
+     * Main rivers are about 14 blocks wide, branches about 7. */
+    river_bed = static_cast<double>(sea_level) - 4.0;
+    main_distance = voxel_river_distance(seed_value,
+        UINT64_C(0xD1310BA698DFB5AC), UINT64_C(0xB8E1AFED6A267E96),
+        world_block_x, world_block_z, 600, 230);
+    branch_distance = voxel_river_distance(seed_value,
+        UINT64_C(0x3F84D5B5B5470917), UINT64_C(0x9216D5D98979FB1B),
+        world_block_x, world_block_z, 380, 150);
+    bank = voxel_smooth_step((main_distance - 7.0) / 26.0);
+    {
+        const double branch_bank = voxel_smooth_step(
+            (branch_distance - 3.5) / 16.0);
+
+        if (branch_bank < bank)
+            bank = branch_bank;
+    }
+    if (bank < 1.0 && height > river_bed)
+    {
+        const double carved = river_bed + ((height - river_bed) * bank);
+
+        height = (height * (1.0 - highland_fade))
+            + (carved * highland_fade);
+    }
+    /* Lakes: round-ish bowls where a broad noise field is high. */
+    lake_noise = voxel_value_noise(seed_value ^ UINT64_C(0x24A19947B3916CF7),
+        world_block_x, world_block_z, 170)
+        + (0.5 * voxel_value_noise(seed_value ^ UINT64_C(0x0801F2E2858EFC16),
+            world_block_x, world_block_z, 70));
+    lake_mask = voxel_smooth_step((lake_noise - 0.55) / 0.4);
+    if (lake_mask > 0.0)
+    {
+        lake_bed = static_cast<double>(sea_level) - 2.0
+            - (lake_mask * 8.0);
+        if (height > lake_bed)
+        {
+            const double bowl = (height * (1.0 - lake_mask))
+                + (lake_bed * lake_mask);
+
+            height = (height * (1.0 - highland_fade))
+                + (bowl * highland_fade);
+        }
+    }
+    return (height);
+}
+
 static void voxel_biome_height_extent(uint32_t biome, int32_t *below,
     int32_t *above) noexcept
 {
@@ -1216,6 +1342,9 @@ static int32_t voxel_height_from_biomes(uint64_t seed_value,
         height_accumulator += biome_height * sample.weights[index];
         ++index;
     }
+    if (config.biome_count == VOXEL_BIOME_DEFAULT_COUNT)
+        height_accumulator = voxel_apply_waterways(seed_value, world_block_x,
+            world_block_z, height_accumulator, config.sea_level);
     return (static_cast<int32_t>(std::floor(height_accumulator)));
 }
 
