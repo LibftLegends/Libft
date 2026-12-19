@@ -1,4 +1,5 @@
 #include "card_game_collection.hpp"
+#include "../Errno/errno_internal.hpp"
 
 static uint64_t card_game_collection_random(uint64_t *random_state) noexcept
 {
@@ -28,7 +29,9 @@ card_game_collection_engine::~card_game_collection_engine() noexcept
 int32_t card_game_collection_engine::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_collection_engine::initialize",
+            "called while object is already initialised");
     this->_set_entry_count = 0U;
     this->_product_count = 0U;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
@@ -37,6 +40,8 @@ int32_t card_game_collection_engine::initialize() noexcept
 
 int32_t card_game_collection_engine::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     this->_set_entry_count = 0U;
     this->_product_count = 0U;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -88,8 +93,9 @@ int32_t card_game_collection_engine::register_set_entry(
 {
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || entry.printing_id == 0U || entry.definition_id == 0U
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::register_set_entry");
+    if (entry.printing_id == 0U || entry.definition_id == 0U
         || entry.set_id == 0U || entry.rarity_mask == 0U
         || entry.selection_weight == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -109,8 +115,9 @@ int32_t card_game_collection_engine::register_product(
     uint32_t index;
     uint32_t slot_index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || product.product_id == 0U || product.slot_count == 0U
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::register_product");
+    if (product.product_id == 0U || product.slot_count == 0U
         || product.slot_count > FT_CARD_GAME_MAX_PRODUCT_SLOTS)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->find_product(product.product_id, &index) == FT_ERR_SUCCESS)
@@ -138,8 +145,9 @@ int32_t card_game_collection_engine::get_set_entry(uint32_t printing_id,
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || entry == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::get_set_entry");
+    if (entry == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find_set_entry(printing_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -154,8 +162,9 @@ int32_t card_game_collection_engine::get_product(uint32_t product_id,
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || product == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::get_product");
+    if (product == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find_product(product_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -169,8 +178,9 @@ int32_t card_game_collection_engine::open_product(uint32_t product_id,
 {
     uint32_t product_index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || random_state == ft_nullptr || result == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::open_product");
+    if (random_state == ft_nullptr || result == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     const int32_t status = this->find_product(product_id, &product_index);
     if (status != FT_ERR_SUCCESS)
@@ -178,6 +188,7 @@ int32_t card_game_collection_engine::open_product(uint32_t product_id,
 
     static_assert(FT_CARD_GAME_MAX_PACK_ENTRIES <= UINT8_MAX,
         "pack increments must fit in a byte");
+    uint64_t candidate_state = *random_state;
     card_game_pack_result candidate{};
     candidate.product_id = product_id;
     uint32_t selected_indexes[FT_CARD_GAME_MAX_PACK_ENTRIES];
@@ -214,11 +225,11 @@ int32_t card_game_collection_engine::open_product(uint32_t product_id,
         {
             if (candidate.entry_count >= FT_CARD_GAME_MAX_PACK_ENTRIES)
                 return (FT_ERR_FULL);
-            if (*random_state == 0U)
+            if (candidate_state == 0U)
                 return (FT_ERR_INVALID_ARGUMENT);
             if (total_weight == 0U)
                 return (FT_ERR_NOT_FOUND);
-            const uint64_t selected_weight = card_game_collection_random(random_state)
+            const uint64_t selected_weight = card_game_collection_random(&candidate_state)
                 % total_weight;
             uint64_t running_weight = 0U;
             uint32_t selected = 0U;
@@ -261,6 +272,7 @@ int32_t card_game_collection_engine::open_product(uint32_t product_id,
         ++this->_quantities[selected_indexes[card_index]];
         ++card_index;
     }
+    *random_state = candidate_state;
     *result = candidate;
     return (FT_ERR_SUCCESS);
 }
@@ -270,8 +282,9 @@ int32_t card_game_collection_engine::get_collection(uint32_t printing_id,
 {
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || quantity == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::get_collection");
+    if (quantity == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->find_set_entry(printing_id, &index) != FT_ERR_SUCCESS)
         return (FT_ERR_NOT_FOUND);
@@ -281,10 +294,14 @@ int32_t card_game_collection_engine::get_collection(uint32_t printing_id,
 
 uint32_t card_game_collection_engine::set_entry_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::set_entry_count");
     return (this->_set_entry_count);
 }
 
 uint32_t card_game_collection_engine::product_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_collection_engine::product_count");
     return (this->_product_count);
 }

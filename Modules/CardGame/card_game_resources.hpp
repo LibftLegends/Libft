@@ -88,7 +88,11 @@ struct card_game_cost_plan
 
 class card_game_resource_ledger
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
         uint32_t _pool_count;
         uint32_t _unit_count;

@@ -176,10 +176,8 @@ FT_TEST(test_voxel_spawn_point_is_dry_land_for_every_seed)
                         {
                             top = voxel_biome_test_top_block(chunk, local_x,
                                 local_z);
-                            FT_ASSERT_NEQ(static_cast<uint32_t>(
-                                VOXEL_GENERATOR_WATER_BLOCK), top);
-                            FT_ASSERT_NEQ(static_cast<uint32_t>(
-                                VOXEL_GENERATOR_ICE_BLOCK), top);
+                            FT_ASSERT_NEQ(VOXEL_GENERATOR_WATER_BLOCK, top);
+                            FT_ASSERT_NEQ(VOXEL_GENERATOR_ICE_BLOCK, top);
                         }
                         local_x += 1;
                     }
@@ -302,7 +300,7 @@ FT_TEST(test_voxel_custom_biome_config_keeps_dry_terrain_below_sea_level)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk(chunk, 0, 0,
         "custom-config-seed", config));
     top = voxel_biome_test_top_block(chunk, 8, 8);
-    FT_ASSERT_NEQ(static_cast<uint32_t>(VOXEL_GENERATOR_WATER_BLOCK), top);
+    FT_ASSERT_NEQ(VOXEL_GENERATOR_WATER_BLOCK, top);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.destroy());
     return (1);

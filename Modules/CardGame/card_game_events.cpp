@@ -491,6 +491,7 @@ int32_t card_game_engine::resolve_events() noexcept
 
     card_game_operation_buffer operations;
     card_game_operation_buffer pending_host_intents;
+    ft_bool has_pending_intents = FT_FALSE;
     card_game_effect_context context;
     card_game_operation operation;
     int32_t error_code;
@@ -641,8 +642,12 @@ int32_t card_game_engine::resolve_events() noexcept
                         error_code = this->validate_host_intent(
                             operation.host_intent);
                         if (error_code == FT_ERR_SUCCESS
-                            && pending_host_intents.size() == 0U)
+                            && has_pending_intents == FT_FALSE)
+                        {
                             error_code = pending_host_intents.initialize();
+                            if (error_code == FT_ERR_SUCCESS)
+                                has_pending_intents = FT_TRUE;
+                        }
                         if (error_code == FT_ERR_SUCCESS)
                             error_code = pending_host_intents.append(
                                 operation);
@@ -686,7 +691,7 @@ int32_t card_game_engine::resolve_events() noexcept
         }
         event_index += 1U;
     }
-    if (pending_host_intents.size() > 0U)
+    if (has_pending_intents == FT_TRUE)
     {
         uint32_t required_count;
 

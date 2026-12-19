@@ -1,4 +1,5 @@
 #include "yaml.hpp"
+#include "yaml_file_operations.hpp"
 #include <fcntl.h>
 #include <new>
 #include "../System_utils/system_utils.hpp"
@@ -24,7 +25,10 @@ static int32_t write_node(const yaml_value *value, ft_string &output, ft_size_t 
 
 static int32_t write_scalar(const yaml_value &value, ft_string &output) noexcept
 {
-    const int32_t status = output.append(value.get_scalar());
+    const ft_string &scalar = value.get_scalar();
+    if (scalar.size() == 0)
+        return (output.append("''\n", 3));
+    const int32_t status = output.append(scalar);
     if (status != FT_ERR_SUCCESS)
         return (status);
     return (output.append('\n'));
@@ -149,12 +153,15 @@ int32_t yaml_write_to_file(const char *file_path, const yaml_value *value) noexc
     ft_string output;
     if (serialize(value, output) != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_STATE);
-    su_file *file = su_fopen(file_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (!file)
+    if (file_path == ft_nullptr)
+        return (FT_ERR_IO);
+    const int32_t descriptor = su_open(file_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (descriptor < 0)
         return (FT_ERR_IO);
     const ft_size_t size = output.size();
-    const ft_size_t written = su_fwrite(output.c_str(), 1, size, file);
-    if (su_fclose(file) != 0 || written != size)
+    const int64_t written = su_write(descriptor, output.c_str(), size);
+    if (g_yaml_file_operations.close(descriptor) != 0 || written < 0
+        || static_cast<ft_size_t>(written) != size)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
 }

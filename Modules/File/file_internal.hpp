@@ -6,6 +6,8 @@
 
 #ifdef LIBFT_TEST_BUILD
 extern thread_local int32_t (*file_temp_entropy_for_test)(unsigned char *, ft_size_t);
+extern thread_local ft_size_t (*file_read_all_read_for_test)(char *, ft_size_t, FILE *);
+extern thread_local int32_t (*file_read_all_close_for_test)(FILE *);
 #endif
 
 int32_t file_replace_contents(const char *path, const char *data, ft_size_t size,

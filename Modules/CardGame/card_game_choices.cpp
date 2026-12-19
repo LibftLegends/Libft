@@ -1,5 +1,6 @@
 #include "card_game_choices.hpp"
 #include "../CMA/CMA.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 #include <new>
 
@@ -80,11 +81,12 @@ int32_t card_game_choice_ledger::release_snapshot(
 int32_t card_game_choice_ledger::get_snapshot(
     card_game_choice_snapshot *snapshot) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::get_snapshot");
     card_game_choice *choices;
     card_game_choice *old_choices;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot == ft_nullptr)
+    if (snapshot == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     choices = ft_nullptr;
     if (this->_count != 0U)
@@ -174,14 +176,15 @@ static int32_t card_game_validate_choice_ids(const card_game_choice *choices,
 int32_t card_game_choice_ledger::apply_snapshot(
     const card_game_choice_snapshot &snapshot) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::apply_snapshot");
     uint32_t index;
     uint32_t option_index;
     uint32_t option_compare_index;
     uint32_t pending_count = 0U;
     uint32_t pending_by_player[FT_CARD_GAME_MAX_PLAYERS]{};
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot.count > FT_CARD_GAME_MAX_CHOICES
+    if (snapshot.count > FT_CARD_GAME_MAX_CHOICES
         || snapshot.next_id == 0U
         || (snapshot.count != 0U && snapshot.choices == ft_nullptr))
         return (FT_ERR_INVALID_ARGUMENT);
@@ -212,8 +215,10 @@ int32_t card_game_choice_ledger::apply_snapshot(
             }
             option_index += 1U;
         }
-        if (snapshot.choices[index].resolved != FT_FALSE
-            && snapshot.choices[index].selected_option_id == 0U)
+        if ((snapshot.choices[index].resolved == FT_FALSE
+                && snapshot.choices[index].selected_option_id != 0U)
+            || (snapshot.choices[index].resolved != FT_FALSE
+                && snapshot.choices[index].selected_option_id == 0U))
             return (FT_ERR_INVALID_ARGUMENT);
         if (snapshot.choices[index].selected_option_id != 0U
             && this->find_option(snapshot.choices[index],
@@ -244,8 +249,9 @@ int32_t card_game_choice_ledger::apply_snapshot(
 ft_bool card_game_choice_ledger::matches_snapshot(
     const card_game_choice_snapshot &snapshot) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_count != snapshot.count || this->_next_id != snapshot.next_id)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::matches_snapshot");
+    if (this->_count != snapshot.count || this->_next_id != snapshot.next_id)
         return (FT_FALSE);
     return (this->_count == 0U || (snapshot.choices != ft_nullptr
         && ft_memcmp(this->_choices, snapshot.choices,
@@ -283,7 +289,9 @@ card_game_choice_ledger::~card_game_choice_ledger() noexcept
 int32_t card_game_choice_ledger::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_choice_ledger::initialize",
+            "called while object is already initialised");
     this->_count = 0U;
     this->_next_id = 1U;
     this->_pending_count = 0U;
@@ -295,6 +303,8 @@ int32_t card_game_choice_ledger::initialize() noexcept
 
 int32_t card_game_choice_ledger::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     this->_count = 0U;
     this->_next_id = 1U;
     this->_pending_count = 0U;
@@ -308,8 +318,8 @@ int32_t card_game_choice_ledger::move(card_game_choice_ledger &other) noexcept
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_choice_ledger::move");
     (void)this->destroy();
     this->_count = other._count;
     this->_next_id = other._next_id;
@@ -318,7 +328,7 @@ int32_t card_game_choice_ledger::move(card_game_choice_ledger &other) noexcept
     ft_memcpy(this->_pending_by_player, other._pending_by_player,
         sizeof(this->_pending_by_player));
     ft_memcpy(this->_choices, other._choices, sizeof(this->_choices));
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     (void)other.destroy();
     return (FT_ERR_SUCCESS);
 }
@@ -371,8 +381,9 @@ int32_t card_game_choice_ledger::open(uint32_t player_id,
     card_game_choice_kind kind, uint64_t deadline_epoch,
     uint32_t default_option_id, uint32_t *choice_id) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || choice_id == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::open");
+    if (choice_id == ft_nullptr
         || kind < CARD_GAME_CHOICE_TARGET || kind > CARD_GAME_CHOICE_MULLIGAN)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_count >= FT_CARD_GAME_MAX_CHOICES)
@@ -418,11 +429,12 @@ void card_game_choice_ledger::resolve_choice(card_game_choice &choice,
 int32_t card_game_choice_ledger::add_option(uint32_t choice_id,
     const card_game_choice_option &option) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::add_option");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || option.option_id == 0U)
+    if (option.option_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find(choice_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -441,11 +453,11 @@ int32_t card_game_choice_ledger::add_option(uint32_t choice_id,
 int32_t card_game_choice_ledger::choose(uint32_t choice_id, uint32_t player_id,
     uint32_t option_id, uint64_t epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::choose");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->find(choice_id, &index);
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -464,13 +476,13 @@ int32_t card_game_choice_ledger::choose(uint32_t choice_id, uint32_t player_id,
 int32_t card_game_choice_ledger::resolve_expired(uint64_t epoch,
     uint32_t *resolved_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::resolve_expired");
     uint32_t index;
     uint32_t resolved;
 
     if (resolved_count != ft_nullptr)
         *resolved_count = 0U;
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (this->_pending_count == 0U)
         return (FT_ERR_SUCCESS);
     resolved = 0U;
@@ -509,14 +521,14 @@ int32_t card_game_choice_ledger::resolve_expired(uint64_t epoch,
 int32_t card_game_choice_ledger::resolve_all_pending_to_default(
     uint32_t *resolved_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::resolve_all_pending_to_default");
     uint32_t index;
     uint32_t resolved;
 
     if (resolved_count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *resolved_count = 0U;
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (this->_pending_count == 0U)
         return (FT_ERR_SUCCESS);
     index = 0U;
@@ -549,11 +561,12 @@ int32_t card_game_choice_ledger::resolve_all_pending_to_default(
 int32_t card_game_choice_ledger::get(uint32_t choice_id,
     card_game_choice *choice) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::get");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || choice == ft_nullptr)
+    if (choice == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find(choice_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -566,11 +579,11 @@ int32_t card_game_choice_ledger::query_pending_for_player(
     uint32_t player_id,
     std::vector<card_game_pending_choice_view> &choices_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::query_pending_for_player");
     std::vector<card_game_pending_choice_view> staged;
     uint32_t choice_index = 0U;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     uint32_t pending_for_player;
     const int32_t result = this->pending_count_for_player(player_id,
         &pending_for_player);
@@ -618,14 +631,14 @@ int32_t card_game_choice_ledger::query_pending_for_player(
 int32_t card_game_choice_ledger::pending_count_for_player(
     uint32_t player_id, uint32_t *count_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::pending_count_for_player");
     uint32_t choice_index = 0U;
     uint32_t pending_count = 0U;
 
     if (count_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *count_out = 0U;
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (player_id < FT_CARD_GAME_MAX_PLAYERS)
     {
         *count_out = this->_pending_by_player[player_id];
@@ -647,11 +660,11 @@ int32_t card_game_choice_ledger::pending_count_for_player(
 int32_t card_game_choice_ledger::pending_count(
     uint32_t *count_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::pending_count");
     if (count_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *count_out = 0U;
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     *count_out = this->_pending_count;
     return (FT_ERR_SUCCESS);
 }
@@ -659,13 +672,14 @@ int32_t card_game_choice_ledger::pending_count(
 int32_t card_game_choice_ledger::serialize(uint8_t *output,
     uint32_t output_capacity, uint32_t *output_size) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::serialize");
     uint32_t required_size;
     uint32_t choice_index;
     uint32_t option_index;
     uint32_t offset;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || output == ft_nullptr || output_size == ft_nullptr)
+    if (output == ft_nullptr || output_size == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     required_size = 12U + this->_count * FT_CARD_GAME_CHOICE_RECORD_BYTES;
     if (output_capacity < required_size)
@@ -718,6 +732,8 @@ int32_t card_game_choice_ledger::serialize(uint8_t *output,
 int32_t card_game_choice_ledger::deserialize(const uint8_t *input,
     uint32_t input_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::deserialize");
     card_game_choice_ledger candidate;
     card_game_choice choice;
     uint32_t offset;
@@ -859,5 +875,7 @@ int32_t card_game_choice_ledger::deserialize(const uint8_t *input,
 
 uint32_t card_game_choice_ledger::size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::size");
     return (this->_count);
 }

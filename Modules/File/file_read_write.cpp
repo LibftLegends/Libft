@@ -8,6 +8,11 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_size_t (*file_read_all_read_for_test)(char *, ft_size_t, FILE *) = ft_nullptr;
+thread_local int32_t (*file_read_all_close_for_test)(FILE *) = ft_nullptr;
+#endif
+
 void file_observability_emit(const char *operation, const char *path,
     ft_observability_trace_phase phase, int32_t error_code,
     ft_size_t bytes_read, ft_size_t bytes_written)
@@ -101,13 +106,25 @@ int32_t file_read_all(const char *path, ft_string &output)
     }
     if (error_code == FT_ERR_SUCCESS)
     {
-        read_count = std::fread(content_pointer, 1, file_size, file_stream);
+#ifdef LIBFT_TEST_BUILD
+        if (file_read_all_read_for_test != ft_nullptr)
+            read_count = file_read_all_read_for_test(content_pointer, file_size, file_stream);
+        else
+#endif
+            read_count = std::fread(content_pointer, 1, file_size, file_stream);
         if (read_count != file_size)
             error_code = FT_ERR_IO;
         else
             content_pointer[file_size] = '\0';
     }
-    if (ft_fclose(file_stream) != FT_ERR_SUCCESS && error_code == FT_ERR_SUCCESS)
+    int32_t close_status;
+#ifdef LIBFT_TEST_BUILD
+    if (file_read_all_close_for_test != ft_nullptr)
+        close_status = file_read_all_close_for_test(file_stream);
+    else
+#endif
+        close_status = ft_fclose(file_stream);
+    if (close_status != FT_ERR_SUCCESS && error_code == FT_ERR_SUCCESS)
         error_code = FT_ERR_IO;
     if (error_code == FT_ERR_SUCCESS)
     {

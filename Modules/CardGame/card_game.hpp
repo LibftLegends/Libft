@@ -395,7 +395,11 @@ struct card_game_player_snapshot
 
 class card_game_host_intent_snapshot
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         friend class card_game_engine;
 
         uint8_t _initialised_state;
@@ -510,7 +514,11 @@ struct card_game_delta
 
 class card_game_operation_buffer
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
         card_game_operation *_operations;
         uint32_t _capacity;

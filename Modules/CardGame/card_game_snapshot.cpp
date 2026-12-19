@@ -502,8 +502,16 @@ int32_t card_game_host_intent_snapshot::initialize_storage(uint32_t count) noexc
 int32_t card_game_host_intent_snapshot::initialize(
     const card_game_host_intent_snapshot &other) noexcept
 {
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_host_intent_snapshot::initialize");
+    (void)this->destroy();
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     return (this->initialize(other._records, other._count));
 }
 
@@ -556,8 +564,9 @@ int32_t card_game_host_intent_snapshot::move(
 
 int32_t card_game_host_intent_snapshot::get_count(uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || count == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_host_intent_snapshot::get_count");
+    if (count == ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     *count = this->_count;
     return (FT_ERR_SUCCESS);
@@ -566,8 +575,9 @@ int32_t card_game_host_intent_snapshot::get_count(uint32_t *count) const noexcep
 int32_t card_game_host_intent_snapshot::get_record(uint32_t index,
     card_game_host_intent_record *record) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || record == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_host_intent_snapshot::get_record");
+    if (record == ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     if (index >= this->_count)
         return (FT_ERR_OUT_OF_RANGE);
@@ -1417,8 +1427,8 @@ int32_t card_game_engine::get_script_environment_hash(
 
 int32_t card_game_zone_store::append_state_hash(uint64_t &hash) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::append_state_hash");
     card_game_hash_u32(&hash, this->_definition_count);
     uint32_t zone_index = 0U;
     while (zone_index < this->_definition_count)
@@ -1485,8 +1495,8 @@ int32_t card_game_zone_store::append_state_hash(uint64_t &hash) const noexcept
 
 int32_t card_game_resource_ledger::append_state_hash(uint64_t &hash) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::append_state_hash");
     uint32_t index;
     card_game_hash_u32(&hash, this->_pool_count);
     card_game_hash_u32(&hash, this->_unit_count);
@@ -1540,8 +1550,8 @@ int32_t card_game_resource_ledger::append_state_hash(uint64_t &hash) const noexc
 
 int32_t card_game_allowance_ledger::append_state_hash(uint64_t &hash) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::append_state_hash");
     uint32_t index;
     card_game_hash_u32(&hash, this->_count);
     card_game_hash_u32(&hash, this->_next_id);
@@ -1577,8 +1587,8 @@ int32_t card_game_allowance_ledger::append_state_hash(uint64_t &hash) const noex
 
 int32_t card_game_choice_ledger::append_state_hash(uint64_t &hash) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_choice_ledger::append_state_hash");
     uint32_t index;
     card_game_hash_u32(&hash, this->_count);
     card_game_hash_u32(&hash, this->_next_id);
@@ -1619,8 +1629,8 @@ int32_t card_game_choice_ledger::append_state_hash(uint64_t &hash) const noexcep
 
 int32_t card_game_usage_limit_ledger::append_state_hash(uint64_t &hash) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::append_state_hash");
     uint32_t index;
     card_game_hash_u32(&hash, this->_count);
     card_game_hash_u32(&hash, this->_next_id);

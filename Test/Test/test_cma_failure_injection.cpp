@@ -123,7 +123,10 @@ static void *test_cma_failure_allocate(ft_size_t size, void *user_data)
     controller->allocation_attempts += 1U;
     if (test_cma_failure_should_fail(controller, TEST_CMA_FAILURE_ALLOCATE,
             controller->allocation_attempts) == FT_TRUE)
+    {
+        controller->denied_size = size;
         return (ft_nullptr);
+    }
     memory_pointer = std::malloc(size);
     if (test_cma_failure_track_allocation(controller, memory_pointer, size,
             0U, FT_FALSE) != FT_ERR_SUCCESS)
@@ -144,7 +147,10 @@ static void *test_cma_failure_aligned_allocate(ft_size_t alignment,
     if (test_cma_failure_should_fail(controller,
             TEST_CMA_FAILURE_ALIGNED_ALLOCATE,
             controller->aligned_allocation_attempts) == FT_TRUE)
+    {
+        controller->denied_size = size;
         return (ft_nullptr);
+    }
 #ifdef _WIN32
     memory_pointer = _aligned_malloc(size, alignment);
 #else
@@ -171,7 +177,10 @@ static void *test_cma_failure_reallocate(void *memory_pointer,
     if (test_cma_failure_should_fail(controller,
             TEST_CMA_FAILURE_REALLOCATE,
             controller->reallocation_attempts) == FT_TRUE)
+    {
+        controller->denied_size = size;
         return (ft_nullptr);
+    }
     if (memory_pointer == ft_nullptr)
         return (test_cma_failure_allocate(size, user_data));
     allocation_index = test_cma_failure_find_slot(controller, memory_pointer);
@@ -268,6 +277,7 @@ int32_t test_cma_failure_controller_initialize(
         allocation_index += 1U;
     }
     controller.allocation_slots = 0U;
+    controller.denied_size = 0U;
     controller.allocation_attempts = 0U;
     controller.reallocation_attempts = 0U;
     controller.aligned_allocation_attempts = 0U;
@@ -283,6 +293,7 @@ int32_t test_cma_failure_controller_begin(
 {
     if (controller.active == FT_TRUE)
         return (FT_ERR_INVALID_STATE);
+    controller.denied_size = 0U;
     controller.hooks.allocate = &test_cma_failure_allocate;
     controller.hooks.reallocate = &test_cma_failure_reallocate;
     controller.hooks.deallocate = &test_cma_failure_deallocate;
@@ -419,6 +430,7 @@ FT_TEST(test_cma_failure_controller_targets_predictable_events)
             TEST_CMA_FAILURE_ALLOCATE));
     memory_pointer = cma_malloc(64U);
     FT_ASSERT_EQ(ft_nullptr, memory_pointer);
+    FT_ASSERT_EQ(64U, controller.denied_size);
     FT_ASSERT_EQ(1U, test_cma_failure_controller_attempt_count(controller,
         TEST_CMA_FAILURE_ALLOCATE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
@@ -441,11 +453,13 @@ FT_TEST(test_cma_failure_controller_targets_predictable_events)
     memory_pointer = cma_malloc(64U);
     FT_ASSERT(memory_pointer != ft_nullptr);
     FT_ASSERT_EQ(ft_nullptr, cma_realloc(memory_pointer, 128U));
+    FT_ASSERT_EQ(128U, controller.denied_size);
     cma_free(memory_pointer);
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         test_cma_failure_controller_fail_next(controller,
             TEST_CMA_FAILURE_ALIGNED_ALLOCATE));
     FT_ASSERT_EQ(ft_nullptr, cma_aligned_alloc(16U, 64U));
+    FT_ASSERT_EQ(64U, controller.denied_size);
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         test_cma_failure_controller_end(controller));
     return (1);

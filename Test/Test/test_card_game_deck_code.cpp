@@ -134,9 +134,13 @@ FT_TEST(test_card_game_deck_code_supports_five_hundred_cards)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, card_game_deck_encode(deck, &encoded));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, card_game_deck_decode(encoded, &decoded));
     FT_ASSERT_EQ(500U, decoded.zones[0].entries[0].quantity);
+    ft_string previous;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, previous.initialize(encoded));
     deck.zones[0].entries[0].quantity = 501U;
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         card_game_deck_encode(deck, &encoded));
+    FT_ASSERT_EQ(previous.size(), encoded.size());
+    FT_ASSERT_EQ(0, ft_memcmp(previous.c_str(), encoded.c_str(), previous.size()));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, encoded.destroy());
     return (1);
 }

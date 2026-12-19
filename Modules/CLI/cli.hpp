@@ -48,6 +48,7 @@ struct cli_command
     ft_bool             help_requested;
 };
 
+void            cli_reset_command(cli_command *command) noexcept;
 int32_t         cli_parse(cli_command *command, ft_size_t argument_count,
                     const char *const *argument_values);
 int32_t         cli_validate(const cli_command *command);

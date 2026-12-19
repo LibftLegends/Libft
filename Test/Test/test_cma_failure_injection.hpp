@@ -29,6 +29,7 @@ struct test_cma_failure_controller
     test_cma_failure_allocation allocations[
         TEST_CMA_FAILURE_ALLOCATION_CAPACITY];
     ft_size_t allocation_slots;
+    ft_size_t denied_size;
     ft_size_t allocation_attempts;
     ft_size_t reallocation_attempts;
     ft_size_t aligned_allocation_attempts;

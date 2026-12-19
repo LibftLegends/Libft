@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_yaml_failure_fixture.hpp"
 #include "../../Modules/YAML/yaml.hpp"
 #include "../../Modules/YAML/yaml_dom_bridge.hpp"
 #include "../../Modules/CPP_class/class_string.hpp"
@@ -184,10 +185,11 @@ FT_TEST(test_yaml_value_copy_failure_cleans_destination_and_keeps_source)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.assign_scalar("previous", 8));
 
-    cma_set_alloc_limit(128);
-    const int32_t copy_status = destination.initialize(*source);
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_status);
+    // Ordered key, insertion key and child object must all succeed first.
+    FT_ASSERT_EQ(1, check_yaml_denial(4, payload.size() * 2 + 1, [&]()
+    {
+        return (destination.initialize(*source) == FT_ERR_NO_MEMORY);
+    }));
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
     FT_ASSERT(source->get_map().at(key) == source_child);
     FT_ASSERT_EQ(payload.size(), source_child->get_scalar().size());

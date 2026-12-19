@@ -91,8 +91,8 @@ int32_t card_game_resolution_stack::move(
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_resolution_stack::move");
     (void)this->destroy();
     this->_capacity = other._capacity;
     this->_order = other._order;
@@ -104,7 +104,7 @@ int32_t card_game_resolution_stack::move(
     this->_deferred_count = other._deferred_count;
     this->_entries = other._entries;
     this->_deferred = other._deferred;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     other._entries = ft_nullptr;
     other._deferred = ft_nullptr;
     (void)other.destroy();
@@ -113,8 +113,8 @@ int32_t card_game_resolution_stack::move(
 
 int32_t card_game_resolution_stack::clear() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::clear");
     this->_count = 0U;
     this->_deferred_count = 0U;
     this->_resolving = FT_FALSE;
@@ -159,10 +159,10 @@ ft_bool card_game_resolution_stack::contains_entry(uint64_t entry_id) const noex
 int32_t card_game_resolution_stack::push(uint64_t entry_id,
     uint32_t effect_id, uint32_t priority, uint64_t argument_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::push");
     card_game_resolution_entry entry;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (entry_id == 0U || effect_id == UINT32_MAX)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->contains_entry(entry_id) != FT_FALSE)
@@ -197,8 +197,8 @@ int32_t card_game_resolution_stack::push(uint64_t entry_id,
 
 int32_t card_game_resolution_stack::begin_resolution() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::begin_resolution");
     if (this->_resolving != FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     if (this->_deferred_count != 0U)
@@ -232,8 +232,8 @@ int32_t card_game_resolution_stack::begin_resolution() noexcept
 
 int32_t card_game_resolution_stack::end_resolution() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::end_resolution");
     if (this->_resolving == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     this->_resolving = FT_FALSE;
@@ -243,10 +243,10 @@ int32_t card_game_resolution_stack::end_resolution() noexcept
 int32_t card_game_resolution_stack::pop_next(
     card_game_resolution_entry *entry) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::pop_next");
     if (entry == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (this->_count == 0U)
         return (FT_ERR_EMPTY);
     std::pop_heap(this->_entries, this->_entries + this->_count,
@@ -263,15 +263,21 @@ int32_t card_game_resolution_stack::pop_next(
 
 uint32_t card_game_resolution_stack::size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::size");
     return (this->_count);
 }
 
 uint32_t card_game_resolution_stack::deferred_size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::deferred_size");
     return (this->_deferred_count);
 }
 
 ft_bool card_game_resolution_stack::is_resolving() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resolution_stack::is_resolving");
     return (this->_resolving);
 }

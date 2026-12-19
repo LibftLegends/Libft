@@ -83,7 +83,11 @@ struct card_game_format_hash
 
 class card_game_format
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
         card_game_format_config *_config;
         card_game_format_hash _hash;

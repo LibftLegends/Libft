@@ -19,7 +19,7 @@ static int32_t check_batch(Scenario scenario, const char *expected = "abcd")
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_test_initialize(128U));
     handles.first = scma_allocate(4U);
     handles.stale = scma_allocate(4U);
-    const ft_bool live = scma_handle_is_valid(handles.stale);
+    const int32_t live = scma_handle_is_valid(handles.stale);
     const int32_t released = scma_free(handles.stale);
     handles.second = scma_allocate(4U);
     const ft_bool ready = live && released == FT_ERR_SUCCESS

@@ -71,6 +71,7 @@ FT_TEST(test_card_game_collection_pack_quantity_overflow_leaves_all_counts_uncha
     pack.product_id = 99U;
     uint64_t seed = 123U;
     FT_ASSERT_EQ(FT_ERR_FULL, engine.open_product(10U, &seed, &pack));
+    FT_ASSERT_EQ(123U, seed);
     uint32_t quantity = 0U;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_collection(7U, &quantity));
     FT_ASSERT_EQ(0U, quantity);
@@ -203,6 +204,7 @@ FT_TEST(test_card_game_collection_enforces_slot_duplicate_policy)
     random_state = 7U;
     FT_ASSERT_EQ(FT_ERR_NOT_FOUND, engine.open_product(8U, &random_state,
         &pack));
+    FT_ASSERT_EQ(7U, random_state);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_collection(20U, &quantity));
     FT_ASSERT_EQ(0U, quantity);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());

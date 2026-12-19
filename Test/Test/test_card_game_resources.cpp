@@ -263,6 +263,7 @@ FT_TEST(test_card_game_resources_scheduled_lock_unlocks_without_expiry)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.get_pool(1U, 1U, &pool));
     FT_ASSERT_EQ(2U, pool.locked_amount);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.refresh(3U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.get_pool(1U, 1U, &pool));
     FT_ASSERT_EQ(2U, pool.locked_amount);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.refresh(4U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.get_pool(1U, 1U, &pool));

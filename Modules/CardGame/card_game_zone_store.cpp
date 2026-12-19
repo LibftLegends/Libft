@@ -1,5 +1,6 @@
 #include "card_game_zone_store.hpp"
 #include "../CMA/CMA.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 
 card_game_zone_store::card_game_zone_store() noexcept
@@ -41,14 +42,15 @@ int32_t card_game_zone_store::release_snapshot(
 int32_t card_game_zone_store::get_snapshot(
     card_game_zone_store_snapshot *snapshot) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::get_snapshot");
     uint32_t player_id;
     uint32_t zone_index;
     uint32_t offset;
     card_game_zone_entry *entries;
     card_game_zone_store_snapshot candidate;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot == ft_nullptr)
+    if (snapshot == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     ft_bzero(&candidate, sizeof(candidate));
     entries = ft_nullptr;
@@ -159,8 +161,9 @@ int32_t card_game_zone_store::clone_snapshot(
 ft_bool card_game_zone_store::matches_snapshot(
     const card_game_zone_store_snapshot &snapshot) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot.definition_count != this->_definition_count
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::matches_snapshot");
+    if (snapshot.definition_count != this->_definition_count
         || (snapshot.entry_count != 0U && snapshot.entries == ft_nullptr))
         return (FT_FALSE);
     uint32_t zone_index = 0U;
@@ -290,13 +293,14 @@ static ft_bool card_game_snapshot_ids_unique(const card_game_zone_entry *entries
 int32_t card_game_zone_store::apply_snapshot(
     const card_game_zone_store_snapshot &snapshot) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::apply_snapshot");
     uint32_t player_id;
     uint32_t zone_index;
     uint32_t expected_offset;
     uint32_t definition_index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot.definition_count != this->_definition_count
+    if (snapshot.definition_count != this->_definition_count
         || (snapshot.entry_count != 0U && snapshot.entries == ft_nullptr)
         || snapshot.entry_count > FT_CARD_GAME_MAX_PLAYERS
             * FT_CARD_GAME_MAX_ZONES * FT_CARD_GAME_MAX_CARDS)
@@ -361,7 +365,9 @@ int32_t card_game_zone_store::initialize() noexcept
     uint32_t zone_index;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_zone_store::initialize",
+            "called while object is already initialised");
     player_id = 0U;
     while (player_id < FT_CARD_GAME_MAX_PLAYERS)
     {
@@ -428,9 +434,14 @@ int32_t card_game_zone_store::move(card_game_zone_store &other) noexcept
 
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_zone_store::move");
     (void)this->destroy();
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     result = this->initialize();
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -531,12 +542,13 @@ int32_t card_game_zone_store::validate_entry(
 int32_t card_game_zone_store::register_zone(
     const card_game_zone_store_definition &definition) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::register_zone");
     uint32_t player_id;
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || definition.zone_id == 0U || definition.capacity == 0U
+    if (definition.zone_id == 0U || definition.capacity == 0U
         || definition.capacity > FT_CARD_GAME_MAX_CARDS
         || definition.allowed_card_type_mask == 0U
         || (definition.owner_scoped != FT_FALSE
@@ -566,6 +578,8 @@ int32_t card_game_zone_store::register_zone(
 int32_t card_game_zone_store::get_zone(uint32_t zone_id,
     card_game_zone_store_definition *definition) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::get_zone");
     uint32_t index;
     int32_t result;
 
@@ -582,6 +596,8 @@ int32_t card_game_zone_store::insert_top(uint32_t player_id,
     uint32_t zone_id, const card_game_zone_entry &entry,
     uint32_t card_type_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::insert_top");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -603,6 +619,8 @@ int32_t card_game_zone_store::insert_bottom(uint32_t player_id,
     uint32_t zone_id, const card_game_zone_entry &entry,
     uint32_t card_type_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::insert_bottom");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -625,6 +643,8 @@ int32_t card_game_zone_store::insert_at(uint32_t player_id, uint32_t zone_id,
     uint32_t index, const card_game_zone_entry &entry,
     uint32_t card_type_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::insert_at");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -646,6 +666,8 @@ int32_t card_game_zone_store::insert_at(uint32_t player_id, uint32_t zone_id,
 int32_t card_game_zone_store::peek_top(uint32_t player_id, uint32_t zone_id,
     card_game_zone_entry *entry) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::peek_top");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -662,6 +684,8 @@ int32_t card_game_zone_store::peek_top(uint32_t player_id, uint32_t zone_id,
 int32_t card_game_zone_store::pop_top(uint32_t player_id, uint32_t zone_id,
     card_game_zone_entry *entry) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::pop_top");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -678,6 +702,8 @@ int32_t card_game_zone_store::pop_top(uint32_t player_id, uint32_t zone_id,
 int32_t card_game_zone_store::peek_bottom(uint32_t player_id,
     uint32_t zone_id, card_game_zone_entry *entry) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::peek_bottom");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -697,6 +723,8 @@ int32_t card_game_zone_store::peek_bottom(uint32_t player_id,
 int32_t card_game_zone_store::pop_bottom(uint32_t player_id,
     uint32_t zone_id, card_game_zone_entry *entry) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::pop_bottom");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -714,6 +742,8 @@ int32_t card_game_zone_store::pop_bottom(uint32_t player_id,
 int32_t card_game_zone_store::remove(uint32_t player_id, uint32_t zone_id,
     uint32_t instance_id, card_game_zone_entry *entry) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::remove");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -732,6 +762,8 @@ int32_t card_game_zone_store::move_instance(uint32_t player_id,
     uint32_t source_zone_id, uint32_t destination_zone_id,
     uint32_t instance_id, uint32_t card_type_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::move_instance");
     uint32_t source_definition_index;
     uint32_t source_zone_player;
     uint32_t destination_definition_index;
@@ -793,6 +825,8 @@ int32_t card_game_zone_store::inspect_instance(uint32_t player_id,
 int32_t card_game_zone_store::inspect(uint32_t player_id, uint32_t zone_id,
     uint32_t index, card_game_zone_entry *entry) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::inspect");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -810,6 +844,8 @@ int32_t card_game_zone_store::inspect(uint32_t player_id, uint32_t zone_id,
 ft_bool card_game_zone_store::contains(uint32_t player_id, uint32_t zone_id,
     uint32_t instance_id) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::contains");
     uint32_t definition_index;
     uint32_t zone_player;
 
@@ -823,6 +859,8 @@ ft_bool card_game_zone_store::contains(uint32_t player_id, uint32_t zone_id,
 int32_t card_game_zone_store::shuffle(uint32_t player_id, uint32_t zone_id,
     uint64_t *random_state) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::shuffle");
     uint32_t definition_index;
     uint32_t zone_player;
     int32_t result;
@@ -837,6 +875,8 @@ int32_t card_game_zone_store::shuffle(uint32_t player_id, uint32_t zone_id,
 uint32_t card_game_zone_store::size(uint32_t player_id,
     uint32_t zone_id) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_zone_store::size");
     uint32_t definition_index;
     uint32_t zone_player;
 

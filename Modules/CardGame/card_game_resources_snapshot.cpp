@@ -1,4 +1,5 @@
 #include "card_game_resources.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../CMA/CMA.hpp"
 #include <algorithm>
 
@@ -37,13 +38,14 @@ int32_t card_game_resource_ledger::release_snapshot(
 int32_t card_game_resource_ledger::get_snapshot(
     card_game_resource_snapshot *snapshot) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::get_snapshot");
     card_game_resource_pool *pools;
     card_game_resource_unit *units;
     card_game_resource_pool *old_pools;
     card_game_resource_unit *old_units;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot == ft_nullptr)
+    if (snapshot == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     pools = ft_nullptr;
     units = ft_nullptr;
@@ -149,8 +151,9 @@ int32_t card_game_resource_ledger::clone_snapshot(
 int32_t card_game_resource_ledger::apply_snapshot(
     const card_game_resource_snapshot &snapshot) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot.pool_count > FT_CARD_GAME_MAX_RESOURCE_POOLS
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::apply_snapshot");
+    if (snapshot.pool_count > FT_CARD_GAME_MAX_RESOURCE_POOLS
         || snapshot.unit_count > FT_CARD_GAME_MAX_RESOURCE_UNITS
         || (snapshot.pool_count != 0U && snapshot.pools == ft_nullptr)
         || (snapshot.unit_count != 0U && snapshot.units == ft_nullptr))
@@ -264,8 +267,9 @@ int32_t card_game_resource_ledger::apply_snapshot(
 ft_bool card_game_resource_ledger::matches_snapshot(
     const card_game_resource_snapshot &snapshot) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_pool_count != snapshot.pool_count
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::matches_snapshot");
+    if (this->_pool_count != snapshot.pool_count
         || this->_unit_count != snapshot.unit_count
         || this->_next_unit_id != snapshot.next_unit_id)
         return (FT_FALSE);

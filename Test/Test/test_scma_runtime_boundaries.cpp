@@ -43,7 +43,7 @@ FT_TEST(test_scma_shutdown_twice)
 {
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_test_initialize(64U));
     const scma_handle handle = scma_allocate(8U);
-    const ft_bool valid = scma_handle_is_valid(handle);
+    const int32_t valid = scma_handle_is_valid(handle);
     scma_shutdown();
     const int32_t first = scma_is_initialised();
     scma_shutdown();

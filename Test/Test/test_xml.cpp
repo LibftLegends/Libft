@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_xml_failure_fixture.hpp"
 #include "../../Modules/XML/xml.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/CMA/CMA.hpp"
@@ -39,21 +40,12 @@ FT_TEST(test_xml_parse_simple)
     return (1);
 }
 
+#ifdef LIBFT_TEST_BUILD
 FT_TEST(test_xml_propagates_child_allocation_failure)
 {
-    const char *xml = "<root><a/><b/><c/></root>";
-    xml_document doc;
-    int initialize_result;
-
-    initialize_result = doc.initialize();
-    if (initialize_result != FT_ERR_SUCCESS)
-        return (0);
-    cma_set_alloc_limit(16);
-    int load_result = doc.load_from_string(xml);
-    cma_set_alloc_limit(0);
-    if (load_result != FT_ERR_NO_MEMORY)
-        return (0);
-    if (doc.get_root() != ft_nullptr)
-        return (0);
+    // The parent and first child each take seven allocations.
+    FT_ASSERT_EQ(1, check_xml_parse_allocation(
+        "<root><a/><b/></root>", 15, sizeof(xml_node)));
     return (1);
 }
+#endif

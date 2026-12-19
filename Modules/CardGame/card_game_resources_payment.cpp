@@ -1,10 +1,13 @@
 #include "card_game_resources.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 
 int32_t card_game_resource_ledger::create_payment_plan(uint32_t owner_id,
     const card_game_resource_requirement &requirement,
     card_game_payment_plan *plan) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::create_payment_plan");
     return (this->create_payment_plan_internal(owner_id, requirement,
         ft_nullptr, plan));
 }
@@ -52,6 +55,8 @@ int32_t card_game_resource_ledger::create_payment_plan_internal(
 int32_t card_game_resource_ledger::spend(
     const card_game_payment_plan &plan) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::spend");
     uint32_t payment_index;
     uint32_t unique_count;
     uint32_t unit_indexes[FT_CARD_GAME_MAX_PAYMENT_UNITS];
@@ -61,8 +66,7 @@ int32_t card_game_resource_ledger::spend(
     uint64_t total_amount;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || plan.count > FT_CARD_GAME_MAX_PAYMENT_UNITS)
+    if (plan.count > FT_CARD_GAME_MAX_PAYMENT_UNITS)
         return (FT_ERR_INVALID_ARGUMENT);
     if (plan.count == 0U)
     {
@@ -158,8 +162,9 @@ int32_t card_game_resource_ledger::create_cost_plan(uint32_t owner_id,
     const card_game_cost &cost, uint32_t variable_amount,
     card_game_cost_plan *plan) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || plan == ft_nullptr || cost.component_count
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::create_cost_plan");
+    if (plan == ft_nullptr || cost.component_count
             > FT_CARD_GAME_MAX_COST_COMPONENTS
         || cost.alternative_count > FT_CARD_GAME_MAX_COST_ALTERNATIVES)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -230,18 +235,23 @@ int32_t card_game_resource_ledger::create_cost_plan(uint32_t owner_id,
 int32_t card_game_resource_ledger::spend_cost(
     const card_game_cost_plan &plan) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || plan.component_count > FT_CARD_GAME_MAX_COST_COMPONENTS)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::spend_cost");
+    if (plan.component_count > FT_CARD_GAME_MAX_COST_COMPONENTS)
         return (FT_ERR_INVALID_ARGUMENT);
     return (this->spend(plan.combined));
 }
 
 uint32_t card_game_resource_ledger::pool_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::pool_count");
     return (this->_pool_count);
 }
 
 uint32_t card_game_resource_ledger::unit_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::unit_count");
     return (this->_unit_count);
 }

@@ -1,4 +1,5 @@
 #include "card_game_resources.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../CMA/CMA.hpp"
 
 card_game_resource_ledger::card_game_resource_ledger() noexcept
@@ -17,7 +18,9 @@ card_game_resource_ledger::~card_game_resource_ledger() noexcept
 int32_t card_game_resource_ledger::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_resource_ledger::initialize",
+            "called while object is already initialised");
     this->_pool_count = 0U;
     this->_unit_count = 0U;
     this->_next_unit_id = 1U;
@@ -27,6 +30,8 @@ int32_t card_game_resource_ledger::initialize() noexcept
 
 int32_t card_game_resource_ledger::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     this->_pool_count = 0U;
     this->_unit_count = 0U;
     this->_next_unit_id = 1U;
@@ -39,8 +44,8 @@ int32_t card_game_resource_ledger::move(
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_resource_ledger::move");
     (void)this->destroy();
     this->_pool_count = other._pool_count;
     this->_unit_count = other._unit_count;
@@ -49,7 +54,7 @@ int32_t card_game_resource_ledger::move(
         this->_pool_count * sizeof(*this->_pools));
     ft_memcpy(this->_units, other._units,
         this->_unit_count * sizeof(*this->_units));
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     return (other.destroy());
 }
 
@@ -117,10 +122,11 @@ int32_t card_game_resource_ledger::register_pool(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t maximum_amount,
     uint32_t *pool_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::register_pool");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || pool_id == ft_nullptr || resource_type_id == 0U)
+    if (pool_id == ft_nullptr || resource_type_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->find_pool(owner_id, resource_type_id, &index) == FT_ERR_SUCCESS)
         return (FT_ERR_ALREADY_EXISTS);
@@ -142,11 +148,12 @@ int32_t card_game_resource_ledger::register_pool(uint32_t owner_id,
 int32_t card_game_resource_ledger::get_pool(uint32_t owner_id,
     uint32_t resource_type_id, card_game_resource_pool *pool) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::get_pool");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || pool == ft_nullptr)
+    if (pool == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find_pool(owner_id, resource_type_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -158,11 +165,12 @@ int32_t card_game_resource_ledger::get_pool(uint32_t owner_id,
 int32_t card_game_resource_ledger::get_unit(uint32_t unit_id,
     card_game_resource_unit *unit) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::get_unit");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || unit == ft_nullptr)
+    if (unit == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find_unit(unit_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -174,11 +182,11 @@ int32_t card_game_resource_ledger::get_unit(uint32_t unit_id,
 int32_t card_game_resource_ledger::set_maximum(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t maximum_amount) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::set_maximum");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->find_pool(owner_id, resource_type_id, &index);
     if (result != FT_ERR_SUCCESS)
         return (result);

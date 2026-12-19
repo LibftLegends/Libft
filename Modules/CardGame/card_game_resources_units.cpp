@@ -1,15 +1,17 @@
 #include "card_game_resources.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 
 int32_t card_game_resource_ledger::add_units(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t amount, uint32_t tags,
     uint64_t expiry_epoch, ft_bool temporary, uint32_t *unit_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::add_units");
     uint32_t pool_index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || unit_id == ft_nullptr || amount == 0U)
+    if (unit_id == ft_nullptr || amount == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find_pool(owner_id, resource_type_id, &pool_index);
     if (result != FT_ERR_SUCCESS)
@@ -47,6 +49,8 @@ int32_t card_game_resource_ledger::add_units(uint32_t owner_id,
 int32_t card_game_resource_ledger::lock_units(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t amount) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::lock_units");
     return (this->lock_units_internal(owner_id, resource_type_id, amount, 0U));
 }
 
@@ -54,6 +58,8 @@ int32_t card_game_resource_ledger::lock_units_until(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t amount,
     uint64_t unlock_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::lock_units_until");
     if (unlock_epoch == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     return (this->lock_units_internal(owner_id, resource_type_id, amount,
@@ -151,10 +157,10 @@ void card_game_resource_ledger::split_unit_lock(uint32_t unit_index,
 
 int32_t card_game_resource_ledger::refresh(uint32_t epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_resource_ledger::refresh");
     uint32_t unit_index;
     uint32_t write_index;
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     write_index = 0U;
     unit_index = 0U;
     while (unit_index < this->_unit_count)

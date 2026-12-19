@@ -3,6 +3,8 @@
 The `CLI` module parses command-line arguments into caller-defined command and option tables. It supports typed option values, required options, environment fallback names, recursive subcommand trees, positionals, config merging, completion generation, and richer help formatting.
 Config text uses dot-separated command paths for nested options, and string values merged from config files are stored through module-owned string storage.
 
+A successful parse replaces the previous results. Failed parses and failed config merges leave them intact. Keep the argument strings alive while using borrowed values. Call `cli_reset_command(&command)` before discarding a populated command tree to release its config strings. The caller still owns the command, option and positional arrays.
+
 ## Types
 
 - `cli_option_type` - Enumerates supported option kinds: boolean, string, signed integer, unsigned integer, and double.
@@ -10,6 +12,8 @@ Config text uses dot-separated command paths for nested options, and string valu
 - `cli_command` - Describes a command. Public fields include name, description, option array, subcommand array, positional storage, selected subcommand, and help-request state.
 
 ## Public API
+
+- `cli_reset_command(cli_command *command)` clears results for the entire tree. Repeated calls and a null command are safe.
 
 - `cli_parse(cli_command *command, ft_size_t argument_count, const char *const *argument_values)` - Parses an argv-style input array into a command tree.
 - `cli_find_option(cli_command *command, const char *long_name)` - Finds a mutable option by long name.

@@ -186,13 +186,83 @@ static int32_t cli_append_case_entry(const char *path, const cli_command *comman
     return (FT_ERR_SUCCESS);
 }
 
+static int32_t cli_append_program(char *buffer, ft_size_t size, ft_size_t *used,
+    const char *name)
+{
+    ft_size_t index = 0;
+    while ((name[index] >= 'a' && name[index] <= 'z')
+        || (name[index] >= 'A' && name[index] <= 'Z')
+        || (name[index] >= '0' && name[index] <= '9')
+        || name[index] == '_' || name[index] == '-' || name[index] == '.'
+        || name[index] == '/')
+        ++index;
+    int32_t status = FT_ERR_SUCCESS;
+    if (*name == '-')
+        status = cli_append_raw(buffer, size, used, "-- ");
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    if (!name[index])
+        return (cli_append_raw(buffer, size, used, name));
+    status = cli_append_raw(buffer, size, used, "'");
+    while (*name && status == FT_ERR_SUCCESS)
+    {
+        const char literal[2] = {*name, '\0'};
+        if (*name == '\'')
+            status = cli_append_raw(buffer, size, used, "'\\''");
+        else
+            status = cli_append_raw(buffer, size, used, literal);
+        ++name;
+    }
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    return (cli_append_raw(buffer, size, used, "'"));
+}
+
+// Only exact, value-taking options consume the following word. An inline
+// --name=value is already complete and must leave the next command visible.
+static int32_t cli_append_value_cases(const char *path, const cli_command *command,
+    char *buffer, ft_size_t size, ft_size_t *used)
+{
+    ft_size_t index = 0;
+    while (index < command->option_count)
+    {
+        const cli_option &option = command->options[index++];
+        if (option.type == CLI_OPTION_BOOL)
+            continue ;
+        int32_t status = cli_append_raw(buffer, size, used, "            \"");
+        if (status == FT_ERR_SUCCESS)
+            status = cli_append_raw(buffer, size, used, path);
+        if (status == FT_ERR_SUCCESS)
+            status = cli_append_raw(buffer, size, used, ":--");
+        if (status == FT_ERR_SUCCESS)
+            status = cli_append_raw(buffer, size, used, option.long_name);
+        if (status == FT_ERR_SUCCESS && option.short_name)
+        {
+            const char suffix[] = {':', '-', option.short_name, '\0'};
+            status = cli_append_raw(buffer, size, used, "\"|\"");
+            if (status == FT_ERR_SUCCESS)
+                status = cli_append_raw(buffer, size, used, path);
+            if (status == FT_ERR_SUCCESS)
+                status = cli_append_raw(buffer, size, used, suffix);
+        }
+        if (status == FT_ERR_SUCCESS)
+            status = cli_append_raw(buffer, size, used,
+                "\") index=$((index + 2)); continue ;;\n");
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+    }
+    return (FT_ERR_SUCCESS);
+}
+
+using cli_case_writer = decltype(&cli_append_case_entry);
+
 static int32_t cli_append_case_entries_recursive(const cli_command *command,
     const char *path_prefix, ft_size_t prefix_length, char *buffer,
-    ft_size_t buffer_size, ft_size_t *used)
+    ft_size_t buffer_size, ft_size_t *used, cli_case_writer writer)
 {
     if (command == ft_nullptr || used == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    int32_t error_code = cli_append_case_entry(path_prefix, command, buffer,
+    int32_t error_code = writer(path_prefix, command, buffer,
         buffer_size, used);
     if (error_code != FT_ERR_SUCCESS || command->subcommand_count == 0)
         return (error_code);
@@ -220,7 +290,7 @@ static int32_t cli_append_case_entries_recursive(const cli_command *command,
             return (FT_ERR_OUT_OF_RANGE);
         ft_memcpy(child_path + name_offset, name, name_length + 1);
         error_code = cli_append_case_entries_recursive(child, child_path,
-            name_offset + name_length, buffer, buffer_size, used);
+            name_offset + name_length, buffer, buffer_size, used, writer);
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
         ++index;
@@ -268,13 +338,21 @@ int32_t cli_generate_completion_script(const cli_command *command,
         return (error_code);
     }
     error_code = cli_append_raw(buffer, buffer_size, &used,
-            "_completion()\n{\n    local cur\n    local command_path\n    local index\n    local word\n    COMPREPLY=()\n    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    command_path=\"\"\n    index=1\n    while [ \"$index\" -lt \"$COMP_CWORD\" ]\n    do\n        word=\"${COMP_WORDS[$index]}\"\n        case \"$word\" in\n            -*)\n                ;;\n            *)\n                if [ -z \"$command_path\" ]\n                then\n                    command_path=\"$word\"\n                else\n                    command_path=\"$command_path.$word\"\n                fi\n                ;;\n        esac\n        index=$((index + 1))\n    done\n    case \"$command_path\" in\n");
+            "_completion()\n{\n    local cur\n    local command_path\n    local index\n    local word\n    COMPREPLY=()\n    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    command_path=\"\"\n    index=1\n    while [ \"$index\" -lt \"$COMP_CWORD\" ]\n    do\n        word=\"${COMP_WORDS[$index]}\"\n        case \"$command_path:$word\" in\n");
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    error_code = cli_append_case_entries_recursive(command, "", 0, buffer,
+        buffer_size, &used, cli_append_value_cases);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    error_code = cli_append_raw(buffer, buffer_size, &used,
+        "        esac\n        case \"$word\" in\n            -*)\n                ;;\n            *)\n                if [ -z \"$command_path\" ]\n                then\n                    command_path=\"$word\"\n                else\n                    command_path=\"$command_path.$word\"\n                fi\n                ;;\n        esac\n        index=$((index + 1))\n    done\n    case \"$command_path\" in\n");
     if (error_code != FT_ERR_SUCCESS)
     {
         return (error_code);
     }
     error_code = cli_append_case_entries_recursive(command, "", 0, buffer, buffer_size,
-            &used);
+            &used, cli_append_case_entry);
     if (error_code != FT_ERR_SUCCESS)
     {
         return (error_code);
@@ -301,7 +379,7 @@ int32_t cli_generate_completion_script(const cli_command *command,
     {
         return (error_code);
     }
-    error_code = cli_append_raw(buffer, buffer_size, &used, function_name);
+    error_code = cli_append_program(buffer, buffer_size, &used, function_name);
     if (error_code != FT_ERR_SUCCESS)
     {
         return (error_code);

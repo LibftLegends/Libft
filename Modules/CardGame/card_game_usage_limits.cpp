@@ -1,4 +1,5 @@
 #include "card_game_usage_limits.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../CMA/CMA.hpp"
 #include <algorithm>
 
@@ -29,11 +30,12 @@ int32_t card_game_usage_limit_ledger::release_snapshot(
 int32_t card_game_usage_limit_ledger::get_snapshot(
     card_game_usage_limit_snapshot *snapshot) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::get_snapshot");
     card_game_usage_limit *limits;
     card_game_usage_limit *old_limits;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot == ft_nullptr)
+    if (snapshot == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     limits = ft_nullptr;
     if (this->_count != 0U)
@@ -123,8 +125,9 @@ static uint32_t card_game_usage_duplicate_index(
 int32_t card_game_usage_limit_ledger::apply_snapshot(
     const card_game_usage_limit_snapshot &snapshot) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot.count > FT_CARD_GAME_MAX_USAGE_LIMITS
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::apply_snapshot");
+    if (snapshot.count > FT_CARD_GAME_MAX_USAGE_LIMITS
         || snapshot.capacity < snapshot.count
         || snapshot.next_id == 0U
         || (snapshot.count != 0U && snapshot.limits == ft_nullptr))
@@ -158,8 +161,8 @@ int32_t card_game_usage_limit_ledger::apply_snapshot(
 ft_bool card_game_usage_limit_ledger::matches_snapshot(
     const card_game_usage_limit_snapshot &snapshot) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_FALSE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::matches_snapshot");
     const card_game_usage_limit_snapshot live{
         this->_count, this->_next_id, FT_CARD_GAME_MAX_USAGE_LIMITS, this->_limits};
     return (snapshots_equal(live, snapshot));
@@ -200,7 +203,9 @@ int32_t card_game_usage_limit_ledger::initialize() noexcept
     card_game_usage_limit *limits;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_usage_limit_ledger::initialize",
+            "called while object is already initialised");
     limits = static_cast<card_game_usage_limit *>(cma_malloc(
         static_cast<ft_size_t>(FT_CARD_GAME_MAX_USAGE_LIMITS)
             * sizeof(card_game_usage_limit)));
@@ -220,6 +225,8 @@ int32_t card_game_usage_limit_ledger::initialize() noexcept
 
 int32_t card_game_usage_limit_ledger::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     if (this->_limits != ft_nullptr)
         cma_free(this->_limits);
     this->_limits = ft_nullptr;
@@ -235,15 +242,15 @@ int32_t card_game_usage_limit_ledger::move(
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_usage_limit_ledger::move");
     (void)this->destroy();
     this->_limits = other._limits;
     other._limits = ft_nullptr;
     this->_count = other._count;
     this->_next_id = other._next_id;
     this->_sequential_ids = other._sequential_ids;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     return (other.destroy());
 }
 
@@ -303,10 +310,11 @@ int32_t card_game_usage_limit_ledger::register_limit(uint32_t key_id,
     uint32_t maximum_uses, card_game_usage_attempt_policy attempt_policy,
     uint32_t source_instance, uint32_t *limit_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::register_limit");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || limit_id == ft_nullptr || key_id == 0U || subject_id == 0U
+    if (limit_id == ft_nullptr || key_id == 0U || subject_id == 0U
         || maximum_uses == 0U || scope > CARD_GAME_USAGE_CUSTOM
         || attempt_policy > CARD_GAME_USAGE_ON_RESOLUTION
         || this->_count >= FT_CARD_GAME_MAX_USAGE_LIMITS
@@ -336,11 +344,12 @@ int32_t card_game_usage_limit_ledger::register_limit(uint32_t key_id,
 int32_t card_game_usage_limit_ledger::get(uint32_t limit_id,
     card_game_usage_limit *limit) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::get");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || limit == ft_nullptr)
+    if (limit == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find(limit_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -371,6 +380,8 @@ int32_t card_game_usage_limit_ledger::find_consumable(uint32_t limit_id,
 int32_t card_game_usage_limit_ledger::can_consume(uint32_t limit_id,
     uint32_t amount, uint64_t current_epoch) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::can_consume");
     uint32_t index;
     return (this->find_consumable(limit_id, amount, current_epoch, &index));
 }
@@ -378,6 +389,8 @@ int32_t card_game_usage_limit_ledger::can_consume(uint32_t limit_id,
 int32_t card_game_usage_limit_ledger::consume(uint32_t limit_id,
     uint32_t amount, uint64_t current_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::consume");
     int32_t result;
     uint32_t index;
 
@@ -391,10 +404,10 @@ int32_t card_game_usage_limit_ledger::consume(uint32_t limit_id,
 int32_t card_game_usage_limit_ledger::reset_epoch(uint64_t current_epoch)
     noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::reset_epoch");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     index = 0U;
     while (index < this->_count)
     {
@@ -411,5 +424,7 @@ int32_t card_game_usage_limit_ledger::reset_epoch(uint64_t current_epoch)
 
 uint32_t card_game_usage_limit_ledger::size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_usage_limit_ledger::size");
     return (this->_count);
 }
