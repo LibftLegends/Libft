@@ -1,5 +1,7 @@
 # UTF-8 Encoding wrapper follow-up inventory
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#encoding_utf8_followup-9) lists 9 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Scope is limited to direct `encoding_utf8_validate` and `encoding_utf8_next_codepoint` registrations. The existing `encoding.md` rows EN-M42a–EN-M45 and `encoding_remaining.md` ER-M21 are excluded. Basic-only calls in `test_basic_utf8.cpp` do not count as Encoding wrapper evidence. Source and direct wrapper bodies were reviewed; no files outside this inventory were changed, and no builds or tests were run.
 
 ## Distinct uncovered registrations

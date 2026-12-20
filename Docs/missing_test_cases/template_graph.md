@@ -1,5 +1,7 @@
 # Graph test inventory
 
+Windows verification on 2026-12-19 covered 28 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_graph-28) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/graph.hpp`, the four direct graph test files, and graph-using pathfinding tests. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Receiver guards

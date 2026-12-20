@@ -209,7 +209,7 @@ FT_TEST(test_game_data_catalog_fetch_loadout_uninitialised_aborts)
 
 FT_TEST(test_game_data_catalog_enable_thread_safety_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_data_catalog>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_data_catalog>(
                         game_data_catalog_enable_thread_safety));
     return (1);
 }

@@ -902,3 +902,799 @@ FT_TEST(test_card_game_draw_policy_reshuffles_discard_and_preserves_instance)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());
     return (1);
 }
+
+static int32_t check_draw_window(uint32_t available, uint32_t capacity,
+    uint32_t attempts, uint32_t required)
+{
+    card_game_engine engine;
+    card_game_rules rules{};
+    card_game_card_definition card{};
+    card_game_zone_definition discard{};
+    card_game_zone_definition burned{};
+    card_game_host_intent_definition empty_event{};
+    card_game_host_intent_definition overflow_event{};
+    card_game_host_intent_record event{};
+    card_game_snapshot snapshot{};
+    card_game_deck_card physical{};
+    uint32_t count;
+    uint32_t index = 0U;
+    const uint32_t drawn = std::min(attempts, available);
+    const uint32_t held = std::min(drawn, capacity);
+    const uint32_t owed = std::min(held, required);
+
+    card_game_draw_policy_test_setup(rules, card, discard, burned,
+        empty_event, overflow_event);
+    rules.max_hand_size = capacity;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, card_game_draw_policy_test_configure(engine,
+        rules, card, discard, burned, empty_event, overflow_event, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.start_match(1U));
+    while (index < available)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.deck_push_bottom_instance(0U,
+            100U + index, card.card_id));
+        ++index;
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, card_game_draw_policy_test_submit_required(
+        engine, 1U, attempts, required));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_deck_count(0U, &count));
+    FT_ASSERT_EQ(available - drawn, count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_hand_count(0U, &count));
+    FT_ASSERT_EQ(held, count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_zone_count(0U, burned.zone_id, &count));
+    FT_ASSERT_EQ(drawn - held, count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_pending_host_intent_count(&count));
+    FT_ASSERT_EQ(attempts - held, count);
+    index = 0U;
+    while (index < held)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.hand_inspect(0U, index, &physical));
+        FT_ASSERT_EQ(100U + index, physical.instance_id);
+        ++index;
+    }
+    while (index < attempts)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.peek_pending_host_intent(&event));
+        if (index < drawn)
+            FT_ASSERT_EQ(overflow_event.type_id, event.intent.type_id);
+        else
+            FT_ASSERT_EQ(empty_event.type_id, event.intent.type_id);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.acknowledge_host_intent(event.sequence));
+        ++index;
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_snapshot(&snapshot));
+    FT_ASSERT_EQ(owed, snapshot.pending_discard_count);
+    index = 0U;
+    while (index < owed)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, card_game_draw_policy_test_submit_discard(
+            engine, index + 2U, 100U + index));
+        ++index;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_snapshot(&snapshot));
+        FT_ASSERT_EQ(owed - index, snapshot.pending_discard_count);
+    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_zone_count(0U, discard.zone_id, &count));
+    FT_ASSERT_EQ(owed, count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_hand_count(0U, &count));
+    FT_ASSERT_EQ(held - owed, count);
+    return (1);
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_1_owe_0)
+{
+    return (check_draw_window(0U, 1U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_1_owe_1)
+{
+    return (check_draw_window(0U, 1U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_1_owe_3)
+{
+    return (check_draw_window(0U, 1U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_2_owe_0)
+{
+    return (check_draw_window(0U, 1U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_2_owe_1)
+{
+    return (check_draw_window(0U, 1U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_2_owe_3)
+{
+    return (check_draw_window(0U, 1U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_3_owe_0)
+{
+    return (check_draw_window(0U, 1U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_3_owe_1)
+{
+    return (check_draw_window(0U, 1U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_3_owe_3)
+{
+    return (check_draw_window(0U, 1U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_4_owe_0)
+{
+    return (check_draw_window(0U, 1U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_4_owe_1)
+{
+    return (check_draw_window(0U, 1U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_1_draw_4_owe_3)
+{
+    return (check_draw_window(0U, 1U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_1_owe_0)
+{
+    return (check_draw_window(0U, 2U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_1_owe_1)
+{
+    return (check_draw_window(0U, 2U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_1_owe_3)
+{
+    return (check_draw_window(0U, 2U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_2_owe_0)
+{
+    return (check_draw_window(0U, 2U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_2_owe_1)
+{
+    return (check_draw_window(0U, 2U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_2_owe_3)
+{
+    return (check_draw_window(0U, 2U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_3_owe_0)
+{
+    return (check_draw_window(0U, 2U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_3_owe_1)
+{
+    return (check_draw_window(0U, 2U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_3_owe_3)
+{
+    return (check_draw_window(0U, 2U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_4_owe_0)
+{
+    return (check_draw_window(0U, 2U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_4_owe_1)
+{
+    return (check_draw_window(0U, 2U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_2_draw_4_owe_3)
+{
+    return (check_draw_window(0U, 2U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_1_owe_0)
+{
+    return (check_draw_window(0U, 3U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_1_owe_1)
+{
+    return (check_draw_window(0U, 3U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_1_owe_3)
+{
+    return (check_draw_window(0U, 3U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_2_owe_0)
+{
+    return (check_draw_window(0U, 3U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_2_owe_1)
+{
+    return (check_draw_window(0U, 3U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_2_owe_3)
+{
+    return (check_draw_window(0U, 3U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_3_owe_0)
+{
+    return (check_draw_window(0U, 3U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_3_owe_1)
+{
+    return (check_draw_window(0U, 3U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_3_owe_3)
+{
+    return (check_draw_window(0U, 3U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_4_owe_0)
+{
+    return (check_draw_window(0U, 3U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_4_owe_1)
+{
+    return (check_draw_window(0U, 3U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_0_hand_3_draw_4_owe_3)
+{
+    return (check_draw_window(0U, 3U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_1_owe_0)
+{
+    return (check_draw_window(1U, 1U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_1_owe_1)
+{
+    return (check_draw_window(1U, 1U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_1_owe_3)
+{
+    return (check_draw_window(1U, 1U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_2_owe_0)
+{
+    return (check_draw_window(1U, 1U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_2_owe_1)
+{
+    return (check_draw_window(1U, 1U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_2_owe_3)
+{
+    return (check_draw_window(1U, 1U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_3_owe_0)
+{
+    return (check_draw_window(1U, 1U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_3_owe_1)
+{
+    return (check_draw_window(1U, 1U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_3_owe_3)
+{
+    return (check_draw_window(1U, 1U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_4_owe_0)
+{
+    return (check_draw_window(1U, 1U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_4_owe_1)
+{
+    return (check_draw_window(1U, 1U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_1_draw_4_owe_3)
+{
+    return (check_draw_window(1U, 1U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_1_owe_0)
+{
+    return (check_draw_window(1U, 2U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_1_owe_1)
+{
+    return (check_draw_window(1U, 2U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_1_owe_3)
+{
+    return (check_draw_window(1U, 2U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_2_owe_0)
+{
+    return (check_draw_window(1U, 2U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_2_owe_1)
+{
+    return (check_draw_window(1U, 2U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_2_owe_3)
+{
+    return (check_draw_window(1U, 2U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_3_owe_0)
+{
+    return (check_draw_window(1U, 2U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_3_owe_1)
+{
+    return (check_draw_window(1U, 2U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_3_owe_3)
+{
+    return (check_draw_window(1U, 2U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_4_owe_0)
+{
+    return (check_draw_window(1U, 2U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_4_owe_1)
+{
+    return (check_draw_window(1U, 2U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_2_draw_4_owe_3)
+{
+    return (check_draw_window(1U, 2U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_1_owe_0)
+{
+    return (check_draw_window(1U, 3U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_1_owe_1)
+{
+    return (check_draw_window(1U, 3U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_1_owe_3)
+{
+    return (check_draw_window(1U, 3U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_2_owe_0)
+{
+    return (check_draw_window(1U, 3U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_2_owe_1)
+{
+    return (check_draw_window(1U, 3U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_2_owe_3)
+{
+    return (check_draw_window(1U, 3U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_3_owe_0)
+{
+    return (check_draw_window(1U, 3U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_3_owe_1)
+{
+    return (check_draw_window(1U, 3U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_3_owe_3)
+{
+    return (check_draw_window(1U, 3U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_4_owe_0)
+{
+    return (check_draw_window(1U, 3U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_4_owe_1)
+{
+    return (check_draw_window(1U, 3U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_1_hand_3_draw_4_owe_3)
+{
+    return (check_draw_window(1U, 3U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_1_owe_0)
+{
+    return (check_draw_window(2U, 1U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_1_owe_1)
+{
+    return (check_draw_window(2U, 1U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_1_owe_3)
+{
+    return (check_draw_window(2U, 1U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_2_owe_0)
+{
+    return (check_draw_window(2U, 1U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_2_owe_1)
+{
+    return (check_draw_window(2U, 1U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_2_owe_3)
+{
+    return (check_draw_window(2U, 1U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_3_owe_0)
+{
+    return (check_draw_window(2U, 1U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_3_owe_1)
+{
+    return (check_draw_window(2U, 1U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_3_owe_3)
+{
+    return (check_draw_window(2U, 1U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_4_owe_0)
+{
+    return (check_draw_window(2U, 1U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_4_owe_1)
+{
+    return (check_draw_window(2U, 1U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_1_draw_4_owe_3)
+{
+    return (check_draw_window(2U, 1U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_1_owe_0)
+{
+    return (check_draw_window(2U, 2U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_1_owe_1)
+{
+    return (check_draw_window(2U, 2U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_1_owe_3)
+{
+    return (check_draw_window(2U, 2U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_2_owe_0)
+{
+    return (check_draw_window(2U, 2U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_2_owe_1)
+{
+    return (check_draw_window(2U, 2U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_2_owe_3)
+{
+    return (check_draw_window(2U, 2U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_3_owe_0)
+{
+    return (check_draw_window(2U, 2U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_3_owe_1)
+{
+    return (check_draw_window(2U, 2U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_3_owe_3)
+{
+    return (check_draw_window(2U, 2U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_4_owe_0)
+{
+    return (check_draw_window(2U, 2U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_4_owe_1)
+{
+    return (check_draw_window(2U, 2U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_2_draw_4_owe_3)
+{
+    return (check_draw_window(2U, 2U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_1_owe_0)
+{
+    return (check_draw_window(2U, 3U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_1_owe_1)
+{
+    return (check_draw_window(2U, 3U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_1_owe_3)
+{
+    return (check_draw_window(2U, 3U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_2_owe_0)
+{
+    return (check_draw_window(2U, 3U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_2_owe_1)
+{
+    return (check_draw_window(2U, 3U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_2_owe_3)
+{
+    return (check_draw_window(2U, 3U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_3_owe_0)
+{
+    return (check_draw_window(2U, 3U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_3_owe_1)
+{
+    return (check_draw_window(2U, 3U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_3_owe_3)
+{
+    return (check_draw_window(2U, 3U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_4_owe_0)
+{
+    return (check_draw_window(2U, 3U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_4_owe_1)
+{
+    return (check_draw_window(2U, 3U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_2_hand_3_draw_4_owe_3)
+{
+    return (check_draw_window(2U, 3U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_1_owe_0)
+{
+    return (check_draw_window(4U, 1U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_1_owe_1)
+{
+    return (check_draw_window(4U, 1U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_1_owe_3)
+{
+    return (check_draw_window(4U, 1U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_2_owe_0)
+{
+    return (check_draw_window(4U, 1U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_2_owe_1)
+{
+    return (check_draw_window(4U, 1U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_2_owe_3)
+{
+    return (check_draw_window(4U, 1U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_3_owe_0)
+{
+    return (check_draw_window(4U, 1U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_3_owe_1)
+{
+    return (check_draw_window(4U, 1U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_3_owe_3)
+{
+    return (check_draw_window(4U, 1U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_4_owe_0)
+{
+    return (check_draw_window(4U, 1U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_4_owe_1)
+{
+    return (check_draw_window(4U, 1U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_1_draw_4_owe_3)
+{
+    return (check_draw_window(4U, 1U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_1_owe_0)
+{
+    return (check_draw_window(4U, 2U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_1_owe_1)
+{
+    return (check_draw_window(4U, 2U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_1_owe_3)
+{
+    return (check_draw_window(4U, 2U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_2_owe_0)
+{
+    return (check_draw_window(4U, 2U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_2_owe_1)
+{
+    return (check_draw_window(4U, 2U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_2_owe_3)
+{
+    return (check_draw_window(4U, 2U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_3_owe_0)
+{
+    return (check_draw_window(4U, 2U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_3_owe_1)
+{
+    return (check_draw_window(4U, 2U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_3_owe_3)
+{
+    return (check_draw_window(4U, 2U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_4_owe_0)
+{
+    return (check_draw_window(4U, 2U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_4_owe_1)
+{
+    return (check_draw_window(4U, 2U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_2_draw_4_owe_3)
+{
+    return (check_draw_window(4U, 2U, 4U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_1_owe_0)
+{
+    return (check_draw_window(4U, 3U, 1U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_1_owe_1)
+{
+    return (check_draw_window(4U, 3U, 1U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_1_owe_3)
+{
+    return (check_draw_window(4U, 3U, 1U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_2_owe_0)
+{
+    return (check_draw_window(4U, 3U, 2U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_2_owe_1)
+{
+    return (check_draw_window(4U, 3U, 2U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_2_owe_3)
+{
+    return (check_draw_window(4U, 3U, 2U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_3_owe_0)
+{
+    return (check_draw_window(4U, 3U, 3U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_3_owe_1)
+{
+    return (check_draw_window(4U, 3U, 3U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_3_owe_3)
+{
+    return (check_draw_window(4U, 3U, 3U, 3U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_4_owe_0)
+{
+    return (check_draw_window(4U, 3U, 4U, 0U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_4_owe_1)
+{
+    return (check_draw_window(4U, 3U, 4U, 1U));
+}
+
+FT_TEST(test_card_game_draw_window_deck_4_hand_3_draw_4_owe_3)
+{
+    return (check_draw_window(4U, 3U, 4U, 3U));
+}

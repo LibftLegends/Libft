@@ -22,24 +22,26 @@ Native Windows source and `FT_TEST` body review, 2026-12-07. Documentation only:
 
 ## CardGame — lifecycle rows and contract conflicts
 
-The historical grouped ledger's `CARDGAME-L04`, `L12`, `L13`, and `L14` are MISSING. Shared lifecycle guidance clearly supports destroy idempotence, but post-destroy ordinary method behavior must follow a lifecycle guard contract. The implementations below return errors on non-initialized receivers; the module README does not document these as exceptions to the shared lifecycle guard expectation. Hold those method-call cases as conflicts rather than specifying the current implementation's return values as expected behavior.
+The [CardGame tracker](cardgame_module_review.md) records the current status. The five previously held method probes now have destroyed-receiver abort tests in the follow-up checklists and add no separate cases.
 
 | Child | Status | Independent setup and assertions | Source/body evidence |
 |---|---|---|---|
-| CARDGAME-L04a | MISSING | On a default engine, call `destroy()` twice; assert each returns success and the engine remains uninitialized. | `card_game_engine::destroy` does no cleanup unless initialized and always returns success. No default-engine destroy assertion found. The two calls are one uninitialized-to-uninitialized no-op setup. |
-| CARDGAME-L12a | MISSING | Initialize a resolution stack, destroy twice, assert both return success. | `card_game_resolution_stack::destroy` returns success in non-initialized state. Existing stack tests assert normal teardown once, not repeated destroy. The L12 parent remains open for held post-destroy method calls. |
-| CARDGAME-L13a | MISSING | Initialize a replay, destroy twice; assert both returns are success, `_event_count == 0U`, and state is DESTROYED. | `card_game_replay::destroy` frees/clears event storage and sets destroyed state; tests assert one destroy at the end of initialized paths only. The test-visible count field provides direct stable observation after destroy; public `event_count()` itself has no lifecycle guard. The L13 parent remains open for held method calls. |
-| CARDGAME-L14a | MISSING | Initialize a collection engine, destroy twice; assert both returns are success, `_set_entry_count == 0U`, `_product_count == 0U`, and state is DESTROYED. | Collection destroy resets counts/state and returns success; tests assert one destroy after successful use, not repeated destroy. Test-visible fields provide stable observations; public count accessors have no lifecycle guard. The L14 parent remains open for held method calls. |
-| CARDGAME-L12b | HOLD — contract conflict | After destroying an initialized stack, probe `push` only after lifecycle policy is resolved. | Current source returns `FT_ERR_NOT_INITIALISED`; do not adopt this as expected result without an applicable guard exception. |
-| CARDGAME-L12c | HOLD — contract conflict | After destroying a populated stack, probe `pop_next` with a valid sentinel output only after lifecycle policy is resolved. | Current source returns `FT_ERR_NOT_INITIALISED`; no module-specific guard exception located. |
-| CARDGAME-L13b | HOLD — contract conflict | After destroying replay, probe `get_event` with a valid sentinel output only after lifecycle policy is resolved. | Current source returns `FT_ERR_INVALID_ARGUMENT`; no module-specific guard exception located. |
-| CARDGAME-L13c | HOLD — contract conflict | After destroying replay, probe `append` with a valid event only after lifecycle policy is resolved. | Current source returns `FT_ERR_NOT_INITIALISED`; no module-specific guard exception located. |
-| CARDGAME-L14b | HOLD — contract conflict | After destroying a registered collection engine, probe `get_collection` with valid key/output only after lifecycle policy is resolved. | Current source returns `FT_ERR_INVALID_ARGUMENT`; no module-specific guard exception located. |
+| CARDGAME-L04a | IMPLEMENTED | On a default engine, call `destroy()` twice; assert each returns success and the engine remains uninitialized. | Verified in `test_card_game_engine_transfer_default_destroy` during the [1,000-test batch](game_cardgame_1000_implementation_batch.md). |
+| CARDGAME-L12a | IMPLEMENTED | Initialize a resolution stack, destroy twice, assert both return success. | Resolution stack teardown checks both calls, state and storage. |
+| CARDGAME-L13a | IMPLEMENTED | Initialize a replay, destroy twice; assert both returns are success, `_event_count == 0U`, and state is DESTROYED. | Verified in `test_card_game_replay_destroy_twice` during the [1,000-test batch](game_cardgame_1000_implementation_batch.md). |
+| CARDGAME-L14a | IMPLEMENTED | Initialize a collection engine, destroy twice; assert both returns are success, `_set_entry_count == 0U`, `_product_count == 0U`, and state is DESTROYED. | Verified in `test_card_game_collection_engine_destroy_twice` during the [1,000-test batch](game_cardgame_1000_implementation_batch.md). |
+| CARDGAME-L12b | COVERED | Require an abort when calling push on a destroyed owner. | See `test_card_game_resolution_stack_push_destroyed`. |
+| CARDGAME-L12c | COVERED | Require an abort when calling pop_next on a destroyed owner. | See `test_card_game_resolution_stack_pop_next_destroyed`. |
+| CARDGAME-L13b | COVERED | Require an abort when calling get_event on a destroyed owner. | See `test_card_game_replay_get_event_destroyed`. |
+| CARDGAME-L13c | COVERED | Require an abort when calling append on a destroyed owner. | See `test_card_game_replay_append_destroyed`. |
+| CARDGAME-L14b | COVERED | Require an abort when calling get_collection on a destroyed owner. | See `test_card_game_collection_engine_get_collection_destroyed`. |
+
+## Original audit accounting
 
 The accepted destroy cases are already among the atomic children CARDGAME-L04a/b, L12a, L13a, and L14a; this review deduplicates L04a/b because both test the same uninitialized-to-uninitialized no-op. L12b/c, L13b/c, and L14b stay held. Existing CARDGAME-L02 move remains distinct.
 
 **CardGame count effect:** retire only historical `CARDGAME-L04`, replacing it with one accepted destroy case (net 0 for that parent). Keep `CARDGAME-L12`, `L13`, and `L14` open for their held method scopes while adding one accepted destroy case under each: **+3 lifecycle MISSING net**. Five post-destroy method cases are held and add no count.
 
-## Combined count effect
+## Original combined count effect
 
 The supported ordinary source yields **5 DUMB MISSING child cases** and a **+4 ordinary MISSING net** if the three reviewed atomic children are imported uniquely and DU-O13 is replaced by its two children. CardGame yields **4 accepted lifecycle children**: retire one parent (`CARDGAME-L04`), keep three parents open, and add **+3 net lifecycle MISSING**; five method probes remain held due unresolved guard-contract conflict. No DUMB parent beyond DU-O13 is retired. The baseline and historical count files remain unchanged pending owner reconciliation.

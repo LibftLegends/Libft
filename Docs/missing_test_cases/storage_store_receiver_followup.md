@@ -1,5 +1,7 @@
 # KV store public receiver lifecycle follow-up
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#storage_store_receiver_followup-58) lists 58 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Scope: public `kv_store` methods whose receiver lifecycle state is guarded by the implementation, plus the path initializer's already-initialized guard. Each row is one public entry point and one invalid receiver state. Source-state checks on `initialize(const kv_store&)`, `initialize(kv_store&&)`, and `move` are excluded because this inventory is receiver-state-only. Argument validation is excluded.
 
 Read-only source review on native Windows. `Libft/AGENTS.md` defines lifecycle states 0/1/2, requires guarded use outside initialized state to abort, and allows destroy as a no-op in uninitialized/destroyed state. Existing `storage.md` records valid lifecycle evidence for copy/move/reuse, but no receiver-state abort FT_TEST body for `kv_store` was found in the reviewed Storage tests. Tests of successful methods on initialized stores do not cover either invalid receiver state.

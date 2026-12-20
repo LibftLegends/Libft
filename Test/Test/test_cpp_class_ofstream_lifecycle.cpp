@@ -52,7 +52,8 @@ FT_TEST(test_ft_ofstream_move_destroyed_source_replaces_initialised_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.move(source_stream));
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_stream._initialised_state);
-    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_stream._file._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
+        destination_stream._file._initialised_state);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.destroy());
     return (1);
 }
@@ -66,7 +67,8 @@ FT_TEST(test_ft_ofstream_move_destroyed_source_to_fresh_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stream.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.move(source_stream));
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_stream._initialised_state);
-    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_stream._file._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED,
+        destination_stream._file._initialised_state);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stream.destroy());
     return (1);
 }
@@ -154,18 +156,43 @@ FT_TEST(test_ft_ofstream_initialize_twice_aborts)
     return (1);
 }
 
-FT_TEST(test_ft_ofstream_destroyed_operations_abort)
+FT_TEST(test_ft_ofstream_open_destroyed_aborts)
 {
     FT_ASSERT_EQ(1, ofstream_expect_destroyed_abort(
         ofstream_open_destroyed_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_ft_ofstream_write_destroyed_aborts)
+{
     FT_ASSERT_EQ(1, ofstream_expect_destroyed_abort(
         ofstream_write_destroyed_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_ft_ofstream_close_destroyed_aborts)
+{
     FT_ASSERT_EQ(1, ofstream_expect_destroyed_abort(
         ofstream_close_destroyed_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_ft_ofstream_enable_thread_safety_destroyed_aborts)
+{
     FT_ASSERT_EQ(1, ofstream_expect_destroyed_abort(
         ofstream_enable_thread_safety_destroyed_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_ft_ofstream_disable_thread_safety_destroyed_aborts)
+{
     FT_ASSERT_EQ(1, ofstream_expect_destroyed_abort(
         ofstream_disable_thread_safety_destroyed_aborts_operation));
+    return (1);
+}
+
+FT_TEST(test_ft_ofstream_is_thread_safe_destroyed_aborts)
+{
     FT_ASSERT_EQ(1, ofstream_expect_destroyed_abort(
         ofstream_is_thread_safe_destroyed_aborts_operation));
     return (1);

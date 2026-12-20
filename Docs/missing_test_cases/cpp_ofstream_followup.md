@@ -1,5 +1,7 @@
 # `ft_ofstream` direct-body reconciliation
 
+**Implementation update (2026-12-10):** Destroyed-state `open`, `write`, `close`, and thread-safety operations are individually registered in [`test_cpp_class_ofstream_lifecycle.cpp`](../../Test/Test/test_cpp_class_ofstream_lifecycle.cpp) and passed the native Windows full suite (**7,918/7,918**). All other open cases below remain outstanding; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
+
 Scope: `ft_ofstream` only. Production reviewed: [`class_ofstream.hpp`](../../Modules/CPP_class/class_ofstream.hpp) and [`cpp_class_ofstream.cpp`](../../Modules/CPP_class/cpp_class_ofstream.cpp). Direct `FT_TEST` bodies reviewed in `test_cpp_class_ofstream_lifecycle.cpp`, `test_cpp_class_file_lifecycle.cpp`, and `test_cpp_class_lifecycle_methods.cpp`. Inherited stream tests and generic mutex/file tests are not counted as ofstream-owner evidence. No source or test files were changed; no builds or tests were run.
 
 The [prior stream checklist](cpp_file_streams.md) contains scoped proposals that were not yet counted centrally. The existing `test_ft_ofstream_move_constructor_preserves_open_file` calls explicit move into an initialized-empty receiver, injects a source mutex failure, and retries with the now-destroyed destination. It owns OF-L21 and supplies D-receiver success evidence. It does not prove a successful move into a default U receiver or replacement of an owned file.

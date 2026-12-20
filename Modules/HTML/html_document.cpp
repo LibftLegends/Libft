@@ -163,10 +163,10 @@ int32_t html_document::initialize(const html_document &other) noexcept
     int32_t lock_error;
     html_node *cloned_root;
 
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "html_document::initialize(copy)", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_error = this->destroy();
@@ -201,19 +201,19 @@ int32_t html_document::initialize(const html_document &other) noexcept
 
 int32_t html_document::initialize(html_document &&other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "html_document::initialize(move)", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     return (this->move(other));
 }
 
 int32_t html_document::move(html_document &other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "html_document::move", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         const int32_t destroy_error = this->destroy();
@@ -263,7 +263,8 @@ int32_t html_document::enable_thread_safety() noexcept
     pt_recursive_mutex *mutex_pointer;
     int32_t mutex_error;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "html_document::enable_thread_safety");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "html_document::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
         return (FT_ERR_SUCCESS);
     mutex_pointer = new (std::nothrow) pt_recursive_mutex();

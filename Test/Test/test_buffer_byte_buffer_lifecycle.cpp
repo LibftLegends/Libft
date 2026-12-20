@@ -1,12 +1,15 @@
 #include "../test_internal.hpp"
 #include "../../Modules/Buffer/byte_buffer.hpp"
 #include "../../Modules/Errno/errno.hpp"
+#include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
+static ft_byte_buffer g_byte_buffer_lifecycle_uninitialised;
+static ft_byte_buffer g_byte_buffer_lifecycle_destroyed;
 static ft_byte_buffer *g_byte_buffer_lifecycle_target = ft_nullptr;
 
-static void byte_buffer_append_uninitialised(ft_byte_buffer &buffer)
+static void byte_buffer_append_uninitialised(void)
 {
-    (void)buffer.append("x", 1U);
+    (void)g_byte_buffer_lifecycle_target->append("x", 1U);
     return ;
 }
 
@@ -125,8 +128,9 @@ FT_TEST(test_buffer_byte_buffer_lifecycle_move_transfers_ownership_and_resets_so
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
     FT_ASSERT_EQ(FT_TRUE, source.is_initialised());
     FT_ASSERT_EQ(0U, source.size());
+    FT_ASSERT_NE(ft_nullptr, destination._mutex);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.destroy());
-    FT_ASSERT_EQ(FT_FALSE, destination.is_thread_safe());
+    FT_ASSERT_EQ(ft_nullptr, destination._mutex);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
     return (1);
 }
@@ -167,19 +171,19 @@ FT_TEST(test_buffer_byte_buffer_lifecycle_move_initialization_overload_transfers
 
 FT_TEST(test_buffer_byte_buffer_lifecycle_guards_invalid_state_operations)
 {
-    ft_byte_buffer uninitialised_buffer;
-    ft_byte_buffer destroyed_buffer;
-
-    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_byte_buffer>(
-        byte_buffer_append_uninitialised));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, destroyed_buffer.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, destroyed_buffer.destroy());
-    g_byte_buffer_lifecycle_target = &destroyed_buffer;
+    g_byte_buffer_lifecycle_target = &g_byte_buffer_lifecycle_uninitialised;
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(byte_buffer_append_uninitialised));
+    FT_ASSERT_EQ(FT_FALSE, g_byte_buffer_lifecycle_uninitialised.is_initialised());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_byte_buffer_lifecycle_destroyed.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_byte_buffer_lifecycle_destroyed.destroy());
+    g_byte_buffer_lifecycle_target = &g_byte_buffer_lifecycle_destroyed;
     FT_ASSERT_EQ(1, test_expect_sigabrt_signal(byte_buffer_append_destroyed));
-    g_byte_buffer_lifecycle_target = &uninitialised_buffer;
+    g_byte_buffer_lifecycle_target = &g_byte_buffer_lifecycle_uninitialised;
     FT_ASSERT_EQ(1, test_expect_sigabrt_signal(byte_buffer_initialize_twice));
+    FT_ASSERT_EQ(FT_TRUE, g_byte_buffer_lifecycle_uninitialised.is_initialised());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_byte_buffer_lifecycle_uninitialised.destroy());
     g_byte_buffer_lifecycle_target = ft_nullptr;
-    FT_ASSERT_EQ(FT_FALSE, uninitialised_buffer.is_initialised());
-    FT_ASSERT_EQ(FT_FALSE, destroyed_buffer.is_initialised());
+    FT_ASSERT_EQ(FT_FALSE, g_byte_buffer_lifecycle_uninitialised.is_initialised());
+    FT_ASSERT_EQ(FT_FALSE, g_byte_buffer_lifecycle_destroyed.is_initialised());
     return (1);
 }

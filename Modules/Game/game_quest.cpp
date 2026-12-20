@@ -483,6 +483,9 @@ void game_quest::set_description(const ft_string &description) noexcept
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_quest::set_description");
+    if (description.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(this->_initialised_state, "game_quest::set_description",
+            "source string is not initialised");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -490,14 +493,7 @@ void game_quest::set_description(const ft_string &description) noexcept
         this->set_error(lock_error);
         return ;
     }
-    int32_t result;
-    if (this->_description.is_initialised() && description.is_initialised())
-        result = this->_description.assign(description);
-    else
-    {
-        this->_description = description;
-        result = this->_description.get_error();
-    }
+    const int32_t result = this->_description.assign(description);
     (void)this->unlock_internal(lock_acquired);
     this->set_error(result);
     return ;
@@ -516,6 +512,9 @@ void game_quest::set_objective(const ft_string &objective) noexcept
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_quest::set_objective");
+    if (objective.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(this->_initialised_state, "game_quest::set_objective",
+            "source string is not initialised");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -523,14 +522,7 @@ void game_quest::set_objective(const ft_string &objective) noexcept
         this->set_error(lock_error);
         return ;
     }
-    int32_t result;
-    if (this->_objective.is_initialised() && objective.is_initialised())
-        result = this->_objective.assign(objective);
-    else
-    {
-        this->_objective = objective;
-        result = this->_objective.get_error();
-    }
+    const int32_t result = this->_objective.assign(objective);
     (void)this->unlock_internal(lock_acquired);
     this->set_error(result);
     return ;
@@ -588,6 +580,8 @@ void game_quest::set_reward_items(const ft_vector<ft_sharedptr<game_item> > &ite
     int32_t copy_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_quest::set_reward_items");
+    errno_abort_if_uninitialised_or_destroyed(items.is_initialised(),
+        "game_quest::set_reward_items(source)");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

@@ -1,5 +1,7 @@
 # Quaternion runtime method-state guard audit
 
+Windows verification on 2026-12-19 covered 29 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#math_quaternion_guards-29) lists their IDs and registrations and supersedes their original missing labels below.
+
 Static source/body reconciliation for the public `quaternion` runtime API. Constructor, initialize, move, and destroy lifecycle transitions are out of scope. No source, tests, or builds were changed or run.
 
 ## Source guard contract

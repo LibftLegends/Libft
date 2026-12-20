@@ -610,7 +610,10 @@ FT_TEST(test_card_game_engine_snapshot_failure_preserves_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.start_match(1U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.start_match(1U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.emit_event(1U, 0U, 0U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.emit_event(22U, 0U, 0U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_snapshot(&snapshot));
+    FT_ASSERT_EQ(1U, snapshot.event_count);
+    FT_ASSERT_EQ(22U, snapshot.events[0].event_type);
     old_events = snapshot.events;
     old_zone_entries = snapshot.zones.entries;
     old_pools = snapshot.resources.pools;
@@ -623,11 +626,17 @@ FT_TEST(test_card_game_engine_snapshot_failure_preserves_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         test_cma_failure_controller_initialize(controller));
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
-        test_cma_failure_controller_begin(controller));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS,
         test_cma_failure_controller_fail_on_call(controller,
             TEST_CMA_FAILURE_ALLOCATE, 2U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        test_cma_failure_controller_begin(controller));
     error_code = source.get_snapshot(&snapshot);
+    const ft_size_t live = controller.allocation_slots;
+    const int32_t cleanup = test_cma_failure_controller_end(controller);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup);
+    FT_ASSERT_EQ(2U, controller.allocation_attempts);
+    FT_ASSERT_EQ(sizeof(card_game_event), controller.denied_size);
+    FT_ASSERT_EQ(0U, live);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error_code);
     FT_ASSERT_EQ(old_events, snapshot.events);
     FT_ASSERT_EQ(old_zone_entries, snapshot.zones.entries);
@@ -638,8 +647,16 @@ FT_TEST(test_card_game_engine_snapshot_failure_preserves_destination)
     FT_ASSERT_EQ(old_limits, snapshot.usage_limits.limits);
     FT_ASSERT_EQ(old_event_count, snapshot.event_count);
     FT_ASSERT_EQ(old_state_sequence, snapshot.state_sequence);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS,
-        test_cma_failure_controller_end(controller));
+    FT_ASSERT_EQ(22U, snapshot.events[0].event_type);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_snapshot(&snapshot));
+    FT_ASSERT_EQ(1U, snapshot.event_count);
+    FT_ASSERT_EQ(1U, snapshot.events[0].event_type);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.emit_event(2U, 0U, 0U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_snapshot(&snapshot));
+    FT_ASSERT_EQ(2U, snapshot.event_count);
+    FT_ASSERT_EQ(2U, snapshot.event_capacity);
+    FT_ASSERT_EQ(1U, snapshot.events[0].event_type);
+    FT_ASSERT_EQ(2U, snapshot.events[1].event_type);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.destroy());
     return (1);

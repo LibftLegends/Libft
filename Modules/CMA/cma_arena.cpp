@@ -121,6 +121,9 @@ static int32_t cma_arena_reset(cma_arena *arena)
 {
     if (cma_arena_is_initialised(arena) == FT_FALSE)
         return (FT_ERR_NOT_INITIALISED);
+    // Rewinding the arena invalidates every cached slot in the old layout.
+    if (arena == &g_cma_small_arena)
+        cma_small_arena_clear_free_lists();
     arena->offset = 0;
     return (FT_ERR_SUCCESS);
 }

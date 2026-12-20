@@ -1,5 +1,7 @@
 # Unordered map iterators and mapped proxies
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#template_unordered_map_nested_types-44) lists 44 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Each ID denotes one test registration. In tables with two IDs, register the mutable and const iterator cases separately. U is default-constructed, I is initialized and D is explicitly destroyed. Use live table entries throughout normal iterator operations, and keep the backing table unchanged until the borrower has been discarded.
 
 ## Iterator lifecycle

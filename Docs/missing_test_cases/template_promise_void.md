@@ -1,5 +1,7 @@
 # Void promise test inventory
 
+Windows verification on 2026-12-19 covered 7 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_promise_void-7) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed the `ft_promise<void>` specialization in `Modules/Template/promise.hpp`, its shared readiness helper, the `ft_future<void>` public wait call sites, and the promise/future test bodies using this specialization. Each ID denotes one registration. The current default constructor calls initialize and leaves a pending initialized promise. D means explicitly destroyed. Construction does not expose a normal public uninitialized preparation.
 
 ## Destroyed receiver guards

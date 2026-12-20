@@ -1,9 +1,12 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 
 int32_t card_game_engine::get_player_health(uint32_t player_id,
     uint32_t *health) const noexcept
 {
-    if (this->_initialised_state != 2U || health == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_player_health");
+    if (health == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     *health = this->_health[player_id];
@@ -13,7 +16,9 @@ int32_t card_game_engine::get_player_health(uint32_t player_id,
 int32_t card_game_engine::get_player_mana(uint32_t player_id,
     uint32_t *mana) const noexcept
 {
-    if (this->_initialised_state != 2U || mana == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_player_mana");
+    if (mana == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     *mana = this->_mana[player_id];
@@ -22,7 +27,9 @@ int32_t card_game_engine::get_player_mana(uint32_t player_id,
 
 int32_t card_game_engine::get_current_phase(uint32_t *phase_id) const noexcept
 {
-    if (this->_initialised_state != 2U || phase_id == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_current_phase");
+    if (phase_id == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_phase_count == 0U)
         return (FT_ERR_NOT_FOUND);
@@ -33,9 +40,11 @@ int32_t card_game_engine::get_current_phase(uint32_t *phase_id) const noexcept
 int32_t card_game_engine::get_phase(uint32_t phase_id,
     card_game_phase_definition *phase) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_phase");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || phase == ft_nullptr
+    if (phase == ft_nullptr
         || phase_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
@@ -54,7 +63,9 @@ int32_t card_game_engine::get_phase(uint32_t phase_id,
 int32_t card_game_engine::get_board_count(uint32_t player_id,
     uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != 2U || count == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_board_count");
+    if (count == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = this->_board_count[player_id];
@@ -64,7 +75,9 @@ int32_t card_game_engine::get_board_count(uint32_t player_id,
 int32_t card_game_engine::get_deck_count(uint32_t player_id,
     uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != 2U || count == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_deck_count");
+    if (count == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = this->_decks[player_id].size();
@@ -197,7 +210,9 @@ int32_t card_game_engine::validate_zone_card_copy_limit(
 int32_t card_game_engine::get_hand_count(uint32_t player_id,
     uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != 2U || count == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_hand_count");
+    if (count == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = this->_hand_count[player_id];
@@ -207,7 +222,9 @@ int32_t card_game_engine::get_hand_count(uint32_t player_id,
 int32_t card_game_engine::hand_inspect(uint32_t player_id, uint32_t index,
     card_game_deck_card *card) const noexcept
 {
-    if (this->_initialised_state != 2U || card == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::hand_inspect");
+    if (card == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS
         || index >= this->_hand_count[player_id])
         return (FT_ERR_INVALID_ARGUMENT);
@@ -218,10 +235,12 @@ int32_t card_game_engine::hand_inspect(uint32_t player_id, uint32_t index,
 int32_t card_game_engine::draw_to_hand(uint32_t player_id,
     card_game_deck_card *card) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::draw_to_hand");
     card_game_zone_entry entry;
     int32_t draw_error;
 
-    if (this->_initialised_state != 2U || card == ft_nullptr
+    if (card == ft_nullptr
         || player_id >= this->_player_count)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_hand_count[player_id] >= this->_rules.max_hand_size)
@@ -241,9 +260,11 @@ int32_t card_game_engine::draw_to_hand(uint32_t player_id,
 int32_t card_game_engine::hand_remove_instance(uint32_t player_id,
     uint32_t instance_id, card_game_deck_card *card) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::hand_remove_instance");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || player_id >= this->_player_count
+    if (player_id >= this->_player_count
         || instance_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
@@ -274,13 +295,14 @@ void card_game_engine::remove_hand_card_at(uint32_t player_id,
 int32_t card_game_engine::discard_hand_instance(uint32_t player_id,
     uint32_t instance_id, uint32_t discard_zone_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::discard_hand_instance");
     card_game_zone_entry entry;
     uint32_t hand_index;
     uint32_t type_id;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || player_id >= this->_player_count || instance_id == 0U
+    if (player_id >= this->_player_count || instance_id == 0U
         || discard_zone_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     hand_index = 0U;
@@ -307,7 +329,9 @@ int32_t card_game_engine::mulligan_hand(uint32_t player_id,
     const uint32_t *instance_ids, uint32_t count,
     uint64_t *random_state) noexcept
 {
-    if (this->_initialised_state != 2U || player_id >= this->_player_count
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::mulligan_hand");
+    if (player_id >= this->_player_count
         || random_state == ft_nullptr || *random_state == 0U
         || count > this->_hand_count[player_id]
         || (count != 0U && instance_ids == ft_nullptr))
@@ -395,7 +419,9 @@ int32_t card_game_engine::mulligan_hand(uint32_t player_id,
 int32_t card_game_engine::play_card_from_hand(uint32_t player_id,
     uint32_t instance_id, uint32_t target_instance, void *context) noexcept
 {
-    if (this->_initialised_state != 2U || player_id >= this->_player_count
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::play_card_from_hand");
+    if (player_id >= this->_player_count
         || instance_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     uint32_t hand_index = 0U;

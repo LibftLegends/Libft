@@ -1,5 +1,7 @@
 # String buffer and base input stream lifecycle cases
 
+**Implementation update (2026-12-10):** New individual istringstream lifecycle/diagnostic registrations are in [`test_cpp_class_istringstream_lifecycle.cpp`](../../Test/Test/test_cpp_class_istringstream_lifecycle.cpp) and passed the native Windows full suite (**7,918/7,918**). Remaining stream cases listed below are still open; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
+
 This audit reconciles CPP-L13 and CPP-L14. Use U for default constructed, I for initialized, and D for successfully destroyed. Construct receivers and arguments before the abort callback so Windows signal recovery does not skip destructors. Each row specifies one registration. Record the operation status before reading fields or invoking queries that can reset a class diagnostic.
 
 ## `ft_stringbuf`

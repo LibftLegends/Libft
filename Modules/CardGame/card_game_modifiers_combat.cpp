@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 
 static int32_t card_game_clamp_stat(int64_t value) noexcept
@@ -10,7 +11,9 @@ static int32_t card_game_clamp_stat(int64_t value) noexcept
 int32_t card_game_engine::get_turn(uint32_t *turn_number,
     uint32_t *active_player) const noexcept
 {
-    if (this->_initialised_state != 2U || turn_number == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_turn");
+    if (turn_number == ft_nullptr
         || active_player == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *turn_number = this->_turn_number;
@@ -21,9 +24,11 @@ int32_t card_game_engine::get_turn(uint32_t *turn_number,
 int32_t card_game_engine::get_instance(uint32_t player_id, uint32_t index,
     card_game_card_instance *instance) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_instance");
     int32_t stats_error;
 
-    if (this->_initialised_state != 2U || instance == ft_nullptr
+    if (instance == ft_nullptr
         || player_id >= FT_CARD_GAME_MAX_PLAYERS
         || index >= this->_board_count[player_id])
         return (FT_ERR_INVALID_ARGUMENT);
@@ -76,7 +81,9 @@ int32_t card_game_engine::allocate_modifier_id(uint32_t *modifier_id) noexcept
 int32_t card_game_engine::get_effective_instance_stats(uint32_t player_id,
     uint32_t instance_index, int32_t *attack, int32_t *health) const noexcept
 {
-    if (this->_initialised_state != 2U || attack == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_effective_instance_stats");
+    if (attack == ft_nullptr
         || health == ft_nullptr || player_id >= FT_CARD_GAME_MAX_PLAYERS
         || instance_index >= this->_board_count[player_id])
         return (FT_ERR_INVALID_ARGUMENT);
@@ -127,10 +134,12 @@ int32_t card_game_engine::add_card_modifier(uint32_t player_id,
     card_game_modifier_duration duration, uint32_t source_effect_id,
     uint32_t *modifier_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::add_card_modifier");
     card_game_card_modifier *modifier;
     int32_t allocation_error;
 
-    if (this->_initialised_state != 2U || modifier_id == ft_nullptr
+    if (modifier_id == ft_nullptr
         || player_id >= this->_player_count
         || instance_index >= this->_board_count[player_id]
         || (duration != CARD_GAME_MODIFIER_PERMANENT
@@ -160,9 +169,11 @@ int32_t card_game_engine::add_card_modifier(uint32_t player_id,
 
 int32_t card_game_engine::remove_card_modifier(uint32_t modifier_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::remove_card_modifier");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || modifier_id == 0U)
+    if (modifier_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
     while (index < this->_modifier_count
@@ -180,9 +191,11 @@ int32_t card_game_engine::remove_card_modifier(uint32_t modifier_id) noexcept
 int32_t card_game_engine::get_card_modifier(uint32_t modifier_id,
     card_game_card_modifier *modifier) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_card_modifier");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || modifier == ft_nullptr
+    if (modifier == ft_nullptr
         || modifier_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
@@ -296,14 +309,15 @@ int32_t card_game_engine::resolve_combat(uint32_t attacking_player,
     uint32_t attacker_index, uint32_t defending_player,
     uint32_t defender_index, card_game_combat_mode mode) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::resolve_combat");
     int64_t attacker_attack;
     int64_t attacker_health;
     int64_t defender_attack;
     int64_t defender_health;
     int32_t error_code;
 
-    if (this->_initialised_state != 2U
-        || (mode != CARD_GAME_COMBAT_ORDERED
+    if ((mode != CARD_GAME_COMBAT_ORDERED
             && mode != CARD_GAME_COMBAT_SIMULTANEOUS)
         || attacking_player >= this->_player_count
         || defending_player >= this->_player_count

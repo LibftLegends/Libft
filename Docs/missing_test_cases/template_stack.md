@@ -1,5 +1,7 @@
 # Stack test inventory
 
+Windows verification on 2026-12-19 covered 29 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_stack-29) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/stack.hpp` and every registered direct use in `test_template_stack_move.cpp`, `test_template_stack_thread_safety.cpp`, and `test_template.cpp`. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Lifecycle guards

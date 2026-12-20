@@ -1,5 +1,7 @@
 # `ft_task_scheduler` lifecycle, guard, and setup coverage
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#task_scheduler_lifecycle_guards-46) lists 46 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 The [Threading module review](threading_module_review.md) gives the current module total. The [runtime operation cases](threading_scheduler_operations_followup.md) resolve the scheduler-specific startup and destroy ordering rows TS-R12 and TS-R13. The pool's independent provisional TH-G03 row is resolved in its [pool operation checklist](threading_pool_operations_followup.md).
 
 Count-only audit of public `ft_task_scheduler` methods declared in `Modules/Threading/task_scheduler.hpp`, compared with direct scheduler bodies in `Test/Test/test_task_scheduler.cpp` and cross-prefix bodies in `test_pthread_task_scheduler_{cancel,metrics,thread_safety,tracing}.cpp`. This sheet does not recount `ft_thread_pool`, `ft_blocking_queue`, `pt_mutex`, condition-variable wrapper, or resource-ledger cases.

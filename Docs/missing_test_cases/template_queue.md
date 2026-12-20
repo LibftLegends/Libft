@@ -1,5 +1,7 @@
 # Template queue test inventory
 
+Windows verification on 2026-12-19 covered 14 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_queue-14) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/queue.hpp` and the five dedicated registered test files. The queue owns its own singly linked nodes and one spare node. It shares a storage pattern with the deque and has a separate implementation. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Destroyed receiver guards

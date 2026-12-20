@@ -1,5 +1,7 @@
 # Math scalar and statistics public follow-up
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#math_scalar_public_followup-2) lists 2 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Source-only inventory of scalar/transcendental helpers and public statistics functions declared in `Libft/Modules/Math/math.hpp`. Compared implementations with current `FT_TEST` bodies and the existing `Libft/Docs/missing_test_cases/math.md` ledger. Native Windows source inspection only; no code, tests, or builds changed or run. The review is defensive and records test coverage gaps, not exploitability claims.
 
 ## Counted missing cases

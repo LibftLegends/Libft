@@ -77,6 +77,8 @@ FT_TEST(test_card_game_collection_engine_destroy_twice)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
+    FT_ASSERT_EQ(0U, owner._set_entry_count);
+    FT_ASSERT_EQ(0U, owner._product_count);
     return (1);
 }
 

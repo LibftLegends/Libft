@@ -22,6 +22,7 @@ static int32_t g_istringstream_get_error_result = FT_ERR_SUCCESS;
 static ft_bool g_istringstream_get_error_str_returned = FT_FALSE;
 static const char *g_istringstream_get_error_str_result = ft_nullptr;
 static ft_istringstream g_istringstream_inactive_stream;
+static ft_istringstream g_istringstream_uninitialised_self_stream;
 static int32_t g_istringstream_inactive_extraction_value = 0;
 static ft_string g_istringstream_inactive_source_value;
 
@@ -45,7 +46,8 @@ static void istringstream_get_error_str_uninitialised_operation(void)
 
 static void istringstream_move_uninitialised_self_operation(void)
 {
-    g_istringstream_inactive_stream.move(g_istringstream_inactive_stream);
+    g_istringstream_uninitialised_self_stream.move(
+        g_istringstream_uninitialised_self_stream);
     return ;
 }
 
@@ -112,23 +114,55 @@ FT_TEST(test_cpp_class_istringstream_destroy_default_preserves_default_state)
     return (1);
 }
 
-FT_TEST(test_cpp_class_istringstream_inactive_operations_abort_before_work)
+FT_TEST(test_cpp_class_istringstream_move_uninitialised_self_aborts)
+{
+    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
+        istringstream_move_uninitialised_self_operation));
+    return (1);
+}
+
+FT_TEST(test_cpp_class_istringstream_get_string_uninitialised_aborts)
+{
+    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
+        istringstream_get_string_inactive_operation));
+    return (1);
+}
+
+FT_TEST(test_cpp_class_istringstream_extract_uninitialised_aborts_without_changing_output)
 {
     g_istringstream_inactive_extraction_value = 73;
     FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
-        istringstream_move_uninitialised_self_operation));
-    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
-        istringstream_get_string_inactive_operation));
-    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
         istringstream_extract_inactive_operation));
     FT_ASSERT_EQ(73, g_istringstream_inactive_extraction_value);
+    return (1);
+}
+
+FT_TEST(test_cpp_class_istringstream_get_string_destroyed_aborts)
+{
+    (void)g_istringstream_inactive_source_value.destroy();
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         g_istringstream_inactive_source_value.initialize("inactive"));
+    (void)g_istringstream_inactive_stream.destroy();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, g_istringstream_inactive_stream.initialize(
         g_istringstream_inactive_source_value));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, g_istringstream_inactive_stream.destroy());
     FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
         istringstream_get_string_destroyed_operation));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        g_istringstream_inactive_source_value.destroy());
+    return (1);
+}
+
+FT_TEST(test_cpp_class_istringstream_extract_destroyed_aborts_without_changing_output)
+{
+    g_istringstream_inactive_extraction_value = 73;
+    (void)g_istringstream_inactive_source_value.destroy();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        g_istringstream_inactive_source_value.initialize("inactive"));
+    (void)g_istringstream_inactive_stream.destroy();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_istringstream_inactive_stream.initialize(
+        g_istringstream_inactive_source_value));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_istringstream_inactive_stream.destroy());
     FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
         istringstream_extract_destroyed_operation));
     FT_ASSERT_EQ(73, g_istringstream_inactive_extraction_value);
@@ -150,24 +184,31 @@ FT_TEST(test_cpp_class_istringstream_destroy_is_no_op_after_destroy)
     return (1);
 }
 
-FT_TEST(test_cpp_class_istringstream_error_queries_follow_lifecycle_contract)
+FT_TEST(test_cpp_class_istringstream_get_error_uninitialised_aborts)
+{
+    g_istringstream_get_error_returned = FT_FALSE;
+    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
+        istringstream_get_error_uninitialised_operation));
+    FT_ASSERT_EQ(FT_FALSE, g_istringstream_get_error_returned);
+    return (1);
+}
+
+FT_TEST(test_cpp_class_istringstream_get_error_str_uninitialised_aborts)
+{
+    g_istringstream_get_error_str_returned = FT_FALSE;
+    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
+        istringstream_get_error_str_uninitialised_operation));
+    FT_ASSERT_EQ(FT_FALSE, g_istringstream_get_error_str_returned);
+    return (1);
+}
+
+FT_TEST(test_cpp_class_istringstream_error_queries_work_after_destroy)
 {
     ft_istringstream stream_value;
     ft_string source_value;
 
-    g_istringstream_get_error_returned = FT_FALSE;
-    g_istringstream_get_error_result = FT_ERR_SUCCESS;
-    g_istringstream_get_error_str_returned = FT_FALSE;
-    g_istringstream_get_error_str_result = ft_nullptr;
-    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
-        istringstream_get_error_uninitialised_operation));
-    FT_ASSERT_EQ(FT_FALSE, g_istringstream_get_error_returned);
-    FT_ASSERT_EQ(1, istringstream_expect_sigabrt(
-        istringstream_get_error_str_uninitialised_operation));
-    FT_ASSERT_EQ(FT_FALSE, g_istringstream_get_error_str_returned);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_value.initialize("17"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.initialize(source_value));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_value.get_error());
     FT_ASSERT_EQ(0, ft_strcmp(stream_value.get_error_str(),

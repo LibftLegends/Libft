@@ -1,5 +1,7 @@
 # Networking socket receiver and configuration states
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#networking_socket_state_followup-59) lists 59 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 The [socket baseline](networking_socket_transport.md) owns existing accepted copy/move success, duplicate initialization, and close postcondition cases. This companion inventories additional public state and targeted ownership paths. Use the [native child fixture](errno_diagnostic_cases.md) for abort assertions. U is default uninitialized and D is explicitly destroyed. Use valid small fixture buffers, initialized configuration and fixture-owned descriptors or an observed local socket stub.
 
 ## Receiver states

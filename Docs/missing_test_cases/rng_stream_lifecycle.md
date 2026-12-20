@@ -1,5 +1,7 @@
 # RNG stream lifecycle and lock failure cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#rng_stream_lifecycle-39) lists 39 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Review scope is `rng_stream` in `Modules/RNG/rng_stream.hpp` and `RNG_stream.cpp`, alongside the existing bodies in `Test/Test/test_rng_stream.cpp`. Each ID is one planned `FT_TEST` registration. U is default-constructed, I is successfully initialized, and D is explicitly destroyed after successful initialization unless the case produces D itself. Use real constructed streams. Exact U/D postconditions require a test-build-only state observation since the state is private and `is_thread_safe()` cannot distinguish them. Release builds should retain the existing visibility.
 
 The lifecycle rules in `AGENTS.md` require separate invalid receiver states, source checks before the self check, idempotent destroy and a destroyed receiver on reported initialization failure. Destroyed-source propagation follows the explicit source-state rule. For death checks, establish fixture state and verify its setup before invoking the target call with the existing abort harness. Check the target method and the reason where the harness supports diagnostic matching. Arguments are otherwise valid.

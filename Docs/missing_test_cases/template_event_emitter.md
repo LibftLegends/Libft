@@ -1,5 +1,7 @@
 # Event emitter test inventory
 
+Windows verification on 2026-12-19 covered 26 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_event_emitter-26) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/event_emitter.hpp`, its compile fixture, and all registered direct tests. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration. The emitter stores a copied event key and a raw callback function pointer. Track key lifetime and listener storage independently of an external callback target's lifetime.
 
 ## Receiver guards

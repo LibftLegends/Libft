@@ -115,7 +115,7 @@ FT_TEST(test_time_fps_destroy_is_idempotent_and_allows_reinitialization)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.enable_thread_safety());
     FT_ASSERT_EQ(FT_TRUE, limiter.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.destroy());
-    FT_ASSERT_EQ(FT_FALSE, limiter.is_thread_safe());
+    FT_ASSERT_EQ(ft_nullptr, limiter._mutex);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.destroy());

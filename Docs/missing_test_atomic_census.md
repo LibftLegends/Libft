@@ -1,5 +1,7 @@
 # Atomic test-case census
 
+**Game and CardGame progress**  The [CardGame tracker](missing_test_cases/cardgame_module_review.md) records all 990 planned cases and seven corrections complete. The [1,000-test batch](missing_test_cases/game_cardgame_1000_implementation_batch.md) covers 598 Game cases, two remaining CardGame tests and 400 additional gameplay tests. The [second batch](missing_test_cases/game_cardgame_second_1000_implementation_batch.md) adds 57 planned Game cases, 143 graph tests and 800 additional CardGame tests. [Game](missing_test_cases/game_module_review.md) now has 655 of 1,425 planned cases implemented. The original totals below describe audit scope.
+
 **Status: broader review complete.** The [review checkpoint](review_checkpoint.md) gives the independently specified additions and named existing-test changes. Production fixes, test authoring and native verification remain pending.
 
 For module-by-module declaration and body-audit scope, see the [53-module scope completion matrix](missing_test_scope_matrix.md). It distinguishes scoped owner audits from full module coverage.

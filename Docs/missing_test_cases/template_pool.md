@@ -1,5 +1,7 @@
 # Object pool test inventory
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#template_pool-13) lists 13 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Reviewed `Modules/Template/pool.hpp`, its two vector owners and the three registered direct test files. U means default-constructed, I initialized, and D explicitly destroyed for the pool owner. `Pool<T>::Object` defaults to an initialized empty handle and has distinct move operations. Each ID denotes one registration.
 
 Pool growth resizes the slot-pointer and free-index vectors. It does not construct an array of `T` objects. Only acquire allocates and constructs a `T`. The resize and acquire fixtures therefore target different operations.

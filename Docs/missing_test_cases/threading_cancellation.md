@@ -1,5 +1,7 @@
 # Cancellation state, source, token and async cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#threading_cancellation-48) lists 48 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Evidence comes from [cancellation.hpp](../../Modules/Threading/cancellation.hpp), [threading_cancellation.cpp](../../Modules/Threading/threading_cancellation.cpp), [concurrency.hpp](../../Modules/Threading/concurrency.hpp), [callback tests](../../Test/Test/test_template_cancellation_callbacks.cpp), and [async cancellation tests](../../Test/Test/test_pthread_async_cancellation.cpp). The direct bodies verify one state move from I to U, late token callback, source cancellation and numeric/text error queries already gated on the expected states. Async value tests verify an active token and a pre-cancelled token. Each new ID denotes one test registration. U is default constructed, I is initialized and D follows checked explicit destruction.
 
 Tokens borrow the state pointer. Use or inspect an associated token only while an owner still owns that state. Drop tokens before replacing/destroying their owner, except for a source move whose receiver demonstrably takes and retains the same ownership. For abort cases, use the existing lifecycle harness with fully constructed receivers and arrange cleanup outside any Windows signal jump. Use the repository's test-build inspection convention for private fields that need exact state checks.

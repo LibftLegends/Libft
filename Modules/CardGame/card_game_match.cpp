@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 
 struct card_game_start_override_total
 {
@@ -43,10 +44,12 @@ static int32_t card_game_finish_start_override(
 
 int32_t card_game_engine::start_match(uint32_t player_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::start_match");
     int32_t event_error;
     uint32_t index;
 
-    if (this->_initialised_state != 2U || player_count == 0U
+    if (player_count == 0U
         || player_count > FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_phase_count != 0U
@@ -91,6 +94,8 @@ int32_t card_game_engine::start_match(uint32_t player_count) noexcept
 int32_t card_game_engine::start_match(uint32_t player_count,
     const card_game_match_start_config &config) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::start_match");
     uint32_t player_id;
     uint32_t resolved_first_player;
     uint32_t resolved_health[FT_CARD_GAME_MAX_PLAYERS];
@@ -103,7 +108,7 @@ int32_t card_game_engine::start_match(uint32_t player_count,
     int32_t result;
 
     candidate_random_state = this->_random_state;
-    if (this->_initialised_state != 2U || player_count == 0U
+    if (player_count == 0U
         || player_count > FT_CARD_GAME_MAX_PLAYERS
         || (config.random_first_player == FT_FALSE
             && config.first_player >= player_count)
@@ -235,10 +240,10 @@ int32_t card_game_engine::register_resource_pool(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t maximum_amount,
     uint32_t *pool_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_resource_pool");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_resources.register_pool(owner_id, resource_type_id,
         maximum_amount, pool_id);
     if (result == FT_ERR_SUCCESS)
@@ -250,10 +255,10 @@ int32_t card_game_engine::add_resource_units(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t amount, uint32_t tags,
     uint64_t expiry_epoch, ft_bool temporary, uint32_t *unit_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::add_resource_units");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_resources.add_units(owner_id, resource_type_id, amount,
         tags, expiry_epoch, temporary, unit_id);
     if (result == FT_ERR_SUCCESS)
@@ -264,8 +269,8 @@ int32_t card_game_engine::add_resource_units(uint32_t owner_id,
 int32_t card_game_engine::get_resource_pool(uint32_t owner_id,
     uint32_t resource_type_id, card_game_resource_pool *pool) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_resource_pool");
     return (this->_resources.get_pool(owner_id, resource_type_id, pool));
 }
 
@@ -273,10 +278,10 @@ int32_t card_game_engine::lock_resource_units(uint32_t owner_id,
     uint32_t resource_type_id, uint32_t amount,
     uint64_t unlock_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::lock_resource_units");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (unlock_epoch == 0U)
         result = this->_resources.lock_units(owner_id, resource_type_id,
             amount);
@@ -292,18 +297,18 @@ int32_t card_game_engine::create_resource_payment_plan(uint32_t owner_id,
     const card_game_resource_requirement &requirement,
     card_game_payment_plan *plan) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::create_resource_payment_plan");
     return (this->_resources.create_payment_plan(owner_id, requirement, plan));
 }
 
 int32_t card_game_engine::spend_resource_payment(
     const card_game_payment_plan &plan) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::spend_resource_payment");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_resources.spend(plan);
     if (result == FT_ERR_SUCCESS)
         this->_state_sequence += 1U;
@@ -314,8 +319,8 @@ int32_t card_game_engine::create_resource_cost_plan(uint32_t owner_id,
     const card_game_cost &cost, uint32_t variable_amount,
     card_game_cost_plan *plan) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::create_resource_cost_plan");
     return (this->_resources.create_cost_plan(owner_id, cost, variable_amount,
         plan));
 }
@@ -323,10 +328,10 @@ int32_t card_game_engine::create_resource_cost_plan(uint32_t owner_id,
 int32_t card_game_engine::spend_resource_cost(
     const card_game_cost_plan &plan) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::spend_resource_cost");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_resources.spend_cost(plan);
     if (result == FT_ERR_SUCCESS)
         this->_state_sequence += 1U;
@@ -336,8 +341,8 @@ int32_t card_game_engine::spend_resource_cost(
 int32_t card_game_engine::register_allowance_predicate(uint32_t predicate_id,
     card_game_allowance_predicate predicate, void *user_data) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_allowance_predicate");
     return (this->_allowances.register_predicate(predicate_id, predicate,
         user_data));
 }
@@ -348,10 +353,10 @@ int32_t card_game_engine::grant_action_allowance(uint32_t owner_id,
     uint32_t predicate_id, uint32_t predicate_context_id,
     uint32_t *allowance_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::grant_action_allowance");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_allowances.grant(owner_id, action_id, action_tags, uses,
         expiry_epoch, source_instance, source_effect_id, predicate_id,
         predicate_context_id, allowance_id);
@@ -364,10 +369,10 @@ int32_t card_game_engine::consume_action_allowance(uint32_t owner_id,
     uint32_t action_id, uint32_t action_tags, uint64_t epoch,
     uint32_t *allowance_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::consume_action_allowance");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_allowances.consume_first(owner_id, action_id, action_tags,
         epoch, allowance_id);
     if (result == FT_ERR_SUCCESS)
@@ -380,10 +385,10 @@ int32_t card_game_engine::register_usage_limit(uint32_t key_id,
     uint32_t maximum_uses, card_game_usage_attempt_policy attempt_policy,
     uint32_t source_instance, uint32_t *limit_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_usage_limit");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_usage_limits.register_limit(key_id, subject_id, scope,
         window_epoch, maximum_uses, attempt_policy, source_instance,
         limit_id);
@@ -395,18 +400,18 @@ int32_t card_game_engine::register_usage_limit(uint32_t key_id,
 int32_t card_game_engine::get_usage_limit(uint32_t limit_id,
     card_game_usage_limit *limit) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_usage_limit");
     return (this->_usage_limits.get(limit_id, limit));
 }
 
 int32_t card_game_engine::consume_usage_limit(uint32_t limit_id,
     uint32_t amount, uint64_t current_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::consume_usage_limit");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_usage_limits.consume(limit_id, amount, current_epoch);
     if (result == FT_ERR_SUCCESS)
         this->_state_sequence += 1U;
@@ -415,10 +420,10 @@ int32_t card_game_engine::consume_usage_limit(uint32_t limit_id,
 
 int32_t card_game_engine::reset_usage_limits(uint64_t current_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::reset_usage_limits");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_usage_limits.reset_epoch(current_epoch);
     if (result == FT_ERR_SUCCESS)
         this->_state_sequence += 1U;
@@ -429,10 +434,10 @@ int32_t card_game_engine::open_choice(uint32_t player_id,
     card_game_choice_kind kind, uint64_t deadline_epoch,
     uint32_t default_option_id, uint32_t *choice_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::open_choice");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_choices.open(player_id, kind, deadline_epoch,
         default_option_id, choice_id);
     if (result == FT_ERR_SUCCESS)
@@ -443,10 +448,10 @@ int32_t card_game_engine::open_choice(uint32_t player_id,
 int32_t card_game_engine::add_choice_option(uint32_t choice_id,
     const card_game_choice_option &option) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::add_choice_option");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_choices.add_option(choice_id, option);
     if (result == FT_ERR_SUCCESS)
         this->_state_sequence += 1U;
@@ -456,10 +461,10 @@ int32_t card_game_engine::add_choice_option(uint32_t choice_id,
 int32_t card_game_engine::choose_option(uint32_t choice_id,
     uint32_t player_id, uint32_t option_id, uint64_t epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::choose_option");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->_choices.choose(choice_id, player_id, option_id, epoch);
     if (result == FT_ERR_SUCCESS)
         this->_state_sequence += 1U;
@@ -469,11 +474,12 @@ int32_t card_game_engine::choose_option(uint32_t choice_id,
 int32_t card_game_engine::resolve_expired_choices(
     uint64_t authoritative_epoch, uint32_t *resolved_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::resolve_expired_choices");
     uint32_t resolved;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || resolved_count == ft_nullptr)
+    if (resolved_count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *resolved_count = 0U;
     if (this->_state_sequence == UINT64_MAX)
@@ -491,11 +497,12 @@ int32_t card_game_engine::resolve_expired_choices(
 int32_t card_game_engine::resolve_all_pending_choices_to_default(
     uint32_t *resolved_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::resolve_all_pending_choices_to_default");
     uint32_t resolved;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || resolved_count == ft_nullptr)
+    if (resolved_count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *resolved_count = 0U;
     if (this->_state_sequence == UINT64_MAX)
@@ -513,16 +520,16 @@ int32_t card_game_engine::resolve_all_pending_choices_to_default(
 int32_t card_game_engine::get_choice(uint32_t choice_id,
     card_game_choice *choice) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_choice");
     return (this->_choices.get(choice_id, choice));
 }
 
 int32_t card_game_engine::query_pending_choices(uint32_t player_id,
     std::vector<card_game_pending_choice_view> &choices_out) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::query_pending_choices");
     if (player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     return (this->_choices.query_pending_for_player(player_id, choices_out));
@@ -531,13 +538,13 @@ int32_t card_game_engine::query_pending_choices(uint32_t player_id,
 int32_t card_game_engine::query_legal_actions(uint32_t player_id,
     card_game_legal_actions *actions_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::query_legal_actions");
     card_game_legal_actions result = {};
     uint32_t pending_choice_count = 0U;
     uint32_t pending_global_choice_count = 0U;
     int32_t error_code;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (actions_out == ft_nullptr || player_id >= this->_player_count)
         return (FT_ERR_INVALID_ARGUMENT);
     result.player_id = player_id;
@@ -584,7 +591,9 @@ int32_t card_game_engine::query_legal_actions(uint32_t player_id,
 int32_t card_game_engine::set_player_mana(uint32_t player_id,
     uint32_t mana) noexcept
 {
-    if (this->_initialised_state != 2U || player_id >= FT_CARD_GAME_MAX_PLAYERS
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::set_player_mana");
+    if (player_id >= FT_CARD_GAME_MAX_PLAYERS
         || mana > this->_rules.max_mana)
         return (FT_ERR_INVALID_ARGUMENT);
     this->_mana[player_id] = mana;
@@ -595,9 +604,11 @@ int32_t card_game_engine::set_player_mana(uint32_t player_id,
 int32_t card_game_engine::modify_player_health(uint32_t player_id,
     int32_t delta) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::modify_player_health");
     int64_t health;
 
-    if (this->_initialised_state != 2U || player_id >= FT_CARD_GAME_MAX_PLAYERS)
+    if (player_id >= FT_CARD_GAME_MAX_PLAYERS)
         return (FT_ERR_INVALID_ARGUMENT);
     health = static_cast<int64_t>(this->_health[player_id]) + delta;
     if (health < 0)
@@ -612,6 +623,8 @@ int32_t card_game_engine::modify_player_health(uint32_t player_id,
 int32_t card_game_engine::play_card(uint32_t player_id, uint32_t card_id,
     uint32_t target_instance, void *context) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::play_card");
     card_game_card_definition *definition;
     card_game_card_type_definition type_definition;
     uint32_t type_id;
@@ -621,7 +634,7 @@ int32_t card_game_engine::play_card(uint32_t player_id, uint32_t card_id,
     uint32_t board_capacity;
     uint32_t zone_index;
 
-    if (this->_initialised_state != 2U || player_id != this->_active_player
+    if (player_id != this->_active_player
         || this->is_command_allowed(CARD_GAME_COMMAND_PLAY_CARD) == FT_FALSE)
         return (FT_ERR_PERMISSION_DENIED);
     board_capacity = this->get_board_capacity();
@@ -754,8 +767,8 @@ int32_t card_game_engine::play_card_with_effect(uint32_t player_id,
 
 int32_t card_game_engine::end_turn() noexcept
 {
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::end_turn");
     if (this->_player_count == 0U)
         return (FT_ERR_INVALID_STATE);
     if (this->is_command_allowed(CARD_GAME_COMMAND_END_TURN) == FT_FALSE)

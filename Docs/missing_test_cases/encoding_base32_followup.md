@@ -1,5 +1,7 @@
 # Base32 follow-up inventory
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#encoding_base32_followup-18) lists 18 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Focused comparison of Base32 registrations against the exact `FT_TEST` bodies in `Libft/Test/Test/test_encoding_base32.cpp` and the existing Encoding ledgers. This file records only distinct Base32 gaps not already registered in `encoding.md` or `encoding_remaining.md`. No source, test, or build files were changed or run.
 
 ## Newly identified registrations

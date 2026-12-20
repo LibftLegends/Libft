@@ -1,5 +1,6 @@
 #include "card_game_replay.hpp"
 #include "../CMA/CMA.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../File/file_internal.hpp"
 
 static const uint32_t CARD_GAME_REPLAY_MAGIC = 0x43524732U;
@@ -103,7 +104,9 @@ int32_t card_game_replay::initialize_with_capacity(
     const card_game_replay_header &header, uint32_t capacity) noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_replay::initialize",
+            "called while object is already initialised");
     if (header.visibility_mode != CARD_GAME_REPLAY_FULL_INFORMATION
         && header.visibility_mode != CARD_GAME_REPLAY_PLAYER_VIEW)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -129,6 +132,8 @@ int32_t card_game_replay::initialize_with_capacity(
 
 int32_t card_game_replay::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     if (this->_events != ft_nullptr)
         cma_free(this->_events);
     this->_events = ft_nullptr;
@@ -150,7 +155,9 @@ int32_t card_game_replay::validate_event(
         || event.private_size > FT_CARD_GAME_REPLAY_PRIVATE_BYTES)
         return (FT_ERR_INVALID_ARGUMENT);
     if ((event.command_type == CARD_GAME_INTENT_DRAW_CARD
-            && (event.draw_count == 0U
+            && (event.card_id != 0U
+                || event.target_instance != 0U
+                || event.draw_count == 0U
                 || event.draw_count > FT_CARD_GAME_MAX_DRAW_COUNT
                 || event.required_discard_count
                     > FT_CARD_GAME_MAX_REQUIRED_DISCARD_COUNT))
@@ -200,10 +207,10 @@ int32_t card_game_replay::validate_event(
 
 int32_t card_game_replay::append(const card_game_replay_event &event) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::append");
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->validate_event(event);
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -235,6 +242,8 @@ int32_t card_game_replay::append(const card_game_replay_event &event) noexcept
 int32_t card_game_replay::append_command_record(
     const card_game_command_record &record) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::append_command_record");
     card_game_replay_event event;
 
     if (record.rules_hash != this->_header.rules_hash)
@@ -265,8 +274,8 @@ int32_t card_game_replay::append_command_record(
 int32_t card_game_replay::set_result(
     const card_game_replay_result &result) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::set_result");
     if (result.outcome == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->_result = result;
@@ -277,8 +286,9 @@ int32_t card_game_replay::set_result(
 int32_t card_game_replay::get_result(
     card_game_replay_result *result) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || result == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::get_result");
+    if (result == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_has_result == FT_FALSE)
         return (FT_ERR_NOT_FOUND);
@@ -314,8 +324,9 @@ int32_t card_game_replay::grow_events() noexcept
 int32_t card_game_replay::get_header(
     card_game_replay_header *header) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || header == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::get_header");
+    if (header == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *header = this->_header;
     return (FT_ERR_SUCCESS);
@@ -324,8 +335,9 @@ int32_t card_game_replay::get_header(
 int32_t card_game_replay::get_event(uint32_t index,
     card_game_replay_event *event) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || event == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::get_event");
+    if (event == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (index >= this->_event_count)
         return (FT_ERR_OUT_OF_RANGE);
@@ -336,14 +348,15 @@ int32_t card_game_replay::get_event(uint32_t index,
 int32_t card_game_replay::project_player_view(uint32_t viewer_player_id,
     card_game_replay &output) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::project_player_view");
     card_game_replay candidate;
     card_game_replay_header header;
     card_game_replay_event event;
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || &output == this || viewer_player_id == 0U
+    if (&output == this || viewer_player_id == 0U
         || this->_header.visibility_mode != CARD_GAME_REPLAY_FULL_INFORMATION)
         return (FT_ERR_INVALID_ARGUMENT);
     header = this->_header;
@@ -448,6 +461,8 @@ static void replay_write_event(uint8_t *output, const card_game_replay_event &ev
 int32_t card_game_replay::serialize(uint8_t *output,
     uint32_t output_capacity, uint32_t *output_size) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::serialize");
     if (output == ft_nullptr || output_size == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     uint32_t required_size;
@@ -473,10 +488,11 @@ int32_t card_game_replay::serialize(uint8_t *output,
 
 int32_t card_game_replay::serialized_size(uint32_t *size) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::serialized_size");
     uint32_t required_size;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || size == ft_nullptr)
+    if (size == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_event_count > FT_CARD_GAME_MAX_REPLAY_EVENTS)
         return (FT_ERR_FULL);
@@ -518,6 +534,8 @@ int32_t card_game_replay::write_serialized_file(int32_t descriptor) const noexce
 
 int32_t card_game_replay::save_file(const char *path) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::save_file");
     if (path == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     uint32_t size;
@@ -846,17 +864,22 @@ int32_t card_game_replay::deserialize(const uint8_t *input,
 
 uint32_t card_game_replay::event_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::event_count");
     return (this->_event_count);
 }
 
 int32_t card_game_replay::replay_into(card_game_engine &engine) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_replay::replay_into");
+    errno_abort_if_uninitialised_or_destroyed(engine._initialised_state,
+        "card_game_replay::replay_into");
     card_game_command_record *records;
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_header.visibility_mode != CARD_GAME_REPLAY_FULL_INFORMATION)
+    if (this->_header.visibility_mode != CARD_GAME_REPLAY_FULL_INFORMATION)
         return (FT_ERR_PERMISSION_DENIED);
     if (this->_event_count == 0U)
         return (FT_ERR_SUCCESS);

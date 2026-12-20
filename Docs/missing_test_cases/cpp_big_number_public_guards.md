@@ -1,5 +1,7 @@
 # Big Number public receiver and operand guards
 
+Windows verification on 2026-12-19 covered 72 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#cpp_big_number_public_guards-72) lists their IDs and registrations and supersedes their original missing labels below.
+
 Static Windows inventory of real-object lifecycle guards on public Big Number methods and operators. This is additive to [`cpp_big_number.md`](cpp_big_number.md), [`cpp_big_number_serialization_followup.md`](cpp_big_number_serialization_followup.md), [`cpp_big_number_formatting_followup.md`](cpp_big_number_formatting_followup.md), and [`cpp_big_number_owner_followup.md`](cpp_big_number_owner_followup.md). Arithmetic allocation cases are in the [arithmetic follow-up](cpp_big_number_arithmetic_followup.md).
 
 ## Fixture rules and evidence

@@ -1,12 +1,14 @@
 # CardGame lifecycle / ownership census
 
+**Current status**  CG-LIFE-01 is implemented. See the [CardGame tracker](cardgame_module_review.md) for all five earlier cases and the six completed checklists.
+
 Native Windows source and test-body census, 2026-12-07. Documentation only; no tests/builds run. Reviewed `Libft/AGENTS.md`, the active `foundation_baseline.md`, the historical grouped ledger in `missing_test_case_count.md`, CardGame lifecycle implementation, and relevant `FT_TEST` bodies.
 
-## Proposed independent case
+## Completed independent case
 
 | ID | Status | Setup | Expected assertions / evidence |
 |---|---|---|---|
-| CG-LIFE-01 | MISSING | Initialize one `card_game_engine`, populate at least one card/deck or zone, capture its state hash, then call `engine.move(engine)`. | Assert success, unchanged state hash and continued usability, then destroy. `card_game_engine::move` has an explicit `this == &other` success branch (`Modules/CardGame/card_game_core.cpp`); `test_card_game_engine_move_preserves_live_state_and_zone_growth` exercises distinct source/destination only. No CardGame `FT_TEST` self-move body found. This is a safe ordinary self-ownership/state case. |
+| CG-LIFE-01 | IMPLEMENTED | Start a match, add a card with an explicit instance ID and move the live engine into itself. | [test_card_game_engine_transfer_live_self_move](../../Test/Test/test_card_game_engine_transfer_guards.cpp) checks success, unchanged hash, the next draw and destruction. |
 
 ## Historical ledger relationship and retirements
 

@@ -1,5 +1,7 @@
 # `ft_thread_pool` lifecycle and ownership coverage
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#thread_pool_lifecycle-17) lists 17 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 ## Scope and method
 
 This source-level audit covers the real public `ft_thread_pool` class in `Modules/Threading/thread_pool.hpp` and `threading_thread_pool.cpp`, its constructor-managed worker/mutex/queue ownership, and directly relevant test bodies. It includes cross-prefix bodies that access the pool or its optional lock. The count unit is one independently assertable behavior or concrete failure site. No code, tests, or builds were changed or run. Native Windows selection was checked from the make graph; compilation was not checked.

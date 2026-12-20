@@ -1,5 +1,7 @@
 # Storage entry state guards and value records
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#storage_entry_guard_followup-29) lists 29 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Source-only companion inventory. I checked Libft/AGENTS.md's authoritative lifecycle contract, kv_store_entry's public methods and actual guards, ft_string initialization/assignment state handling, the four direct entry FT_TEST bodies, and the public copy/move/destroy methods on kv_store_operation and kv_store_snapshot_entry. This file is separate from storage_entry_followup.md and does not edit it. Journal/backend I/O and store-level operations are excluded.
 
 ## Entry receiver states: methods with actual state guards

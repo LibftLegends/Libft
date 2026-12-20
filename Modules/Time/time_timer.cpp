@@ -315,6 +315,8 @@ int32_t time_timer::disable_thread_safety(void) noexcept
 {
     int32_t destroy_error;
 
+    errno_abort_if_uninitialised_or_destroyed(
+        this->_initialised_state, "time_timer::disable_thread_safety");
     if (this->_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
     destroy_error = this->_mutex->destroy();
@@ -325,5 +327,7 @@ int32_t time_timer::disable_thread_safety(void) noexcept
 
 ft_bool time_timer::is_thread_safe(void) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(
+        this->_initialised_state, "time_timer::is_thread_safe");
     return (this->_mutex != ft_nullptr);
 }

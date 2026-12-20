@@ -556,6 +556,9 @@ typedef int32_t (*card_game_effect_callback)(const card_game_engine &engine,
 class card_game_engine
 {
     private:
+        friend class card_game_replay;
+        friend class card_game_script_bridge;
+
         uint8_t _initialised_state;
         card_game_rules _rules;
         card_game_card_definition *_cards;

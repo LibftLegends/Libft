@@ -1,5 +1,7 @@
 # `ft_csv_document` lifecycle and guard test cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#csv_document-42) lists 42 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 ## Scope and counting rule
 
 This ledger expands the temporary CSV atomic-format rows into distinct public callable/state cases. `COVERED` means an existing FT_TEST body asserts the behavior; `STRENGTHEN` means a relevant body directly exercises the API and outcome but omits important postconditions; `MISSING` means no such body was found, even when ordinary-path behavior is covered elsewhere. `PROVISIONAL` marks a proposed case blocked by a confirmed implementation mismatch or uncertain expected path. Implementation mismatches are called out separately. No production code, tests, builds, or test runs were changed.

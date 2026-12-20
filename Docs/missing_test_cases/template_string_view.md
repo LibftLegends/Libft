@@ -1,5 +1,7 @@
 # Template string view lifecycle and subview boundaries
 
+Windows verification on 2026-12-19 covered 28 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_string_view-28) lists their IDs and registrations and supersedes their original missing labels below.
+
 Source evidence comes from [string_view.hpp](../../Modules/Template/string_view.hpp) and the [Template README](../../Modules/Template/README.md). The Test tree has a single direct file, [test_string_view.cpp](../../Test/Test/test_string_view.cpp). It asserts basic construction, nonempty substring and out-of-range results, signed comparison after binary prefixes, moving a synchronized source into a fresh receiver, replacing an initialized receiver, and explicitly reinitializing moved-from source views. Same-thread compare bodies and two threads comparing the same argument order do not establish lock ordering for reversed pairs.
 
 Each new ID denotes one registration. U is default constructed, I is initialized and D follows checked explicit destruction. All valid views borrow from real live arrays. Use test-build inspection for exact private-state assertions, keeping release visibility. Attach a valid synchronized view before arming `pt_recursive_mutex_lock_override_error_code`. Restore it before cleanup and read diagnostics before other public operations reset the TLS error.

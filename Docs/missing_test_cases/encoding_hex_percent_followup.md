@@ -1,5 +1,7 @@
 # Encoding hex and percent outcomes
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#encoding_hex_percent_followup-5) lists 5 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 The [implementation](../../Modules/Encoding/encoding.cpp) has separate allocating hex/percent routines and a fixed-buffer hex encoder. The [existing bodies](../../Test/Test/test_encoding.cpp) cover uppercase hex, a low invalid nibble, caller-buffer capacities, percent round trips with mixed escaped data and one truncated escape. The case IDs in [the initial ledger](encoding.md) continue to own invalid pointers, ordinary allocation failures and the first complete malformed escape.
 
 | ID | Single call or condition | Required observation |

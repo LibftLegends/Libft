@@ -1,5 +1,7 @@
 # ft_string mutation lifecycle guards
 
+Windows verification on 2026-12-19 covered 27 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#cpp_string_mutation_guards-27) lists their IDs and registrations and supersedes their original missing labels below.
+
 Match the exact call against [the implementation](../../Modules/CPP_class/cpp_class_string_methods.cpp), [existing abort bodies](../../Test/Test/test_cpp_class_string_lifecycle_abort.cpp) and the existing [copy/move matrix](cpp_string_lifecycle.md). Each row is one public call on a real object or a real pair of objects. U is default-constructed. D is explicitly initialized and destroyed before the target call. The other object, when present, stays live. Reuse the native child abort harness and check that the target guard produces SIGABRT and a string method diagnostic. Do not construct an object by casting zeroed storage.
 
 | ID | Invalid state | Target operation and fixture |

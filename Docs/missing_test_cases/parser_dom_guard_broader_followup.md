@@ -1,5 +1,7 @@
 # Parser DOM public lifecycle cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#parser_dom_guard_broader_followup-70) lists 70 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Source and body evidence comes from [node implementation](../../Modules/Parser/parser_dom_node.cpp), [document implementation](../../Modules/Parser/parser_dom_document.cpp), [DOM tests](../../Test/Test/test_parser_dom.cpp), and [YAML tests using the DOM](../../Test/Test/test_yaml.cpp). U means constructed and uninitialized, D means explicitly destroyed with the C++ owner still alive, and I means initialized. Each ID is one independently registered case.
 
 ## Guarded entry points

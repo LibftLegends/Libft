@@ -1,5 +1,7 @@
 # Priority queue test inventory
 
+Windows verification on 2026-12-19 covered 38 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_priority_queue-38) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/priority_queue.hpp` and all three dedicated test files. U means constructed but not initialized, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Lifecycle guards

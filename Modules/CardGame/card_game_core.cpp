@@ -308,8 +308,10 @@ int32_t card_game_engine::initialize(const card_game_rules &rules) noexcept
     uint32_t deck_index;
     int32_t deck_error;
 
-    if (this->_initialised_state == 2U)
-        return (FT_ERR_ALREADY_INITIALISED);
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_engine::initialize",
+            "called while object is already initialised");
     if (rules.max_board_spaces == 0U || rules.max_board_spaces
         > FT_CARD_GAME_MAX_CARDS || rules.max_hand_size == 0U
         || rules.max_hand_size > FT_CARD_GAME_MAX_CARDS
@@ -468,9 +470,14 @@ int32_t card_game_engine::move(card_game_engine &other) noexcept
 
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != 2U)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_engine::move");
     (void)this->destroy();
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     this->_rules = other._rules;
     ft_memcpy(this->_card_types, other._card_types,
         other._card_type_count * sizeof(*this->_card_types));

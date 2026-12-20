@@ -1670,6 +1670,8 @@ game_data_catalog::~game_data_catalog() noexcept
 
 int32_t game_data_catalog::enable_thread_safety() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_data_catalog::enable_thread_safety");
     int32_t initialize_error;
     pt_recursive_mutex *new_mutex;
 

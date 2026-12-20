@@ -1,5 +1,7 @@
 # Unique pointer test inventory
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#template_unique_ptr-22) lists 22 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Reviewed `Modules/Template/unique_ptr.hpp`, `pointer_allocation.hpp`, the authoritative lifecycle instructions in `AGENTS.md`, and every direct Test call site. U means default-constructed, I means initialized, and D means destroyed. Each U or D ID is its own registration. Start each D case by successfully initializing and explicitly destroying the owner.
 
 ## Lifecycle
