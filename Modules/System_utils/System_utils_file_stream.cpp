@@ -11,7 +11,7 @@
 #include "../Basic/limits.hpp"
 
 #ifdef LIBFT_TEST_BUILD
-int32_t su_take_file_stream_cleanup_close_result_for_test(void);
+thread_local su_stream_test_hooks g_su_stream_test_hooks = {};
 
 static std::atomic<ft_bool> g_force_file_stream_allocation_failure{FT_FALSE};
 static thread_local int32_t g_file_stream_cleanup_close_result = FT_ERR_INVALID_STATE;
@@ -179,6 +179,10 @@ int32_t su_fclose(su_file *stream)
     su_file_unlock(stream, lock_acquired);
     su_file_teardown_thread_safety(stream);
     std::free(stream);
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_stream_test_hooks.after_close)
+        return (g_su_stream_test_hooks.after_close());
+#endif
     return (0);
 }
 
@@ -200,9 +204,14 @@ ft_size_t su_fread(void *buffer, ft_size_t size, ft_size_t count, su_file *strea
     const ft_size_t total_size = size * count;
     ft_size_t total_read = 0U;
     char *byte_buffer = static_cast<char *>(buffer);
+    auto read_bytes = su_read;
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_stream_test_hooks.read)
+        read_bytes = g_su_stream_test_hooks.read;
+#endif
     while (total_read < total_size)
     {
-        const int64_t bytes_read = su_read(stream->_descriptor,
+        const int64_t bytes_read = read_bytes(stream->_descriptor,
             byte_buffer + total_read, total_size - total_read);
         if (bytes_read <= 0)
             break ;
@@ -245,7 +254,14 @@ static int64_t su_file_seek(su_file *stream, int64_t offset, int32_t origin)
         return (-1);
     int64_t position = -1;
     if (stream->closed == FT_FALSE && stream->_descriptor >= 0)
-        position = cmp_file_seek(stream->_descriptor, offset, origin);
+    {
+#ifdef LIBFT_TEST_BUILD
+        if (g_su_stream_test_hooks.seek)
+            position = g_su_stream_test_hooks.seek(stream->_descriptor, offset, origin);
+        else
+#endif
+            position = cmp_file_seek(stream->_descriptor, offset, origin);
+    }
     su_file_unlock(stream, lock_acquired);
     return (position);
 }

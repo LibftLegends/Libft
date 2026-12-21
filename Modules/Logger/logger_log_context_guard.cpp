@@ -136,10 +136,14 @@ ft_bool ft_log_context_guard::is_active() const noexcept
 
 int32_t ft_log_context_guard::get_error() const
 {
+    errno_abort_if_uninitialised(this->_initialised_state,
+        "ft_log_context_guard::get_error");
     return (this->_error_code);
 }
 
 const char *ft_log_context_guard::get_error_str() const
 {
+    errno_abort_if_uninitialised(this->_initialised_state,
+        "ft_log_context_guard::get_error_str");
     return (ft_strerror(this->_error_code));
 }

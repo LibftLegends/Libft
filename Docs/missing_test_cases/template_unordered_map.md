@@ -1,5 +1,7 @@
 # `ft_unordered_map` verified missing-test census
 
+Windows verification on 2026-12-19 covered 24 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_unordered_map-24) lists their IDs and registrations and supersedes their original missing labels below. UMAP-LC-015 is deferred pending reconciliation with the destroyed-source propagation contract.
+
 See the [lifecycle and capacity follow-up](template_unordered_map_followup.md) and [container reconciliation](template_container_reconciliation.md) for updated case dispositions, including the verified lock-failure seam and the corrected destroyed-source copy contract. The [nested iterator and proxy audit](template_unordered_map_nested_types.md) covers the nested APIs outside the scope of this ledger. The [atomic census](../missing_test_atomic_census.md) records accepted cases across these documents.
 
 ## Scope and counting unit

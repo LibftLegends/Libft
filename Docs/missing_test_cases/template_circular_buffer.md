@@ -1,5 +1,7 @@
 # Circular buffer test inventory
 
+Windows verification on 2026-12-19 covered 28 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_circular_buffer-28) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/circular_buffer.hpp`, Libft's lifecycle and thread-safety rules, and the three dedicated registered test files. U means constructed but not initialized, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Lifecycle guards

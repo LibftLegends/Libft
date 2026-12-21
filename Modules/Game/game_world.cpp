@@ -828,14 +828,11 @@ int32_t game_world::plan_route(const game_map3d &grid,
         this->set_error(FT_ERR_INVALID_ARGUMENT);
         return (FT_ERR_INVALID_ARGUMENT);
     }
-    if (finder.astar_grid(grid, start_x, start_y, start_z,
-            goal_x, goal_y, goal_z, path) != FT_ERR_SUCCESS)
-    {
-        this->set_error(finder.get_error());
-        return (this->get_error());
-    }
-    this->set_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    const int32_t result = finder.initialize();
+    if (result != FT_ERR_SUCCESS)
+        return (this->set_error(result));
+    return (this->set_error(finder.astar_grid(grid, start_x, start_y, start_z,
+        goal_x, goal_y, goal_z, path)));
 }
 
 int32_t game_world::get_error() const noexcept

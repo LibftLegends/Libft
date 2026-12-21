@@ -1,5 +1,7 @@
 # Template matrix test inventory
 
+Windows verification on 2026-12-19 covered 38 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_matrix-38) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/matrix.hpp`, its placement construction and allocation helpers, and the three registered direct test files. This is the heap-backed Template matrix. The Math module's fixed-size linear-algebra types have separate evidence. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Receiver and operand guards

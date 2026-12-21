@@ -422,6 +422,8 @@ ft_bool json_document::is_thread_safe() const noexcept
 
 json_group *json_document::create_group(const char *name) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::create_group");
     int32_t lock_error;
     json_group *group;
     int32_t current_error;
@@ -458,6 +460,8 @@ json_group *json_document::create_group(const char *name) noexcept
 
 json_item *json_document::create_item(const char *key, const char *value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::create_item");
     int32_t lock_error;
     json_item *item;
     int32_t current_error;
@@ -494,6 +498,8 @@ json_item *json_document::create_item(const char *key, const char *value) noexce
 
 json_item *json_document::create_item(const char *key, const ft_big_number &value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::create_item");
     int32_t lock_error;
     json_item *item;
     int32_t current_error;
@@ -530,6 +536,8 @@ json_item *json_document::create_item(const char *key, const ft_big_number &valu
 
 json_item *json_document::create_item(const char *key, const int32_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::create_item");
     int32_t lock_error;
     json_item *item;
     int32_t current_error;
@@ -566,6 +574,8 @@ json_item *json_document::create_item(const char *key, const int32_t value) noex
 
 json_item *json_document::create_item(const char *key, const ft_bool value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::create_item");
     int32_t lock_error;
     json_item *item;
     int32_t current_error;
@@ -602,6 +612,8 @@ json_item *json_document::create_item(const char *key, const ft_bool value) noex
 
 void json_document::add_item(json_group *group, json_item *item) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::add_item");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -627,6 +639,8 @@ void json_document::add_item(json_group *group, json_item *item) noexcept
 
 void json_document::append_group(json_group *group) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::append_group");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -652,6 +666,8 @@ void json_document::append_group(json_group *group) noexcept
 
 int32_t json_document::write_to_file(const char *file_path) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::write_to_file");
     int32_t lock_error;
     int32_t result;
     int32_t current_error;
@@ -688,6 +704,8 @@ int32_t json_document::write_to_file(const char *file_path) const noexcept
 
 int32_t json_document::write_to_backend(ft_document_sink &sink) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::write_to_backend");
     char *serialized_content;
     ft_size_t serialized_length;
     const int32_t build_error = json_document_serialize_buffer(*this,
@@ -709,6 +727,8 @@ int32_t json_document::write_to_backend(ft_document_sink &sink) const noexcept
 
 char *json_document::write_to_string() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::write_to_string");
     char *result;
     ft_size_t length;
     (void)json_document_serialize_buffer(*this, result, length);
@@ -717,6 +737,8 @@ char *json_document::write_to_string() const noexcept
 
 int32_t json_document::read_from_file(const char *file_path) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::read_from_file");
     int32_t lock_error;
     json_group *groups;
     int32_t current_error;
@@ -756,6 +778,8 @@ int32_t json_document::read_from_file(const char *file_path) noexcept
 
 int32_t json_document::read_from_backend(ft_document_source &source) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::read_from_backend");
     int32_t lock_error;
     json_group *groups;
     int32_t error_code;
@@ -788,6 +812,8 @@ int32_t json_document::read_from_backend(ft_document_source &source) noexcept
 
 int32_t json_document::read_from_file_streaming(const char *file_path, ft_size_t buffer_capacity) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::read_from_file_streaming");
     int32_t lock_error;
     FILE *file;
     json_group *groups;
@@ -837,6 +863,8 @@ int32_t json_document::read_from_file_streaming(const char *file_path, ft_size_t
 
 int32_t json_document::read_from_string(const char *content) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::read_from_string");
     int32_t lock_error;
     json_group *groups;
     int32_t current_error;
@@ -876,6 +904,8 @@ int32_t json_document::read_from_string(const char *content) noexcept
 
 json_group *json_document::find_group(const char *name) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::find_group");
     int32_t lock_error;
     json_group *group;
 
@@ -902,6 +932,8 @@ json_group *json_document::find_group(const char *name) const noexcept
 
 json_item *json_document::find_item(json_group *group, const char *key) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::find_item");
     int32_t lock_error;
     json_item *item;
 
@@ -976,6 +1008,8 @@ json_item *json_document::find_item_by_pointer_unlocked(const char *pointer) con
 
 json_item *json_document::find_item_by_pointer(const char *pointer) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::find_item_by_pointer");
     int32_t lock_error;
     json_item *item;
 
@@ -995,6 +1029,8 @@ json_item *json_document::find_item_by_pointer(const char *pointer) const noexce
 
 const char *json_document::get_value_by_pointer(const char *pointer) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::get_value_by_pointer");
     int32_t lock_error;
     json_item *item;
 
@@ -1027,6 +1063,8 @@ const char *json_document::get_value_by_pointer(const char *pointer) const noexc
 
 void json_document::remove_group(const char *name) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::remove_group");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -1052,6 +1090,8 @@ void json_document::remove_group(const char *name) noexcept
 
 void json_document::remove_item(json_group *group, const char *key) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::remove_item");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -1079,6 +1119,8 @@ template <typename Value>
 void json_document::update_item_checked(json_group *group, const char *key,
     const Value &value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::update_item");
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -1121,6 +1163,8 @@ void json_document::update_item(json_group *group, const char *key, const ft_big
 
 void json_document::clear() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::clear");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -1139,6 +1183,8 @@ void json_document::clear() noexcept
 
 json_group *json_document::get_groups() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "json_document::get_groups");
     int32_t lock_error;
     json_group *groups;
 

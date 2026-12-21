@@ -1,5 +1,6 @@
 #include "game_recipe_book.hpp"
 #include "../Basic/basic.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../Basic/limits.hpp"
 #include "../Buffer/buffer_endian.hpp"
 #include <algorithm>
@@ -109,7 +110,10 @@ int32_t game_recipe_book::initialize(
         return (FT_ERR_INVALID_STATE);
     if (recipe_ids.is_initialised() != FT_CLASS_STATE_INITIALISED
         || (initial_unlock_count != 0U && initial_unlocks == ft_nullptr))
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_INVALID_ARGUMENT);
+    }
     error_code = this->_catalogue.initialize();
     if (error_code == FT_ERR_SUCCESS)
         error_code = this->_unlock_events.initialize();
@@ -201,10 +205,11 @@ int32_t game_recipe_book::destroy() noexcept
 int32_t game_recipe_book::unlock_recipe_with_result(uint32_t recipe_id,
     uint64_t source_event_id, game_recipe_unlock_result *result_out) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::unlock_recipe_with_result");
     int32_t error_code;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || result_out == ft_nullptr || recipe_id == 0U
+    if (result_out == ft_nullptr || recipe_id == 0U
         || source_event_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     result_out->event_newly_recorded = FT_FALSE;
@@ -260,6 +265,8 @@ int32_t game_recipe_book::unlock_recipe_with_result(uint32_t recipe_id,
 int32_t game_recipe_book::unlock_recipe(uint32_t recipe_id,
     uint64_t source_event_id, ft_bool *newly_unlocked) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::unlock_recipe");
     game_recipe_unlock_result unlock_result = {};
     int32_t error_code;
 
@@ -276,8 +283,9 @@ int32_t game_recipe_book::unlock_recipe(uint32_t recipe_id,
 int32_t game_recipe_book::is_recipe_known(uint32_t recipe_id,
     ft_bool *known) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || known == ft_nullptr || recipe_id == 0U)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::is_recipe_known");
+    if (known == ft_nullptr || recipe_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     *known = FT_FALSE;
     const auto *recipe = this->find_recipe(recipe_id);
@@ -289,8 +297,9 @@ int32_t game_recipe_book::is_recipe_known(uint32_t recipe_id,
 
 int32_t game_recipe_book::get_revision(uint64_t *revision_out) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || revision_out == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::get_revision");
+    if (revision_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *revision_out = this->_revision;
     return (FT_ERR_SUCCESS);
@@ -298,8 +307,9 @@ int32_t game_recipe_book::get_revision(uint64_t *revision_out) const noexcept
 
 int32_t game_recipe_book::quarantined_unlock_count(uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || count == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::quarantined_unlock_count");
+    if (count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = this->_quarantined_count;
     return (FT_ERR_SUCCESS);
@@ -355,8 +365,8 @@ void game_recipe_book::rebuild_cached_state() noexcept
 
 int32_t game_recipe_book::export_book(ft_byte_buffer &output) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::export_book");
     if (output.is_initialised() != FT_TRUE)
         return (FT_ERR_INVALID_ARGUMENT);
     const ft_size_t count = this->_unlock_events.size();
@@ -399,6 +409,8 @@ int32_t game_recipe_book::export_book(ft_byte_buffer &output) const noexcept
 
 int32_t game_recipe_book::import_book(ft_byte_buffer &input) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_recipe_book::import_book");
     ft_vector<game_recipe_unlock_record> staged_events;
     ft_vector<game_recipe_unlock_record> staged_index;
     const uint8_t *payload_data;
@@ -410,8 +422,6 @@ int32_t game_recipe_book::import_book(ft_byte_buffer &input) noexcept
     uint32_t index;
     int32_t error_code;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (input.is_initialised() != FT_TRUE)
         return (FT_ERR_INVALID_ARGUMENT);
     original_position = input.read_position();

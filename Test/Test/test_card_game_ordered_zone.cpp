@@ -119,7 +119,10 @@ FT_TEST(test_card_game_ordered_zone_wraps_without_changing_entry_order)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.remove_entry(ROTATIONS + 1U, &entry));
     FT_ASSERT_EQ(ROTATIONS + 1001U, entry.card_id);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.move(source));
-    FT_ASSERT_EQ(0U, source.size());
+#ifdef LIBFT_TEST_BUILD
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(0U, source._count);
+#endif
     FT_ASSERT_EQ(8U, moved.capacity());
     FT_ASSERT_EQ(7U, moved.size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, reference.initialize(8U, FT_TRUE));

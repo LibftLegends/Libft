@@ -1,5 +1,7 @@
 # Math lifecycle owner test ledger
 
+Windows verification on 2026-12-19 covered 115 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#math_owners-115) lists their IDs and registrations and supersedes their original missing labels below.
+
 This document reconciles lifecycle candidates for `ft_dual_number`, `ft_cubic_spline`, and the seven vector/matrix/quaternion resource owners against public declarations, source, `Libft/AGENTS.md`, and actual `FT_TEST` bodies. It is separate from the helper ledger in `math.md`.
 
 No production, test, or build files were changed; no builds or tests were run. The audit inspected `ft_dual_number.hpp` / `math_autodiff.cpp`, `ft_cubic_spline.hpp` / `math_polynomial.cpp`, `vector2/3/4.hpp`, `matrix2/3/4.hpp`, `quaternion.hpp`, corresponding linear algebra sources, and the Math lifecycle test files.

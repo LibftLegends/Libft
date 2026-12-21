@@ -1,5 +1,7 @@
 # Tuple test inventory
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#template_tuple-21) lists 21 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Reviewed `Modules/Template/tuple.hpp`, its placement construction helper, the Template compilation fixture, and both registered direct test files. U means default-constructed, I initialized, and D explicitly destroyed. R means reset: the owner is still I and its backing tuple has been released. Each runtime ID denotes one registration.
 
 ## Receiver guards

@@ -260,35 +260,29 @@ FT_TEST(test_time_timer_copy_and_move_from_destroyed_source_are_legal)
     return (1);
 }
 
-FT_TEST(test_time_timer_thread_safety_queries_are_legal_in_uninitialised_state)
+FT_TEST(test_time_timer_uninitialised_state_starts_without_mutex)
 {
     time_timer timer;
-    int32_t disable_error;
-    ft_bool thread_safe;
 
-    disable_error = timer.disable_thread_safety();
-    thread_safe = timer.is_thread_safe();
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, disable_error);
-    FT_ASSERT_EQ(FT_FALSE, thread_safe);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, timer._initialised_state);
+    FT_ASSERT_EQ(ft_nullptr, timer._mutex);
     return (1);
 }
 
-FT_TEST(test_time_timer_thread_safety_queries_are_legal_in_destroyed_state)
+FT_TEST(test_time_timer_destroy_releases_thread_safety_mutex)
 {
     time_timer timer;
     int32_t initialize_error;
     int32_t destroy_error;
-    int32_t disable_error;
-    ft_bool thread_safe;
 
     initialize_error = timer.initialize();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, timer.enable_thread_safety());
+    FT_ASSERT_NE(ft_nullptr, timer._mutex);
     destroy_error = timer.destroy();
-    disable_error = timer.disable_thread_safety();
-    thread_safe = timer.is_thread_safe();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, initialize_error);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destroy_error);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, disable_error);
-    FT_ASSERT_EQ(FT_FALSE, thread_safe);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, timer._initialised_state);
+    FT_ASSERT_EQ(ft_nullptr, timer._mutex);
     return (1);
 }
 

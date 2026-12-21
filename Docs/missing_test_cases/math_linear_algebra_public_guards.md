@@ -1,5 +1,7 @@
 # Linear algebra public lifecycle guards and mutex management failures
 
+Windows verification on 2026-12-19 covered 151 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#math_linear_algebra_public_guards-151) lists their IDs and registrations and supersedes their original missing labels below.
+
 This inventory adds one test registration per public method, target operand, and lifecycle state. It reconciles the [owner lifecycle ledger](math_owners.md), [quaternion guards](math_quaternion_guards.md), and [existing runtime abort bodies](../../Test/Test/test_math_linear_algebra_lifecycle_state_matrix.cpp). Quaternion ordinary guards retain their prior IDs. U is default-constructed, D is explicitly initialized and destroyed, and I is live. Keep all non-target operands live. Construct fixtures outside the abort callback or use the [native child fixture](test_abort_helper_windows_reliability.md).
 
 ## Vector and matrix public guards

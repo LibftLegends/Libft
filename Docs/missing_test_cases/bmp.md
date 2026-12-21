@@ -1,5 +1,7 @@
 # BMP API, lifecycle, and allocation coverage ledger
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#bmp-43) lists 43 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Count-only native-Windows audit of `Libft/Modules/BMP/bmp.hpp` and `bmp.cpp` against the exact FT_TEST bodies in `Libft/Test/Test/test_bmp.cpp` and whole-tree BMP API searches. A grouped FT_TEST assertion counts as covered for the specific call and expected status it asserts; splitting that body for readability is test refactoring, not missing coverage. Missing IDs are distinct uncovered behaviors, overloads, receiver states, and allocation sites. Strengthening IDs capture uncovered postconditions for an already-tested operation.
 
 No source or test files were changed. No builds or tests were run. Input fixtures described here are bounded valid-format/header mutations and ordinary allocation/file-error cases.

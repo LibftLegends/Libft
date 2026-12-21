@@ -1,6 +1,7 @@
 #include "card_game_script_bridge.hpp"
 #include "../Buffer/buffer_endian.hpp"
 #include "../CMA/CMA.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../Basic/basic.hpp"
 #include <new>
 
@@ -101,9 +102,11 @@ int32_t card_game_script_bridge::initialize(card_game_engine &engine) noexcept
     int32_t result;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
-    if (engine.is_initialised() == FT_FALSE)
-        return (FT_ERR_INVALID_ARGUMENT);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_script_bridge::initialize",
+            "called while object is already initialised");
+    errno_abort_if_uninitialised_or_destroyed(engine._initialised_state,
+        "card_game_script_bridge::initialize");
     result = this->_scripting.initialize();
     if (result != FT_ERR_SUCCESS)
     {
@@ -171,10 +174,7 @@ int32_t card_game_script_bridge::destroy() noexcept
     int32_t result;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
-    }
     if (this->_active_operations != ft_nullptr
         || this->_active_context != ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
@@ -222,6 +222,8 @@ int32_t card_game_script_bridge::destroy() noexcept
 int32_t card_game_script_bridge::register_script_effect(const char *source,
     uint32_t event_type, uint32_t *effect_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::register_script_effect");
     scripting_program *program;
     uint32_t binding_index;
     int32_t result;
@@ -271,10 +273,10 @@ int32_t card_game_script_bridge::register_script_effect(const char *source,
 int32_t card_game_script_bridge::serialize_script_catalog(
     std::vector<uint8_t> &bytes_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::serialize_script_catalog");
     std::vector<uint8_t> staged;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (this->_active_context != ft_nullptr
         || this->_active_operations != ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
@@ -334,6 +336,8 @@ int32_t card_game_script_bridge::serialize_script_catalog(
 int32_t card_game_script_bridge::load_script_catalog(const uint8_t *bytes,
     uint32_t byte_count, uint64_t trusted_manifest_hash) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::load_script_catalog");
     static const uint32_t CATALOG_HEADER_SIZE = 12U;
     static const uint32_t CATALOG_CHECKSUM_SIZE = 8U;
     static const uint64_t CATALOG_MAXIMUM_BYTES = 20ULL
@@ -351,8 +355,6 @@ int32_t card_game_script_bridge::load_script_catalog(const uint8_t *bytes,
     int32_t result;
     int32_t rollback_error;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (bytes == ft_nullptr || byte_count < CATALOG_HEADER_SIZE
             + CATALOG_CHECKSUM_SIZE)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -477,6 +479,11 @@ int32_t card_game_script_bridge::load_script_catalog(const uint8_t *bytes,
                 &this->_bindings[rollback_index]);
             if (rollback_error == FT_ERR_SUCCESS)
             {
+                // Only unpublished catalog entries can surrender their IDs.
+                // Rollback removes them in reverse registration order.
+                if (this->_engine->_effect_count
+                    == this->_bindings[rollback_index].effect_id + 1U)
+                    --this->_engine->_effect_count;
                 cma_free(this->_bindings[rollback_index].program);
                 this->_bindings[rollback_index].program = ft_nullptr;
                 this->_bindings[rollback_index].bridge = ft_nullptr;
@@ -502,20 +509,19 @@ int32_t card_game_script_bridge::load_script_catalog(const uint8_t *bytes,
 int32_t card_game_script_bridge::set_operation_limit(
     uint32_t operation_limit) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::set_operation_limit");
     if (operation_limit == 0U
         || operation_limit > FT_SCRIPTING_MAX_OPERATIONS)
         return (FT_ERR_OUT_OF_RANGE);
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (this->_scripting.set_operation_limit(operation_limit));
-    this->_operation_limit = operation_limit;
-    return (FT_ERR_SUCCESS);
+    return (this->_scripting.set_operation_limit(operation_limit));
 }
 
 int32_t card_game_script_bridge::set_policy_manifest_hash(
     uint64_t manifest_hash) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::set_policy_manifest_hash");
     if (this->_binding_count != 0U || this->_active_context != ft_nullptr
         || this->_active_operations != ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
@@ -525,8 +531,8 @@ int32_t card_game_script_bridge::set_policy_manifest_hash(
 
 int32_t card_game_script_bridge::register_context_key(uint32_t key_id) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::register_context_key");
     if (key_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_binding_count != 0U)
@@ -549,8 +555,8 @@ int32_t card_game_script_bridge::register_context_key(uint32_t key_id) noexcept
 int32_t card_game_script_bridge::set_context_value(uint32_t key_id,
     int64_t value) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::set_context_value");
     if (key_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_active_context != ft_nullptr)
@@ -565,8 +571,8 @@ int32_t card_game_script_bridge::set_context_value(uint32_t key_id,
 
 int32_t card_game_script_bridge::clear_context_value(uint32_t key_id) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::clear_context_value");
     if (key_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_active_context != ft_nullptr)
@@ -600,8 +606,8 @@ uint32_t card_game_script_bridge::find_context_key(uint32_t key_id) const noexce
 int32_t card_game_script_bridge::serialize_context_values(
     std::vector<uint8_t> &bytes_out) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::serialize_context_values");
     if (this->_active_context != ft_nullptr
         || this->_active_operations != ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
@@ -640,12 +646,12 @@ int32_t card_game_script_bridge::serialize_context_values(
 int32_t card_game_script_bridge::restore_context_values(
     const uint8_t *bytes, uint32_t byte_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::restore_context_values");
     context_value_entry staged[FT_CARD_GAME_SCRIPT_MAX_CONTEXT_KEYS];
     uint32_t expected_size;
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (bytes == ft_nullptr || this->_active_context != ft_nullptr
         || this->_active_operations != ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -692,11 +698,11 @@ int32_t card_game_script_bridge::restore_context_values(
 int32_t card_game_script_bridge::get_registered_context_keys(
     std::vector<uint32_t> &keys_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::get_registered_context_keys");
     std::vector<uint32_t> staged;
     uint32_t index = 0U;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     try
     {
         staged.reserve(this->_context_key_count);
@@ -717,8 +723,8 @@ int32_t card_game_script_bridge::get_registered_context_keys(
 int32_t card_game_script_bridge::get_registered_effect_count(
     uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::get_registered_effect_count");
     if (count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = this->_binding_count;
@@ -727,6 +733,8 @@ int32_t card_game_script_bridge::get_registered_effect_count(
 
 int32_t card_game_script_bridge::get_manifest_hash(uint64_t *hash) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_script_bridge::get_manifest_hash");
     uint32_t index;
     uint32_t byte_index;
     uint64_t native_hash;
@@ -734,8 +742,6 @@ int32_t card_game_script_bridge::get_manifest_hash(uint64_t *hash) const noexcep
     uint64_t result_hash;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (hash == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->_scripting.get_native_manifest_hash(&native_hash);

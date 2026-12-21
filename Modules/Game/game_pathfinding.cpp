@@ -728,6 +728,8 @@ int32_t game_pathfinding::astar_grid(const game_map3d &grid,
     ft_size_t goal_x, ft_size_t goal_y, ft_size_t goal_z,
     ft_vector<game_path_step> &out_path) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_pathfinding::astar_grid");
     struct node
     {
         ft_size_t x;
@@ -899,6 +901,8 @@ int32_t game_pathfinding::dijkstra_graph(const ft_graph<int32_t> &graph,
     ft_size_t start_vertex, ft_size_t goal_vertex,
     ft_vector<ft_size_t> &out_path) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_pathfinding::dijkstra_graph");
     out_path.clear();
     if (out_path.get_error() != FT_ERR_SUCCESS)
         return (out_path.get_error());

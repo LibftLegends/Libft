@@ -50,7 +50,7 @@ FT_TEST(test_yaml_reader_allocation_failure_sets_errno)
     return (1);
 }
 
-FT_TEST(test_yaml_reader_scalar_set_scalar_failure)
+FT_TEST(test_yaml_reader_root_allocation_denied_before_scalar)
 {
     ft_string content;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, content.initialize("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
@@ -77,7 +77,7 @@ FT_TEST(test_yaml_reader_list_inline_map_entries)
     return (1);
 }
 
-FT_TEST(test_yaml_read_from_file_propagates_read_error)
+FT_TEST(test_yaml_read_from_empty_file_returns_null)
 {
     const char *file_path = "yaml_reader_forced_failure.yaml";
     int file_descriptor;

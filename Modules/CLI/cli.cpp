@@ -1,6 +1,10 @@
 #include "cli_internal.hpp"
 #include "../CPP_class/class_string.hpp"
 #include <cstdlib>
+#include <cerrno>
+#include <cmath>
+#include <memory>
+#include <new>
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
@@ -142,11 +146,19 @@ static ft_bool cli_double_from_string(const char *value, double *result)
         return (FT_FALSE);
     }
     end_pointer = ft_nullptr;
-    *result = std::strtod(value, &end_pointer);
+    const int32_t saved_errno = errno;
+    errno = 0;
+    const double parsed = std::strtod(value, &end_pointer);
+    const int32_t conversion_error = errno;
+    errno = saved_errno;
+    if (!std::isfinite(parsed)
+        || (conversion_error == ERANGE && std::fpclassify(parsed) == FP_ZERO))
+        return (FT_FALSE);
     if (end_pointer == value || *end_pointer != '\0')
     {
         return (FT_FALSE);
     }
+    *result = parsed;
     return (FT_TRUE);
 }
 
@@ -231,14 +243,10 @@ int32_t cli_apply_option_value(cli_option *option, const char *value) noexcept
     return (FT_ERR_SUCCESS);
 }
 
-static void cli_reset_command(cli_command *command)
+static void cli_reset_level(cli_command *command) noexcept
 {
     ft_size_t index;
 
-    if (command == ft_nullptr)
-    {
-        return ;
-    }
     command->selected_subcommand = ft_nullptr;
     command->help_requested = FT_FALSE;
     command->positional_count = 0;
@@ -259,7 +267,15 @@ static void cli_reset_command(cli_command *command)
         command->options[index].value_double = 0.0;
         index++;
     }
-    index = 0;
+    return ;
+}
+
+void cli_reset_command(cli_command *command) noexcept
+{
+    if (command == ft_nullptr)
+        return ;
+    cli_reset_level(command);
+    ft_size_t index = 0;
     while (index < command->subcommand_count)
     {
         cli_reset_command(command->subcommands + index);
@@ -538,36 +554,58 @@ static int32_t cli_parse_short_option(cli_command *command, ft_size_t *argument_
     return (cli_apply_option_value(option, value));
 }
 
-int32_t cli_parse(cli_command *command, ft_size_t argument_count,
-    const char *const *argument_values)
+// Build only the selected path. Keep each level private until every level
+// has accepted its arguments and defaults.
+static int32_t cli_parse_level(cli_command *command, ft_size_t argument_index,
+    ft_size_t argument_count, const char *const *argument_values)
 {
-    ft_size_t argument_index;
-    cli_command *current_command;
-    cli_command *subcommand;
+    constexpr ft_size_t LOCAL_COUNT = 8;
+    cli_option local_options[LOCAL_COUNT];
+    const char *local_positionals[LOCAL_COUNT];
+    std::unique_ptr<cli_option[]> options;
+    std::unique_ptr<const char *[]> positionals;
+    cli_command staged = *command;
+    cli_command *subcommand = ft_nullptr;
     int32_t error_code;
 
-    if (command == ft_nullptr || (argument_count > 0 && argument_values == ft_nullptr))
+    staged.options = local_options;
+    if (command->option_count > LOCAL_COUNT)
     {
-        return (FT_ERR_INVALID_POINTER);
+        options.reset(new (std::nothrow) cli_option[command->option_count]);
+        if (!options)
+            return (FT_ERR_NO_MEMORY);
+        staged.options = options.get();
     }
-    error_code = cli_validate(command);
-    if (error_code != FT_ERR_SUCCESS)
+    staged.positionals = local_positionals;
+    if (staged.positional_capacity > argument_count)
+        staged.positional_capacity = argument_count;
+    if (staged.positional_capacity > LOCAL_COUNT)
     {
-        return (error_code);
+        positionals.reset(new (std::nothrow) const char *[staged.positional_capacity]);
+        if (!positionals)
+            return (FT_ERR_NO_MEMORY);
+        staged.positionals = positionals.get();
     }
-    cli_reset_command(command);
-    current_command = command;
-    argument_index = 1;
+    ft_size_t index = 0;
+    while (index < command->option_count)
+    {
+        staged.options[index] = command->options[index];
+        staged.options[index].value_string_storage = ft_nullptr;
+        ++index;
+    }
+    cli_reset_level(&staged);
     while (argument_index < argument_count)
     {
+        if (argument_values[argument_index] == ft_nullptr)
+            return (FT_ERR_INVALID_POINTER);
         if (cli_streq(argument_values[argument_index], "--help") == FT_TRUE
             || cli_streq(argument_values[argument_index], "-h") == FT_TRUE)
         {
-            current_command->help_requested = FT_TRUE;
+            staged.help_requested = FT_TRUE;
         }
         else if (cli_has_prefix(argument_values[argument_index], "--") == FT_TRUE)
         {
-            error_code = cli_parse_long_option(current_command, &argument_index,
+            error_code = cli_parse_long_option(&staged, &argument_index,
                     argument_count, argument_values);
             if (error_code != FT_ERR_SUCCESS)
             {
@@ -576,7 +614,7 @@ int32_t cli_parse(cli_command *command, ft_size_t argument_count,
         }
         else if (cli_has_prefix(argument_values[argument_index], "-") == FT_TRUE)
         {
-            error_code = cli_parse_short_option(current_command, &argument_index,
+            error_code = cli_parse_short_option(&staged, &argument_index,
                     argument_count, argument_values);
             if (error_code != FT_ERR_SUCCESS)
             {
@@ -585,16 +623,16 @@ int32_t cli_parse(cli_command *command, ft_size_t argument_count,
         }
         else
         {
-            subcommand = cli_find_subcommand(current_command,
+            subcommand = cli_find_subcommand(&staged,
                     argument_values[argument_index]);
             if (subcommand != ft_nullptr)
             {
-                current_command->selected_subcommand = subcommand;
-                current_command = subcommand;
+                ++argument_index;
+                break ;
             }
             else
             {
-                error_code = cli_store_positional(current_command,
+                error_code = cli_store_positional(&staged,
                         argument_values[argument_index]);
                 if (error_code != FT_ERR_SUCCESS)
                 {
@@ -604,12 +642,51 @@ int32_t cli_parse(cli_command *command, ft_size_t argument_count,
         }
         argument_index++;
     }
-    error_code = cli_apply_defaults_recursive(command);
+    error_code = cli_apply_defaults(&staged);
     if (error_code != FT_ERR_SUCCESS)
-    {
         return (error_code);
+    if (subcommand != ft_nullptr)
+    {
+        error_code = cli_parse_level(subcommand, argument_index,
+            argument_count, argument_values);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
     }
+    index = 0;
+    while (index < command->subcommand_count)
+    {
+        if (&command->subcommands[index] != subcommand)
+            cli_reset_command(&command->subcommands[index]);
+        ++index;
+    }
+    index = 0;
+    while (index < command->option_count)
+    {
+        delete command->options[index].value_string_storage;
+        command->options[index] = staged.options[index];
+        ++index;
+    }
+    index = 0;
+    while (index < staged.positional_count)
+    {
+        command->positionals[index] = staged.positionals[index];
+        ++index;
+    }
+    command->selected_subcommand = subcommand;
+    command->positional_count = staged.positional_count;
+    command->help_requested = staged.help_requested;
     return (FT_ERR_SUCCESS);
+}
+
+int32_t cli_parse(cli_command *command, ft_size_t argument_count,
+    const char *const *argument_values)
+{
+    if (command == ft_nullptr || (argument_count > 0 && argument_values == ft_nullptr))
+        return (FT_ERR_INVALID_POINTER);
+    const int32_t status = cli_validate(command);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    return (cli_parse_level(command, 1, argument_count, argument_values));
 }
 
 static int32_t cli_append_raw(char *buffer, ft_size_t buffer_size, ft_size_t *used,
@@ -903,13 +980,15 @@ int32_t cli_format_help(const cli_command *command, const char *program_name,
     {
         return (error_code);
     }
-    error_code = cli_append_optional_raw(buffer, buffer_size, &used, program_name);
+    if (program_name == ft_nullptr || program_name[0] == '\0')
+        program_name = command->name;
+    error_code = cli_append_raw(buffer, buffer_size, &used, program_name);
     if (error_code != FT_ERR_SUCCESS)
     {
         return (error_code);
     }
     if (command->name != ft_nullptr && command->name[0] != '\0'
-        && (program_name == ft_nullptr || cli_streq(program_name, command->name) == FT_FALSE))
+        && cli_streq(program_name, command->name) == FT_FALSE)
     {
         error_code = cli_append_raw(buffer, buffer_size, &used, " ");
         if (error_code != FT_ERR_SUCCESS)

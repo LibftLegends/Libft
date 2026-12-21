@@ -1,5 +1,7 @@
 # PThread mutex lifecycle follow-up
 
+**Implementation update (2026-12-10):** PML-01–PML-12 and the destroyed recursive `unlock_state(false)` case PML-13 have individual registrations in [`test_pthread_mutex_lifecycle_followup.cpp`](../../Test/Test/test_pthread_mutex_lifecycle_followup.cpp), and all passed the native Windows full suite (**7,918/7,918**). Other cases in this follow-up remain open; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
+
 This review adds **20 MISSING cases** (14 lifecycle, 6 ordinary), **three existing-body corrections**, and a split of an existing grouped registration with no missing-case delta. No historical MISSING rows are retired.
 
 The [plain mutex](../../Modules/PThread/pthread_mutex.cpp), [recursive mutex](../../Modules/PThread/pthread_recursive_mutex.cpp), and [nullable helpers](../../Modules/PThread/pthread_internal.hpp) were matched to the [plain lifecycle](../../Test/Test/test_pthread_mutex_lifecycle.cpp), [recursive lifecycle](../../Test/Test/test_pthread_recursive_mutex_lifecycle.cpp), and [allocation-failure](../../Test/Test/test_pthread_mutex_allocation_failure.cpp) bodies. Keep the existing PS-M and PS-R helper behavior cases in the [PThread synchronization ledger](pthread_synchronization.md).

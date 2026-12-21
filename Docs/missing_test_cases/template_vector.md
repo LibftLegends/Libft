@@ -1,5 +1,7 @@
 # `ft_vector` behavior census: atomized bounded slice
 
+Windows verification on 2026-12-19 covered 36 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_vector-36) lists their IDs and registrations and supersedes their original missing labels below. VEC-009 and VEC-010 now pass with the corrected copy initializer.
+
 See the [element construction follow-up](template_vector_followup.md) and [container reconciliation](template_container_reconciliation.md) for additional accepted cases and status changes. The counts in this document describe its original bounded slice.
 
 **Review date:** 2026-12-05. Source/body-only review; no source, test, or build files changed and no tests/builds run. Target inclusion and execution were not verified.

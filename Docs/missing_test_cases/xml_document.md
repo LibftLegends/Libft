@@ -1,5 +1,7 @@
 # `xml_document` lifecycle and guard test cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#xml_document-27) lists 27 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 ## Scope and counting rules
 
 Compared `Libft/Modules/XML/xml_document.hpp`, `xml_document.cpp`, `Libft/AGENTS.md`, and FT_TEST bodies across `Libft/Test/Test`, including `test_xml_document.cpp` and `test_xml_copy_move_deleted.cpp`. Statuses are disjoint: COVERED = assertion body verifies the outcome; STRENGTHEN = direct API/outcome exists but important postconditions are absent; MISSING = no such assertion; PROVISIONAL = contract or reachable expectation unresolved. No source, tests, or builds changed.

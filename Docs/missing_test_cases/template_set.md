@@ -1,5 +1,7 @@
 # Ordered set test inventory
 
+Windows verification on 2026-12-19 covered 28 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_set-28) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/set.hpp`, Libft's lifecycle and thread-safety rules, and all four direct registered test files. U is default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Lifecycle guards

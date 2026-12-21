@@ -1,5 +1,7 @@
 # `json_document` lifecycle and guard test cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#json_document-66) lists 66 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 ## Scope and counting rule
 
 This durable ledger expands the temporary atomic-format inventory into one row per distinct `json_document` callable/state behavior, including each overload separately. It audits both `FT_TEST` bodies and implementation; **MISSING** means no matching assertion body, even if the implementation currently fails the expected contract. The source gap is separately identified. **PROVISIONAL** means authoritative `Libft/AGENTS.md` expectations conflict with current implementation or the expected failure setup is not established. **COVERED** means a specific test body asserts the behavior. No tests/builds/code were changed.

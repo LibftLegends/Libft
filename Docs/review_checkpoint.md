@@ -2,7 +2,7 @@
 
 Broader source and registered-test review is complete for **53 of 53 modules**. Every accepted addition has a specification for one production behavior, lifecycle operation and operand state, or fault site. Lifecycle counts include owner setup, teardown, transfer, state guards and explicitly documented ownership cases. Ordinary cases cover behavior, argument/value boundaries and selected failures on valid objects. The [scope matrix](missing_test_scope_matrix.md) and [atomic census](missing_test_atomic_census.md) link the individual case lists.
 
-| Work item | Count |
+| Original work plan | Count |
 |---|---:|
 | Add lifecycle and ownership tests | 9,149 |
 | Add ordinary regression tests | 6,680 |
@@ -25,7 +25,7 @@ The review also tracks 74 newly specified test-support cases outside the product
 | Basic | 0 | 168 | 168 | Basic scalar, byte, string, validation and header-runtime cases. |
 | BMP | 86 | 104 | 190 | Published module split in the scope or case ledger. |
 | Buffer | 106 | 113 | 219 | 91 guard/lifecycle, 3 safety cases, 10 follow-up lifecycle cases and 2 baseline failure-state cases. |
-| CardGame | 707 | 283 | 990 | Published module split in the scope or case ledger. |
+| CardGame | 707 | 283 | 990 | [CardGame tracker](missing_test_cases/cardgame_module_review.md) shows 990 implemented and 7 corrections complete. The [second batch](missing_test_cases/game_cardgame_second_1000_implementation_batch.md) adds 800 supplemental cases. |
 | CLI | 10 | 149 | 159 | Published module split in the scope or case ledger. |
 | CMA | 10 | 55 | 65 | Two backend-state, six transition and two native control-state cases. |
 | Command | 17 | 11 | 28 | 17 setup, reset and state cases. |
@@ -43,7 +43,7 @@ The review also tracks 74 newly specified test-support cases outside the product
 | Errno | 8 | 42 | 50 | Seven production lifecycle diagnostics and one guard-state case. |
 | File | 35 | 126 | 161 | 29 watcher-owner lifecycle cases plus six follow-up lifecycle cases. |
 | Filesystem | 3 | 76 | 79 | Three output lifecycle cases. Other wrapper cases are ordinary. |
-| Game | 1,381 | 44 | 1,425 | Published module split in the scope or case ledger. |
+| Game | 1,381 | 44 | 1,425 | [Game tracker](missing_test_cases/game_module_review.md) records 655 implemented across the [first](missing_test_cases/game_cardgame_1000_implementation_batch.md) and [second](missing_test_cases/game_cardgame_second_1000_implementation_batch.md) batches. |
 | Geometry | 25 | 95 | 120 | The original 14 are queries/intersections. The broader review adds 25 lifecycle cases. |
 | GetNextLine | 56 | 40 | 96 | 29 stream, 2 cache C API, 6 cache follow-up, 1 transfer-state split, 7 final and 11 FILE ownership cases. |
 | GPGR | 41 | 6 | 47 | Published module split in the scope or case ledger. |
@@ -73,11 +73,17 @@ The review also tracks 74 newly specified test-support cases outside the product
 | YAML | 69 | 72 | 141 | 53 original lifecycle, 3 explicit ownership and 13 final lifecycle cases. |
 | **Total** | **9,149** | **6,680** | **15,829** | |
 
-## Implementation and verification remain pending
+## Implementation and verification are in progress
+
+The [third implementation batch](missing_test_cases/lifecycle_implementation_batch_2000.md) maps **1,000 more registrations** across 17 modules to 31 source inventories. All 767 abort checks and 233 other cases passed in a focused native Windows run. The counts above describe the original audit.
+
+The [second lifecycle batch](missing_test_cases/lifecycle_implementation_batch_1000.md) maps **1,000 additional registrations** to individual design IDs across Buffer, CPP_class, Template and Math. This is separate from the campus foundation batches below and the earlier local 104. Consult the batch logs before using the original missing labels to select more work.
+
+Implementation has begun in the [lifecycle test batch log](missing_test_cases/lifecycle_implementation_batch_2026-12.md). It maps **104 net newly registered lifecycle cases** to their design-ledger IDs and source files. The full review totals above describe the original audit plan; this first batch does not complete that plan. The native Windows build succeeded and the full suite passed **7,918/7,918**. The batch log and linked design ledgers identify which cases are implemented and verified; the remaining audit plan is still open.
 
 - Add the native Windows child abort fixture with constructed operands and a diagnostic that identifies the intended call. Apply the per-operand cases with every other required object active. Preserve explicit initializing outputs and permitted destroyed-source copy/move propagation.
 - Add lifecycle cases first. Correct confirmed source mismatches and add the independently specified regressions. Use targeted allocation and native-call fault selectors that record the selected site before checking rollback, cleanup and retry.
-- Build and verify natively on Windows after implementation. This stage made documentation changes and ran no build or test suite.
+- Continue native Windows build and runtime verification after each implementation batch. The current batch’s exact build and test status is recorded in its [batch log](missing_test_cases/lifecycle_implementation_batch_2026-12.md).
 
 ## Basic test progress
 

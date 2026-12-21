@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_bmp_image_fixture.hpp"
 #include "../../Modules/BMP/bmp.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/File/file_utils.hpp"
@@ -330,10 +331,13 @@ FT_TEST(test_bmp_rejects_invalid_pixel_coordinates_and_outputs)
         image.get_pixel(1U, 0U, &red, &green, &blue, &alpha));
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         image.get_pixel(0U, 1U, &red, &green, &blue, &alpha));
+    const uint8_t expected[] = {10, 20, 30, 255};
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         image.set_pixel(1U, 0U, 1U, 2U, 3U, 4U));
+    FT_ASSERT_EQ(0, ft_memcmp(image.data(), expected, sizeof(expected)));
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         image.set_pixel(0U, 1U, 1U, 2U, 3U, 4U));
+    FT_ASSERT_EQ(0, ft_memcmp(image.data(), expected, sizeof(expected)));
     return (1);
 }
 
@@ -444,8 +448,14 @@ FT_TEST(test_bmp_rejects_encode_buffer_errors)
         image.encoded_size(16U, &written_size));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         image.encode(encoded_data, sizeof(encoded_data), &written_size, 16U));
+    uint8_t expected[58];
+    ft_memset(expected, 0x7c, sizeof(expected));
+    ft_memset(encoded_data, 0x7c, sizeof(encoded_data));
+    written_size = 27U;
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         image.encode(encoded_data, 57U, &written_size, 32U));
+    FT_ASSERT_EQ(0U, written_size);
+    FT_ASSERT_EQ(0, ft_memcmp(encoded_data, expected, sizeof(expected)));
     FT_ASSERT_EQ(FT_ERR_INVALID_POINTER,
         image.encode(ft_nullptr, sizeof(encoded_data), &written_size, 32U));
     FT_ASSERT_EQ(FT_ERR_INVALID_POINTER,
@@ -542,6 +552,10 @@ FT_TEST(test_bmp_move_transfers_decoded_pixels)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_image.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_image.move(source_image));
     FT_ASSERT_EQ(FT_FALSE, source_image.is_initialised());
+#ifdef LIBFT_TEST_BUILD
+    FT_ASSERT_EQ(1, check_bmp_empty(source_image, FT_CLASS_STATE_DESTROYED));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, destination_image._initialised_state);
+#endif
     FT_ASSERT_EQ(2U, destination_image.width());
     FT_ASSERT_EQ(8U, destination_image.pixel_size());
     FT_ASSERT_EQ(10U, destination_image.data()[0]);
@@ -624,8 +638,14 @@ FT_TEST(test_bmp_empty_resize_and_extreme_brightness)
 {
     bmp_image image;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, image.initialize());
+#ifdef LIBFT_TEST_BUILD
+    FT_ASSERT_EQ(1, check_bmp_empty(image, FT_CLASS_STATE_INITIALISED));
+#endif
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, image.resize_nearest(1U, 1U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, image.destroy());
+#ifdef LIBFT_TEST_BUILD
+    FT_ASSERT_EQ(1, check_bmp_empty(image, FT_CLASS_STATE_DESTROYED));
+#endif
     const uint8_t source[4] = {100U, 135U, 17U, 42U};
     const uint8_t white[4] = {255U, 255U, 255U, 42U};
     const uint8_t black[4] = {0U, 0U, 0U, 42U};

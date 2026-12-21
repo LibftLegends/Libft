@@ -1,5 +1,7 @@
 # Standalone iterator test inventory
 
+Windows verification on 2026-12-19 covered 18 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_iterator-18) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/iterator.hpp`, its compile fixture and both registered direct test files. This is the standalone forward pointer wrapper `Iterator<T>`. Nested container iterators have separate contracts. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 The wrapper borrows a pointer and has no bounds or reverse operation. An initialized null pointer, a valid element pointer, and a one-past pointer used for comparison are distinct cases. The recorded boundary tests operate on live array elements and compare the endpoint without dereferencing or incrementing it.

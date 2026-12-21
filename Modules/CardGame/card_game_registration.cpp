@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 
 static uint32_t card_game_card_bucket(uint32_t card_id,
@@ -162,6 +163,8 @@ int32_t card_game_engine::resize_card_definitions(uint32_t capacity) noexcept
 int32_t card_game_engine::register_card(
     const card_game_card_definition &definition) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_card");
     return (this->register_card_internal(definition,
         static_cast<uint32_t>(definition.type)));
 }
@@ -169,6 +172,8 @@ int32_t card_game_engine::register_card(
 int32_t card_game_engine::register_card_with_type(
     const card_game_card_definition &definition, uint32_t type_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_card_with_type");
     card_game_card_type_definition loaded_type;
 
     if (type_id < 4U || type_id >= FT_CARD_GAME_MAX_CARD_TYPES)
@@ -181,9 +186,11 @@ int32_t card_game_engine::register_card_with_type(
 int32_t card_game_engine::register_card_type(
     const card_game_card_type_definition &type) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_card_type");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || type.type_id < 4U
+    if (type.type_id < 4U
         || type.type_id >= FT_CARD_GAME_MAX_CARD_TYPES
         || type.allowed_zone_mask == 0U
         || type.max_copies_per_player == 0U
@@ -204,9 +211,11 @@ int32_t card_game_engine::register_card_type(
 int32_t card_game_engine::get_card_type(uint32_t type_id,
     card_game_card_type_definition *type) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_card_type");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || type == ft_nullptr
+    if (type == ft_nullptr
         || type_id < 4U || type_id >= FT_CARD_GAME_MAX_CARD_TYPES)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
@@ -249,7 +258,9 @@ ft_bool card_game_engine::is_command_allowed(uint32_t command_mask) const noexce
 int32_t card_game_engine::register_effect(card_game_effect_function effect,
     uint32_t *effect_id) noexcept
 {
-    if (this->_initialised_state != 2U || effect == ft_nullptr
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_effect");
+    if (effect == ft_nullptr
         || effect_id == ft_nullptr || this->_effect_count
             >= FT_CARD_GAME_MAX_EFFECTS)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -268,6 +279,8 @@ int32_t card_game_engine::register_effect_callback(
     card_game_effect_callback callback, void *user_data, uint32_t event_type,
     uint32_t *effect_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_effect_callback");
     return (this->register_effect_callback_with_priority(callback, user_data,
         event_type, 0U, effect_id));
 }
@@ -276,6 +289,8 @@ int32_t card_game_engine::register_effect_callback_with_priority(
     card_game_effect_callback callback, void *user_data, uint32_t event_type,
     uint32_t priority, uint32_t *effect_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_effect_callback_with_priority");
     return (this->register_effect_callback_with_usage_limit(callback,
         user_data, event_type, priority, 0U, effect_id));
 }
@@ -284,9 +299,11 @@ int32_t card_game_engine::register_effect_callback_with_usage_limit(
     card_game_effect_callback callback, void *user_data, uint32_t event_type,
     uint32_t priority, uint32_t usage_limit_id, uint32_t *effect_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_effect_callback_with_usage_limit");
     card_game_usage_limit usage_limit;
 
-    if (this->_initialised_state != 2U || callback == ft_nullptr
+    if (callback == ft_nullptr
         || effect_id == ft_nullptr || this->_effect_count
             >= FT_CARD_GAME_MAX_EFFECTS)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -356,9 +373,11 @@ int32_t card_game_engine::unregister_effect_callback(uint32_t effect_id,
 int32_t card_game_engine::register_phase(
     const card_game_phase_definition &phase) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_phase");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || phase.phase_id == 0U
+    if (phase.phase_id == 0U
         || this->_phase_count >= FT_CARD_GAME_MAX_PHASES)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
@@ -376,11 +395,13 @@ int32_t card_game_engine::register_phase(
 int32_t card_game_engine::register_zone(
     const card_game_zone_definition &zone) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_zone");
     uint32_t index;
     card_game_zone_store_definition store_definition;
     int32_t result;
 
-    if (this->_initialised_state != 2U || zone.zone_id == 0U
+    if (zone.zone_id == 0U
         || zone.capacity == 0U || zone.capacity > FT_CARD_GAME_MAX_CARDS
         || zone.allowed_card_type_mask == 0U
         || this->_zone_count >= FT_CARD_GAME_MAX_ZONES)
@@ -407,9 +428,11 @@ int32_t card_game_engine::register_zone(
 int32_t card_game_engine::get_zone(uint32_t zone_id,
     card_game_zone_definition *zone) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_zone");
     uint32_t index;
 
-    if (this->_initialised_state != 2U || zone == ft_nullptr
+    if (zone == ft_nullptr
         || zone_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
@@ -428,7 +451,9 @@ int32_t card_game_engine::get_zone(uint32_t zone_id,
 int32_t card_game_engine::register_start_override(
     const card_game_start_override &override_rule) noexcept
 {
-    if (this->_initialised_state != 2U || this->_player_count != 0U
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_start_override");
+    if (this->_player_count != 0U
         || override_rule.source_id == 0U
         || override_rule.field > CARD_GAME_START_FIRST_PLAYER
         || override_rule.operation > CARD_GAME_START_OVERRIDE_ADD

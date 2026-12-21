@@ -1,5 +1,7 @@
 # FFT and convolution alias, allocation, and lifecycle cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#math_fft_storage_followup-16) lists 16 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 The [implementation](../../Modules/Math/math_fft.cpp), [Math API contract](../../Modules/Math/README.md#fft-and-intervals), [existing bodies](../../Test/Test/test_math_fft.cpp), and [vector storage implementation](../../Modules/Template/vector.hpp) govern this pass. Earlier MATH-FFT-01–08 and MATH-CONV-01–03 retain their accounting.
 
 ## Aliasing and numerical output

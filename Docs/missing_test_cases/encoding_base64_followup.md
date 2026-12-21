@@ -1,5 +1,7 @@
 # Base64 and Base64url follow-up inventory
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#encoding_base64_followup-4) lists 4 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Native-Windows, inventory-first review of the public Base64 and Base64url overloads and their output/error-state paths. This file records only distinct outcomes not already listed in `encoding.md` or `encoding_remaining.md`. Existing test bodies were read directly; no builds or tests were run and no source or test files were changed.
 
 ## Additional independently runnable cases

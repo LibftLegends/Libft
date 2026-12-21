@@ -90,6 +90,14 @@ typedef struct su_file
 
 #ifdef LIBFT_TEST_BUILD
 void    su_force_file_stream_allocation_failure(ft_bool should_fail);
+int32_t su_take_file_stream_cleanup_close_result_for_test(void);
+struct su_stream_test_hooks
+{
+    decltype(&su_read) read;
+    int64_t (*seek)(int32_t descriptor, int64_t offset, int32_t origin);
+    int32_t (*after_close)();
+};
+extern thread_local su_stream_test_hooks g_su_stream_test_hooks;
 #endif
 su_file *su_fopen(const char *path_name);
 su_file *su_fopen(const char *path_name, int32_t flags);

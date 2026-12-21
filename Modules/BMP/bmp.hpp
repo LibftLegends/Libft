@@ -26,6 +26,7 @@ class bmp_image
 
         static int32_t set_error(int32_t error_code) noexcept;
         void reset_fields(void) noexcept;
+        int32_t lock_for_operation(const char *method) const noexcept;
 
     public:
         bmp_image() noexcept;

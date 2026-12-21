@@ -1,5 +1,7 @@
 # Shared pointer case reconciliation
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#template_sharedptr_followup-30) lists 30 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Reviewed `Modules/Template/shared_ptr.hpp`, its allocation helpers, the direct shared-pointer bodies, and shared-pointer instantiations in the unique-pointer failure tests. This intake supersedes the [earlier proposal subtotal](template_sharedptr.md). The earlier IDs remain useful for tracing observations. U means default-constructed, I initialized, and D explicitly destroyed. Each new ID denotes one registration.
 
 ## Receiver guards

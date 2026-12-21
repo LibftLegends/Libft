@@ -1,4 +1,5 @@
 #include "card_game_resources.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../CMA/CMA.hpp"
 #include <algorithm>
 
@@ -16,11 +17,12 @@ int32_t card_game_allowance_ledger::release_snapshot(
 int32_t card_game_allowance_ledger::get_snapshot(
     card_game_allowance_snapshot *snapshot) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::get_snapshot");
     card_game_action_allowance *allowances;
     card_game_action_allowance *old_allowances;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot == ft_nullptr)
+    if (snapshot == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     allowances = ft_nullptr;
     if (this->_count != 0U)
@@ -108,11 +110,12 @@ static uint32_t card_game_allowance_duplicate_index(
 int32_t card_game_allowance_ledger::apply_snapshot(
     const card_game_allowance_snapshot &snapshot) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::apply_snapshot");
     uint32_t index;
     uint32_t predicate_index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || snapshot.count > FT_CARD_GAME_MAX_ALLOWANCES
+    if (snapshot.count > FT_CARD_GAME_MAX_ALLOWANCES
         || snapshot.next_id == 0U
         || (snapshot.count != 0U && snapshot.allowances == ft_nullptr))
         return (FT_ERR_INVALID_ARGUMENT);
@@ -148,8 +151,9 @@ int32_t card_game_allowance_ledger::apply_snapshot(
 ft_bool card_game_allowance_ledger::matches_snapshot(
     const card_game_allowance_snapshot &snapshot) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_count != snapshot.count || this->_next_id != snapshot.next_id)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::matches_snapshot");
+    if (this->_count != snapshot.count || this->_next_id != snapshot.next_id)
         return (FT_FALSE);
     return (this->_count == 0U || (snapshot.allowances != ft_nullptr
         && ft_memcmp(this->_allowances, snapshot.allowances,
@@ -189,7 +193,9 @@ card_game_allowance_ledger::~card_game_allowance_ledger() noexcept
 int32_t card_game_allowance_ledger::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_allowance_ledger::initialize",
+            "called while object is already initialised");
     this->_count = 0U;
     this->_next_id = 1U;
     this->_sequential_ids = FT_TRUE;
@@ -200,6 +206,8 @@ int32_t card_game_allowance_ledger::initialize() noexcept
 
 int32_t card_game_allowance_ledger::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     this->_count = 0U;
     this->_next_id = 1U;
     this->_sequential_ids = FT_TRUE;
@@ -213,8 +221,8 @@ int32_t card_game_allowance_ledger::move(
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_allowance_ledger::move");
     (void)this->destroy();
     this->_count = other._count;
     this->_next_id = other._next_id;
@@ -224,7 +232,7 @@ int32_t card_game_allowance_ledger::move(
         this->_count * sizeof(this->_allowances[0]));
     ft_memcpy(this->_predicates, other._predicates,
         this->_predicate_count * sizeof(this->_predicates[0]));
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     return (other.destroy());
 }
 
@@ -302,10 +310,11 @@ int32_t card_game_allowance_ledger::register_predicate(
     uint32_t predicate_id, card_game_allowance_predicate predicate,
     void *user_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::register_predicate");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || predicate_id == 0U || predicate == ft_nullptr)
+    if (predicate_id == 0U || predicate == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->find_predicate(predicate_id, &index) == FT_ERR_SUCCESS)
         return (FT_ERR_ALREADY_EXISTS);
@@ -327,8 +336,9 @@ int32_t card_game_allowance_ledger::grant(uint32_t owner_id,
     uint32_t predicate_id, uint32_t predicate_context_id,
     uint32_t *allowance_id) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || allowance_id == ft_nullptr || action_id == 0U || uses == 0U)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::grant");
+    if (allowance_id == ft_nullptr || action_id == 0U || uses == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_count >= FT_CARD_GAME_MAX_ALLOWANCES)
         return (FT_ERR_FULL);
@@ -362,11 +372,12 @@ int32_t card_game_allowance_ledger::grant(uint32_t owner_id,
 int32_t card_game_allowance_ledger::get(uint32_t allowance_id,
     card_game_action_allowance *allowance) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::get");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || allowance == ft_nullptr)
+    if (allowance == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     result = this->find(allowance_id, &index);
     if (result != FT_ERR_SUCCESS)
@@ -379,10 +390,11 @@ int32_t card_game_allowance_ledger::count_eligible(uint32_t owner_id,
     uint32_t action_id, uint32_t action_tags, uint64_t epoch,
     uint32_t *count) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::count_eligible");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || count == ft_nullptr)
+    if (count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = 0U;
     index = 0U;
@@ -400,11 +412,11 @@ int32_t card_game_allowance_ledger::consume(uint32_t allowance_id,
     uint32_t owner_id, uint32_t action_id, uint32_t action_tags,
     uint64_t epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::consume");
     uint32_t index;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->find(allowance_id, &index);
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -419,10 +431,11 @@ int32_t card_game_allowance_ledger::consume_first(uint32_t owner_id,
     uint32_t action_id, uint32_t action_tags, uint64_t epoch,
     uint32_t *allowance_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::consume_first");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || allowance_id == ft_nullptr)
+    if (allowance_id == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     index = 0U;
     while (index < this->_count)
@@ -441,10 +454,10 @@ int32_t card_game_allowance_ledger::consume_first(uint32_t owner_id,
 
 int32_t card_game_allowance_ledger::reset_epoch(uint64_t epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::reset_epoch");
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     index = 0U;
     while (index < this->_count)
     {
@@ -465,5 +478,7 @@ int32_t card_game_allowance_ledger::reset_epoch(uint64_t epoch) noexcept
 
 uint32_t card_game_allowance_ledger::size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_allowance_ledger::size");
     return (this->_count);
 }

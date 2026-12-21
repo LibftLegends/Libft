@@ -1,5 +1,7 @@
 # Variant test inventory
 
+Windows verification on 2026-12-19 covered 26 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_variant-26) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/variant.hpp`, the Template compile fixtures, the three registered direct test files, and production references. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 The explicit compilation fixture uses `ft_variant<int32_t, const char *>`. Test dispatch also uses a three-alternative specialization to exercise recursive selection beyond the second type, and tracked nontrivial alternatives to distinguish element destruction from storage release. This is a variadic template with no fixed global alternative list. There is no public runtime index setter or lookup by arbitrary integer index. Empty `npos` behavior and requesting a declared but inactive type are separately observable through the public API.

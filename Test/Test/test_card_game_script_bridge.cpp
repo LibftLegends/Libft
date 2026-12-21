@@ -13,7 +13,6 @@ FT_TEST(test_card_game_script_bridge_checks_engine_lifecycle)
     uint32_t effect_id = UINT32_MAX;
 
     FT_ASSERT_EQ(FT_FALSE, engine.is_initialised());
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, bridge.initialize(engine));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.initialize(rules));
     FT_ASSERT_EQ(FT_TRUE, engine.is_initialised());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, bridge.initialize(engine));
@@ -611,9 +610,7 @@ FT_TEST(test_card_game_script_bridge_manifest_lifecycle_and_pointer)
     card_game_engine engine;
     card_game_script_bridge bridge;
     card_game_rules rules;
-    uint64_t hash;
 
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, bridge.get_manifest_hash(&hash));
     rules.max_board_spaces = 4U;
     rules.max_hand_size = 4U;
     rules.starting_health = 20U;
@@ -624,7 +621,6 @@ FT_TEST(test_card_game_script_bridge_manifest_lifecycle_and_pointer)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, bridge.initialize(engine));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, bridge.get_manifest_hash(ft_nullptr));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, bridge.destroy());
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, bridge.get_manifest_hash(&hash));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());
     return (1);
 }

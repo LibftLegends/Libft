@@ -1,5 +1,7 @@
 # Value future test inventory
 
+Windows verification on 2026-12-19 covered 14 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_future_value-14) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed the primary `ft_future<T>` in `Modules/Template/future.hpp`, its promise and shared-pointer dependencies, the direct future tests, and scheduler tests that consume futures. U means constructed but not initialized, I initialized, and D explicitly destroyed. Each ID denotes one registration. Borrowed promises must outlive their observers. Shared-binding tests isolate the future's reference from temporary fixture references.
 
 ## Receiver guards

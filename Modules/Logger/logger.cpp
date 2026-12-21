@@ -121,11 +121,11 @@ int32_t ft_logger::initialize(const char *path, ft_size_t max_size,
 
 int32_t ft_logger::initialize(const ft_logger &other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "ft_logger::initialize(copy)",
             "source object is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     const int32_t release_error = this->release_instance(FT_FALSE);
     if (release_error != FT_ERR_SUCCESS)
         return (release_error);
@@ -156,11 +156,11 @@ int32_t ft_logger::initialize(const ft_logger &other) noexcept
 
 int32_t ft_logger::initialize(ft_logger &&other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "ft_logger::initialize(move)",
             "source object is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         const int32_t error = this->release_instance(FT_FALSE);
@@ -241,13 +241,8 @@ uint32_t ft_logger::move(ft_logger &other) noexcept
 
 void ft_logger::set_global() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        errno_abort_if_uninitialised(this->_initialised_state, "ft_logger::set_global");
-    if (this->_initialised_state == FT_CLASS_STATE_DESTROYED)
-    {
-        this->set_error(FT_ERR_NOT_INITIALISED);
-        return ;
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_global");
     if (pthread_mutex_lock(&g_logger_mutex) != 0)
     {
         this->set_error(FT_ERR_INTERNAL);
@@ -261,6 +256,8 @@ void ft_logger::set_global() noexcept
 
 void ft_logger::set_level(t_log_level level) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_level");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -274,6 +271,8 @@ void ft_logger::set_level(t_log_level level) noexcept
 
 int32_t ft_logger::set_file(const char *path, ft_size_t max_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_file");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -287,6 +286,8 @@ int32_t ft_logger::set_file(const char *path, ft_size_t max_size) noexcept
 int32_t ft_logger::set_rotation(ft_size_t max_size, ft_size_t retention_count,
                             uint32_t max_age_seconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_rotation");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -300,6 +301,8 @@ int32_t ft_logger::set_rotation(ft_size_t max_size, ft_size_t retention_count,
 int32_t ft_logger::get_rotation(ft_size_t *max_size, ft_size_t *retention_count,
                             uint32_t *max_age_seconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_rotation");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -312,6 +315,8 @@ int32_t ft_logger::get_rotation(ft_size_t *max_size, ft_size_t *retention_count,
 
 int32_t ft_logger::add_sink(t_log_sink sink, void *user_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::add_sink");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -324,6 +329,8 @@ int32_t ft_logger::add_sink(t_log_sink sink, void *user_data) noexcept
 
 void ft_logger::remove_sink(t_log_sink sink, void *user_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::remove_sink");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -337,6 +344,8 @@ void ft_logger::remove_sink(t_log_sink sink, void *user_data) noexcept
 
 void ft_logger::set_alloc_logging(ft_bool enable) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_alloc_logging");
     this->_alloc_logging.store(enable, std::memory_order_relaxed);
     cma_set_alloc_logging(enable);
     this->set_error(FT_ERR_SUCCESS);
@@ -345,12 +354,16 @@ void ft_logger::set_alloc_logging(ft_bool enable) noexcept
 
 ft_bool ft_logger::get_alloc_logging() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_alloc_logging");
     this->set_error(FT_ERR_SUCCESS);
     return (cma_get_alloc_logging());
 }
 
 void ft_logger::set_api_logging(ft_bool enable) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_api_logging");
     this->_api_logging.store(enable, std::memory_order_relaxed);
     this->set_error(FT_ERR_SUCCESS);
     return ;
@@ -358,12 +371,16 @@ void ft_logger::set_api_logging(ft_bool enable) noexcept
 
 ft_bool ft_logger::get_api_logging() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_api_logging");
     this->set_error(FT_ERR_SUCCESS);
     return (this->_api_logging.load(std::memory_order_relaxed));
 }
 
 void ft_logger::set_color(ft_bool enable) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_color");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -377,6 +394,8 @@ void ft_logger::set_color(ft_bool enable) noexcept
 
 ft_bool ft_logger::get_color() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_color");
     ft_bool color_enabled;
     ft_bool lock_acquired;
 
@@ -392,6 +411,8 @@ ft_bool ft_logger::get_color() const noexcept
 
 void ft_logger::close() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::close");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -405,6 +426,8 @@ void ft_logger::close() noexcept
 
 int32_t ft_logger::set_syslog(const char *identifier) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_syslog");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -418,6 +441,8 @@ int32_t ft_logger::set_syslog(const char *identifier) noexcept
 int32_t ft_logger::set_remote_sink(const char *host, uint16_t port,
                                ft_bool use_tcp) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_remote_sink");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -430,11 +455,8 @@ int32_t ft_logger::set_remote_sink(const char *host, uint16_t port,
 
 int32_t ft_logger::enable_thread_safety() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->set_error(FT_ERR_NOT_INITIALISED);
-        return (FT_ERR_NOT_INITIALISED);
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::enable_thread_safety");
     pt_recursive_mutex *mutex_pointer;
     int32_t initialize_result;
 
@@ -491,6 +513,8 @@ ft_bool ft_logger::is_thread_safe() const noexcept
 
 void ft_logger::set_async_queue_limit(ft_size_t limit) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_async_queue_limit");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -504,6 +528,8 @@ void ft_logger::set_async_queue_limit(ft_size_t limit) noexcept
 
 ft_size_t ft_logger::get_async_queue_limit() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_async_queue_limit");
     ft_size_t limit;
     ft_bool lock_acquired;
 
@@ -519,6 +545,8 @@ ft_size_t ft_logger::get_async_queue_limit() const noexcept
 
 int32_t ft_logger::get_async_metrics(s_log_async_metrics *metrics) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_async_metrics");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -534,6 +562,8 @@ int32_t ft_logger::get_async_metrics(s_log_async_metrics *metrics) noexcept
 
 void ft_logger::reset_async_metrics() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::reset_async_metrics");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -547,6 +577,8 @@ void ft_logger::reset_async_metrics() noexcept
 
 void ft_logger::enable_remote_health(ft_bool enable) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::enable_remote_health");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -560,6 +592,8 @@ void ft_logger::enable_remote_health(ft_bool enable) noexcept
 
 void ft_logger::set_remote_health_interval(uint32_t interval_seconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::set_remote_health_interval");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -573,6 +607,8 @@ void ft_logger::set_remote_health_interval(uint32_t interval_seconds) noexcept
 
 int32_t ft_logger::probe_remote_health() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::probe_remote_health");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -585,6 +621,8 @@ int32_t ft_logger::probe_remote_health() noexcept
 
 int32_t ft_logger::get_remote_health(s_log_remote_health *statuses, ft_size_t capacity, ft_size_t *entry_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::get_remote_health");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -597,6 +635,8 @@ int32_t ft_logger::get_remote_health(s_log_remote_health *statuses, ft_size_t ca
 
 int32_t ft_logger::push_context(const s_log_field *fields, ft_size_t field_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::push_context");
     ft_bool lock_acquired = FT_FALSE;
     int32_t error = this->lock(&lock_acquired);
     if (error != FT_ERR_SUCCESS)
@@ -609,6 +649,8 @@ int32_t ft_logger::push_context(const s_log_field *fields, ft_size_t field_count
 
 void ft_logger::pop_context(ft_size_t field_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::pop_context");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;
@@ -623,6 +665,8 @@ void ft_logger::pop_context(ft_size_t field_count) noexcept
 ft_log_context_guard *ft_logger::make_context_guard(const s_log_field *fields,
         ft_size_t field_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::make_context_guard");
     auto *context_guard = new (std::nothrow) ft_log_context_guard();
     if (context_guard == ft_nullptr)
     {
@@ -675,6 +719,8 @@ void ft_logger::emit_variadic(t_log_level level, const char *format_string,
 
 void ft_logger::debug(const char *format_string, ...) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::debug");
     va_list arguments;
     va_start(arguments, format_string);
     this->emit_variadic(LOG_LEVEL_DEBUG, format_string, arguments);
@@ -684,6 +730,8 @@ void ft_logger::debug(const char *format_string, ...) noexcept
 
 void ft_logger::info(const char *format_string, ...) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::info");
     va_list arguments;
     va_start(arguments, format_string);
     this->emit_variadic(LOG_LEVEL_INFO, format_string, arguments);
@@ -693,6 +741,8 @@ void ft_logger::info(const char *format_string, ...) noexcept
 
 void ft_logger::warn(const char *format_string, ...) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::warn");
     va_list arguments;
     va_start(arguments, format_string);
     this->emit_variadic(LOG_LEVEL_WARN, format_string, arguments);
@@ -702,6 +752,8 @@ void ft_logger::warn(const char *format_string, ...) noexcept
 
 void ft_logger::error(const char *format_string, ...) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::error");
     va_list arguments;
     va_start(arguments, format_string);
     this->emit_variadic(LOG_LEVEL_ERROR, format_string, arguments);
@@ -713,6 +765,8 @@ void ft_logger::structured(t_log_level level, const char *message,
                            const s_log_field *fields,
                            ft_size_t field_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_logger::structured");
     ft_bool lock_acquired;
 
     lock_acquired = FT_FALSE;

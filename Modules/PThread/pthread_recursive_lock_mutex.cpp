@@ -7,6 +7,7 @@
 #include "mutex.hpp"
 #ifdef LIBFT_TEST_BUILD
 std::atomic<int> pt_recursive_mutex_lock_override_error_code(FT_ERR_SUCCESS);
+thread_local const pt_recursive_mutex *pt_recursive_mutex_fail_lock_for_test = ft_nullptr;
 #endif
 
 #include "pthread.hpp"
@@ -27,6 +28,8 @@ int pt_recursive_mutex::lock_uninstrumented() const
     if (ensure_error != FT_ERR_SUCCESS)
         return (ensure_error);
 #ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_fail_lock_for_test == this)
+        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
     int override_error = pt_recursive_mutex_lock_override_error_code.load(std::memory_order_acquire);
     if (override_error != FT_ERR_SUCCESS)
         return (override_error);

@@ -52,9 +52,9 @@ FT_TEST(test_game_data_catalog_move_uninitialised_aborts)
   return (1);
 }
 
-FT_TEST(test_game_data_catalog_enable_thread_safety_uninitialised_is_noop)
+FT_TEST(test_game_data_catalog_enable_thread_safety_uninitialised_rejects_allocation)
 {
-  FT_ASSERT_EQ(0, expect_sigabrt_on_uninitialised_object<game_data_catalog>(
+  FT_ASSERT_EQ(1, expect_sigabrt_on_uninitialised_object<game_data_catalog>(
                       catalog_enable));
   return (1);
 }

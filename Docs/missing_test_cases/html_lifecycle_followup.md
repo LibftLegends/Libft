@@ -1,5 +1,7 @@
 # HTML lifecycle follow-up
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#html_lifecycle_followup-47) lists 47 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 Static Windows-workspace review of `Libft/Modules/HTML/html_document.hpp/.cpp`, `Libft/AGENTS.md`, `Libft/Modules/HTML/README.md`, and the actual `FT_TEST` bodies in `Libft/Test/Test/test_html.cpp` and `test_html_document_thread_safety.cpp`. No source, tests, builds, or prior inventory were changed. The free-function HTML tests do not count as assertions on the `html_document` wrapper.
 
 ## Count and reconciliation

@@ -1,5 +1,9 @@
 # `ft_map` method and lifecycle-state behavior census
 
+Windows verification on 2026-12-19 covered 43 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_map-43) lists their IDs and registrations and supersedes their original missing labels below.
+
+**Implementation update (2026-12-10):** The initial review's missing flags are historical for MAP-LC-004, MAP-G01-U/D, MAP-G02-U/D, MAP-G04-U/D, MAP-G05-U/D, and MAP-G18-U/D through MAP-G25-U/D. These cases are registered in [`test_template_map_lifecycle_guards_followup.cpp`](../../Test/Test/test_template_map_lifecycle_guards_followup.cpp) and passed the native Windows full suite (**7,918/7,918**). Other rows remain open; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
+
 **Review date:** 2026-12-05. Native Windows source/body inspection only. No source, test, or build files changed; no builds/tests run. `Libft/AGENTS.md` is used as the normative lifecycle contract. Candidate direct bodies are from `test_template_map_thread_safety.cpp`, `test_template_map_lookup_growth.cpp`, `test_template_allocator_failures.cpp`, and `test_template.cpp`; the last contains both registered `FT_TEST`s and legacy plain helpers, and only `FT_TEST` bodies count as coverage. Other suites use ft_map-backed application fields but do not count as direct map API tests unless they call and assert the map method itself.
 
 Each counted row is a single behavior and lifecycle state. Guarded methods get separate UNINITIALISED and DESTROYED cases. Ordinary behavior evidence is stated by method below. De facto implementation behavior is not promoted to a contract where AGENTS requires initialization first. Allocator or lock paths are only counted when the failure site is reachable and the test injects that specific failure.

@@ -33,12 +33,12 @@ static int32_t check_time_copy_move_mutex_failure(void)
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, move_status);
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, copy._initialised_state);
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
-    FT_ASSERT_EQ(FT_FALSE, destination.is_thread_safe());
+    FT_ASSERT_EQ(ft_nullptr, destination._mutex);
     FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, source._initialised_state);
     FT_ASSERT(source._mutex == source_mutex);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
     FT_ASSERT(destination._mutex == source_mutex);
-    FT_ASSERT_EQ(FT_FALSE, source.is_thread_safe());
+    FT_ASSERT_EQ(ft_nullptr, source._mutex);
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.destroy());
     return (1);

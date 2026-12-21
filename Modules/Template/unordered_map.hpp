@@ -1413,6 +1413,13 @@ int32_t ft_unordered_map<Key, MappedType>::iterator::initialize(const iterator& 
     if (this->_initialised_state
         == FT_CLASS_STATE_INITIALISED)
         errno_abort_lifecycle(this->_initialised_state, "ft_unordered_map::iterator::initialize copy", "called while already initialised");
+    errno_abort_if_uninitialised(other._initialised_state,
+        "ft_unordered_map::iterator::initialize copy source");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(FT_ERR_SUCCESS));
+    }
     this->_data = other._data;
     this->_occupied = other._occupied;
     this->_index = other._index;
@@ -1430,6 +1437,13 @@ int32_t ft_unordered_map<Key, MappedType>::iterator::initialize(iterator&& other
     if (this->_initialised_state
         == FT_CLASS_STATE_INITIALISED)
         errno_abort_lifecycle(this->_initialised_state, "ft_unordered_map::iterator::initialize move", "called while already initialised");
+    errno_abort_if_uninitialised(other._initialised_state,
+        "ft_unordered_map::iterator::initialize move source");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(FT_ERR_SUCCESS));
+    }
     this->_data = other._data;
     this->_occupied = other._occupied;
     this->_index = other._index;
@@ -1512,7 +1526,8 @@ ft_pair<Key, MappedType>& ft_unordered_map<Key, MappedType>::iterator::operator*
 {
     static ft_pair<Key, MappedType> error_value;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_unordered_map::iterator::operator*");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_unordered_map::iterator::operator*");
     if (this->_data == ft_nullptr)
     {
         (void)set_error(FT_ERR_INVALID_POINTER);
@@ -1676,6 +1691,13 @@ int32_t ft_unordered_map<Key, MappedType>::const_iterator::initialize(
     if (this->_initialised_state
         == FT_CLASS_STATE_INITIALISED)
         errno_abort_lifecycle(this->_initialised_state, "ft_unordered_map::const_iterator::initialize copy", "called while already initialised");
+    errno_abort_if_uninitialised(other._initialised_state,
+        "ft_unordered_map::const_iterator::initialize copy source");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(FT_ERR_SUCCESS));
+    }
     this->_data = other._data;
     this->_occupied = other._occupied;
     this->_index = other._index;
@@ -1694,6 +1716,13 @@ int32_t ft_unordered_map<Key, MappedType>::const_iterator::initialize(
     if (this->_initialised_state
         == FT_CLASS_STATE_INITIALISED)
         errno_abort_lifecycle(this->_initialised_state, "ft_unordered_map::const_iterator::initialize move", "called while already initialised");
+    errno_abort_if_uninitialised(other._initialised_state,
+        "ft_unordered_map::const_iterator::initialize move source");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(FT_ERR_SUCCESS));
+    }
     this->_data = other._data;
     this->_occupied = other._occupied;
     this->_index = other._index;

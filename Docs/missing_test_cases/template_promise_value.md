@@ -1,5 +1,7 @@
 # Value-bearing promise test inventory
 
+Windows verification on 2026-12-19 covered 8 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_promise_value-8) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed the primary `ft_promise<T>` in `Modules/Template/promise.hpp`, its compile fixture, the registered direct promise tests, and its future and API promise callers. Each ID denotes one registration. The default constructor currently calls initialize and makes the promise pending. D means explicitly destroyed. Use the separate void promise inventory for `ft_promise<void>`.
 
 ## Destroyed receiver guards

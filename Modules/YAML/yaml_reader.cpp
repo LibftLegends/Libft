@@ -1,4 +1,5 @@
 #include "yaml.hpp"
+#include "yaml_file_operations.hpp"
 #include "../System_utils/system_utils.hpp"
 #include "../Basic/basic.hpp"
 #include "../Errno/errno.hpp"
@@ -76,8 +77,29 @@ static yaml_value *yaml_reader_create_value(yaml_type type) noexcept
     return (result);
 }
 
+static ft_bool yaml_reader_list_marker(yaml_reader_span text) noexcept
+{
+    return (text.size != 0 && text.data[0] == '-'
+        && (text.size == 1 || ft_isspace(static_cast<unsigned char>(text.data[1]))));
+}
+
+static ft_bool yaml_reader_inline_map(yaml_reader_span text) noexcept
+{
+    ft_size_t index = 0;
+    while (index < text.size)
+    {
+        if (text.data[index] == ':' && (index + 1 == text.size
+            || ft_isspace(static_cast<unsigned char>(text.data[index + 1]))))
+            return (FT_TRUE);
+        ++index;
+    }
+    return (FT_FALSE);
+}
+
 static yaml_value *yaml_reader_create_scalar(yaml_reader_span text) noexcept
 {
+    if (text.size == 2 && text.data[0] == '\'' && text.data[1] == '\'')
+        text.size = 0;
     std::unique_ptr<yaml_value> scalar(yaml_reader_create_value(YAML_SCALAR));
     if (!scalar || scalar->assign_scalar(text.data, text.size) != FT_ERR_SUCCESS)
         return (ft_nullptr);
@@ -92,10 +114,10 @@ static yaml_value *yaml_reader_parse_list(yaml_reader_cursor &cursor, ft_size_t 
     if (!list)
         return (ft_nullptr);
 
-    while (yaml_reader_at_indent(cursor, indent) && cursor.line.size != 0 && cursor.line.data[0] == '-')
+    while (yaml_reader_at_indent(cursor, indent) && yaml_reader_list_marker(cursor.line))
     {
         const yaml_reader_span item = yaml_reader_trim({cursor.line.data + 1, cursor.line.size - 1});
-        if (ft_memchr(item.data, ':', item.size) != ft_nullptr)
+        if (yaml_reader_inline_map(item))
             return (ft_nullptr);
         yaml_reader_next_line(cursor);
         std::unique_ptr<yaml_value> child;
@@ -150,7 +172,7 @@ static yaml_value *yaml_reader_parse_value(yaml_reader_cursor &cursor, ft_size_t
     if (!yaml_reader_at_indent(cursor, indent))
         return (ft_nullptr);
     const yaml_reader_span text = cursor.line;
-    if (text.size != 0 && text.data[0] == '-')
+    if (yaml_reader_list_marker(text))
         return (yaml_reader_parse_list(cursor, indent));
     const char *colon = static_cast<const char *>(ft_memchr(text.data, ':', text.size));
     if (colon != ft_nullptr)
@@ -181,14 +203,14 @@ yaml_value *yaml_read_from_file(const char *file_path) noexcept
     char buffer[4096];
     while (status == FT_ERR_SUCCESS)
     {
-        const int64_t read_count = su_read(file_descriptor, buffer, sizeof(buffer));
+        const int64_t read_count = g_yaml_file_operations.read(file_descriptor, buffer, sizeof(buffer));
         if (read_count < 0)
             status = FT_ERR_IO;
         if (read_count <= 0)
             break ;
         status = content.append(buffer, static_cast<ft_size_t>(read_count));
     }
-    if (su_close(file_descriptor) != 0 || status != FT_ERR_SUCCESS)
+    if (g_yaml_file_operations.close(file_descriptor) != 0 || status != FT_ERR_SUCCESS)
         return (ft_nullptr);
     return (yaml_read_from_string(content));
 }
@@ -196,7 +218,8 @@ yaml_value *yaml_read_from_file(const char *file_path) noexcept
 yaml_value *yaml_read_from_backend(ft_document_source &source) noexcept
 {
     ft_string content;
-    if (source.read_all(content) != FT_ERR_SUCCESS)
+    if (content.initialize() != FT_ERR_SUCCESS
+        || source.read_all(content) != FT_ERR_SUCCESS)
         return (ft_nullptr);
     return (yaml_read_from_string(content));
 }

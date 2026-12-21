@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 
 card_game_snapshot::card_game_snapshot() noexcept
     : format_version(0U), state_sequence(0U), player_count(0U),
@@ -74,7 +75,9 @@ card_game_operation_buffer::~card_game_operation_buffer() noexcept
 int32_t card_game_operation_buffer::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_operation_buffer::initialize",
+            "called while object is already initialised");
     this->_operations = static_cast<card_game_operation *>(cma_malloc(
         static_cast<ft_size_t>(FT_CARD_GAME_OPERATION_INITIAL_CAPACITY)
             * sizeof(card_game_operation)));
@@ -93,6 +96,8 @@ int32_t card_game_operation_buffer::initialize() noexcept
 
 int32_t card_game_operation_buffer::destroy() noexcept
 {
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     if (this->_operations != ft_nullptr)
         cma_free(this->_operations);
     this->_operations = ft_nullptr;
@@ -106,13 +111,13 @@ int32_t card_game_operation_buffer::move(card_game_operation_buffer &other) noex
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_operation_buffer::move");
     (void)this->destroy();
     this->_operations = other._operations;
     this->_capacity = other._capacity;
     this->_count = other._count;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     other._operations = ft_nullptr;
     other._capacity = 0U;
     other._count = 0U;
@@ -122,8 +127,8 @@ int32_t card_game_operation_buffer::move(card_game_operation_buffer &other) noex
 
 int32_t card_game_operation_buffer::clear() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_operation_buffer::clear");
     this->_count = 0U;
     return (FT_ERR_SUCCESS);
 }
@@ -131,6 +136,8 @@ int32_t card_game_operation_buffer::clear() noexcept
 int32_t card_game_operation_buffer::append(
     const card_game_operation &operation) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_operation_buffer::append");
     return (this->append_internal(&operation, ft_nullptr));
 }
 
@@ -138,8 +145,6 @@ int32_t card_game_operation_buffer::append_internal(
     const card_game_operation *operation,
     const card_game_host_intent *intent) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (this->_count >= FT_CARD_GAME_MAX_OPERATIONS)
         return (FT_ERR_FULL);
     card_game_operation_type type = CARD_GAME_OPERATION_HOST_INTENT;
@@ -210,8 +215,8 @@ int32_t card_game_operation_buffer::append_internal(
 int32_t card_game_operation_buffer::append_host_intent(
     const card_game_host_intent &intent) noexcept
 {
-    if (intent.field_count > FT_CARD_GAME_MAX_HOST_INTENT_FIELDS)
-        return (FT_ERR_INVALID_ARGUMENT);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_operation_buffer::append_host_intent");
     return (this->append_internal(ft_nullptr, &intent));
 }
 
@@ -242,16 +247,16 @@ int32_t card_game_operation_buffer::grow() noexcept
 
 uint32_t card_game_operation_buffer::size() const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (0U);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_operation_buffer::size");
     return (this->_count);
 }
 
 int32_t card_game_operation_buffer::get(uint32_t index,
     card_game_operation *operation) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_operation_buffer::get");
     if (operation == ft_nullptr || index >= this->_count)
         return (FT_ERR_INVALID_ARGUMENT);
     *operation = this->_operations[index];
@@ -303,8 +308,10 @@ int32_t card_game_engine::initialize(const card_game_rules &rules) noexcept
     uint32_t deck_index;
     int32_t deck_error;
 
-    if (this->_initialised_state == 2U)
-        return (FT_ERR_ALREADY_INITIALISED);
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_engine::initialize",
+            "called while object is already initialised");
     if (rules.max_board_spaces == 0U || rules.max_board_spaces
         > FT_CARD_GAME_MAX_CARDS || rules.max_hand_size == 0U
         || rules.max_hand_size > FT_CARD_GAME_MAX_CARDS
@@ -463,9 +470,14 @@ int32_t card_game_engine::move(card_game_engine &other) noexcept
 
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != 2U)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_engine::move");
     (void)this->destroy();
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     this->_rules = other._rules;
     ft_memcpy(this->_card_types, other._card_types,
         other._card_type_count * sizeof(*this->_card_types));

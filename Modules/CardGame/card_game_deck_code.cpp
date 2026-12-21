@@ -421,10 +421,10 @@ int32_t card_game_deck_decode(const ft_string &input,
     uint8_t binary[FT_CARD_GAME_DECK_CODE_MAX_BYTES];
     ft_size_t binary_size;
 
-    if (deck == ft_nullptr || input.is_initialised() == FT_FALSE
-        || input.size() > FT_CARD_GAME_DECK_CODE_MAX_TEXT_BYTES)
+    const ft_size_t length = input.size();
+    if (deck == ft_nullptr || length > FT_CARD_GAME_DECK_CODE_MAX_TEXT_BYTES)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (encoding_base64url_decode_into(input.c_str(), input.size(), binary,
+    if (encoding_base64url_decode_into(input.c_str(), length, binary,
             sizeof(binary), &binary_size) != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_ARGUMENT);
     return (card_game_deck_parse_binary(binary, static_cast<uint32_t>(binary_size), deck));

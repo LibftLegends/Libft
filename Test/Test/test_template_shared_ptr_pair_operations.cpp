@@ -2,6 +2,7 @@
 #include "../../Modules/Template/shared_ptr.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
+#include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
 FT_TEST(test_template_shared_ptr_copy_assignment_lock_failure_preserves_values_and_counts)
 {

@@ -1,5 +1,7 @@
 # `yaml_value` lifecycle and guard test cases
 
+The [third implementation batch](lifecycle_implementation_batch_2000.md#yaml_document-31) lists 31 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
+
 ## Scope and counting rules
 
 This ledger covers the public `yaml_value` class in `Libft/Modules/YAML/yaml.hpp`, implementation in `Libft/Modules/YAML/yaml_value.cpp`, generic lifecycle rules in `Libft/AGENTS.md`, and FT_TEST bodies across `Libft/Test/Test`. Statuses are disjoint: **COVERED** means the current FT_TEST body asserts the stated outcome; **STRENGTHEN** means it exercises the same API/outcome but omits important postconditions; **MISSING** means no matching assertion body was found; **PROVISIONAL** means contract or expected observable result needs resolution. No test/source/build changes were made.

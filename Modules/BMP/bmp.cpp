@@ -266,13 +266,15 @@ bmp_image::bmp_image() noexcept
     : _pixels(ft_nullptr), _width(0U), _height(0U), _pixel_size(0U),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED), _mutex(ft_nullptr)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
 bmp_image::~bmp_image() noexcept
 {
+    const int32_t saved_error = bmp_image::_last_error;
+
     (void)this->destroy();
+    bmp_image::_last_error = saved_error;
     return ;
 }
 
@@ -313,6 +315,8 @@ int32_t bmp_image::initialize(const char *file_path,
     file = su_fopen(file_path);
     if (file == ft_nullptr)
         return (this->set_error(FT_ERR_FILE_OPEN_FAILED));
+    // Once the stream is open, a failed load must leave a reusable destroyed image.
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (su_fseek(file, 0, SEEK_END) != FT_ERR_SUCCESS)
     {
         (void)su_fclose(file);
@@ -332,22 +336,25 @@ int32_t bmp_image::initialize(const char *file_path,
     if (su_fseek(file, 0, SEEK_SET) != FT_ERR_SUCCESS)
     {
         (void)su_fclose(file);
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (this->set_error(FT_ERR_IO));
     }
     file_size = static_cast<ft_size_t>(native_file_size);
+    if (file_size == 0U)
+    {
+        (void)su_fclose(file);
+        return (this->set_error(FT_ERR_OUT_OF_RANGE));
+    }
     file_data = new (std::nothrow) uint8_t[file_size];
-    if (file_data == ft_nullptr && file_size != 0U)
+    if (file_data == ft_nullptr)
     {
         (void)su_fclose(file);
         return (this->set_error(FT_ERR_NO_MEMORY));
     }
     read_size = su_fread(file_data, 1U, file_size, file);
-    (void)su_fclose(file);
-    if (read_size != file_size)
+    const int32_t close_status = su_fclose(file);
+    if (read_size != file_size || close_status != FT_ERR_SUCCESS)
     {
         delete[] file_data;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (this->set_error(FT_ERR_IO));
     }
     error_code = this->initialize(file_data, file_size, maximum_file_size);
@@ -461,7 +468,7 @@ int32_t bmp_image::destroy() noexcept
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
         && this->_mutex == ft_nullptr)
-        return (FT_ERR_SUCCESS);
+        return (this->set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     if (this->_pixels != ft_nullptr)
         delete[] this->_pixels;
@@ -514,6 +521,7 @@ ft_bool bmp_image::is_thread_safe() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "bmp_image::is_thread_safe");
+    bmp_image::set_error(FT_ERR_SUCCESS);
     if (this->_mutex != ft_nullptr)
         return (FT_TRUE);
     return (FT_FALSE);
@@ -525,7 +533,8 @@ int32_t bmp_image::move(bmp_image &other) noexcept
         errno_abort_lifecycle(other._initialised_state,
             "bmp_image::move", "source is uninitialised");
     if (this == &other)
-        return (FT_ERR_SUCCESS);
+        return (this->set_error(FT_ERR_SUCCESS));
+    const int32_t source_error = other.get_error();
     const int32_t destroy_error = this->destroy();
     if (destroy_error != FT_ERR_SUCCESS)
         return (destroy_error);
@@ -536,7 +545,14 @@ int32_t bmp_image::move(bmp_image &other) noexcept
     this->_pixel_size = other._pixel_size;
     other.reset_fields();
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (this->set_error(FT_ERR_SUCCESS));
+    this->set_error(source_error);
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t bmp_image::lock_for_operation(const char *method) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, method);
+    return (bmp_image::set_error(pt_recursive_mutex_lock_if_not_null(this->_mutex)));
 }
 
 int32_t bmp_image::encoded_size(uint16_t bit_depth,
@@ -549,11 +565,9 @@ int32_t bmp_image::encoded_size(uint16_t bit_depth,
     row_size = 0U;
     if (size_out == ft_nullptr)
         return (bmp_image::set_error(FT_ERR_INVALID_POINTER));
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::encoded_size");
     if (lock_error != FT_ERR_SUCCESS)
-        return (bmp_image::set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::encoded_size");
+        return (lock_error);
     error_code = bmp_calculate_encoded_size(this->_width, this->_height,
         bit_depth, size_out, &row_size);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
@@ -573,11 +587,9 @@ int32_t bmp_image::encode(uint8_t *file_data, ft_size_t file_size,
     *written_size = 0U;
     required_size = 0U;
     row_size = 0U;
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::encode");
     if (lock_error != FT_ERR_SUCCESS)
-        return (bmp_image::set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::encode");
+        return (lock_error);
     error_code = bmp_calculate_encoded_size(this->_width, this->_height,
         bit_depth, &required_size, &row_size);
     if (error_code == FT_ERR_SUCCESS)
@@ -608,11 +620,9 @@ int32_t bmp_image::save(const char *file_path,
     int32_t error_code;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::save");
     if (lock_error != FT_ERR_SUCCESS)
-        return (bmp_image::set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::save");
+        return (lock_error);
     if (file_path == ft_nullptr || file_path[0] == '\0')
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
@@ -660,11 +670,9 @@ int32_t bmp_image::fill(uint8_t red, uint8_t green, uint8_t blue,
     ft_size_t pixel_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::fill");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::fill");
+        return (lock_error);
     pixel_index = 0U;
     while (pixel_index < this->_pixel_size)
     {
@@ -683,11 +691,9 @@ int32_t bmp_image::flip_horizontal() noexcept
     ft_size_t row_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::flip_horizontal");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::flip_horizontal");
+        return (lock_error);
     row_index = 0U;
     while (row_index < this->_height)
     {
@@ -726,11 +732,9 @@ int32_t bmp_image::flip_vertical() noexcept
     ft_size_t row_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::flip_vertical");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::flip_vertical");
+        return (lock_error);
     row_index = 0U;
     while (row_index < this->_height / 2U)
     {
@@ -771,11 +775,9 @@ int32_t bmp_image::grayscale() noexcept
     int32_t gray_value;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::grayscale");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::grayscale");
+        return (lock_error);
     pixel_index = 0U;
     while (pixel_index < this->_pixel_size)
     {
@@ -797,11 +799,9 @@ int32_t bmp_image::invert_colors() noexcept
     ft_size_t pixel_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::invert_colors");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::invert_colors");
+        return (lock_error);
     pixel_index = 0U;
     while (pixel_index < this->_pixel_size)
     {
@@ -821,11 +821,9 @@ int32_t bmp_image::adjust_brightness(int32_t amount) noexcept
     ft_size_t pixel_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::adjust_brightness");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::adjust_brightness");
+        return (lock_error);
     if (amount < -255)
         amount = -255;
     else if (amount > 255)
@@ -853,11 +851,9 @@ int32_t bmp_image::crop(ft_size_t origin_x, ft_size_t origin_y,
     ft_size_t row_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::crop");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::crop");
+        return (lock_error);
     if (crop_width == 0U || crop_height == 0U
         || origin_x >= this->_width || origin_y >= this->_height
         || crop_width > this->_width - origin_x
@@ -903,11 +899,9 @@ int32_t bmp_image::resize_nearest(ft_size_t new_width,
     ft_size_t row_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::resize_nearest");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::resize_nearest");
+        return (lock_error);
     if (this->_pixels == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
@@ -978,10 +972,8 @@ int32_t bmp_image::resize_nearest(ft_size_t new_width,
 
 const uint8_t *bmp_image::data() const noexcept
 {
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    if (this->lock_for_operation("bmp_image::data") != FT_ERR_SUCCESS)
         return (ft_nullptr);
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::data");
     const uint8_t *value = this->_pixels;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (value);
@@ -989,10 +981,8 @@ const uint8_t *bmp_image::data() const noexcept
 
 ft_size_t bmp_image::width() const noexcept
 {
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    if (this->lock_for_operation("bmp_image::width") != FT_ERR_SUCCESS)
         return (0U);
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::width");
     ft_size_t value = this->_width;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (value);
@@ -1000,10 +990,8 @@ ft_size_t bmp_image::width() const noexcept
 
 ft_size_t bmp_image::height() const noexcept
 {
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    if (this->lock_for_operation("bmp_image::height") != FT_ERR_SUCCESS)
         return (0U);
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::height");
     ft_size_t value = this->_height;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (value);
@@ -1011,10 +999,8 @@ ft_size_t bmp_image::height() const noexcept
 
 ft_size_t bmp_image::pixel_size() const noexcept
 {
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    if (this->lock_for_operation("bmp_image::pixel_size") != FT_ERR_SUCCESS)
         return (0U);
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::pixel_size");
     ft_size_t value = this->_pixel_size;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (value);
@@ -1022,6 +1008,7 @@ ft_size_t bmp_image::pixel_size() const noexcept
 
 ft_bool bmp_image::is_initialised() const noexcept
 {
+    bmp_image::set_error(FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         return (FT_TRUE);
     return (FT_FALSE);
@@ -1034,11 +1021,9 @@ int32_t bmp_image::get_pixel(ft_size_t coordinate_x,
     ft_size_t pixel_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::get_pixel");
     if (lock_error != FT_ERR_SUCCESS)
-        return (bmp_image::set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::get_pixel");
+        return (lock_error);
     if (red == ft_nullptr || green == ft_nullptr || blue == ft_nullptr
         || alpha == ft_nullptr)
     {
@@ -1066,11 +1051,9 @@ int32_t bmp_image::set_pixel(ft_size_t coordinate_x,
     ft_size_t pixel_index;
     int32_t lock_error;
 
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+    lock_error = this->lock_for_operation("bmp_image::set_pixel");
     if (lock_error != FT_ERR_SUCCESS)
-        return (this->set_error(lock_error));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "bmp_image::set_pixel");
+        return (lock_error);
     if (coordinate_x >= this->_width || coordinate_y >= this->_height)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);

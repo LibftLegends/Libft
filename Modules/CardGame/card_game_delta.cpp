@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 
 static ft_bool card_game_host_intents_equal(
     const card_game_host_intent_record &left,
@@ -418,6 +419,8 @@ int32_t card_game_engine::apply_snapshot_internal(
 int32_t card_game_engine::apply_snapshot(
     const card_game_snapshot &snapshot) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::apply_snapshot");
     card_game_snapshot before_state;
     int32_t result;
     int32_t restore_error;
@@ -438,12 +441,14 @@ int32_t card_game_engine::apply_snapshot(
 int32_t card_game_engine::create_delta(const card_game_snapshot &baseline,
     card_game_delta *delta) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::create_delta");
     card_game_snapshot current_snapshot;
     uint32_t player_id;
     uint32_t baseline_host_intent_count;
     int32_t result;
 
-    if (this->_initialised_state != 2U || delta == ft_nullptr
+    if (delta == ft_nullptr
         || baseline.format_version != FT_CARD_GAME_STATE_FORMAT_VERSION
         || baseline.player_count != this->_player_count
         || baseline.next_host_intent_sequence == 0U
@@ -836,6 +841,8 @@ int32_t card_game_engine::apply_delta_internal(
         ft_memcpy(this->_modifiers, delta.modifiers,
             sizeof(this->_modifiers));
     }
+    // Explicit instance IDs do not advance the automatic ID cursor.
+    // Preserve the replicated cursor. Allocation skips occupied IDs.
     player_id = 0U;
     while (player_id < delta.player_count)
     {
@@ -863,9 +870,6 @@ int32_t card_game_engine::apply_delta_internal(
                 if (this->_decks[player_id].push_bottom_entry(entry)
                     != FT_ERR_SUCCESS)
                     return (FT_ERR_INVALID_STATE);
-                if (entry.instance_id >= this->_next_deck_instance_id
-                    && entry.instance_id != UINT32_MAX)
-                    this->_next_deck_instance_id = entry.instance_id + 1U;
                 deck_index += 1U;
             }
             this->_hand_count[player_id] =
@@ -878,12 +882,6 @@ int32_t card_game_engine::apply_delta_internal(
                 this->_hand[player_id][hand_index].instance_id =
                     delta.players[player_id]
                         .hand_instance_ids[hand_index];
-                if (this->_hand[player_id][hand_index].instance_id
-                    >= this->_next_deck_instance_id
-                    && this->_hand[player_id][hand_index].instance_id
-                        != UINT32_MAX)
-                    this->_next_deck_instance_id =
-                        this->_hand[player_id][hand_index].instance_id + 1U;
                 hand_index += 1U;
             }
             this->_health[player_id] = delta.players[player_id].health;
@@ -899,6 +897,8 @@ int32_t card_game_engine::apply_delta_internal(
 
 int32_t card_game_engine::apply_delta(const card_game_delta &delta) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::apply_delta");
     if (delta.global_state_changed == FT_FALSE && delta.changed_player_mask == 0U)
         return (this->apply_delta_internal(delta));
 

@@ -1,5 +1,7 @@
 # Libft individual test case count
 
+**Game and CardGame progress**  The [CardGame tracker](missing_test_cases/cardgame_module_review.md) records all 990 planned cases and seven corrections complete. The [1,000-test batch](missing_test_cases/game_cardgame_1000_implementation_batch.md) covers 598 Game cases, two remaining CardGame tests and 400 additional gameplay tests. The [second batch](missing_test_cases/game_cardgame_second_1000_implementation_batch.md) adds 57 planned Game cases, 143 graph tests and 800 additional CardGame tests. [Game](missing_test_cases/game_module_review.md) now has 655 of 1,425 planned cases implemented. The original totals below describe audit scope.
+
 **Original grouped review snapshot — 2026-12-05 (pre-atomic expansion).** This report counts independently assertable lifecycle or other behavior scenarios recorded in the 11 module ledgers. It is not a count of all possible tests, registered test functions, assertions, or test executions. The main rollup covers all 53 `Libft/Modules` directories; lifecycle class census coverage remains incomplete.
 
 ## Count method and status meanings
@@ -518,6 +520,11 @@ The bullets below are normalized from the module ledgers. Cross-reference-only `
 - **GAME-O05 — PROVISIONAL.** Audit `game_inventory::restore_snapshot(snapshot)` exact `items.size()==capacity` and `capacity+1` boundaries, with output/state preservation and exact errno. / Declaration/implementation: `game_inventory.hpp::restore_snapshot`, `game_inventory.cpp::restore_snapshot`. Snapshot tests exist under `test_game_crafting_query_snapshot.cpp` and character snapshot suites, but I did not verify both exact boundary values for inventory restore itself.
 
 #### CardGame
+
+The [CardGame tracker](missing_test_cases/cardgame_module_review.md) supersedes the original status labels below. The five earlier lifecycle cases and all six follow-up checklists are complete. Historical provisional groups O06 through O08 remain outside the accepted count.
+
+**Original grouped evidence**
+
 ##### Lifecycle
 - **CARDGAME-L01 — COVERED.** `card_game_engine::initialize(rules)` → destroy → initialize with a changed configuration succeeds and uses the new configuration. / `test_card_game_engine.cpp::test_card_game_engine_reinitialized_match_allows_new_configuration`.
 - **CARDGAME-L02 — COVERED.** Engine move preserves initialized state and source becomes non-owning/destroyed after transfer. / `test_card_game_engine.cpp::test_card_game_engine_move_preserves_live_state_and_zone_growth` checks destination live data after `move`; the source is inspected for moved-from state.

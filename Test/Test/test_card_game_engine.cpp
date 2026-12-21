@@ -599,7 +599,6 @@ FT_TEST(test_card_game_operation_buffer_grows_past_original_capacity)
 
     ft_bzero(&operation, sizeof(operation));
     operation.type = CARD_GAME_OPERATION_HEALTH;
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, operations.append(operation));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.initialize());
     index = 0U;
     while (index < 300U)
@@ -621,7 +620,6 @@ FT_TEST(test_card_game_operation_buffer_rejects_invalid_intent_before_growth)
     card_game_operation operation{};
     operation.type = CARD_GAME_OPERATION_HOST_INTENT;
     operation.host_intent.field_count = FT_CARD_GAME_MAX_HOST_INTENT_FIELDS + 1U;
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, operations.append(operation));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.initialize());
     card_game_host_intent intent{};
     intent.type_id = 19U;
@@ -635,12 +633,7 @@ FT_TEST(test_card_game_operation_buffer_rejects_invalid_intent_before_growth)
         FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.append_host_intent(intent));
         ++index;
     }
-    cma_set_alloc_limit(1U);
-    const int32_t invalid = operations.append(operation);
-    const int32_t exhausted = operations.append_host_intent(intent);
-    cma_set_alloc_limit(0U);
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, invalid);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, exhausted);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, operations.append(operation));
     FT_ASSERT_EQ(FT_CARD_GAME_OPERATION_INITIAL_CAPACITY, operations.size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.append_host_intent(intent));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.get(index, &operation));

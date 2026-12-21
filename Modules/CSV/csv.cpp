@@ -1,5 +1,7 @@
 #include "csv.hpp"
 
+#include <cerrno>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <new>
@@ -366,6 +368,7 @@ int32_t ft_csv_document::initialize_from_file(const char *file_path,
 int32_t ft_csv_document::initialize(const ft_csv_document &other) noexcept
 {
     int32_t error_code;
+    const int32_t source_error = ft_csv_document::_last_error;
 
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
@@ -382,37 +385,30 @@ int32_t ft_csv_document::initialize(const ft_csv_document &other) noexcept
         if (error_code != FT_ERR_SUCCESS)
             return (ft_csv_document::set_error(error_code));
     }
-    error_code = this->initialize();
-    if (error_code != FT_ERR_SUCCESS)
-        return (ft_csv_document::set_error(error_code));
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_delimiter = other._delimiter;
         this->_has_header = other._has_header;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (ft_csv_document::set_error(other._last_error));
+        return (ft_csv_document::set_error(source_error));
     }
     error_code = this->_fields.initialize(other._fields);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->_row_offsets.initialize(other._row_offsets);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->_row_lengths.initialize(other._row_lengths);
     if (error_code != FT_ERR_SUCCESS)
     {
-        (void)this->destroy();
+        (void)this->_fields.destroy();
+        (void)this->_row_offsets.destroy();
+        (void)this->_row_lengths.destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (ft_csv_document::set_error(error_code));
     }
-    error_code = this->_row_offsets.initialize(other._row_offsets);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)this->destroy();
-        return (ft_csv_document::set_error(error_code));
-    }
-    error_code = this->_row_lengths.initialize(other._row_lengths);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)this->destroy();
-        return (ft_csv_document::set_error(error_code));
-    }
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     this->_delimiter = other._delimiter;
     this->_has_header = other._has_header;
-    return (ft_csv_document::set_error(other._last_error));
+    return (ft_csv_document::set_error(source_error));
 }
 
 int32_t ft_csv_document::initialize(ft_csv_document &&other) noexcept
@@ -446,6 +442,7 @@ int32_t ft_csv_document::destroy() noexcept
 int32_t ft_csv_document::move(ft_csv_document &other) noexcept
 {
     int32_t error_code;
+    const int32_t source_error = ft_csv_document::_last_error;
 
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
@@ -466,7 +463,7 @@ int32_t ft_csv_document::move(ft_csv_document &other) noexcept
         this->_delimiter = other._delimiter;
         this->_has_header = other._has_header;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (ft_csv_document::set_error(other._last_error));
+        return (ft_csv_document::set_error(source_error));
     }
     error_code = this->_fields.move(other._fields);
     if (error_code != FT_ERR_SUCCESS)
@@ -497,10 +494,11 @@ int32_t ft_csv_document::move(ft_csv_document &other) noexcept
     }
     this->_delimiter = other._delimiter;
     this->_has_header = other._has_header;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._delimiter = ',';
     other._has_header = FT_FALSE;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (ft_csv_document::set_error(FT_ERR_SUCCESS));
+    return (ft_csv_document::set_error(source_error));
 }
 
 ft_bool ft_csv_document::find_header_column_index(const char *column_name,
@@ -534,6 +532,7 @@ ft_size_t ft_csv_document::row_count() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_csv_document::row_count");
+    (void)ft_csv_document::set_error(FT_ERR_SUCCESS);
     return (this->_row_lengths.size());
 }
 
@@ -554,6 +553,7 @@ ft_bool ft_csv_document::has_header() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_csv_document::has_header");
+    (void)ft_csv_document::set_error(FT_ERR_SUCCESS);
     return (this->_has_header);
 }
 
@@ -561,6 +561,7 @@ char ft_csv_document::delimiter() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_csv_document::delimiter");
+    (void)ft_csv_document::set_error(FT_ERR_SUCCESS);
     return (this->_delimiter);
 }
 
@@ -824,13 +825,13 @@ int32_t ft_csv_document::write_to_string(ft_string &output) const noexcept
     {
         error_code = output.initialize();
         if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
+            return (ft_csv_document::set_error(error_code));
     }
     else
     {
         error_code = output.clear();
         if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
+            return (ft_csv_document::set_error(error_code));
     }
     row_total = this->_row_lengths.size();
     row_index = 0;
@@ -838,30 +839,30 @@ int32_t ft_csv_document::write_to_string(ft_string &output) const noexcept
     {
         field_pointer = this->get_row(row_index, &column_total);
         if (field_pointer == ft_nullptr)
-            return (FT_ERR_INVALID_OPERATION);
+            return (ft_csv_document::set_error(FT_ERR_INVALID_OPERATION));
         column_index = 0;
         while (column_index < column_total)
         {
             if (column_index > 0)
             {
                 if (output.append(this->_delimiter) != FT_ERR_SUCCESS)
-                    return (output.get_error());
+                    return (ft_csv_document::set_error(output.get_error()));
             }
             const ft_string &field = field_pointer[column_index];
             error_code = csv_append_escaped_field(output, field.c_str(),
                 field.size(), this->_delimiter);
             if (error_code != FT_ERR_SUCCESS)
-                return (error_code);
+                return (ft_csv_document::set_error(error_code));
             column_index += 1;
         }
         if (row_index + 1 < row_total)
         {
             if (output.append('\n') != FT_ERR_SUCCESS)
-                return (output.get_error());
+                return (ft_csv_document::set_error(output.get_error()));
         }
         row_index += 1;
     }
-    return (FT_ERR_SUCCESS);
+    return (ft_csv_document::set_error(FT_ERR_SUCCESS));
 }
 
 static int32_t csv_parse_int64_field(const char *field, int64_t *value_out)
@@ -872,8 +873,8 @@ static int32_t csv_parse_int64_field(const char *field, int64_t *value_out)
     if (field == ft_nullptr || value_out == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     end_pointer = ft_nullptr;
-    parsed_value = ft_strtol(field, &end_pointer, 10);
-    if (end_pointer == ft_nullptr || end_pointer == field || *end_pointer != '\0')
+    if (ft_parse_int64(field, &end_pointer, &parsed_value) != FT_ERR_SUCCESS
+        || *end_pointer != '\0')
         return (FT_ERR_INVALID_ARGUMENT);
     *value_out = parsed_value;
     return (FT_ERR_SUCCESS);
@@ -886,9 +887,16 @@ static int32_t csv_parse_double_field(const char *field, double *value_out)
     if (field == ft_nullptr || value_out == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     end_pointer = ft_nullptr;
-    *value_out = std::strtod(field, &end_pointer);
+    const int32_t saved_errno = errno;
+    errno = 0;
+    const double parsed_value = std::strtod(field, &end_pointer);
+    const int32_t conversion_error = errno;
+    errno = saved_errno;
+    if (conversion_error == ERANGE && std::isinf(parsed_value))
+        return (FT_ERR_INVALID_ARGUMENT);
     if (end_pointer == ft_nullptr || end_pointer == field || *end_pointer != '\0')
         return (FT_ERR_INVALID_ARGUMENT);
+    *value_out = parsed_value;
     return (FT_ERR_SUCCESS);
 }
 
@@ -935,16 +943,16 @@ int32_t ft_csv_document::write_to_backend(ft_document_sink &sink) const noexcept
         "ft_csv_document::write_to_backend");
     error_code = output.initialize();
     if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
+        return (ft_csv_document::set_error(error_code));
     error_code = this->write_to_string(output);
     if (error_code != FT_ERR_SUCCESS)
     {
         (void)output.destroy();
-        return (error_code);
+        return (ft_csv_document::set_error(error_code));
     }
     error_code = sink.write_all(output.c_str(), output.size());
     (void)output.destroy();
-    return (error_code);
+    return (ft_csv_document::set_error(error_code));
 }
 
 int32_t ft_csv_document::write_to_file(const char *file_path) const noexcept
@@ -955,19 +963,19 @@ int32_t ft_csv_document::write_to_file(const char *file_path) const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_csv_document::write_to_file");
     if (file_path == ft_nullptr)
-        return (FT_ERR_INVALID_POINTER);
+        return (ft_csv_document::set_error(FT_ERR_INVALID_POINTER));
     error_code = output.initialize();
     if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
+        return (ft_csv_document::set_error(error_code));
     error_code = this->write_to_string(output);
     if (error_code != FT_ERR_SUCCESS)
     {
         (void)output.destroy();
-        return (error_code);
+        return (ft_csv_document::set_error(error_code));
     }
     error_code = file_write_all(file_path, output.c_str(), output.size());
     (void)output.destroy();
-    return (error_code);
+    return (ft_csv_document::set_error(error_code));
 }
 
 int32_t ft_csv_document::get_error() const noexcept

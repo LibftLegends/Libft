@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 
 static ft_bool card_game_command_request_ids_unique(uint64_t *begin,
     uint64_t *end) noexcept
@@ -272,6 +273,8 @@ int32_t card_game_engine::resolve_draw_attempt(uint32_t player_id) noexcept
 int32_t card_game_engine::submit_command(
     const card_game_command &command, void *context) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::submit_command");
     return (this->submit_command_internal(command, context, ft_nullptr));
 }
 
@@ -563,6 +566,8 @@ static ft_bool card_game_action_commands_equal(
 int32_t card_game_engine::submit_action(const card_game_action &action,
     card_game_action_result *result, void *context) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::submit_action");
     return (this->submit_action_internal(action, result, context, 0U,
         FT_FALSE));
 }
@@ -571,6 +576,8 @@ int32_t card_game_engine::submit_host_action(const card_game_action &action,
     card_game_action_result *result, void *context,
     uint64_t authoritative_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::submit_host_action");
     return (this->submit_action_internal(action, result, context,
         authoritative_epoch, FT_TRUE));
 }
@@ -677,10 +684,10 @@ int32_t card_game_engine::submit_action_internal(
 
 int32_t card_game_engine::get_command_record_count(uint32_t *count) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_command_record_count");
     if (count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
     *count = this->_command_record_count;
     return (FT_ERR_SUCCESS);
 }
@@ -688,10 +695,10 @@ int32_t card_game_engine::get_command_record_count(uint32_t *count) const noexce
 int32_t card_game_engine::get_command_record(uint32_t index,
     card_game_command_record *record) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_command_record");
     if (record == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
     if (index >= this->_command_record_count)
         return (FT_ERR_NOT_FOUND);
     *record = this->_command_records[index];
@@ -701,13 +708,14 @@ int32_t card_game_engine::get_command_record(uint32_t index,
 int32_t card_game_engine::serialize_command_records(uint8_t *output,
     uint32_t output_capacity, uint32_t *output_size) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::serialize_command_records");
     uint32_t required_size;
     uint32_t offset;
     uint32_t index;
     const card_game_command_record *record;
 
-    if (output == ft_nullptr || output_size == ft_nullptr
-        || this->_initialised_state != 2U)
+    if (output == ft_nullptr || output_size == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     required_size = FT_CARD_GAME_REPLAY_HEADER_BYTES
         + this->_command_record_count * FT_CARD_GAME_REPLAY_V13_RECORD_BYTES;
@@ -759,6 +767,8 @@ int32_t card_game_engine::serialize_command_records(uint8_t *output,
 int32_t card_game_engine::deserialize_command_records(const uint8_t *input,
     uint32_t input_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::deserialize_command_records");
     card_game_command_record *records;
     uint32_t magic;
     uint32_t version;
@@ -774,7 +784,7 @@ int32_t card_game_engine::deserialize_command_records(const uint8_t *input,
 
 
     records = ft_nullptr;
-    if (input == ft_nullptr || this->_initialised_state != 2U
+    if (input == ft_nullptr
         || input_size < FT_CARD_GAME_REPLAY_HEADER_BYTES)
         return (FT_ERR_INVALID_ARGUMENT);
     offset = 0U;
@@ -965,7 +975,9 @@ int32_t card_game_engine::deserialize_command_records(const uint8_t *input,
             return (read_error);
         }
         if ((record->command.type == CARD_GAME_INTENT_DRAW_CARD
-                && (record->command.draw_count == 0U
+                && (record->command.card_id != 0U
+                    || record->command.target_instance != 0U
+                    || record->command.draw_count == 0U
                     || record->command.draw_count
                         > FT_CARD_GAME_MAX_DRAW_COUNT))
             || (record->command.type != CARD_GAME_INTENT_DRAW_CARD
@@ -1112,11 +1124,13 @@ int32_t card_game_engine::replay_command_records(
     const card_game_command_record *records, uint32_t record_count,
     void *context) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::replay_command_records");
     uint32_t index;
     int32_t command_error;
     int32_t restore_error;
 
-    if (this->_initialised_state != 2U || this->_player_count == 0U
+    if (this->_player_count == 0U
         || record_count > FT_CARD_GAME_MAX_COMMAND_RECORDS
         || (record_count > 0U && records == ft_nullptr))
         return (FT_ERR_INVALID_ARGUMENT);

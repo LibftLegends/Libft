@@ -1,4 +1,5 @@
 #include "card_game_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <algorithm>
 
 int32_t card_game_engine::find_host_intent_definition(uint32_t type_id,
@@ -76,12 +77,13 @@ int32_t card_game_engine::validate_host_intent(
 int32_t card_game_engine::register_host_intent_type(
     const card_game_host_intent_definition &definition) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::register_host_intent_type");
     const card_game_host_intent_definition *existing_definition;
     card_game_host_intent_definition normalized_definition;
     uint32_t index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_player_count != 0U || definition.type_id == 0U
+    if (this->_player_count != 0U || definition.type_id == 0U
         || definition.version == 0U
         || definition.field_count > FT_CARD_GAME_MAX_HOST_INTENT_FIELDS)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -121,12 +123,12 @@ int32_t card_game_engine::register_host_intent_type(
 int32_t card_game_engine::configure_draw_policy(
     const card_game_draw_policy &policy) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::configure_draw_policy");
     const card_game_host_intent_definition *definition;
     card_game_zone_store_definition zone;
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (this->_player_count != 0U || policy.discard_zone_id == 0U
         || policy.burned_zone_id == 0U
         || (policy.reshuffle_discard != FT_TRUE
@@ -170,8 +172,9 @@ int32_t card_game_engine::configure_draw_policy(
 int32_t card_game_engine::get_pending_host_intent_count(
     uint32_t *count) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || count == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_pending_host_intent_count");
+    if (count == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *count = this->_host_intent_record_count;
     return (FT_ERR_SUCCESS);
@@ -180,8 +183,9 @@ int32_t card_game_engine::get_pending_host_intent_count(
 int32_t card_game_engine::get_next_host_intent_sequence(
     uint64_t *sequence) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || sequence == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::get_next_host_intent_sequence");
+    if (sequence == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *sequence = this->_next_host_intent_sequence;
     return (FT_ERR_SUCCESS);
@@ -205,8 +209,9 @@ uint32_t card_game_engine::host_intent_first_range_count() const noexcept
 int32_t card_game_engine::inspect_pending_host_intent(uint32_t index,
     card_game_host_intent_record *record) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || record == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::inspect_pending_host_intent");
+    if (record == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (index >= this->_host_intent_record_count)
         return (FT_ERR_NOT_FOUND);
@@ -217,8 +222,9 @@ int32_t card_game_engine::inspect_pending_host_intent(uint32_t index,
 int32_t card_game_engine::peek_pending_host_intent(
     card_game_host_intent_record *record) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || record == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::peek_pending_host_intent");
+    if (record == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_host_intent_record_count == 0U)
         return (FT_ERR_NOT_FOUND);
@@ -228,8 +234,8 @@ int32_t card_game_engine::peek_pending_host_intent(
 
 int32_t card_game_engine::acknowledge_host_intent(uint64_t sequence) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::acknowledge_host_intent");
     if (this->_host_intent_record_count == 0U)
         return (FT_ERR_NOT_FOUND);
     if (this->_host_intent_records[this->_host_intent_record_head].sequence
@@ -305,9 +311,11 @@ void card_game_engine::store_host_intent(const card_game_host_intent &intent) no
 int32_t card_game_engine::emit_event(uint32_t event_type,
     uint32_t source_instance, uint32_t target_instance) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::emit_event");
     int32_t grow_error;
 
-    if (this->_initialised_state != 2U || event_type == 0U)
+    if (event_type == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_event_count >= FT_CARD_GAME_MAX_EVENTS)
         return (FT_ERR_FULL);
@@ -471,8 +479,8 @@ uint32_t card_game_engine::find_event_effect_position(uint32_t event_type) const
 
 int32_t card_game_engine::resolve_events() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_ARGUMENT);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::resolve_events");
     if (this->_event_effect_count == 0U)
     {
         this->_event_count = 0U;
@@ -491,6 +499,7 @@ int32_t card_game_engine::resolve_events() noexcept
 
     card_game_operation_buffer operations;
     card_game_operation_buffer pending_host_intents;
+    ft_bool has_pending_intents = FT_FALSE;
     card_game_effect_context context;
     card_game_operation operation;
     int32_t error_code;
@@ -641,8 +650,12 @@ int32_t card_game_engine::resolve_events() noexcept
                         error_code = this->validate_host_intent(
                             operation.host_intent);
                         if (error_code == FT_ERR_SUCCESS
-                            && pending_host_intents.size() == 0U)
+                            && has_pending_intents == FT_FALSE)
+                        {
                             error_code = pending_host_intents.initialize();
+                            if (error_code == FT_ERR_SUCCESS)
+                                has_pending_intents = FT_TRUE;
+                        }
                         if (error_code == FT_ERR_SUCCESS)
                             error_code = pending_host_intents.append(
                                 operation);
@@ -686,7 +699,7 @@ int32_t card_game_engine::resolve_events() noexcept
         }
         event_index += 1U;
     }
-    if (pending_host_intents.size() > 0U)
+    if (has_pending_intents == FT_TRUE)
     {
         uint32_t required_count;
 
@@ -731,7 +744,9 @@ int32_t card_game_engine::resolve_events() noexcept
 
 int32_t card_game_engine::advance_phase() noexcept
 {
-    if (this->_initialised_state != 2U || this->_phase_count == 0U)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_engine::advance_phase");
+    if (this->_phase_count == 0U)
         return (FT_ERR_INVALID_STATE);
     uint32_t current_index = 0U;
     while (current_index < this->_phase_count

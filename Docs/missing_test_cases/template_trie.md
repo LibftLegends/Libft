@@ -1,5 +1,7 @@
 # Trie test inventory
 
+Windows verification on 2026-12-19 covered 13 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_trie-13) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/trie.hpp`, both direct registered test files, the compile fixture and README. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration. The trie owns its nodes, edge arrays and terminal metadata. Stored payload pointers refer to caller-owned objects.
 
 ## Receiver guards

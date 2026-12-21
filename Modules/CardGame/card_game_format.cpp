@@ -1,4 +1,5 @@
 #include "card_game_format.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../Crypto/crypto_primitives.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Basic/class_nullptr.hpp"
@@ -396,7 +397,9 @@ int32_t card_game_format::initialize(
     int32_t result;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "card_game_format::initialize",
+            "called while object is already initialised");
     result = this->validate_config(config);
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -424,6 +427,9 @@ int32_t card_game_format::initialize(
 
 int32_t card_game_format::destroy() noexcept
 {
+    if (this->_config == ft_nullptr
+        && this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        return (FT_ERR_SUCCESS);
     if (this->_config != ft_nullptr)
         cma_free(this->_config);
     this->_config = ft_nullptr;
@@ -435,12 +441,12 @@ int32_t card_game_format::move(card_game_format &other) noexcept
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state,
+        "card_game_format::move");
     (void)this->destroy();
     this->_config = other._config;
     this->_hash = other._hash;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     other._config = ft_nullptr;
     (void)other.destroy();
     return (FT_ERR_SUCCESS);
@@ -449,20 +455,20 @@ int32_t card_game_format::move(card_game_format &other) noexcept
 int32_t card_game_format::get_config(
     card_game_format_config *config) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_format::get_config");
     if (config == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     *config = *this->_config;
     return (FT_ERR_SUCCESS);
 }
 
 int32_t card_game_format::get_hash(card_game_format_hash *hash) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_format::get_hash");
     if (hash == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     *hash = this->_hash;
     return (FT_ERR_SUCCESS);
 }
@@ -473,10 +479,10 @@ int32_t card_game_format::is_card_legal(uint32_t card_id,
     card_game_format_card_rule rule;
     int32_t result;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_format::is_card_legal");
     if (copy_limit == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     result = this->find_rule(card_id, &rule);
     if (result != FT_ERR_SUCCESS)
         return (FT_ERR_NOT_FOUND);
@@ -503,10 +509,10 @@ int32_t card_game_format::is_card_legal(uint32_t card_id,
 int32_t card_game_format::get_exception(uint32_t card_id, uint32_t rule_id,
     card_game_format_exception *exception) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_format::get_exception");
     if (exception == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     const card_game_format_exception *start = this->_config->exceptions;
     const card_game_format_exception *end = start + this->_config->exception_count;
     const card_game_format_exception *found = std::lower_bound(start, end, rule_id,
@@ -565,6 +571,8 @@ int32_t card_game_format::validate_deck(const card_game_deck &deck,
     uint32_t previous_index;
     int32_t result;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "card_game_format::validate_deck");
     if (diagnostic == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     diagnostic->error_code = FT_ERR_SUCCESS;
@@ -573,8 +581,6 @@ int32_t card_game_format::validate_deck(const card_game_deck &deck,
     diagnostic->observed_count = 0U;
     diagnostic->permitted_count = 0U;
     diagnostic->deciding_rule_id = 0U;
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (deck.zone_count > FT_CARD_GAME_DECK_CODE_MAX_ZONES
         || deck.format_id != this->_config->format_id
         || deck.profile_id != this->_config->profile_id

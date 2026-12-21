@@ -293,9 +293,17 @@ int32_t ft_vector<ElementType>::destroy() noexcept
 template <typename ElementType>
 int32_t ft_vector<ElementType>::initialize(const ft_vector<ElementType> &other)
 {
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+    {
+        errno_abort_lifecycle(other._initialised_state, "ft_vector::initialize",
+            "source object is uninitialised");
+        return (ft_vector<ElementType>::set_error(FT_ERR_INVALID_STATE));
+    }
     int32_t initialization_error = this->initialize();
     if (initialization_error != FT_ERR_SUCCESS)
         return (ft_vector<ElementType>::set_error(initialization_error));
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (this->destroy());
     return (ft_vector<ElementType>::set_error(this->copy_from(other)));
 }
 

@@ -56,7 +56,7 @@ FT_TEST(test_scma_initialize_mutex_lock_failure)
         && scma_block_count_ref() == 0U && scma_live_size_ref() == 0U
         && scma_used_size_ref() == 0U;
     const int32_t retry = scma_initialize(64U);
-    const ft_bool usable = scma_handle_is_valid(scma_allocate(8U));
+    const int32_t usable = scma_handle_is_valid(scma_allocate(8U));
     scma_mutex_failure_cleanup();
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, failure);
     FT_ASSERT(offline);

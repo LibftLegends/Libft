@@ -1,5 +1,7 @@
 # Deque test inventory
 
+Windows verification on 2026-12-19 covered 38 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_deque-38) lists their IDs and registrations and supersedes their original missing labels below.
+
 Reviewed `Modules/Template/deque.hpp`, Libft's lifecycle and thread-safety rules, the four deque test files, and direct test references to the type. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.
 
 ## Lifecycle guards

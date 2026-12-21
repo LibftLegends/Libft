@@ -1,5 +1,7 @@
 # `ft_byte_buffer` public test checklist
 
+Windows verification on 2026-12-19 covered 91 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#buffer-91) lists their IDs and registrations and supersedes their original missing labels below.
+
 Native Windows source and test-body review, 2026-12-05. This checklist covers public declarations in [`byte_buffer.hpp`](../../Modules/Buffer/byte_buffer.hpp), implementation in [`buffer_byte_buffer.cpp`](../../Modules/Buffer/buffer_byte_buffer.cpp), and focused bodies in [`test_buffer_byte_buffer.cpp`](../../Test/Test/test_buffer_byte_buffer.cpp) and [`test_buffer_byte_buffer_lifecycle.cpp`](../../Test/Test/test_buffer_byte_buffer_lifecycle.cpp). Each case below is one independent setup. Existing FND IDs are aliases to the durable [foundation baseline](foundation_baseline.md); do not add them a second time. No production code, tests, or builds changed.
 
 The count at the end of this original checklist is historical. The [module review](buffer_module_review.md) adds precise rollback fixtures and reconciles the compiled source and headers. The [scope matrix](../missing_test_scope_matrix.md) tracks accepted cases from the [lifecycle](buffer_lifecycle_followup.md), [serialization](buffer_serialization_followup.md), and [transfer](buffer_transfer_followup.md) follow-ups.

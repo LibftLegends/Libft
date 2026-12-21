@@ -172,6 +172,8 @@ int32_t kv_store_entry::disable_thread_safety() noexcept
 {
     int32_t destroy_error;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "kv_store_entry::disable_thread_safety");
     if (this->_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
     destroy_error = this->_mutex->destroy();

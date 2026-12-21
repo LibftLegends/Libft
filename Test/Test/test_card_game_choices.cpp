@@ -42,6 +42,7 @@ FT_TEST(test_card_game_choices_restores_unordered_ids_and_preserves_wire_padding
         FT_ASSERT_EQ(0U, output[offset]);
         ++offset;
     }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.deserialize(output, size));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.get(1U, &choice));
     FT_ASSERT_EQ(1U, choice.player_id);
@@ -78,6 +79,7 @@ FT_TEST(test_card_game_choices_pending_counts_follow_resolution_and_restore)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.pending_count_for_player(0U, &count));
     FT_ASSERT_EQ(0U, count);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ledger.serialize(wire, sizeof(wire), &size));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.deserialize(wire, size));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.move(restored));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.pending_count(&count));

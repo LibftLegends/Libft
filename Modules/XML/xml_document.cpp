@@ -1,4 +1,5 @@
 #include "xml.hpp"
+#include "xml_file_operations.hpp"
 #include "../Parser/dom.hpp"
 #include "../Advanced/advanced.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
@@ -566,11 +567,11 @@ static const char *parse_node(const char *string, xml_node **out_node,
         return (ft_nullptr);
     }
     int32_t prepare_result = xml_node_prepare_thread_safety(node);
-    if (prepare_result != 0)
+    if (prepare_result != FT_ERR_SUCCESS)
     {
         delete node;
         if (error_code_out)
-            *error_code_out = FT_ERR_INVALID_STATE;
+            *error_code_out = prepare_result;
         return (ft_nullptr);
     }
     while (*string && *string != '>')
@@ -942,8 +943,11 @@ xml_document::xml_document() noexcept
 
 xml_document::~xml_document() noexcept
 {
+    const int32_t saved_error = xml_document::_last_error;
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
+    xml_document::_last_error = saved_error;
     return ;
 }
 
@@ -960,10 +964,10 @@ int32_t xml_document::initialize() noexcept
 
 int32_t xml_document::initialize(const xml_document &other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "xml_document::initialize(copy)", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     const int32_t source_error = other.get_error();
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
@@ -1007,8 +1011,6 @@ int32_t xml_document::initialize(const xml_document &other) noexcept
 
 int32_t xml_document::initialize(xml_document &&other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "xml_document::initialize(move)", "source is uninitialised");
     return (this->move(other));
@@ -1016,10 +1018,10 @@ int32_t xml_document::initialize(xml_document &&other) noexcept
 
 int32_t xml_document::move(xml_document &other) noexcept
 {
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "xml_document::move", "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     const int32_t source_error = other.get_error();
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
@@ -1083,11 +1085,6 @@ int32_t xml_document::load_from_string(const char *xml) noexcept
         this->record_operation_error(FT_ERR_INVALID_ARGUMENT);
         return (FT_ERR_INVALID_ARGUMENT);
     }
-    if (this->_root)
-    {
-        delete this->_root;
-        this->_root = ft_nullptr;
-    }
     xml_node *node = ft_nullptr;
     parse_error = FT_ERR_SUCCESS;
     const char *end = parse_node(xml, &node, ft_nullptr, &parse_error);
@@ -1110,8 +1107,10 @@ int32_t xml_document::load_from_string(const char *xml) noexcept
         this->record_operation_error(FT_ERR_INVALID_ARGUMENT);
         return (FT_ERR_INVALID_ARGUMENT);
     }
+    xml_node *previous_root = this->_root;
     this->_root = node;
     this->unlock(lock_acquired);
+    delete previous_root;
     this->record_operation_error(FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
 }
@@ -1125,18 +1124,21 @@ static int32_t xml_file_error() noexcept
 
 static int32_t xml_read_stream_size(FILE *file, ft_size_t &size) noexcept
 {
-    if (cmp_file_stream_size(file, &size) == FT_ERR_SUCCESS)
+    if (g_xml_file_operations.metadata(file, &size) == FT_ERR_SUCCESS)
         return (FT_ERR_SUCCESS);
 
     // Preserve support for seekable streams that cannot report metadata.
     errno = 0;
-    if (std::fseek(file, 0, SEEK_END) != 0)
+    if (g_xml_file_operations.seek(file, 0, SEEK_END) != 0)
         return (xml_file_error());
-    const int64_t stream_length = std::ftell(file);
-    if (stream_length <= 0)
+    errno = 0;
+    const int64_t stream_length = g_xml_file_operations.tell(file);
+    if (stream_length < 0)
+        return (xml_file_error());
+    if (stream_length == 0)
         return (FT_ERR_INVALID_ARGUMENT);
     errno = 0;
-    if (std::fseek(file, 0, SEEK_SET) != 0)
+    if (g_xml_file_operations.seek(file, 0, SEEK_SET) != 0)
         return (xml_file_error());
     size = static_cast<ft_size_t>(stream_length);
     return (FT_ERR_SUCCESS);
@@ -1166,10 +1168,10 @@ static int32_t read_file_content(const char *file_path, char **out_content)
     {
         errno = 0;
         const size_t native_size = FT_UINT64_TO_NATIVE_SIZE_CAST(size);
-        if (std::fread(buffer, 1, native_size, file) != native_size)
+        if (g_xml_file_operations.read(buffer, 1, native_size, file) != native_size)
             status = xml_file_error();
     }
-    std::fclose(file);
+    g_xml_file_operations.close(file);
     if (status != FT_ERR_SUCCESS)
     {
         cma_free(buffer);
@@ -1246,9 +1248,10 @@ static int32_t write_node(const xml_node *node, ft_string &buffer) noexcept
     if (!node)
         return (FT_ERR_INVALID_ARGUMENT);
     ft_bool lock_acquired = FT_FALSE;
-    if (xml_node_lock(node, &lock_acquired) != FT_ERR_SUCCESS)
-        return (FT_ERR_INVALID_STATE);
-    int32_t status = buffer.append('<');
+    int32_t status = xml_node_lock(node, &lock_acquired);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    status = buffer.append('<');
     if (status == FT_ERR_SUCCESS)
         status = append_node_qualified_name(node, buffer);
     if (status == FT_ERR_SUCCESS)
@@ -1353,17 +1356,17 @@ int32_t xml_document::write_to_file(const char *file_path) const noexcept
     }
     const size_t length = FT_UINT64_TO_NATIVE_SIZE_CAST(content.size());
     errno = 0;
-    if (std::fwrite(content.c_str(), 1, length, file) != length)
+    if (g_xml_file_operations.write(content.c_str(), 1, length, file) != length)
     {
         status = FT_ERR_INVALID_ARGUMENT;
         if (errno != 0)
             status = cmp_map_system_error_to_ft(errno);
-        std::fclose(file);
+        g_xml_file_operations.close(file);
     }
     else
     {
         errno = 0;
-        if (std::fclose(file) != 0)
+        if (g_xml_file_operations.close(file) != 0)
         {
             status = FT_ERR_INVALID_ARGUMENT;
             if (errno != 0)
@@ -1463,7 +1466,10 @@ int32_t xml_document::disable_thread_safety() noexcept
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "xml_document::disable_thread_safety");
     if (!this->_mutex)
+    {
+        this->record_operation_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
+    }
     destroy_error = this->_mutex->destroy();
     delete this->_mutex;
     this->_mutex = ft_nullptr;
@@ -1473,6 +1479,7 @@ int32_t xml_document::disable_thread_safety() noexcept
 
 ft_bool xml_document::is_thread_safe() const noexcept
 {
+    this->record_operation_error(FT_ERR_SUCCESS);
     return (this->_mutex != ft_nullptr);
 }
 
