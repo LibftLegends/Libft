@@ -197,7 +197,10 @@ void cma_free_list_reset(void)
 
 static void *create_stack_block(void)
 {
-    static char memory_block[PAGE_SIZE];
+    /* Every block is carved from this page, so its base must be aligned for
+     * the 16 byte guarantee of operator new and the larger aligned requests;
+     * a plain char array only promises byte alignment. */
+    alignas(64) static char memory_block[PAGE_SIZE];
 
     return (memory_block);
 }
