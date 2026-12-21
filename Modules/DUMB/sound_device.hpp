@@ -47,6 +47,13 @@ class ft_sound_device
         virtual void pause(int32_t pause_on) = 0;
         virtual void play(const ft_sound_clip *clip) = 0;
         virtual void stop(void) = 0;
+        /* Streaming playback: when the device was opened with a spec whose
+         * callback is set, start_stream() has the device call that callback
+         * from its audio thread whenever it needs more samples (the callback
+         * fills `length` bytes of interleaved 16-bit PCM). stop() and close()
+         * end the stream. Backends without streaming return
+         * FT_ERR_INVALID_OPERATION. */
+        virtual int32_t start_stream(void);
 
         uint32_t                     enable_thread_safety() noexcept;
         uint32_t                     disable_thread_safety() noexcept;

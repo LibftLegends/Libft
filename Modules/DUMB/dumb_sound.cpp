@@ -209,6 +209,11 @@ ft_bool ft_sound_device::is_thread_safe() const noexcept
     return (this->_mutex != ft_nullptr);
 }
 
+int32_t ft_sound_device::start_stream(void)
+{
+    return (FT_ERR_INVALID_OPERATION);
+}
+
 ft_sound_device *ft_create_sound_device(void)
 {
     ft_sound_device *sound_device;

@@ -46,6 +46,7 @@
 - `ft_sound_device` - Abstract lifecycle audio output device.
 - `ft_sound_device::open(...)` / `close()` - Open or close the platform audio device.
 - `ft_sound_device::pause(...)` / `play(...)` / `stop()` - Control audio playback.
+- `ft_sound_device::start_stream()` - Streams audio by calling the `ft_sound_spec` callback from the device's audio thread to fill each buffer with 16-bit interleaved PCM. Implemented by the CoreAudio and ALSA backends; other backends return `FT_ERR_INVALID_OPERATION`.
   Keep a clip and its sample data alive and unchanged during playback. Call `stop()` before reloading or destroying a clip that may still be playing.
 - `ft_create_sound_device()` - Allocates the platform sound device implementation.
 

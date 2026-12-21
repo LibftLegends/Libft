@@ -20,11 +20,15 @@ class ft_sound_device_coreaudio : public ft_sound_device
         uint32_t                _bytes_per_frame;
         ft_bool                 _is_running;
         std::atomic<ft_bool>    _refill_enabled;
+        std::atomic<ft_bool>    _streaming;
+        void                    (*_stream_callback)(void *userdata, uint8_t *stream, int32_t length);
+        void                    *_stream_user_data;
         const uint8_t           *_clip_data;
         ft_size_t               _clip_size;
         ft_size_t               _playback_pos;
         ft_bool prepare_clip(const ft_sound_clip *clip);
         ft_bool enqueue_clip_data(AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer);
+        ft_bool enqueue_stream_data(AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer);
         int32_t open_queue(const ft_sound_spec *spec, CFRunLoopRef callback_run_loop);
         static void audio_queue_callback(void *user_data,
             AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer);
@@ -42,6 +46,7 @@ class ft_sound_device_coreaudio : public ft_sound_device
         void pause(int32_t pause_on);
         void play(const ft_sound_clip *clip);
         void stop(void);
+        int32_t start_stream(void);
 #if defined(LIBFT_TEST_BUILD)
         int32_t open_on_run_loop_for_test(const ft_sound_spec *spec, CFRunLoopRef callback_run_loop);
         OSStatus start_offline_for_test(const ft_sound_clip *clip,

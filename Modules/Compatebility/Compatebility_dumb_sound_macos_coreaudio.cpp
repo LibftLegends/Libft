@@ -24,10 +24,34 @@ ft_bool ft_sound_device_coreaudio::enqueue_clip_data(AudioQueueRef audio_queue,
     return (FT_TRUE);
 }
 
+ft_bool ft_sound_device_coreaudio::enqueue_stream_data(AudioQueueRef audio_queue,
+    AudioQueueBufferRef audio_buffer)
+{
+    ft_size_t bytes = audio_buffer->mAudioDataBytesCapacity;
+
+    bytes -= bytes % this->_bytes_per_frame;
+    if (bytes == 0U)
+        return (FT_FALSE);
+    ft_memset(audio_buffer->mAudioData, 0, bytes);
+    if (this->_stream_callback != ft_nullptr)
+        this->_stream_callback(this->_stream_user_data,
+            static_cast<uint8_t *>(audio_buffer->mAudioData),
+            static_cast<int32_t>(bytes));
+    audio_buffer->mAudioDataByteSize = static_cast<uint32_t>(bytes);
+    if (AudioQueueEnqueueBuffer(audio_queue, audio_buffer, 0, ft_nullptr) != noErr)
+        return (FT_FALSE);
+    return (FT_TRUE);
+}
+
 void ft_sound_device_coreaudio::audio_queue_callback(void *user_data,
         AudioQueueRef audio_queue, AudioQueueBufferRef audio_buffer)
 {
     ft_sound_device_coreaudio *sound_device = static_cast<ft_sound_device_coreaudio *>(user_data);
+    if (sound_device->_streaming.load(std::memory_order_acquire))
+    {
+        (void)sound_device->enqueue_stream_data(audio_queue, audio_buffer);
+        return ;
+    }
     if (!sound_device->_refill_enabled.load(std::memory_order_acquire))
         return ;
     if (!sound_device->enqueue_clip_data(audio_queue, audio_buffer)
@@ -41,7 +65,8 @@ void ft_sound_device_coreaudio::audio_queue_callback(void *user_data,
 
 ft_sound_device_coreaudio::ft_sound_device_coreaudio(void)
     : _audio_queue(ft_nullptr), _buffers{}, _bytes_per_frame(0U), _is_running(FT_FALSE),
-      _refill_enabled(FT_FALSE), _clip_data(ft_nullptr), _clip_size(0U), _playback_pos(0U)
+      _refill_enabled(FT_FALSE), _streaming(FT_FALSE), _stream_callback(ft_nullptr),
+      _stream_user_data(ft_nullptr), _clip_data(ft_nullptr), _clip_size(0U), _playback_pos(0U)
 {
     return ;
 }
@@ -97,6 +122,8 @@ int32_t ft_sound_device_coreaudio::open_queue(const ft_sound_spec *spec,
         }
         buffer_index++;
     }
+    this->_stream_callback = spec->callback;
+    this->_stream_user_data = spec->userdata;
     this->_buffers[0] = buffers[0];
     this->_buffers[1] = buffers[1];
     this->_bytes_per_frame = bytes_per_frame;
@@ -173,9 +200,46 @@ void ft_sound_device_coreaudio::play(const ft_sound_clip *clip)
     return ;
 }
 
+int32_t ft_sound_device_coreaudio::start_stream(void)
+{
+    int32_t buffer_index;
+
+    if (this->_audio_queue == ft_nullptr)
+        return (FT_ERR_INVALID_STATE);
+    if (this->_stream_callback == ft_nullptr)
+        return (FT_ERR_INVALID_OPERATION);
+    this->stop();
+    this->_streaming.store(FT_TRUE, std::memory_order_release);
+    buffer_index = 0;
+    while (buffer_index < 2)
+    {
+        if (!this->enqueue_stream_data(this->_audio_queue, this->_buffers[buffer_index]))
+        {
+            this->stop();
+            return (FT_ERR_IO);
+        }
+        buffer_index++;
+    }
+    if (AudioQueueStart(this->_audio_queue, ft_nullptr) != noErr)
+    {
+        this->stop();
+        return (FT_ERR_IO);
+    }
+    this->_is_running = FT_TRUE;
+    return (FT_ERR_SUCCESS);
+}
+
 void ft_sound_device_coreaudio::stop(void)
 {
+    const ft_bool was_streaming = this->_streaming.exchange(FT_FALSE, std::memory_order_acq_rel);
+
     this->_refill_enabled.store(FT_FALSE, std::memory_order_release);
+    if (was_streaming == FT_TRUE && this->_audio_queue != ft_nullptr)
+    {
+        if (AudioQueueStop(this->_audio_queue, FT_TRUE) == noErr)
+            this->_is_running = FT_FALSE;
+        return ;
+    }
     if (this->_clip_data != ft_nullptr && AudioQueueStop(this->_audio_queue, FT_TRUE) == noErr)
     {
         this->_is_running = FT_FALSE;
