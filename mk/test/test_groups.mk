@@ -127,6 +127,7 @@ VOXEL_TEST_FILES := \
 	Test/test_voxel_lighting_mesh_boundaries.cpp \
 	Test/test_voxel_shadow.cpp \
 	Test/test_voxel_mesh.cpp \
+	Test/test_voxel_world_blocks.cpp \
 	Test/test_terrain_script_register_api.cpp \
 	Test/test_terrain_script_execute.cpp \
 	Test/test_terrain_runtime_blocks.cpp

@@ -66,6 +66,18 @@ ft_bool voxel_block_is_solid(uint32_t block_id) noexcept;
 ft_bool voxel_block_is_transparent(uint32_t block_id) noexcept;
 ft_bool voxel_block_is_liquid(uint32_t block_id) noexcept;
 ft_bool voxel_block_is_fluid_source(uint32_t block_id) noexcept;
+ft_bool voxel_block_is_flowing_water(uint32_t block_id) noexcept;
+ft_bool voxel_block_is_flowing_lava(uint32_t block_id) noexcept;
+/* Source or flowing, of either fluid. */
+ft_bool voxel_block_is_water_fluid(uint32_t block_id) noexcept;
+ft_bool voxel_block_is_lava_fluid(uint32_t block_id) noexcept;
+/* How much fluid a block holds: sources are 8 (water) and 4 (lava), flowing
+ * water 7 down to 1, flowing lava 3 down to 1, anything else 0. */
+uint32_t voxel_fluid_level(uint32_t block_id) noexcept;
+uint32_t voxel_flowing_water_for_level(uint32_t level) noexcept;
+uint32_t voxel_flowing_lava_for_level(uint32_t level) noexcept;
+/* Plants drawn as two crossed quads instead of a cube. */
+ft_bool voxel_block_is_cross_plant(uint32_t block_id) noexcept;
 ft_bool voxel_block_is_flowing_fluid(uint32_t block_id) noexcept;
 ft_bool voxel_block_is_replaceable(uint32_t block_id) noexcept;
 ft_bool voxel_block_can_host_ore(uint32_t block_id) noexcept;

@@ -73,7 +73,13 @@ static constexpr const char *VOXEL_BUILTIN_BLOCK_NAMES[] =
     "voxel:farmland", "voxel:paper_reed",
 	"voxel:paper_reed_immature", "voxel:sandstone", "voxel:ladder",
 	"voxel:trapdoor_closed", "voxel:trapdoor_open",
-	"voxel:spider_corpse"
+	"voxel:spider_corpse", "voxel:oak_planks", "voxel:cobblestone",
+	"voxel:glass", "voxel:torch", "voxel:hay_bale", "voxel:dirt_path",
+	"voxel:sapling_oak", "voxel:sapling_birch", "voxel:sapling_pine",
+	"voxel:flowing_water_6", "voxel:flowing_water_5",
+	"voxel:flowing_water_4", "voxel:flowing_water_3",
+	"voxel:flowing_water_2", "voxel:flowing_water_1",
+	"voxel:flowing_lava_2", "voxel:flowing_lava_1", "voxel:bookshelf"
 };
 
 static_assert(sizeof(VOXEL_BUILTIN_BLOCK_NAMES)

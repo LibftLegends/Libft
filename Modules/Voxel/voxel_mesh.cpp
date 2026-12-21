@@ -263,9 +263,11 @@ struct chunk_mesh_section_masks
 
 static ft_bool chunk_mesh_block_is_special(uint32_t block_id) noexcept
 {
-    return (block_id == VOXEL_GENERATOR_LADDER_BLOCK
+    if (block_id == VOXEL_GENERATOR_LADDER_BLOCK
         || block_id == VOXEL_GENERATOR_TRAPDOOR_CLOSED_BLOCK
-        || block_id == VOXEL_GENERATOR_TRAPDOOR_OPEN_BLOCK);
+        || block_id == VOXEL_GENERATOR_TRAPDOOR_OPEN_BLOCK)
+        return (FT_TRUE);
+    return (voxel_block_is_cross_plant(block_id));
 }
 
 static chunk_mesh_section_masks chunk_mesh_read_section_masks(
@@ -473,7 +475,7 @@ static int32_t chunk_mesh_append_quad(chunk_mesh &mesh,
         base_vertex, base_vertex + 2U, base_vertex + 3U
     };
     ft_vector<uint32_t> *partition = &mesh.solid_indices;
-    if (block_id == VOXEL_GENERATOR_WATER_BLOCK)
+    if (voxel_block_is_water_fluid(block_id) == FT_TRUE)
         partition = &mesh.water_indices;
     int32_t error_code = mesh.vertices.append(vertices, 4U);
     if (error_code == FT_ERR_SUCCESS)
@@ -700,6 +702,27 @@ static int32_t chunk_mesh_face_light(const game_voxel_chunk &chunk,
     return (FT_ERR_SUCCESS);
 }
 
+static void chunk_mesh_face_offset(chunk_mesh_face face, int32_t *offset_x,
+    int32_t *offset_y, int32_t *offset_z) noexcept
+{
+    *offset_x = 0;
+    *offset_y = 0;
+    *offset_z = 0;
+    if (face == CHUNK_MESH_FACE_WEST)
+        *offset_x = -1;
+    else if (face == CHUNK_MESH_FACE_EAST)
+        *offset_x = 1;
+    else if (face == CHUNK_MESH_FACE_DOWN)
+        *offset_y = -1;
+    else if (face == CHUNK_MESH_FACE_UP)
+        *offset_y = 1;
+    else if (face == CHUNK_MESH_FACE_NORTH)
+        *offset_z = -1;
+    else if (face == CHUNK_MESH_FACE_SOUTH)
+        *offset_z = 1;
+    return ;
+}
+
 static int32_t chunk_mesh_fill_visible_face_mask(const game_voxel_chunk &chunk,
     chunk_mesh_face face, int32_t axis_value, chunk_mesh_mask_cell mask[4096],
     const voxel_light_chunk *light, voxel_light_packed_lookup_fn light_lookup,
@@ -756,12 +779,12 @@ static int32_t chunk_mesh_fill_visible_face_mask(const game_voxel_chunk &chunk,
             mask[(row_value * column_count) + column_value].block_id = 0U;
             mask[(row_value * column_count) + column_value].packed_light = 0U;
             if (block_id != GAME_VOXEL_AIR_BLOCK
-                && block_id != VOXEL_GENERATOR_LADDER_BLOCK
-                && block_id != VOXEL_GENERATOR_TRAPDOOR_CLOSED_BLOCK
-                && block_id != VOXEL_GENERATOR_TRAPDOOR_OPEN_BLOCK)
+                && chunk_mesh_block_is_special(block_id) == FT_FALSE)
             {
+                /* A liquid shows its top and its sides (a stream, a
+                 * waterfall) where they meet open air, never its bottom. */
                 if (voxel_block_is_liquid(block_id) == FT_FALSE
-                    || face == CHUNK_MESH_FACE_UP)
+                    || face != CHUNK_MESH_FACE_DOWN)
                 {
                     error_code = chunk_mesh_face_is_visible(chunk, local_x,
                         local_y, local_z, face, &visible);
@@ -770,10 +793,16 @@ static int32_t chunk_mesh_fill_visible_face_mask(const game_voxel_chunk &chunk,
                     if (visible == FT_TRUE
                         && voxel_block_is_liquid(block_id) == FT_TRUE)
                     {
-                        uint32_t above_id = 0U;
-                        (void)chunk_mesh_read_or_air(chunk, local_x,
-                            local_y + 1, local_z, &above_id);
-                        if (voxel_block_is_liquid(above_id) == FT_TRUE)
+                        uint32_t next_id = 0U;
+                        int32_t offset_x;
+                        int32_t offset_y;
+                        int32_t offset_z;
+
+                        chunk_mesh_face_offset(face, &offset_x, &offset_y,
+                            &offset_z);
+                        (void)chunk_mesh_read_or_air(chunk, local_x + offset_x,
+                            local_y + offset_y, local_z + offset_z, &next_id);
+                        if (voxel_block_is_liquid(next_id) == FT_TRUE)
                             visible = FT_FALSE;
                     }
                     if (visible == FT_TRUE)
@@ -792,6 +821,67 @@ static int32_t chunk_mesh_fill_visible_face_mask(const game_voxel_chunk &chunk,
             column_value += 1;
         }
         row_value += 1;
+    }
+    return (FT_ERR_SUCCESS);
+}
+
+/* A plant is two quads crossing diagonally through the block, each drawn
+ * from both sides because back faces are culled. They count as the block's
+ * top face for lighting and shading. */
+static int32_t chunk_mesh_emit_cross_plant(chunk_mesh &mesh, int32_t x,
+    int32_t y, int32_t z, uint32_t block_id, uint8_t packed_light) noexcept
+{
+    /* Corner columns of the two diagonals, as (x, z) offsets. */
+    static const int32_t diagonals[2][4] = {{0, 0, 1, 1}, {1, 0, 0, 1}};
+    int32_t diagonal;
+    int32_t side;
+
+    diagonal = 0;
+    while (diagonal < 2)
+    {
+        side = 0;
+        while (side < 2)
+        {
+            chunk_mesh_vertex vertices[4];
+            const int32_t from_x = x + diagonals[diagonal][0];
+            const int32_t from_z = z + diagonals[diagonal][1];
+            const int32_t to_x = x + diagonals[diagonal][2];
+            const int32_t to_z = z + diagonals[diagonal][3];
+            int32_t error;
+
+            /* The second side runs the same quad the other way round. */
+            if (side == 0)
+            {
+                chunk_mesh_fill_vertex(&vertices[0], from_x, y, from_z, 0U,
+                    0U, block_id, CHUNK_MESH_FACE_UP);
+                chunk_mesh_fill_vertex(&vertices[1], to_x, y, to_z, 1U, 0U,
+                    block_id, CHUNK_MESH_FACE_UP);
+                chunk_mesh_fill_vertex(&vertices[2], to_x, y + 1, to_z, 1U,
+                    1U, block_id, CHUNK_MESH_FACE_UP);
+                chunk_mesh_fill_vertex(&vertices[3], from_x, y + 1, from_z,
+                    0U, 1U, block_id, CHUNK_MESH_FACE_UP);
+            }
+            else
+            {
+                chunk_mesh_fill_vertex(&vertices[0], to_x, y, to_z, 0U, 0U,
+                    block_id, CHUNK_MESH_FACE_UP);
+                chunk_mesh_fill_vertex(&vertices[1], from_x, y, from_z, 1U,
+                    0U, block_id, CHUNK_MESH_FACE_UP);
+                chunk_mesh_fill_vertex(&vertices[2], from_x, y + 1, from_z,
+                    1U, 1U, block_id, CHUNK_MESH_FACE_UP);
+                chunk_mesh_fill_vertex(&vertices[3], to_x, y + 1, to_z, 0U,
+                    1U, block_id, CHUNK_MESH_FACE_UP);
+            }
+            vertices[0].packed_light = packed_light;
+            vertices[1].packed_light = packed_light;
+            vertices[2].packed_light = packed_light;
+            vertices[3].packed_light = packed_light;
+            error = chunk_mesh_append_quad(mesh, vertices, block_id);
+            if (error != FT_ERR_SUCCESS)
+                return (error);
+            side += 1;
+        }
+        diagonal += 1;
     }
     return (FT_ERR_SUCCESS);
 }
@@ -826,10 +916,22 @@ static int32_t chunk_mesh_emit_special_block_geometry(chunk_mesh &mesh,
                     &block_id);
                 if (error != FT_ERR_SUCCESS)
                     return (error);
-                if (block_id != VOXEL_GENERATOR_LADDER_BLOCK
-                    && block_id != VOXEL_GENERATOR_TRAPDOOR_CLOSED_BLOCK
-                    && block_id != VOXEL_GENERATOR_TRAPDOOR_OPEN_BLOCK)
+                if (chunk_mesh_block_is_special(block_id) == FT_FALSE)
                     continue ;
+                if (voxel_block_is_cross_plant(block_id) == FT_TRUE)
+                {
+                    uint8_t plant_light = 0U;
+
+                    error = chunk_mesh_face_light(chunk, light, light_lookup,
+                        light_user_data, chunk_x, chunk_z, x, y, z,
+                        CHUNK_MESH_FACE_UP, &plant_light);
+                    if (error == FT_ERR_SUCCESS)
+                        error = chunk_mesh_emit_cross_plant(mesh, x, y, z,
+                            block_id, plant_light);
+                    if (error != FT_ERR_SUCCESS)
+                        return (error);
+                    continue ;
+                }
                 const chunk_mesh_face first_face =
                     block_id == VOXEL_GENERATOR_TRAPDOOR_CLOSED_BLOCK
                     ? CHUNK_MESH_FACE_UP : CHUNK_MESH_FACE_SOUTH;
@@ -1634,12 +1736,10 @@ static int32_t chunk_mesh_fill_visible_face_mask_nb(
             mask[(row_value * column_count) + column_value].block_id = 0U;
             mask[(row_value * column_count) + column_value].packed_light = 0U;
             if (block_id != GAME_VOXEL_AIR_BLOCK
-                && block_id != VOXEL_GENERATOR_LADDER_BLOCK
-                && block_id != VOXEL_GENERATOR_TRAPDOOR_CLOSED_BLOCK
-                && block_id != VOXEL_GENERATOR_TRAPDOOR_OPEN_BLOCK)
+                && chunk_mesh_block_is_special(block_id) == FT_FALSE)
             {
                 if (voxel_block_is_liquid(block_id) == FT_FALSE
-                    || face == CHUNK_MESH_FACE_UP)
+                    || face != CHUNK_MESH_FACE_DOWN)
                 {
                     error_code = chunk_mesh_face_is_visible_nb(ctx, local_x,
                         local_y, local_z, face, &visible);
@@ -1648,10 +1748,17 @@ static int32_t chunk_mesh_fill_visible_face_mask_nb(
                     if (visible == FT_TRUE
                         && voxel_block_is_liquid(block_id) == FT_TRUE)
                     {
-                        uint32_t above_id = 0U;
-                        (void)chunk_mesh_read_or_air(*ctx.chunk, local_x,
-                            local_y + 1, local_z, &above_id);
-                        if (voxel_block_is_liquid(above_id) == FT_TRUE)
+                        uint32_t next_id = 0U;
+                        int32_t offset_x;
+                        int32_t offset_y;
+                        int32_t offset_z;
+
+                        chunk_mesh_face_offset(face, &offset_x, &offset_y,
+                            &offset_z);
+                        /* Across a chunk edge the neighbour chunk decides. */
+                        (void)chunk_mesh_read_or_air_nb(ctx, local_x + offset_x,
+                            local_y + offset_y, local_z + offset_z, &next_id);
+                        if (voxel_block_is_liquid(next_id) == FT_TRUE)
                             visible = FT_FALSE;
                     }
                     if (visible == FT_TRUE)

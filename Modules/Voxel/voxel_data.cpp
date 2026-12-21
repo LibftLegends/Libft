@@ -1209,7 +1209,33 @@ static constexpr voxel_block_metadata VOXEL_BLOCK_REGISTRY[] =
     {FT_FALSE, FT_TRUE, FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, 1U, FT_TRUE},
     {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 2U, FT_TRUE},
     {FT_FALSE, FT_TRUE, FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, 1U, FT_TRUE},
-    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 1U, FT_TRUE}
+    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 1U, FT_TRUE},
+    /* oak planks, cobblestone, glass, torch, hay bale, dirt path */
+    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 3U, FT_TRUE},
+    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 4U, FT_TRUE},
+    {FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, 1U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, FT_TRUE, FT_FALSE, 0U, FT_TRUE,
+        FT_FALSE, FT_FALSE, 14U, 0U},
+    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 2U, FT_TRUE},
+    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 2U, FT_TRUE},
+    /* oak, birch and pine saplings */
+    {FT_FALSE, FT_TRUE, FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_FALSE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    /* flowing water, levels 6 to 1 */
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, FT_FALSE, 0U, FT_TRUE},
+    /* flowing lava, levels 2 and 1 */
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, 0U, FT_TRUE,
+        FT_FALSE, FT_FALSE, 15U, 1U},
+    {FT_FALSE, FT_TRUE, FT_TRUE, FT_TRUE, FT_TRUE, FT_FALSE, 0U, FT_TRUE,
+        FT_FALSE, FT_FALSE, 15U, 1U},
+    /* bookshelf */
+    {FT_TRUE, FT_FALSE, FT_FALSE, FT_FALSE, FT_FALSE, FT_TRUE, 2U, FT_TRUE}
 };
 
 static_assert(sizeof(VOXEL_BLOCK_REGISTRY)
@@ -2150,8 +2176,107 @@ ft_bool voxel_block_is_fluid_source(uint32_t block_id) noexcept
 
 ft_bool voxel_block_is_flowing_fluid(uint32_t block_id) noexcept
 {
+    if (voxel_block_is_flowing_water(block_id) == FT_TRUE
+        || voxel_block_is_flowing_lava(block_id) == FT_TRUE)
+        return (FT_TRUE);
+    return (FT_FALSE);
+}
+
+ft_bool voxel_block_is_flowing_water(uint32_t block_id) noexcept
+{
     if (block_id == VOXEL_GENERATOR_FLOWING_WATER_BLOCK_ID
-        || block_id == VOXEL_GENERATOR_FLOWING_LAVA_BLOCK_ID)
+        || (block_id >= VOXEL_GENERATOR_FLOWING_WATER_6_BLOCK
+            && block_id <= VOXEL_GENERATOR_FLOWING_WATER_1_BLOCK))
+        return (FT_TRUE);
+    return (FT_FALSE);
+}
+
+ft_bool voxel_block_is_flowing_lava(uint32_t block_id) noexcept
+{
+    if (block_id == VOXEL_GENERATOR_FLOWING_LAVA_BLOCK_ID
+        || block_id == VOXEL_GENERATOR_FLOWING_LAVA_2_BLOCK
+        || block_id == VOXEL_GENERATOR_FLOWING_LAVA_1_BLOCK)
+        return (FT_TRUE);
+    return (FT_FALSE);
+}
+
+ft_bool voxel_block_is_water_fluid(uint32_t block_id) noexcept
+{
+    if (block_id == VOXEL_GENERATOR_WATER_BLOCK_ID
+        || voxel_block_is_flowing_water(block_id) == FT_TRUE)
+        return (FT_TRUE);
+    return (FT_FALSE);
+}
+
+ft_bool voxel_block_is_lava_fluid(uint32_t block_id) noexcept
+{
+    if (block_id == VOXEL_GENERATOR_LAVA_BLOCK_ID
+        || voxel_block_is_flowing_lava(block_id) == FT_TRUE)
+        return (FT_TRUE);
+    return (FT_FALSE);
+}
+
+uint32_t voxel_fluid_level(uint32_t block_id) noexcept
+{
+    if (block_id == VOXEL_GENERATOR_WATER_BLOCK_ID)
+        return (VOXEL_WATER_SOURCE_LEVEL);
+    if (block_id == VOXEL_GENERATOR_FLOWING_WATER_BLOCK_ID)
+        return (VOXEL_WATER_FLOW_LEVEL_MAXIMUM);
+    if (block_id >= VOXEL_GENERATOR_FLOWING_WATER_6_BLOCK
+        && block_id <= VOXEL_GENERATOR_FLOWING_WATER_1_BLOCK)
+        return (VOXEL_WATER_FLOW_LEVEL_MAXIMUM - 1U
+            - (block_id - VOXEL_GENERATOR_FLOWING_WATER_6_BLOCK));
+    if (block_id == VOXEL_GENERATOR_LAVA_BLOCK_ID)
+        return (VOXEL_LAVA_SOURCE_LEVEL);
+    if (block_id == VOXEL_GENERATOR_FLOWING_LAVA_BLOCK_ID)
+        return (VOXEL_LAVA_FLOW_LEVEL_MAXIMUM);
+    if (block_id == VOXEL_GENERATOR_FLOWING_LAVA_2_BLOCK)
+        return (2U);
+    if (block_id == VOXEL_GENERATOR_FLOWING_LAVA_1_BLOCK)
+        return (1U);
+    return (0U);
+}
+
+uint32_t voxel_flowing_water_for_level(uint32_t level) noexcept
+{
+    if (level >= VOXEL_WATER_FLOW_LEVEL_MAXIMUM)
+        return (VOXEL_GENERATOR_FLOWING_WATER_BLOCK_ID);
+    if (level == 0U)
+        return (GAME_VOXEL_AIR_BLOCK);
+    return (VOXEL_GENERATOR_FLOWING_WATER_6_BLOCK
+        + (VOXEL_WATER_FLOW_LEVEL_MAXIMUM - 1U - level));
+}
+
+uint32_t voxel_flowing_lava_for_level(uint32_t level) noexcept
+{
+    if (level >= VOXEL_LAVA_FLOW_LEVEL_MAXIMUM)
+        return (VOXEL_GENERATOR_FLOWING_LAVA_BLOCK_ID);
+    if (level == 2U)
+        return (VOXEL_GENERATOR_FLOWING_LAVA_2_BLOCK);
+    if (level == 1U)
+        return (VOXEL_GENERATOR_FLOWING_LAVA_1_BLOCK);
+    return (GAME_VOXEL_AIR_BLOCK);
+}
+
+ft_bool voxel_block_is_cross_plant(uint32_t block_id) noexcept
+{
+    if (block_id == VOXEL_GENERATOR_SHRUB_BLOCK
+        || block_id == VOXEL_GENERATOR_RED_FLOWER_BLOCK
+        || block_id == VOXEL_GENERATOR_YELLOW_FLOWER_BLOCK
+        || block_id == VOXEL_GENERATOR_TALL_GRASS_BLOCK
+        || block_id == VOXEL_GENERATOR_FERN_BLOCK
+        || block_id == VOXEL_GENERATOR_DEAD_BUSH_BLOCK
+        || block_id == VOXEL_GENERATOR_RED_MUSHROOM_BLOCK
+        || block_id == VOXEL_GENERATOR_BROWN_MUSHROOM_BLOCK
+        || block_id == VOXEL_GENERATOR_SEAGRASS_BLOCK
+        || block_id == VOXEL_GENERATOR_WHEAT_CROP_IMMATURE_BLOCK
+        || block_id == VOXEL_GENERATOR_WHEAT_CROP_MATURE_BLOCK
+        || block_id == VOXEL_GENERATOR_PAPER_REED_BLOCK
+        || block_id == VOXEL_GENERATOR_PAPER_REED_IMMATURE_BLOCK
+        || block_id == VOXEL_GENERATOR_TORCH_BLOCK
+        || block_id == VOXEL_GENERATOR_SAPLING_OAK_BLOCK
+        || block_id == VOXEL_GENERATOR_SAPLING_BIRCH_BLOCK
+        || block_id == VOXEL_GENERATOR_SAPLING_PINE_BLOCK)
         return (FT_TRUE);
     return (FT_FALSE);
 }
