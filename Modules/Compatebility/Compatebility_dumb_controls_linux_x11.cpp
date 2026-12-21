@@ -122,6 +122,8 @@ static ft_bool dumb_controls_linux_keyboard_control(Display *display_pointer,
         return (dumb_controls_linux_key_is_down(display_pointer, key_states, XK_b, XK_B));
     if (control == FT_DUMB_CONTROL_SETTINGS)
         return (dumb_controls_linux_key_is_down(display_pointer, key_states, XK_m, XK_M));
+    if (control == FT_DUMB_CONTROL_PLAYER_LIST)
+        return (dumb_controls_linux_key_is_down(display_pointer, key_states, XK_Tab, NoSymbol));
     return (FT_FALSE);
 }
 
