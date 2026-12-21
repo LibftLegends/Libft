@@ -169,4 +169,66 @@ FT_TEST(test_chunk_mesh_water_beside_water_has_no_wall_between)
     return (1);
 }
 
+FT_TEST(test_voxel_grow_tree_builds_a_tree_of_the_saplings_species)
+{
+    voxel_tree_template_block first[VOXEL_GROWN_TREE_CAPACITY];
+    voxel_tree_template_block second[VOXEL_GROWN_TREE_CAPACITY];
+    uint32_t first_count;
+    uint32_t second_count;
+    uint32_t logs;
+    uint32_t index;
+    ft_bool differs;
+
+    first_count = 0U;
+    second_count = 0U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_grow_tree(VOXEL_GENERATOR_SAPLING_BIRCH_BLOCK,
+            7U, first, VOXEL_GROWN_TREE_CAPACITY, &first_count));
+    FT_ASSERT(first_count > 10U);
+    logs = 0U;
+    index = 0U;
+    while (index < first_count)
+    {
+        FT_ASSERT(first[index].block_id == VOXEL_GENERATOR_BIRCH_LOG_BLOCK
+            || first[index].block_id == VOXEL_GENERATOR_BIRCH_LEAVES_BLOCK);
+        if (first[index].block_id == VOXEL_GENERATOR_BIRCH_LOG_BLOCK)
+            logs += 1U;
+        index += 1U;
+    }
+    FT_ASSERT(logs >= 3U);
+    /* The trunk starts in the sapling's own cell. */
+    FT_ASSERT(first[0].offset_x == 0 && first[0].offset_y == 0 && first[0].offset_z == 0);
+    /* The same seed gives the same tree, another seed another one. */
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_grow_tree(VOXEL_GENERATOR_SAPLING_BIRCH_BLOCK,
+            7U, second, VOXEL_GROWN_TREE_CAPACITY, &second_count));
+    FT_ASSERT_EQ(first_count, second_count);
+    index = 0U;
+    while (index < first_count)
+    {
+        FT_ASSERT(first[index].offset_x == second[index].offset_x
+            && first[index].offset_y == second[index].offset_y
+            && first[index].offset_z == second[index].offset_z);
+        index += 1U;
+    }
+    differs = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_grow_tree(VOXEL_GENERATOR_SAPLING_BIRCH_BLOCK,
+            8U, second, VOXEL_GROWN_TREE_CAPACITY, &second_count));
+    if (second_count != first_count)
+        differs = FT_TRUE;
+    index = 0U;
+    while (index < first_count && index < second_count)
+    {
+        if (first[index].offset_x != second[index].offset_x
+            || first[index].offset_y != second[index].offset_y
+            || first[index].offset_z != second[index].offset_z)
+            differs = FT_TRUE;
+        index += 1U;
+    }
+    FT_ASSERT(differs == FT_TRUE);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, voxel_grow_tree(VOXEL_GENERATOR_STONE_BLOCK,
+            1U, first, VOXEL_GROWN_TREE_CAPACITY, &first_count));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, voxel_grow_tree(VOXEL_GENERATOR_SAPLING_PINE_BLOCK,
+            1U, first, 2U, &first_count));
+    return (1);
+}
+
 #endif

@@ -1599,6 +1599,41 @@ static void voxel_tree_build(voxel_tree_buffer &tree, uint32_t species,
     return ;
 }
 
+int32_t voxel_grow_tree(uint32_t sapling_block_id, uint64_t seed,
+    voxel_tree_template_block *blocks_out, uint32_t capacity,
+    uint32_t *count_out) noexcept
+{
+    voxel_tree_buffer tree;
+    uint32_t species;
+    uint32_t index;
+
+    if (blocks_out == ft_nullptr || count_out == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (sapling_block_id == VOXEL_GENERATOR_SAPLING_OAK_BLOCK)
+    {
+        species = VOXEL_TREE_OAK;
+        if (voxel_mix_u64(seed ^ UINT64_C(0x5851F42D4C957F2D)) % 100U < 12U)
+            species = VOXEL_TREE_BIG_OAK;
+    }
+    else if (sapling_block_id == VOXEL_GENERATOR_SAPLING_BIRCH_BLOCK)
+        species = VOXEL_TREE_BIRCH;
+    else if (sapling_block_id == VOXEL_GENERATOR_SAPLING_PINE_BLOCK)
+        species = VOXEL_TREE_PINE;
+    else
+        return (FT_ERR_INVALID_ARGUMENT);
+    voxel_tree_build(tree, species, seed);
+    if (tree.count > capacity)
+        return (FT_ERR_OUT_OF_RANGE);
+    index = 0U;
+    while (index < tree.count)
+    {
+        blocks_out[index] = tree.blocks[index];
+        index += 1U;
+    }
+    *count_out = tree.count;
+    return (FT_ERR_SUCCESS);
+}
+
 /* Write a built tree. Blocks inside the chunk are written only where the world
  * is replaceable (so crowns settle around hills and neighbouring trunks instead
  * of the whole tree being rejected); blocks outside go through the cross-chunk

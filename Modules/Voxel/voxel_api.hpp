@@ -78,6 +78,16 @@ uint32_t voxel_flowing_water_for_level(uint32_t level) noexcept;
 uint32_t voxel_flowing_lava_for_level(uint32_t level) noexcept;
 /* Plants drawn as two crossed quads instead of a cube. */
 ft_bool voxel_block_is_cross_plant(uint32_t block_id) noexcept;
+/* The most blocks a grown tree has. */
+# define VOXEL_GROWN_TREE_CAPACITY 800U
+/* The blocks of the tree a sapling grows into, as offsets from the sapling's
+ * own cell (the first trunk block is at 0, 0, 0), built by the same code that
+ * plants the world's trees. The seed varies height, girth and crown, so each
+ * sapling grows a different tree. Oak saplings sometimes make a big oak.
+ * FT_ERR_INVALID_ARGUMENT for a block that is not a sapling. */
+int32_t voxel_grow_tree(uint32_t sapling_block_id, uint64_t seed,
+    voxel_tree_template_block *blocks_out, uint32_t capacity,
+    uint32_t *count_out) noexcept;
 ft_bool voxel_block_is_flowing_fluid(uint32_t block_id) noexcept;
 ft_bool voxel_block_is_replaceable(uint32_t block_id) noexcept;
 ft_bool voxel_block_can_host_ore(uint32_t block_id) noexcept;
