@@ -16,8 +16,8 @@
 
 FT_TEST(test_ft_thread_pool_enable_thread_safety_controls)
 {
-    ft_thread_pool pool_instance(2, 4);
     std::atomic<int> task_count;
+    ft_thread_pool pool_instance(2, 4);
     ft_bool lock_acquired;
     int task_index;
 
@@ -35,12 +35,13 @@ FT_TEST(test_ft_thread_pool_enable_thread_safety_controls)
     while (task_index < 4)
     {
         pool_instance.submit([&task_count]() { task_count.fetch_add(1); });
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, pool_instance.get_error());
         ++task_index;
     }
 
     pool_instance.wait();
-    FT_ASSERT_EQ(4, task_count.load());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool_instance.get_error());
+    FT_ASSERT_EQ(4, task_count.load());
 
     pool_instance.disable_thread_safety();
     FT_ASSERT(pool_instance.is_thread_safe() == false);

@@ -3,6 +3,7 @@
 #include "../Errno/errno.hpp"
 #include "../PThread/pthread_internal.hpp"
 #include <new>
+#include <limits>
 #include "../Errno/errno_internal.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
@@ -24,12 +25,10 @@ ft_istream::ft_istream() noexcept
 
 ft_istream::~ft_istream() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        (void)this->destroy();
-        return ;
-    }
-    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    const int32_t previous_error = _last_error;
+    (void)this->destroy();
+    _last_error = previous_error;
+    this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
     return ;
 }
 
@@ -52,10 +51,7 @@ int32_t ft_istream::destroy() noexcept
     int32_t destroy_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
-    }
+        return (FT_ERR_SUCCESS);
     destroy_error = this->disable_thread_safety();
     this->_gcount = 0;
     this->_is_valid = FT_TRUE;
@@ -65,17 +61,15 @@ int32_t ft_istream::destroy() noexcept
 
 int32_t ft_istream::move(ft_istream &other) noexcept
 {
-    int32_t lock_error;
-    int32_t initialize_error;
-
-    if (&other == this)
-        return (set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "ft_istream::move",
             "called with uninitialised source object");
         return (set_error(FT_ERR_INVALID_STATE));
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = _last_error;
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         int32_t destroy_error = this->destroy();
@@ -87,34 +81,31 @@ int32_t ft_istream::move(ft_istream &other) noexcept
         this->_gcount = 0;
         this->_is_valid = FT_TRUE;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (set_error(FT_ERR_SUCCESS));
+        _last_error = source_error;
+        return (FT_ERR_SUCCESS);
     }
-    initialize_error = this->initialize();
-    if (initialize_error != FT_ERR_SUCCESS)
-        return (set_error(initialize_error));
-    lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    pt_recursive_mutex *source_mutex = other._mutex;
+    const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(source_mutex);
     if (lock_error != FT_ERR_SUCCESS)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (set_error(lock_error));
-    }
+    this->take_stream_state(other);
+    (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
+    _last_error = source_error;
+    return (FT_ERR_SUCCESS);
+}
+
+void ft_istream::take_stream_state(ft_istream &other) noexcept
+{
     this->_gcount = other._gcount;
     this->_is_valid = other._is_valid;
+    this->_mutex = other._mutex;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._gcount = 0;
     other._is_valid = FT_TRUE;
-    (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
-    if (other._mutex != ft_nullptr)
-    {
-        int32_t thread_safety_error = this->enable_thread_safety();
-        if (thread_safety_error != FT_ERR_SUCCESS)
-        {
-            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-            return (set_error(thread_safety_error));
-        }
-        (void)other.disable_thread_safety();
-    }
+    other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (set_error(FT_ERR_SUCCESS));
+    return ;
 }
 
 int32_t ft_istream::enable_thread_safety(void) noexcept
@@ -177,26 +168,35 @@ ssize_t ft_istream::read(char *buffer, ft_size_t count) noexcept
     ssize_t bytes_read;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_istream::read");
+    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    {
+        (void)set_error(FT_ERR_INVALID_STATE);
+        return (-1);
+    }
     if (buffer == ft_nullptr && count > 0)
     {
         this->_is_valid = FT_FALSE;
         this->_gcount = 0;
         (void)set_error(FT_ERR_INVALID_ARGUMENT);
+        (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (-1);
     }
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    if (count > static_cast<ft_size_t>(std::numeric_limits<ssize_t>::max()))
     {
         this->_is_valid = FT_FALSE;
         this->_gcount = 0;
-        (void)set_error(FT_ERR_INVALID_STATE);
+        (void)set_error(FT_ERR_OUT_OF_RANGE);
+        (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (-1);
     }
+    (void)set_error(FT_ERR_SUCCESS);
     bytes_read = this->do_read(buffer, count);
     if (bytes_read < 0)
     {
         this->_is_valid = FT_FALSE;
         this->_gcount = 0;
-        (void)set_error(FT_ERR_IO);
+        if (_last_error == FT_ERR_SUCCESS)
+            (void)set_error(FT_ERR_IO);
     }
     else
     {

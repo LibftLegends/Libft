@@ -26,9 +26,13 @@ double      math_clamp(double value, double minimum, double maximum);
 int32_t     math_gcd(int32_t first_number, int32_t second_number);
 int64_t     math_gcd(int64_t first_number, int64_t second_number);
 ft_big_number    *math_big_gcd(const ft_big_number &first_number, const ft_big_number &second_number);
+ft_big_number    *math_big_gcd(const ft_big_number &first_number, const ft_big_number &second_number,
+                    int32_t &error_out);
 int32_t     math_lcm(int32_t first_number, int32_t second_number);
 int64_t     math_lcm(int64_t first_number, int64_t second_number);
 ft_big_number    *math_big_lcm(const ft_big_number &first_number, const ft_big_number &second_number);
+ft_big_number    *math_big_lcm(const ft_big_number &first_number, const ft_big_number &second_number,
+                    int32_t &error_out);
 int32_t     math_max(int32_t first_number, int32_t second_number);
 int64_t     math_max(int64_t first_number, int64_t second_number);
 double      math_max(double first_number, double second_number);

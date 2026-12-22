@@ -4,8 +4,7 @@
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
-#ifndef LIBFT_TEST_BUILD
-#endif
+#include <cstring>
 
 static int assert_zeroed_memmove_bytes(const char *buffer, ft_size_t buffer_size)
 {
@@ -163,20 +162,10 @@ FT_TEST(test_basic_memcpy_s_zero_length_allows_null_destination_with_source)
 
 FT_TEST(test_basic_memmove_s_basic)
 {
-    char buffer[6];
+    char bytes[] = "abcdef";
 
-    buffer[0] = '1';
-    buffer[1] = '2';
-    buffer[2] = '3';
-    buffer[3] = '4';
-    buffer[4] = '5';
-    buffer[5] = '\0';
-    FT_ASSERT_EQ(FT_ERR_OVERLAP, ft_memmove_s(buffer + 1, 5, buffer, 5));
-    FT_ASSERT_EQ('\0', buffer[1]);
-    FT_ASSERT_EQ('\0', buffer[2]);
-    FT_ASSERT_EQ('\0', buffer[3]);
-    FT_ASSERT_EQ('\0', buffer[4]);
-    FT_ASSERT_EQ('\0', buffer[5]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_memmove_s(bytes + 1, 5, bytes, 4));
+    FT_ASSERT_EQ(0, std::memcmp(bytes, "aabcdf", sizeof(bytes)));
     return (1);
 }
 

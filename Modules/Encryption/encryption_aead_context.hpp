@@ -60,6 +60,8 @@ class encryption_aead_context
         int32_t update_aad(
                     const uint8_t *additional_authenticated_data_buffer,
                     ft_size_t additional_authenticated_data_length);
+        // During decryption, the caller must wait for successful finalization
+        // before exposing bytes returned by update.
         int32_t update(const uint8_t *input_buffer, ft_size_t input_length,
                     uint8_t *output_buffer, ft_size_t &output_length);
         int32_t finalize(uint8_t *authentication_tag_buffer,
@@ -80,6 +82,7 @@ ft_bool encryption_aead_encrypt(const uint8_t *key_buffer,
             uint8_t *authentication_tag_buffer,
             ft_size_t authentication_tag_length);
 
+// A failure after decryption starts clears the plaintext output span.
 ft_bool encryption_aead_decrypt(const uint8_t *key_buffer,
             ft_size_t key_length,
             const uint8_t *initialization_vector,

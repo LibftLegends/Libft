@@ -1,5 +1,6 @@
 #include "cma_internal.hpp"
 #include "../Basic/basic.hpp"
+#include "../Basic/class_nullptr.hpp"
 #include "../Basic/limits.hpp"
 
 #include "../Errno/errno.hpp"
@@ -14,7 +15,14 @@
 struct cma_arena_allocation_header
 {
     uint32_t    magic;
+#ifdef LIBFT_TEST_BUILD
+    ft_bool     leak_ignored;
+#endif
     ft_size_t   size;
+#ifdef LIBFT_TEST_BUILD
+    cma_arena_allocation_header *previous;
+    cma_arena_allocation_header *next;
+#endif
 };
 
 static cma_arena g_cma_small_arena = {nullptr, 0, 0, FT_FALSE,
@@ -113,6 +121,9 @@ static int32_t cma_arena_reset(cma_arena *arena)
 {
     if (cma_arena_is_initialised(arena) == FT_FALSE)
         return (FT_ERR_NOT_INITIALISED);
+    // Rewinding the arena invalidates every cached slot in the old layout.
+    if (arena == &g_cma_small_arena)
+        cma_small_arena_clear_free_lists();
     arena->offset = 0;
     return (FT_ERR_SUCCESS);
 }
@@ -169,6 +180,55 @@ static ft_size_t cma_arena_get_allocation_size(const void *memory_pointer,
     return (header->size);
 }
 
+#ifdef LIBFT_TEST_BUILD
+// Keep enumeration allocation-free while the allocator lock is held.
+static cma_arena_allocation_header *g_small_live_head = ft_nullptr;
+
+static void cma_small_link_live(cma_arena_allocation_header *header)
+{
+    header->leak_ignored = FT_FALSE;
+    header->previous = ft_nullptr;
+    header->next = g_small_live_head;
+    if (header->next != ft_nullptr)
+        header->next->previous = header;
+    g_small_live_head = header;
+    return ;
+}
+
+static void cma_small_unlink_live(cma_arena_allocation_header *header)
+{
+    if (header->previous != ft_nullptr)
+        header->previous->next = header->next;
+    else
+        g_small_live_head = header->next;
+    if (header->next != ft_nullptr)
+        header->next->previous = header->previous;
+    return ;
+}
+
+void *cma_small_arena_next_leak_locked(const void *previous,
+    ft_size_t *size, ft_bool *ignored)
+{
+    cma_arena_allocation_header *header = g_small_live_head;
+
+    if (previous != ft_nullptr)
+        header = cma_arena_header_from_pointer(previous)->next;
+    if (header == ft_nullptr)
+        return (ft_nullptr);
+    *size = header->size;
+    *ignored = header->leak_ignored;
+    return (header + 1);
+}
+
+ft_bool cma_small_arena_set_ignored_locked(void *pointer, ft_bool ignored)
+{
+    if (!cma_small_arena_owns_pointer_locked(pointer))
+        return (FT_FALSE);
+    cma_arena_header_from_pointer(pointer)->leak_ignored = ignored;
+    return (FT_TRUE);
+}
+#endif
+
 static void *cma_arena_allocate_aligned(ft_size_t alignment, ft_size_t size,
         void *user_data)
 {
@@ -210,6 +270,9 @@ static void *cma_arena_allocate_aligned(ft_size_t alignment, ft_size_t size,
     header = reinterpret_cast<cma_arena_allocation_header *>(
             arena->buffer + header_offset);
     header->magic = CMA_ARENA_ALLOCATION_MAGIC;
+#ifdef LIBFT_TEST_BUILD
+    cma_small_link_live(header);
+#endif
     header->size = size;
     arena->offset = required_offset;
     return (arena->buffer + payload_offset);
@@ -258,6 +321,9 @@ static void *cma_small_arena_reuse_locked(ft_size_t allocation_size)
     }
     g_cma_small_arena_free_offsets[class_index] = next_offset;
     header->magic = CMA_ARENA_ALLOCATION_MAGIC;
+#ifdef LIBFT_TEST_BUILD
+    cma_small_link_live(header);
+#endif
     return (payload);
 }
 
@@ -286,6 +352,9 @@ static void cma_arena_deallocate(void *memory_pointer, void *user_data)
         return ;
     if (header->magic == CMA_ARENA_ALLOCATION_MAGIC)
     {
+#ifdef LIBFT_TEST_BUILD
+        cma_small_unlink_live(header);
+#endif
         class_index = cma_small_arena_class_index(header->size);
         if (arena == &g_cma_small_arena
             && class_index != FT_SYSTEM_SIZE_MAX)
@@ -309,34 +378,6 @@ static void cma_arena_free(cma_arena *arena, void *memory_pointer)
     return ;
 }
 
-static void *cma_arena_reallocate(void *memory_pointer, ft_size_t size,
-        void *user_data)
-{
-    ft_size_t previous_size;
-    ft_size_t copy_size;
-    void *new_pointer;
-
-    if (memory_pointer == nullptr)
-        return (cma_arena_allocate(size, user_data));
-    if (size == 0)
-    {
-        cma_arena_deallocate(memory_pointer, user_data);
-        return (nullptr);
-    }
-    previous_size = cma_arena_get_allocation_size(memory_pointer, user_data);
-    if (previous_size == 0)
-        return (nullptr);
-    new_pointer = cma_arena_allocate(size, user_data);
-    if (new_pointer == nullptr)
-        return (nullptr);
-    copy_size = previous_size;
-    if (copy_size > size)
-        copy_size = size;
-    ft_memcpy(new_pointer, memory_pointer, copy_size);
-    cma_arena_deallocate(memory_pointer, user_data);
-    return (new_pointer);
-}
-
 static ft_bool cma_small_arena_size_is_supported(ft_size_t size)
 {
     if (size == 0)
@@ -346,6 +387,7 @@ static ft_bool cma_small_arena_size_is_supported(ft_size_t size)
     return (FT_FALSE);
 }
 
+#ifdef LIBFT_TEST_BUILD
 void cma_small_arena_reset_for_tests(void)
 {
     if (g_cma_small_arena.buffer == nullptr)
@@ -366,6 +408,7 @@ void cma_small_arena_reset_for_tests(void)
     cma_small_arena_clear_free_lists();
     return ;
 }
+#endif
 
 static ft_bool cma_small_arena_prepare_locked(void)
 {
@@ -382,7 +425,7 @@ static ft_bool cma_small_arena_prepare_locked(void)
     return (FT_TRUE);
 }
 
-void *cma_small_arena_allocate_locked(ft_size_t size)
+void *cma_small_arena_allocate_locked(ft_size_t size, ft_size_t *allocation_size_out)
 {
     void *memory_pointer;
     ft_size_t allocation_size;
@@ -407,6 +450,7 @@ void *cma_small_arena_allocate_locked(ft_size_t size)
     if (memory_pointer == nullptr)
         return (nullptr);
     g_cma_small_arena_live_count++;
+    *allocation_size_out = allocation_size;
     return (memory_pointer);
 }
 
@@ -454,9 +498,9 @@ int32_t cma_small_arena_deallocate_locked(void *memory_pointer)
 {
     ft_size_t allocation_size;
 
-    if (cma_small_arena_owns_pointer_locked(memory_pointer) == FT_FALSE)
-        return (FT_ERR_INVALID_ARGUMENT);
     allocation_size = cma_small_arena_block_size_locked(memory_pointer);
+    if (allocation_size == 0U)
+        return (FT_ERR_INVALID_ARGUMENT);
     cma_arena_free(&g_cma_small_arena, memory_pointer);
     if (g_cma_small_arena_live_count > 0)
         g_cma_small_arena_live_count--;
@@ -468,17 +512,25 @@ int32_t cma_small_arena_deallocate_locked(void *memory_pointer)
     return (FT_ERR_SUCCESS);
 }
 
-void *cma_small_arena_reallocate_locked(void *memory_pointer, ft_size_t size)
+void *cma_small_arena_reallocate_locked(void *memory_pointer,
+        ft_size_t previous_size, ft_size_t size)
 {
     void *new_pointer;
+    ft_size_t copy_size;
 
-    if (cma_small_arena_owns_pointer_locked(memory_pointer) == FT_FALSE)
-        return (nullptr);
     if (size > CMA_SMALL_ARENA_MAX_ALLOCATION)
         return (nullptr);
-    new_pointer = cma_arena_reallocate(memory_pointer, size,
-            &g_cma_small_arena);
+    /* Keep the requested size observable through cma_alloc_size. A free
+     * slot can be reused here when its size class exactly matches. */
+    new_pointer = cma_small_arena_reuse_locked(size);
+    if (new_pointer == nullptr)
+        new_pointer = cma_arena_alloc(&g_cma_small_arena, size);
     if (new_pointer == nullptr)
         return (nullptr);
+    copy_size = previous_size;
+    if (copy_size > size)
+        copy_size = size;
+    ft_memcpy(new_pointer, memory_pointer, copy_size);
+    cma_arena_free(&g_cma_small_arena, memory_pointer);
     return (new_pointer);
 }

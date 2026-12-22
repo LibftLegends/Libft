@@ -14,10 +14,15 @@
 #include <cstddef>
 #include <cstdint>
 
+#ifdef LIBFT_TEST_BUILD
 typedef ft_bool (*api_request_wait_until_ready_hook)(void);
-
 void api_request_set_downgrade_wait_hook(
     api_request_wait_until_ready_hook hook);
+#endif
+
+// Host must be initialized. The returned path borrows url or refers to "/".
+int32_t api_request_parse_url(const char *url, ft_string &host, const char *&path,
+    uint16_t &port, ft_bool &tls);
 
 enum class api_connection_security_mode
 {
@@ -38,6 +43,7 @@ class api_connection_pool_handle
         void abort_lifecycle_error(const char *method_name,
             const char *reason) const noexcept;
         void abort_if_not_initialised(const char *method_name) const noexcept;
+        void reset_connection_state() noexcept;
 
     public:
         ft_string key;
@@ -53,6 +59,8 @@ class api_connection_pool_handle
         ft_bool negotiated_http2;
         ft_bool plain_socket_timed_out;
         ft_bool plain_socket_validated;
+        // Positive when both native options are known to match this timeout.
+        int32_t socket_timeout_ms;
 
         api_connection_pool_handle();
         api_connection_pool_handle(const api_connection_pool_handle &other) noexcept = delete;
@@ -63,6 +71,7 @@ class api_connection_pool_handle
         api_connection_pool_handle &operator=(api_connection_pool_handle &&other) = delete;
 
         int32_t initialize() noexcept;
+        // Copy the connection key and policy. A live transport is transferable by move.
         int32_t initialize(const api_connection_pool_handle &other) noexcept;
         int32_t initialize(api_connection_pool_handle &&other) noexcept;
         int32_t destroy() noexcept;

@@ -1,55 +1,40 @@
-#include <stdlib.h>
-#include <stdint.h>
-#include <fcntl.h>
-#include "../RNG/rng.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno.hpp"
 #include "encryption.hpp"
+#include "../Basic/class_nullptr.hpp"
+#include "../CMA/CMA.hpp"
+#include "../Errno/errno.hpp"
+#include "../RNG/rng.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Template/pair.hpp"
 
 const char *be_get_encryption_key(void)
 {
-    ft_size_t key_length;
-    char *key;
-    int32_t secure_error;
-
-    key_length = 32;
-    key = static_cast<char *>(cma_malloc(key_length + 1));
+    constexpr ft_size_t KEY_LENGTH = 32U;
+    constexpr uint8_t ALPHABET_SIZE = 26U;
+    constexpr uint8_t UNBIASED_LIMIT = (256U / ALPHABET_SIZE) * ALPHABET_SIZE;
+    uint8_t random_bytes[48];
+    char *key = static_cast<char *>(cma_malloc(KEY_LENGTH + 1U));
     if (key == ft_nullptr)
         return (ft_nullptr);
-    if (cmp_rng_secure_bytes(reinterpret_cast<uint8_t *>(key),
-            key_length) == FT_ERR_SUCCESS)
-    {
-        ft_size_t index;
 
-        index = 0;
-        while (index < key_length)
+    ft_size_t written = 0;
+    while (written < KEY_LENGTH)
+    {
+        if (rng_secure_bytes(random_bytes, sizeof(random_bytes)) != FT_ERR_SUCCESS)
         {
-            key[index] = static_cast<char>('A'
-                + (static_cast<uint8_t>(key[index]) % 26));
+            (void)cmp_secure_memzero(random_bytes, sizeof(random_bytes));
+            (void)cmp_secure_memzero(key, KEY_LENGTH + 1U);
+            cma_free(key);
+            return (ft_nullptr);
+        }
+        // Accept only complete groups of 26 values before folding into A-Z.
+        ft_size_t index = 0;
+        while (index < sizeof(random_bytes) && written < KEY_LENGTH)
+        {
+            if (random_bytes[index] < UNBIASED_LIMIT)
+                key[written++] = static_cast<char>('A' + random_bytes[index] % ALPHABET_SIZE);
             ++index;
         }
-        key[key_length] = '\0';
-        return (key);
     }
-    secure_error = FT_ERR_INTERNAL;
-    uint32_t seed_value = ft_random_seed(ft_nullptr);
-    ft_size_t index;
-
-    index = 0;
-    while (index < key_length)
-    {
-        seed_value = seed_value * 1103515245u + 12345u;
-        key[index] = static_cast<char>('A' + (seed_value % 26u));
-        ++index;
-    }
-    key[key_length] = '\0';
-    if (secure_error != FT_ERR_SUCCESS)
-        return (key);
+    (void)cmp_secure_memzero(random_bytes, sizeof(random_bytes));
+    key[KEY_LENGTH] = '\0';
     return (key);
 }

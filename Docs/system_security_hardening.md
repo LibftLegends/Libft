@@ -4,6 +4,9 @@ Services built on the System utilities module should apply defense-in-depth
 controls that restrict privilege and limit the blast radius of compromise. This
 note captures the baseline controls we expect production deployments to enable.
 
+For source review, regression tests, and CI evidence, see the
+[security audit workflow](security_audit_workflow.md).
+
 ## Process isolation
 
 - **chroot / pivot_root**: Run services inside a dedicated filesystem jail so a

@@ -26,7 +26,7 @@ The `Time` module provides wall-clock time, monotonic time, duration structs, ti
 - `t_time_async_sleep` - Pollable async sleep state.
 - `t_time_benchmark` - Online benchmark accumulator.
 - `t_time_benchmark_snapshot` - Readable benchmark summary.
-- `t_time_clock_now_hook` - Test hook for replacing the system clock source.
+- `t_time_clock_now_hook` - Test-build hook for replacing the system clock source.
 
 ## Wall, Monotonic, and Local Time
 
@@ -60,8 +60,8 @@ The `Time` module provides wall-clock time, monotonic time, duration structs, ti
 - `time_add_years(...)` - Adds calendar years in UTC, clamping leap-day dates like February 29 -> February 28 when needed.
 - `time_floor_to_second(...)` / `time_floor_to_minute(...)` / `time_floor_to_hour(...)` / `time_floor_to_day(...)` / `time_floor_to_week(...)` / `time_floor_to_month(...)` / `time_floor_to_quarter(...)` - Round timestamps down to the start of the requested unit, including for negative timestamps. Month and quarter flooring are UTC calendar-aware.
 - `time_ceiling_to_second(...)` / `time_ceiling_to_minute(...)` / `time_ceiling_to_hour(...)` / `time_ceiling_to_day(...)` / `time_ceiling_to_week(...)` / `time_ceiling_to_month(...)` / `time_ceiling_to_quarter(...)` - Round timestamps up to the end of the requested unit, including for negative timestamps. Month and quarter ceiling are UTC calendar-aware.
-- `time_parse_iso8601(...)` - Parses ISO-8601 text into `std::tm` and timestamp outputs.
-- `time_parse_rfc3339(...)` - Parses RFC 3339 timestamps with `Z` or `+HH:MM` offsets.
+- `time_parse_iso8601(...)` - Parses `YYYY-MM-DDTHH:MM:SS` followed by `Z`, `z`, or a signed hour or hour-minute offset. Failed parsing leaves both outputs unchanged.
+- `time_parse_rfc3339(...)` - Parses `YYYY-MM-DDTHH:MM:SS` followed by `Z` or a signed `HH:MM` offset. Failed parsing leaves both outputs unchanged.
 - `time_parse_custom(...)` - Parses text with a caller format, optionally interpreting it as UTC.
 - `time_parse_timezone_offset(...)` - Parses `Z` or `+HH:MM` timezone offsets into signed minutes.
 - `time_parse_duration(...)` - Parses ISO-8601 duration text into `t_duration_milliseconds` using days, hours, minutes, seconds, and optional fractional seconds.
@@ -78,7 +78,7 @@ The `Time` module provides wall-clock time, monotonic time, duration structs, ti
 - `time_async_sleep_is_complete(...)` - Reports whether the sleep has elapsed.
 - `time_async_sleep_remaining_ms(...)` - Returns remaining delay.
 - `time_async_sleep_poll(...)` - Polls sleep state through an event loop.
-- `time_set_clock_now_hook(...)` / `time_reset_clock_now_hook()` - Install or remove a thread-local test clock hook; changing the hook affects only the calling thread.
+- `time_set_clock_now_hook(...)` / `time_reset_clock_now_hook()` - Install or remove a thread-local test clock hook in test builds; changing the hook affects only the calling thread.
 - `time_benchmark_init(...)` / `time_benchmark_reset(...)` - Initialize or clear benchmark accumulators.
 - `time_benchmark_add_sample(...)` / `time_benchmark_add_duration(...)` - Add timing samples.
 - `time_benchmark_snapshot(...)` and benchmark getters - Read sample count, average, jitter, min, max, and error state.

@@ -2,34 +2,35 @@
 #include "errno.hpp"
 #include "../Basic/basic.hpp"
 #include "../Basic/class_nullptr.hpp"
+#include <charconv>
 #include <cstdio>
 
-namespace
-{
-    static int32_t write_uint32_decimal(uint32_t value) noexcept
-    {
-        char decimal_buffer[10];
-        ft_size_t digit_count;
+#ifdef LIBFT_TEST_BUILD
+thread_local errno_flush_probe *g_errno_flush_probe = ft_nullptr;
+#endif
 
-        if (value == 0U)
-        {
-            return (errno_write_stderr("0"));
-        }
-        digit_count = 0;
-        while (value > 0U && digit_count < sizeof(decimal_buffer))
-        {
-            decimal_buffer[digit_count] = static_cast<char>('0' + (value % 10U));
-            value /= 10U;
-            digit_count++;
-        }
-        while (digit_count > 0U)
-        {
-            digit_count--;
-            if (su_write(2, &decimal_buffer[digit_count], 1U) != 1)
-                return (FT_ERR_SYSTEM);
-        }
-        return (FT_ERR_SUCCESS);
+static ft_size_t write_stderr_bytes(const char *data, ft_size_t length) noexcept
+{
+    const ft_size_t written = std::fwrite(data, 1U, length, stderr);
+
+#ifdef LIBFT_TEST_BUILD
+    if (g_errno_flush_probe != ft_nullptr)
+        g_errno_flush_probe->bytes_written += written;
+#endif
+    return (written);
+}
+
+static int32_t flush_stderr() noexcept
+{
+#ifdef LIBFT_TEST_BUILD
+    if (g_errno_flush_probe != ft_nullptr)
+    {
+        g_errno_flush_probe->bytes_at_flush = g_errno_flush_probe->bytes_written;
+        ++g_errno_flush_probe->flushes;
+        return (EOF);
     }
+#endif
+    return (std::fflush(stderr));
 }
 
 int32_t errno_write_stderr(const char *string) noexcept
@@ -40,10 +41,45 @@ int32_t errno_write_stderr(const char *string) noexcept
     if (string == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     write_length = ft_strlen_size_t(string);
-    write_result = std::fwrite(string, 1, write_length, stderr);
+    write_result = write_stderr_bytes(string, write_length);
     if (write_result != write_length)
         return (FT_ERR_SYSTEM);
-    if (std::fflush(stderr) != 0)
+    if (flush_stderr() != 0 || std::ferror(stderr) != 0)
+        return (FT_ERR_SYSTEM);
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t errno_write_stderr_fragments(const char *const *fragments,
+    ft_size_t fragment_count) noexcept
+{
+    char buffer[512];
+    ft_size_t buffered_size = 0U;
+    ft_size_t index = 0U;
+    while (index < fragment_count)
+    {
+        const char *fragment = fragments[index++];
+        const ft_size_t size = ft_strlen_size_t(fragment);
+        if (size > sizeof(buffer) - buffered_size && buffered_size != 0U)
+        {
+            if (write_stderr_bytes(buffer, buffered_size) != buffered_size)
+                return (FT_ERR_SYSTEM);
+            buffered_size = 0U;
+        }
+        if (size > sizeof(buffer))
+        {
+            if (write_stderr_bytes(fragment, size) != size)
+                return (FT_ERR_SYSTEM);
+        }
+        else if (size != 0U)
+        {
+            ft_memcpy(buffer + buffered_size, fragment, size);
+            buffered_size += size;
+        }
+    }
+    if (buffered_size != 0U
+        && write_stderr_bytes(buffer, buffered_size) != buffered_size)
+        return (FT_ERR_SYSTEM);
+    if (flush_stderr() != 0 || std::ferror(stderr) != 0)
         return (FT_ERR_SYSTEM);
     return (FT_ERR_SUCCESS);
 }
@@ -51,36 +87,23 @@ int32_t errno_write_stderr(const char *string) noexcept
 void    errno_abort_lifecycle(uint8_t initialised_state, const char *method_name,
             const char *reason)
 {
-    ft_bool suppress_output;
-    int32_t output_error;
-
+#ifdef LIBFT_TEST_BUILD
+    static_cast<void>(initialised_state);
+    static_cast<void>(method_name);
+    static_cast<void>(reason);
+#else
     if (method_name == ft_nullptr)
         method_name = "unknown";
     if (reason == ft_nullptr)
         reason = "unknown";
-#ifdef LIBFT_TEST_BUILD
-    suppress_output = FT_TRUE;
-#else
-    suppress_output = FT_FALSE;
+    char state[4];
+    const auto converted = std::to_chars(state, state + sizeof(state) - 1U,
+            static_cast<uint32_t>(initialised_state));
+    *converted.ptr = '\0';
+    const char *const fragments[] = {"lifecycle error: state=", state,
+        " method=", method_name, " reason=", reason, "\n"};
+    errno_write_stderr_fragments(fragments, sizeof(fragments) / sizeof(fragments[0]));
 #endif
-    output_error = FT_ERR_SUCCESS;
-    if (suppress_output == FT_FALSE)
-    {
-        output_error = errno_write_stderr("lifecycle error: state=");
-        if (output_error == FT_ERR_SUCCESS)
-            output_error = write_uint32_decimal(static_cast<uint32_t>(initialised_state));
-        if (output_error == FT_ERR_SUCCESS)
-            output_error = errno_write_stderr(" method=");
-        if (output_error == FT_ERR_SUCCESS)
-            output_error = errno_write_stderr(method_name);
-        if (output_error == FT_ERR_SUCCESS)
-            output_error = errno_write_stderr(" reason=");
-        if (output_error == FT_ERR_SUCCESS)
-            output_error = errno_write_stderr(reason);
-        if (output_error == FT_ERR_SUCCESS)
-            output_error = errno_write_stderr("\n");
-    }
-    (void)output_error;
     su_abort();
     return ;
 }

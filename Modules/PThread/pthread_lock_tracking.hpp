@@ -7,6 +7,7 @@
 #include "pt_buffer.hpp"
 
 class pt_mutex;
+struct s_pt_local_lock_tracking_state;
 
 
 typedef pt_buffer<const void *> pt_mutex_vector;
@@ -51,7 +52,12 @@ class pt_lock_tracking
         static bool ensure_registry_mutex_initialised(int *error_code);
 
         static s_pt_thread_lock_info *find_thread_info
-            (pt_thread_id_type thread_identifier, int *error_code);
+            (pt_thread_id_type thread_identifier, uint64_t generation, int *error_code);
+        static s_pt_local_lock_tracking_state *get_local_state(int32_t *error_code,
+                ft_bool use_local_tracking = FT_TRUE);
+        static void cleanup_thread_state(void *argument);
+        static int32_t remove_thread_registry(pt_thread_id_type thread_identifier,
+                ft_bool registry_mutex_owned);
         static s_pt_thread_lock_info *lookup_thread_info
             (pt_thread_id_type thread_identifier, int *error_code);
         static bool vector_contains_mutex(const pt_mutex_vector &mutexes,

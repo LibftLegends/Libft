@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstdio>
 #ifdef _WIN32
 # include <malloc.h>
 #endif
@@ -12,6 +13,9 @@
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
+#if defined(LIBFT_ENABLE_ANALYTICS)
+# include "../Analytics/analytics.hpp"
+#endif
 
 static ft_bool normalize_alignment_padding(ft_size_t *padding)
 {
@@ -170,7 +174,8 @@ static ft_size_t    compute_extended_page_request(ft_size_t aligned_size,
 }
 
 
-void    *cma_aligned_alloc(ft_size_t alignment, ft_size_t size)
+static void *cma_aligned_alloc_uninstrumented(ft_size_t alignment,
+    ft_size_t size)
 {
     if ((alignment & (alignment - 1)) != 0
         || alignment < sizeof(void *))
@@ -189,7 +194,9 @@ void    *cma_aligned_alloc(ft_size_t alignment, ft_size_t size)
     ft_size_t backend_limit_check_size = backend_aligned_size;
     if (alignment > backend_limit_check_size)
         backend_limit_check_size = alignment;
-    if (g_cma_alloc_limit != 0 && backend_limit_check_size > g_cma_alloc_limit)
+    const ft_size_t allocation_limit = g_cma_alloc_limit.load(
+        std::memory_order_relaxed);
+    if (allocation_limit != 0 && backend_limit_check_size > allocation_limit)
         return (nullptr);
     if (cma_backend_is_enabled())
         return (cma_backend_aligned_allocate(alignment,
@@ -203,7 +210,7 @@ void    *cma_aligned_alloc(ft_size_t alignment, ft_size_t size)
     if (OFFSWITCH == 1)
         return (aligned_alloc_offswitch(alignment, request_size, nullptr));
     ft_bool lock_acquired = FT_FALSE;
-    int32_t lock_error = cma_lock_allocator(&lock_acquired);
+    int32_t lock_error = cma_lock_allocator_arena(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
         return (nullptr);
     void *arena_pointer = cma_small_arena_aligned_allocate_locked(alignment,
@@ -222,6 +229,11 @@ void    *cma_aligned_alloc(ft_size_t alignment, ft_size_t size)
                 static_cast<unsigned long long>(request_size),
                 static_cast<unsigned long long>(alignment), arena_pointer);
         return (arena_pointer);
+    }
+    if (cma_require_metadata_locked() != FT_ERR_SUCCESS)
+    {
+        (void)cma_unlock_allocator(lock_acquired);
+        return (nullptr);
     }
     ft_size_t padding = 0;
     Block *block = find_aligned_free_block(aligned_size, alignment, &padding);
@@ -280,4 +292,27 @@ void    *cma_aligned_alloc(ft_size_t alignment, ft_size_t size)
             static_cast<unsigned long long>(request_size),
             static_cast<unsigned long long>(alignment), result);
     return (result);
+}
+
+void *cma_aligned_alloc(ft_size_t alignment, ft_size_t size)
+{
+#if defined(LIBFT_ENABLE_ANALYTICS)
+    analytics_runtime_scope_token token;
+    int32_t analytics_error;
+    void *result;
+
+    analytics_error = analytics_runtime_scope_begin(
+        analytics_runtime_region::CMA_ALIGNED_ALLOC, &token);
+    if (analytics_error != FT_ERR_SUCCESS)
+        return (cma_aligned_alloc_uninstrumented(alignment, size));
+    result = cma_aligned_alloc_uninstrumented(alignment, size);
+    analytics_error = analytics_runtime_scope_end(&token);
+    if (analytics_error != FT_ERR_SUCCESS)
+        std::fprintf(stderr,
+            "[LIBFT][Analytics] cma_aligned_alloc scope failed: %d\n",
+            analytics_error);
+    return (result);
+#else
+    return (cma_aligned_alloc_uninstrumented(alignment, size));
+#endif
 }

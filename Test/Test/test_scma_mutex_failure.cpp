@@ -48,8 +48,20 @@ FT_TEST(test_scma_initialize_mutex_lock_failure)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scma_enable_thread_safety());
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED,
         std::memory_order_release);
-    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, scma_initialize(64));
+    const int32_t failure = scma_initialize(64);
+    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
+    const ft_bool offline = !scma_is_initialised()
+        && scma_heap_data_ref() == ft_nullptr && scma_blocks_data_ref() == ft_nullptr
+        && scma_heap_capacity_ref() == 0U && scma_block_capacity_ref() == 0U
+        && scma_block_count_ref() == 0U && scma_live_size_ref() == 0U
+        && scma_used_size_ref() == 0U;
+    const int32_t retry = scma_initialize(64U);
+    const int32_t usable = scma_handle_is_valid(scma_allocate(8U));
     scma_mutex_failure_cleanup();
+    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, failure);
+    FT_ASSERT(offline);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry);
+    FT_ASSERT(usable);
     return (1);
 }
 
@@ -176,11 +188,15 @@ FT_TEST(test_scma_get_stats_mutex_lock_failure)
 {
     scma_mutex_failure_prepare();
     FT_ASSERT_EQ(0, scma_initialize(64));
-    scma_stats stats = {0, 0, 0};
+    scma_stats stats = {11U, 22U, 33U};
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED,
         std::memory_order_release);
-    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, scma_get_stats(&stats));
+    const int32_t failure = scma_get_stats(&stats);
     scma_mutex_failure_cleanup();
+    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, failure);
+    FT_ASSERT_EQ(11U, stats.block_count);
+    FT_ASSERT_EQ(22U, stats.used_size);
+    FT_ASSERT_EQ(33U, stats.heap_capacity);
     return (1);
 }
 

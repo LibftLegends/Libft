@@ -3,6 +3,7 @@
 #include "../../Modules/Template/map.hpp"
 #include "../../Modules/Template/unordered_map.hpp"
 #include "../../Modules/CMA/CMA.hpp"
+#include "../../Modules/CPP_class/class_string.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Errno/errno.hpp"
 
@@ -44,6 +45,36 @@ FT_TEST(test_ft_vector_push_back_allocation_failure_sets_errno)
     vector_size_after_failure = vector_instance.size();
     FT_ASSERT_EQ(inline_capacity_limit, vector_size_after_failure);
 
+    return (1);
+}
+
+FT_TEST(test_ft_vector_preserves_element_copy_errors_after_unlock)
+{
+    constexpr char LONG_TEXT[] = "The copied string needs more than sixteen bytes of storage.";
+    ft_string text;
+    ft_vector<ft_string> source;
+    ft_vector<ft_string> copied;
+    ft_vector<ft_string> moved;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, text.initialize(LONG_TEXT));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.push_back(text));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(16U));
+    const int32_t copy_error = copied.initialize(source);
+    const int32_t copy_last_error = copied.get_error();
+    const int32_t move_error = moved.move(source);
+    const int32_t move_last_error = moved.get_error();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_error);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_last_error);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, move_error);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, move_last_error);
+    FT_ASSERT_EQ(0U, copied.size());
+    FT_ASSERT_EQ(1U, source.size());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copied.copy_from(source));
+    FT_ASSERT_EQ(1U, copied.size());
+    FT_ASSERT_EQ(FT_TRUE, copied[0] == LONG_TEXT);
     return (1);
 }
 

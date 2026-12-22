@@ -48,7 +48,7 @@ struct ft_gpu_window_macos_state
     int32_t           height;
     int32_t           mouse_x;
     int32_t           mouse_y;
-    ft_bool           mouse_clicked;
+    uint32_t          primary_presses;
     ft_bool           settings_key_pressed;
     ft_bool           cursor_visible;
 };
@@ -78,6 +78,7 @@ class ft_gpu_window_macos : public ft_gpu_window
         int32_t get_height() const noexcept override;
         int32_t get_mouse_x() const noexcept override;
         int32_t get_mouse_y() const noexcept override;
+        uint32_t primary_press_count() const noexcept override;
         ft_bool was_mouse_clicked() const noexcept override;
         void set_cursor_visible(ft_bool visible) noexcept override;
         ft_bool was_settings_key_pressed() const noexcept override;
@@ -110,7 +111,7 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
     this->_state->close_flag           = FT_FALSE;
     this->_state->mouse_x              = 0;
     this->_state->mouse_y              = 0;
-    this->_state->mouse_clicked        = FT_FALSE;
+    this->_state->primary_presses     = 0U;
     this->_state->settings_key_pressed = FT_FALSE;
     this->_state->cursor_visible       = FT_TRUE;
 
@@ -119,6 +120,12 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
 
     NSOpenGLPixelFormat *fmt = [[NSOpenGLPixelFormat alloc]
         initWithAttributes:attrs];
+    if (fmt == nil)
+    {
+        constexpr ft_size_t ACCELERATION_ATTRIBUTE = sizeof(attrs) / sizeof(attrs[0]) - 2U;
+        attrs[ACCELERATION_ATTRIBUTE] = static_cast<NSOpenGLPixelFormatAttribute>(0);
+        fmt = [[NSOpenGLPixelFormat alloc] initWithAttributes:attrs];
+    }
     if (fmt == nil)
     {
         delete this->_state;
@@ -148,11 +155,12 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
 
     this->_state->gl_view = [[ft_gpu_open_gl_view alloc]
         initWithFrame:content_rect pixelFormat:fmt];
+#if !__has_feature(objc_arc)
+    [fmt release];
+#endif
     if (this->_state->gl_view == nil)
     {
-        delete this->_state;
-        this->_state = nullptr;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->destroy();
         return (FT_FALSE);
     }
     [this->_state->gl_view setWantsBestResolutionOpenGLSurface:NO];
@@ -164,11 +172,10 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
         defer:NO];
     if (this->_state->window == nil)
     {
-        delete this->_state;
-        this->_state = nullptr;
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->destroy();
         return (FT_FALSE);
     }
+    [this->_state->window setReleasedWhenClosed:NO];
 
     this->_state->delegate = [[ft_gpu_window_delegate alloc]
         initWithFlag:&this->_state->close_flag];
@@ -183,7 +190,17 @@ ft_bool ft_gpu_window_macos::initialize(const char *title, int32_t width,
         [this->_state->window setLevel:NSMainMenuWindowLevel + 1];
 
     this->_state->gl_context = [this->_state->gl_view openGLContext];
+    if (this->_state->gl_context == nil)
+    {
+        (void)this->destroy();
+        return (FT_FALSE);
+    }
     [this->_state->gl_context makeCurrentContext];
+    if ([NSOpenGLContext currentContext] != this->_state->gl_context)
+    {
+        (void)this->destroy();
+        return (FT_FALSE);
+    }
 
     GLint swap = 1;
     [this->_state->gl_context setValues:&swap
@@ -200,9 +217,21 @@ int32_t ft_gpu_window_macos::destroy() noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
-    [NSOpenGLContext clearCurrentContext];
+    if (this->_state->gl_context != nil
+        && [NSOpenGLContext currentContext] == this->_state->gl_context)
+        [NSOpenGLContext clearCurrentContext];
     if (this->_state->window != nil)
+    {
+        [this->_state->window setDelegate:nil];
         [this->_state->window close];
+#if !__has_feature(objc_arc)
+        [this->_state->window release];
+#endif
+    }
+#if !__has_feature(objc_arc)
+    [this->_state->delegate release];
+    [this->_state->gl_view release];
+#endif
     delete this->_state;
     this->_state = nullptr;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -240,7 +269,7 @@ void ft_gpu_window_macos::poll_events() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_gpu_window_macos::poll_events");
-    this->_state->mouse_clicked        = FT_FALSE;
+    this->_state->primary_presses     = 0U;
     this->_state->settings_key_pressed = FT_FALSE;
     @autoreleasepool
     {
@@ -260,8 +289,9 @@ void ft_gpu_window_macos::poll_events() noexcept
             }
             if (t == NSEventTypeKeyUp || t == NSEventTypeFlagsChanged)
                 continue;
-            if (t == NSEventTypeLeftMouseDown)
-                this->_state->mouse_clicked = FT_TRUE;
+            if (t == NSEventTypeLeftMouseDown
+                && this->_state->primary_presses < UINT32_MAX)
+                this->_state->primary_presses += 1U;
             if (t == NSEventTypeMouseMoved || t == NSEventTypeLeftMouseDragged
                 || t == NSEventTypeRightMouseDragged
                 || t == NSEventTypeLeftMouseDown || t == NSEventTypeLeftMouseUp)
@@ -277,7 +307,8 @@ void ft_gpu_window_macos::poll_events() noexcept
             [NSApp sendEvent:event];
         }
     }
-    if (this->_state->gl_context != nil)
+    if (this->_state->gl_context != nil
+        && [NSOpenGLContext currentContext] != this->_state->gl_context)
         [this->_state->gl_context makeCurrentContext];
 }
 
@@ -332,11 +363,20 @@ int32_t ft_gpu_window_macos::get_mouse_y() const noexcept
     return (0);
 }
 
+uint32_t ft_gpu_window_macos::primary_press_count() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_window_macos::primary_press_count");
+    if (this->_state == nullptr)
+        return (0U);
+    return (this->_state->primary_presses);
+}
+
 ft_bool ft_gpu_window_macos::was_mouse_clicked() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_gpu_window_macos::was_mouse_clicked");
-    return (this->_state != nullptr && this->_state->mouse_clicked);
+    return (this->_state != nullptr && this->_state->primary_presses != 0U);
 }
 
 void ft_gpu_window_macos::set_cursor_visible(ft_bool visible) noexcept

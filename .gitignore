@@ -32,11 +32,15 @@ Test/objs_efficiency_opt3/
 Test/objs_efficiency_test_opt0/
 Test/objs_efficiency_test_opt3/
 **/*.a
+**/*.a.config
+**/*.a.config.tmp.*
 Test/libft_tests
 Test/libft_efficiency_tests
 Test/libft_tests.exe
 Test/libft_tests_debug.exe
 Test/libft_efficiency_tests.exe
+/Test/crypto_x25519_million.exe
+/Test/tools/__pycache__/
 Test/performance_benchmarks.json
 Test/performance_benchmarks_failed.json
 Test/*.rsp
@@ -67,6 +71,7 @@ Test/*.err
 /debug_test_*.log
 /full_run_*.log
 /performance_run.log
+build_logs/
 /ubsan_dry_run.log
 /tmp/
 performance_benchmarks.json

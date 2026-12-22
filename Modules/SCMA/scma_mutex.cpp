@@ -10,7 +10,7 @@
 #include "../PThread/pthread.hpp"
 #include "../PThread/pthread_internal.hpp"
 #include "../PThread/recursive_mutex.hpp"
-#include "SCMA.hpp"
+#include "scma_internal.hpp"
 #include "../PThread/mutex.hpp"
 
 static const uint64_t SCMA_OPERATION_STATE_TRANSITION =
@@ -25,10 +25,14 @@ static const uint64_t SCMA_DEFAULT_TRANSITION_TIMEOUT_MS =
 static std::atomic<pt_recursive_mutex *> g_scma_mutex(nullptr);
 static std::atomic<uint64_t> g_scma_operation_state(0);
 static std::atomic<uint32_t> g_scma_operation_epoch(0U);
-static thread_local ft_size_t g_scma_lock_depth = 0;
-static thread_local ft_bool g_scma_operation_exit_cleanup_armed = FT_FALSE;
-static thread_local pt_recursive_mutex *g_scma_operation_mutex = nullptr;
-static thread_local ft_bool g_scma_operation_mutex_locked = FT_FALSE;
+struct s_scma_operation_context
+{
+    ft_size_t depth;
+    pt_recursive_mutex *mutex;
+};
+
+static void scma_unlock_operation(s_scma_operation_context &context);
+
 static pthread_key_t g_scma_operation_exit_key;
 static std::atomic<ft_bool> g_scma_operation_exit_key_initialised(FT_FALSE);
 static pthread_once_t g_scma_operation_exit_mutex_once = PTHREAD_ONCE_INIT;
@@ -53,13 +57,13 @@ static std::mutex *scma_get_operation_exit_key_mutex(void)
     return (g_scma_operation_exit_mutex);
 }
 
+// Use the context supplied by the key so cleanup does not look up exiting TLS.
 static void scma_operation_exit_key_cleanup(void *argument)
 {
-    if (argument == nullptr)
-        return ;
-    (void)pthread_setspecific(g_scma_operation_exit_key, nullptr);
-    while (g_scma_lock_depth != 0)
-        (void)scma_mutex_unlock();
+    s_scma_operation_context *context = static_cast<s_scma_operation_context *>(argument);
+    while (context->depth != 0U)
+        scma_unlock_operation(*context);
+    std::free(context);
     return ;
 }
 
@@ -84,33 +88,33 @@ static void scma_initialise_operation_exit_key(void)
     return ;
 }
 
-struct s_scma_operation_exit_guard
+static s_scma_operation_context *scma_current_operation_context(void)
 {
-    ~s_scma_operation_exit_guard()
-    {
-        while (g_scma_lock_depth != 0)
-            (void)scma_mutex_unlock();
-        return ;
-    }
-};
+    if (g_scma_operation_exit_key_initialised.load(std::memory_order_acquire) != FT_TRUE)
+        return (nullptr);
+    return (static_cast<s_scma_operation_context *>(
+        pthread_getspecific(g_scma_operation_exit_key)));
+}
 
-static thread_local s_scma_operation_exit_guard g_scma_operation_exit_cleanup;
-
-static void scma_arm_operation_exit_cleanup(void)
+static s_scma_operation_context *scma_get_operation_context(void)
 {
-    if (g_scma_operation_exit_cleanup_armed == FT_TRUE)
-    {
-        (void)g_scma_operation_exit_cleanup;
-        return ;
-    }
+    s_scma_operation_context *existing = scma_current_operation_context();
+    if (existing != nullptr)
+        return (existing);
     scma_initialise_operation_exit_key();
-    if (g_scma_operation_exit_key_initialised.load(std::memory_order_acquire)
-        == FT_TRUE)
-        (void)pthread_setspecific(g_scma_operation_exit_key,
-            reinterpret_cast<void *>(static_cast<uintptr_t>(1U)));
-    g_scma_operation_exit_cleanup_armed = FT_TRUE;
-    (void)g_scma_operation_exit_cleanup;
-    return ;
+    if (g_scma_operation_exit_key_initialised.load(std::memory_order_acquire) != FT_TRUE)
+        return (nullptr);
+    // The global C++ allocation operators can call back into CMA.
+    void *storage = std::malloc(sizeof(s_scma_operation_context));
+    if (storage == nullptr)
+        return (nullptr);
+    auto *context = new (storage) s_scma_operation_context{};
+    if (pthread_setspecific(g_scma_operation_exit_key, context) != 0)
+    {
+        std::free(storage);
+        return (nullptr);
+    }
+    return (context);
 }
 
 static uint64_t scma_active_operation_count(uint64_t state)
@@ -214,12 +218,24 @@ static int32_t scma_destroy_mutex(void)
 
 static void scma_finish_operation(void)
 {
-    g_scma_operation_state.fetch_sub(SCMA_OPERATION_STATE_ACTIVE_INCREMENT,
-        std::memory_order_release);
-    g_scma_operation_epoch.fetch_add(1U, std::memory_order_release);
-    (void)pt_thread_wake_all_uint32(&g_scma_operation_epoch);
+    const uint64_t previous_state = g_scma_operation_state.fetch_sub(
+        SCMA_OPERATION_STATE_ACTIVE_INCREMENT, std::memory_order_release);
+    if (scma_transition_is_set(previous_state) == FT_TRUE
+        && scma_active_operation_count(previous_state) == 1U)
+    {
+        g_scma_operation_epoch.fetch_add(1U, std::memory_order_release);
+        (void)pt_thread_wake_all_uint32(&g_scma_operation_epoch);
+    }
     return ;
 }
+
+#ifdef LIBFT_TEST_BUILD
+ft_bool scma_allocator_transition_pending_for_test(void)
+{
+    return (scma_transition_is_set(
+        g_scma_operation_state.load(std::memory_order_acquire)));
+}
+#endif
 
 static int32_t scma_begin_transition(ft_bool enable, uint64_t timeout_ms)
 {
@@ -227,6 +243,7 @@ static int32_t scma_begin_transition(ft_bool enable, uint64_t timeout_ms)
     uint64_t transitioned_state;
     int32_t result;
     int32_t wait_result;
+    uint32_t operation_epoch;
     uint64_t remaining_timeout_ms;
     std::chrono::steady_clock::time_point transition_deadline;
     std::chrono::milliseconds remaining_duration;
@@ -246,6 +263,11 @@ static int32_t scma_begin_transition(ft_bool enable, uint64_t timeout_ms)
         + std::chrono::milliseconds(timeout_ms);
     while (scma_active_operation_count(transitioned_state) != 0)
     {
+        /* Pair the sampled epoch with a fresh quiescence check before sleep. */
+        operation_epoch = g_scma_operation_epoch.load(std::memory_order_acquire);
+        transitioned_state = g_scma_operation_state.load(std::memory_order_acquire);
+        if (scma_active_operation_count(transitioned_state) == 0)
+            break ;
         remaining_duration = std::chrono::duration_cast<std::chrono::milliseconds>(
             transition_deadline - std::chrono::steady_clock::now());
         if (remaining_duration.count() <= 0)
@@ -255,25 +277,16 @@ static int32_t scma_begin_transition(ft_bool enable, uint64_t timeout_ms)
         }
         remaining_timeout_ms = static_cast<uint64_t>(remaining_duration.count());
         wait_result = pt_thread_wait_uint32_timed(&g_scma_operation_epoch,
-            g_scma_operation_epoch.load(std::memory_order_acquire),
-            remaining_timeout_ms);
-        if (wait_result == FT_ERR_TIMEOUT)
-        {
-            scma_cancel_transition();
-            return (FT_ERR_TIMEOUT);
-        }
+            operation_epoch, remaining_timeout_ms);
+        transitioned_state = g_scma_operation_state.load(std::memory_order_acquire);
+        if (wait_result == FT_ERR_TIMEOUT
+            && scma_active_operation_count(transitioned_state) == 0)
+            break ;
         if (wait_result != FT_ERR_SUCCESS)
         {
             scma_cancel_transition();
             return (wait_result);
         }
-        transitioned_state = g_scma_operation_state.load(
-                std::memory_order_acquire);
-    }
-    if (scma_active_operation_count(transitioned_state) != 0)
-    {
-        scma_cancel_transition();
-        return (FT_ERR_INVALID_STATE);
     }
     if (enable == FT_TRUE)
     {
@@ -311,7 +324,8 @@ int32_t scma_enable_thread_safety_timed(uint64_t timeout_ms)
 {
     uint64_t state;
 
-    if (g_scma_lock_depth != 0)
+    const s_scma_operation_context *context = scma_current_operation_context();
+    if (context != nullptr && context->depth != 0U)
         return (FT_ERR_THREAD_BUSY);
     state = g_scma_operation_state.load(std::memory_order_acquire);
     if (scma_thread_safety_is_enabled(state) == FT_TRUE
@@ -328,7 +342,8 @@ int32_t scma_disable_thread_safety(void)
 
 int32_t scma_disable_thread_safety_timed(uint64_t timeout_ms)
 {
-    if (g_scma_lock_depth != 0)
+    const s_scma_operation_context *context = scma_current_operation_context();
+    if (context != nullptr && context->depth != 0U)
         return (FT_ERR_THREAD_BUSY);
     return (scma_begin_transition(FT_FALSE, timeout_ms));
 }
@@ -368,12 +383,14 @@ int32_t scma_mutex_lock(void)
     int32_t mutex_error;
     int32_t prepare_result;
 
-    scma_arm_operation_exit_cleanup();
-    if (g_scma_lock_depth == static_cast<ft_size_t>(FT_SYSTEM_SIZE_MAX))
+    s_scma_operation_context *context = scma_get_operation_context();
+    if (context == nullptr)
+        return (FT_ERR_NO_MEMORY);
+    if (context->depth == static_cast<ft_size_t>(FT_SYSTEM_SIZE_MAX))
         return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
-    if (g_scma_lock_depth != 0)
+    if (context->depth != 0)
     {
-        g_scma_lock_depth++;
+        context->depth++;
         return (FT_ERR_SUCCESS);
     }
     while (true)
@@ -402,13 +419,17 @@ int32_t scma_mutex_lock(void)
     mutex_pointer = nullptr;
     if ((next_state & SCMA_OPERATION_STATE_ENABLED) != 0)
     {
-        prepare_result = scma_prepare_mutex();
-        if (prepare_result != FT_ERR_SUCCESS)
-        {
-            scma_finish_operation();
-            return (prepare_result);
-        }
         mutex_pointer = g_scma_mutex.load(std::memory_order_acquire);
+        if (mutex_pointer == nullptr)
+        {
+            prepare_result = scma_prepare_mutex();
+            if (prepare_result != FT_ERR_SUCCESS)
+            {
+                scma_finish_operation();
+                return (prepare_result);
+            }
+            mutex_pointer = g_scma_mutex.load(std::memory_order_acquire);
+        }
     }
     mutex_error = pt_recursive_mutex_lock_if_not_null(mutex_pointer);
     if (mutex_error != FT_ERR_SUCCESS)
@@ -416,46 +437,46 @@ int32_t scma_mutex_lock(void)
         scma_finish_operation();
         return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
     }
-    g_scma_operation_mutex = mutex_pointer;
-    if (mutex_pointer != nullptr)
-        g_scma_operation_mutex_locked = FT_TRUE;
-    else
-        g_scma_operation_mutex_locked = FT_FALSE;
-    g_scma_lock_depth = 1;
+    context->mutex = mutex_pointer;
+    context->depth = 1U;
     return (FT_ERR_SUCCESS);
+}
+
+static void scma_unlock_operation(s_scma_operation_context &context)
+{
+    --context.depth;
+    if (context.depth == 0U)
+    {
+        (void)pt_recursive_mutex_unlock_if_not_null(context.mutex);
+        context.mutex = nullptr;
+        scma_finish_operation();
+    }
+    return ;
 }
 
 int32_t scma_mutex_unlock(void)
 {
-    if (g_scma_lock_depth == 0)
+    s_scma_operation_context *context = scma_current_operation_context();
+    if (context == nullptr || context->depth == 0U)
         return (FT_ERR_SYS_MUTEX_UNLOCK_FAILED);
-    if (g_scma_lock_depth > 1)
-    {
-        g_scma_lock_depth--;
-        return (FT_ERR_SUCCESS);
-    }
-    if (g_scma_operation_mutex_locked == FT_TRUE)
-        (void)pt_recursive_mutex_unlock_if_not_null(g_scma_operation_mutex);
-    g_scma_operation_mutex = nullptr;
-    g_scma_operation_mutex_locked = FT_FALSE;
-    g_scma_lock_depth = 0;
-    scma_finish_operation();
+    scma_unlock_operation(*context);
     return (FT_ERR_SUCCESS);
 }
 
 int32_t scma_mutex_close(void)
 {
-    if (g_scma_lock_depth == 0)
+    s_scma_operation_context *context = scma_current_operation_context();
+    if (context == nullptr || context->depth == 0U)
         return (FT_ERR_SYS_MUTEX_UNLOCK_FAILED);
-    while (g_scma_lock_depth > 0)
-    {
-        if (scma_mutex_unlock() != FT_ERR_SUCCESS)
-            return (FT_ERR_SYS_MUTEX_UNLOCK_FAILED);
-    }
+    context->depth = 1U;
+    scma_unlock_operation(*context);
     return (FT_ERR_SUCCESS);
 }
 
 ft_size_t scma_mutex_lock_count(void)
 {
-    return (g_scma_lock_depth);
+    const s_scma_operation_context *context = scma_current_operation_context();
+    if (context == nullptr)
+        return (0U);
+    return (context->depth);
 }

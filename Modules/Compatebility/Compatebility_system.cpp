@@ -4,12 +4,13 @@
 #include "../CMA/CMA.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../System_utils/system_utils.hpp"
+#include <algorithm>
+#include <array>
+#include <charconv>
 #include <cstdlib>
 #include <ctime>
 #include <cerrno>
 #include <cstring>
-#include <cstdio>
-#include <inttypes.h>
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
@@ -23,27 +24,38 @@ const char *cmp_service_null_device_path(void)
 #endif
 }
 
+uint64_t cmp_get_process_id(void) noexcept
+{
+#if defined(_WIN32) || defined(_WIN64)
+    return (static_cast<uint64_t>(_getpid()));
+#else
+    return (static_cast<uint64_t>(getpid()));
+#endif
+}
+
 int32_t cmp_service_format_pid_line(char *buffer, ft_size_t buffer_size,
     ft_size_t *length_out)
 {
     if (!buffer || buffer_size == 0)
         return (FT_ERR_INVALID_ARGUMENT);
-#if defined(_WIN32) || defined(_WIN64)
-    uint64_t pid_value = static_cast<uint64_t>(_getpid());
-    int32_t formatted = std::snprintf(buffer, buffer_size, "%" PRIu64 "\n",
-        pid_value);
-#else
-    pid_t pid_value = getpid();
-    int32_t formatted = std::snprintf(buffer, buffer_size, "%" PRId64 "\n",
-        static_cast<int64_t>(pid_value));
-#endif
-    if (formatted < 0 || static_cast<ft_size_t>(formatted) >= buffer_size)
+    constexpr ft_size_t MAX_PID_DIGITS = 20U;
+    char line[MAX_PID_DIGITS + 1U];
+    const auto converted = std::to_chars(line, line + MAX_PID_DIGITS, cmp_get_process_id());
+    *converted.ptr = '\n';
+    const ft_size_t length = static_cast<ft_size_t>(converted.ptr - line) + 1U;
+    ft_size_t copy_length = length;
+    if (copy_length >= buffer_size)
+        copy_length = buffer_size - 1U;
+    (void)ft_memcpy(buffer, line, copy_length);
+    buffer[copy_length] = '\0';
+    if (copy_length != length)
         return (FT_ERR_IO);
     if (length_out != ft_nullptr)
-        *length_out = static_cast<ft_size_t>(formatted);
+        *length_out = length;
     return (FT_ERR_SUCCESS);
 }
 
+#if defined(LIBFT_TEST_BUILD)
 void cmp_set_force_unsetenv_result(int32_t result, int32_t errno_value);
 void cmp_clear_force_unsetenv_result(void);
 void cmp_set_force_unsetenv_windows_errors(int32_t last_error, int32_t socket_error);
@@ -59,6 +71,7 @@ void cmp_set_force_total_memory_failure(int32_t errno_value);
 void cmp_set_force_total_memory_windows_failure(uint64_t last_error);
 #endif
 void cmp_clear_force_total_memory_result(void);
+#endif
 
 #if defined(_WIN32) || defined(_WIN64)
 # include <winsock2.h>
@@ -73,6 +86,7 @@ void cmp_clear_force_total_memory_result(void);
 # endif
 #endif
 
+#if defined(LIBFT_TEST_BUILD)
 static int32_t global_force_unsetenv_enabled = 0;
 static int32_t global_force_unsetenv_result = 0;
 static int32_t global_force_unsetenv_errno_value = 0;
@@ -95,418 +109,363 @@ static int32_t global_force_total_memory_errno_value = 0;
 #if defined(_WIN32) || defined(_WIN64)
 static uint64_t global_force_total_memory_last_error = 0;
 #endif
+#endif
+
+struct cmp_system_error_mapping
+{
+    int32_t native_error;
+    int32_t libft_error;
+};
+
+template <int32_t First, int32_t Last, ft_size_t MappingCount>
+static constexpr std::array<int32_t, Last - First + 1> cmp_make_system_error_table(
+    const cmp_system_error_mapping (&mappings)[MappingCount])
+{
+    std::array<int32_t, Last - First + 1> table{};
+    ft_size_t index = 0;
+    while (index < MappingCount)
+    {
+        const cmp_system_error_mapping &mapping = mappings[index];
+        if (mapping.native_error >= First && mapping.native_error <= Last)
+        {
+            const ft_size_t offset = static_cast<ft_size_t>(mapping.native_error - First);
+            // Native error constants can alias. Preserve the first mapping.
+            if (table[offset] == FT_ERR_SUCCESS)
+                table[offset] = mapping.libft_error;
+        }
+        ++index;
+    }
+    return (table);
+}
+
+static int32_t cmp_system_error_with_offset(int32_t error_code)
+{
+    if (error_code > FT_INT32_MAX - ERRNO_OFFSET)
+        return (FT_ERR_OUT_OF_RANGE);
+    return (error_code + ERRNO_OFFSET);
+}
 
 #if defined(_WIN32) || defined(_WIN64)
+static constexpr cmp_system_error_mapping WINDOWS_ERROR_MAPPINGS[] =
+{
+    {WSAEINTR, FT_ERR_INVALID_STATE},
+    {WSAEWOULDBLOCK, FT_ERR_INVALID_STATE},
+    {WSAEINPROGRESS, FT_ERR_INVALID_STATE},
+    {WSAEALREADY, FT_ERR_INVALID_STATE},
+    {WSAENOTSOCK, FT_ERR_INVALID_HANDLE},
+    {WSAEDESTADDRREQ, FT_ERR_INVALID_ARGUMENT},
+    {WSAEMSGSIZE, FT_ERR_INVALID_ARGUMENT},
+    {WSAEPROTOTYPE, FT_ERR_INVALID_ARGUMENT},
+    {WSAENOPROTOOPT, FT_ERR_INVALID_ARGUMENT},
+    {WSAEPROTONOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {WSAESOCKTNOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {WSAEOPNOTSUPP, FT_ERR_INVALID_OPERATION},
+    {WSAEPFNOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {WSAEAFNOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {WSAEADDRINUSE, FT_ERR_ALREADY_EXISTS},
+    {WSAEADDRNOTAVAIL, FT_ERR_NOT_FOUND},
+    {WSAENETDOWN, FT_ERR_IO},
+    {WSAENETUNREACH, FT_ERR_IO},
+    {WSAENETRESET, FT_ERR_IO},
+    {WSAECONNABORTED, FT_ERR_IO},
+    {WSAECONNRESET, FT_ERR_IO},
+    {WSAENOBUFS, FT_ERR_NO_MEMORY},
+    {WSAEISCONN, FT_ERR_INVALID_STATE},
+    {WSAENOTCONN, FT_ERR_INVALID_STATE},
+    {WSAESHUTDOWN, FT_ERR_INVALID_STATE},
+    {WSAETOOMANYREFS, FT_ERR_FULL},
+    {WSAETIMEDOUT, FT_ERR_IO},
+    {WSAECONNREFUSED, FT_ERR_SOCKET_CONNECT_FAILED},
+    {WSAEHOSTDOWN, FT_ERR_IO},
+    {WSAEHOSTUNREACH, FT_ERR_IO},
+    {WSAEPROCLIM, FT_ERR_FULL},
+    {WSAEUSERS, FT_ERR_FULL},
+    {WSAEDQUOT, FT_ERR_FULL},
+    {WSAESTALE, FT_ERR_IO},
+    {WSAEREMOTE, FT_ERR_IO},
+    {WSAEDISCON, FT_ERR_IO},
+    {WSASYSNOTREADY, FT_ERR_INVALID_STATE},
+    {WSAVERNOTSUPPORTED, FT_ERR_UNSUPPORTED_TYPE},
+    {WSANOTINITIALISED, FT_ERR_INVALID_STATE},
+    {WSAHOST_NOT_FOUND, FT_ERR_SOCKET_RESOLVE_NO_NAME},
+    {WSATRY_AGAIN, FT_ERR_SOCKET_RESOLVE_AGAIN},
+    {WSANO_RECOVERY, FT_ERR_SOCKET_RESOLVE_FAIL},
+    {WSANO_DATA, FT_ERR_SOCKET_RESOLVE_NO_NAME},
+    {ERROR_FILE_NOT_FOUND, FT_ERR_NOT_FOUND},
+    {ERROR_PATH_NOT_FOUND, FT_ERR_NOT_FOUND},
+#if defined(ERROR_FILENAME_EXCED_RANGE)
+    {ERROR_FILENAME_EXCED_RANGE, FT_ERR_OUT_OF_RANGE},
+#endif
+    {EACCES, FT_ERR_INVALID_OPERATION},
+    {EPERM, FT_ERR_INVALID_OPERATION},
+    {EBADF, FT_ERR_INVALID_HANDLE},
+    {ERROR_ACCESS_DENIED, FT_ERR_INVALID_OPERATION},
+    {ERROR_SHARING_VIOLATION, FT_ERR_INVALID_OPERATION},
+    {ERROR_LOCK_VIOLATION, FT_ERR_INVALID_OPERATION},
+    {ERROR_ALREADY_EXISTS, FT_ERR_ALREADY_EXISTS},
+    {ERROR_FILE_EXISTS, FT_ERR_ALREADY_EXISTS},
+    {ERROR_INVALID_HANDLE, FT_ERR_INVALID_HANDLE},
+    {ERROR_NOT_ENOUGH_MEMORY, FT_ERR_NO_MEMORY},
+    {ERROR_OUTOFMEMORY, FT_ERR_NO_MEMORY},
+    {ERROR_DISK_FULL, FT_ERR_FULL},
+#if defined(ERROR_TOO_MANY_OPEN_FILES)
+    {ERROR_TOO_MANY_OPEN_FILES, FT_ERR_FULL},
+#endif
+    {ERROR_HANDLE_EOF, FT_ERR_END_OF_FILE},
+    {ERROR_INVALID_PARAMETER, FT_ERR_INVALID_ARGUMENT},
+    {ERROR_INVALID_NAME, FT_ERR_INVALID_PATH},
+#if defined(ERROR_BAD_PATHNAME)
+    {ERROR_BAD_PATHNAME, FT_ERR_INVALID_PATH},
+#endif
+    {EINVAL, FT_ERR_INVALID_OPERATION},
+    {ERROR_BROKEN_PIPE, FT_ERR_IO},
+};
+
 static int32_t cmp_translate_windows_error(int32_t error_code)
 {
-    if (error_code == WSAEINTR)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAEWOULDBLOCK)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAEINPROGRESS)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAEALREADY)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAENOTSOCK)
-        return (FT_ERR_INVALID_HANDLE);
-    if (error_code == WSAEDESTADDRREQ)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == WSAEMSGSIZE)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == WSAEPROTOTYPE)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == WSAENOPROTOOPT)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == WSAEPROTONOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == WSAESOCKTNOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == WSAEOPNOTSUPP)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == WSAEPFNOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == WSAEAFNOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == WSAEADDRINUSE)
-        return (FT_ERR_ALREADY_EXISTS);
-    if (error_code == WSAEADDRNOTAVAIL)
-        return (FT_ERR_NOT_FOUND);
-    if (error_code == WSAENETDOWN)
-        return (FT_ERR_IO);
-    if (error_code == WSAENETUNREACH)
-        return (FT_ERR_IO);
-    if (error_code == WSAENETRESET)
-        return (FT_ERR_IO);
-    if (error_code == WSAECONNABORTED)
-        return (FT_ERR_IO);
-    if (error_code == WSAECONNRESET)
-        return (FT_ERR_IO);
-    if (error_code == WSAENOBUFS)
-        return (FT_ERR_NO_MEMORY);
-    if (error_code == WSAEISCONN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAENOTCONN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAESHUTDOWN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAETOOMANYREFS)
-        return (FT_ERR_FULL);
-    if (error_code == WSAETIMEDOUT)
-        return (FT_ERR_IO);
-    if (error_code == WSAECONNREFUSED)
-        return (FT_ERR_SOCKET_CONNECT_FAILED);
-    if (error_code == WSAEHOSTDOWN)
-        return (FT_ERR_IO);
-    if (error_code == WSAEHOSTUNREACH)
-        return (FT_ERR_IO);
-    if (error_code == WSAEPROCLIM)
-        return (FT_ERR_FULL);
-    if (error_code == WSAEUSERS)
-        return (FT_ERR_FULL);
-    if (error_code == WSAEDQUOT)
-        return (FT_ERR_FULL);
-    if (error_code == WSAESTALE)
-        return (FT_ERR_IO);
-    if (error_code == WSAEREMOTE)
-        return (FT_ERR_IO);
-    if (error_code == WSAEDISCON)
-        return (FT_ERR_IO);
-    if (error_code == WSASYSNOTREADY)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAVERNOTSUPPORTED)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == WSANOTINITIALISED)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == WSAHOST_NOT_FOUND)
-        return (FT_ERR_SOCKET_RESOLVE_NO_NAME);
-    if (error_code == WSATRY_AGAIN)
-        return (FT_ERR_SOCKET_RESOLVE_AGAIN);
-    if (error_code == WSANO_RECOVERY)
-        return (FT_ERR_SOCKET_RESOLVE_FAIL);
-    if (error_code == WSANO_DATA)
-        return (FT_ERR_SOCKET_RESOLVE_NO_NAME);
-    if (error_code == ERROR_FILE_NOT_FOUND)
-        return (FT_ERR_IO);
-    if (error_code == ERROR_PATH_NOT_FOUND)
-        return (FT_ERR_IO);
-    if (error_code == EACCES)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == EPERM)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == EBADF)
-        return (FT_ERR_INVALID_HANDLE);
-    if (error_code == ERROR_ACCESS_DENIED)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == ERROR_SHARING_VIOLATION)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == ERROR_LOCK_VIOLATION)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == ERROR_ALREADY_EXISTS)
-        return (FT_ERR_ALREADY_EXISTS);
-    if (error_code == ERROR_FILE_EXISTS)
-        return (FT_ERR_ALREADY_EXISTS);
-    if (error_code == ERROR_INVALID_HANDLE)
-        return (FT_ERR_INVALID_HANDLE);
-    if (error_code == ERROR_NOT_ENOUGH_MEMORY)
-        return (FT_ERR_NO_MEMORY);
-    if (error_code == ERROR_OUTOFMEMORY)
-        return (FT_ERR_NO_MEMORY);
-    if (error_code == ERROR_DISK_FULL)
-        return (FT_ERR_FULL);
-    if (error_code == ERROR_HANDLE_EOF)
-        return (FT_ERR_END_OF_FILE);
-    if (error_code == ERROR_INVALID_PARAMETER)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == ERROR_INVALID_NAME)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == EINVAL)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == ERROR_BROKEN_PIPE)
-        return (FT_ERR_IO);
-    return (static_cast<int32_t>(error_code) + ERRNO_OFFSET);
+    constexpr int32_t WIN32_TABLE_MAX = 255;
+    static constexpr auto WIN32_ERRORS = cmp_make_system_error_table<0, WIN32_TABLE_MAX>(WINDOWS_ERROR_MAPPINGS);
+    static constexpr auto SOCKET_ERRORS = cmp_make_system_error_table<WSAEINTR, WSAEDISCON>(WINDOWS_ERROR_MAPPINGS);
+    static constexpr auto RESOLVER_ERRORS = cmp_make_system_error_table<WSAHOST_NOT_FOUND, WSANO_DATA>(WINDOWS_ERROR_MAPPINGS);
+
+    int32_t translated = FT_ERR_SUCCESS;
+    if (error_code >= 0 && error_code <= WIN32_TABLE_MAX)
+        translated = WIN32_ERRORS[static_cast<ft_size_t>(error_code)];
+    else if (error_code >= WSAEINTR && error_code <= WSAEDISCON)
+        translated = SOCKET_ERRORS[static_cast<ft_size_t>(error_code - WSAEINTR)];
+    else if (error_code >= WSAHOST_NOT_FOUND && error_code <= WSANO_DATA)
+        translated = RESOLVER_ERRORS[static_cast<ft_size_t>(error_code - WSAHOST_NOT_FOUND)];
+#if defined(ERROR_NO_SYSTEM_RESOURCES)
+    else if (error_code == ERROR_NO_SYSTEM_RESOURCES)
+        translated = FT_ERR_FULL;
+#endif
+    if (translated != FT_ERR_SUCCESS)
+        return (translated);
+    return (cmp_system_error_with_offset(error_code));
 }
 #else
-static int32_t cmp_translate_posix_error(int32_t error_code)
+static constexpr cmp_system_error_mapping POSIX_ERROR_MAPPINGS[] =
 {
-    if (error_code == EINTR)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == EAGAIN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == EWOULDBLOCK)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == EINPROGRESS)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == EALREADY)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == ENOENT)
-        return (FT_ERR_NOT_FOUND);
-    if (error_code == ENOTDIR)
-        return (FT_ERR_IO);
-    if (error_code == EISDIR)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == EACCES)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == EPERM)
-        return (FT_ERR_INVALID_OPERATION);
-    if (error_code == EINVAL)
-        return (FT_ERR_INVALID_OPERATION);
+    {EINTR, FT_ERR_INVALID_STATE},
+    {EAGAIN, FT_ERR_INVALID_STATE},
+    {EWOULDBLOCK, FT_ERR_INVALID_STATE},
+    {EINPROGRESS, FT_ERR_INVALID_STATE},
+    {EALREADY, FT_ERR_INVALID_STATE},
+    {ENOENT, FT_ERR_NOT_FOUND},
+    {ENOTDIR, FT_ERR_INVALID_OPERATION},
+    {EISDIR, FT_ERR_INVALID_OPERATION},
+    {EACCES, FT_ERR_INVALID_OPERATION},
+    {EPERM, FT_ERR_INVALID_OPERATION},
+    {EINVAL, FT_ERR_INVALID_OPERATION},
 #if defined(EFAULT)
-    if (error_code == EFAULT)
-        return (FT_ERR_INVALID_POINTER);
+    {EFAULT, FT_ERR_INVALID_POINTER},
 #endif
 #if defined(E2BIG)
-    if (error_code == E2BIG)
-        return (FT_ERR_INVALID_ARGUMENT);
+    {E2BIG, FT_ERR_INVALID_ARGUMENT},
 #endif
-    if (error_code == EDOM)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == ESRCH)
-        return (FT_ERR_NOT_FOUND);
-    if (error_code == EEXIST)
-        return (FT_ERR_ALREADY_EXISTS);
-    if (error_code == EBUSY)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == ECHILD)
-        return (FT_ERR_NOT_FOUND);
+    {EDOM, FT_ERR_INVALID_ARGUMENT},
+    {ESRCH, FT_ERR_NOT_FOUND},
+    {EEXIST, FT_ERR_ALREADY_EXISTS},
+    {EBUSY, FT_ERR_INVALID_STATE},
+    {ECHILD, FT_ERR_NOT_FOUND},
 #if defined(EDEADLK)
-    if (error_code == EDEADLK)
-        return (FT_ERR_INVALID_STATE);
+    {EDEADLK, FT_ERR_INVALID_STATE},
 #endif
-    if (error_code == EADDRINUSE)
-        return (FT_ERR_ALREADY_EXISTS);
-    if (error_code == EADDRNOTAVAIL)
-        return (FT_ERR_NOT_FOUND);
-    if (error_code == EBADF)
-        return (FT_ERR_INVALID_HANDLE);
+    {EADDRINUSE, FT_ERR_ALREADY_EXISTS},
+    {EADDRNOTAVAIL, FT_ERR_NOT_FOUND},
+    {EBADF, FT_ERR_INVALID_HANDLE},
 #if defined(ENODEV)
-    if (error_code == ENODEV)
-        return (FT_ERR_NOT_FOUND);
+    {ENODEV, FT_ERR_NOT_FOUND},
 #endif
 #if defined(ENXIO)
-    if (error_code == ENXIO)
-        return (FT_ERR_NOT_FOUND);
+    {ENXIO, FT_ERR_NOT_FOUND},
 #endif
-    if (error_code == ENOTDIR)
-        return (FT_ERR_IO);
-    if (error_code == ENOENT)
-        return (FT_ERR_NOT_FOUND);
+    {ENOENT, FT_ERR_NOT_FOUND},
 #if defined(ENFILE)
-    if (error_code == ENFILE)
-        return (FT_ERR_FULL);
+    {ENFILE, FT_ERR_FULL},
 #endif
-    if (error_code == EMFILE)
-        return (FT_ERR_FULL);
+    {EMFILE, FT_ERR_FULL},
 #if defined(EFBIG)
-    if (error_code == EFBIG)
-        return (FT_ERR_FULL);
+    {EFBIG, FT_ERR_FULL},
 #endif
 #if defined(ENOLCK)
-    if (error_code == ENOLCK)
-        return (FT_ERR_INVALID_STATE);
+    {ENOLCK, FT_ERR_INVALID_STATE},
 #endif
-    if (error_code == ENOTSOCK)
-        return (FT_ERR_INVALID_HANDLE);
+    {ENOTSOCK, FT_ERR_INVALID_HANDLE},
 #if defined(ENOTTY)
-    if (error_code == ENOTTY)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOTTY, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ENOTBLK)
-    if (error_code == ENOTBLK)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOTBLK, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ESPIPE)
-    if (error_code == ESPIPE)
-        return (FT_ERR_INVALID_OPERATION);
+    {ESPIPE, FT_ERR_INVALID_OPERATION},
 #endif
-    if (error_code == EDESTADDRREQ)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == EMSGSIZE)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == EPROTOTYPE)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == ENOPROTOOPT)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (error_code == EPROTONOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == ESOCKTNOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == EOPNOTSUPP)
-        return (FT_ERR_INVALID_OPERATION);
+    {EDESTADDRREQ, FT_ERR_INVALID_ARGUMENT},
+    {EMSGSIZE, FT_ERR_INVALID_ARGUMENT},
+    {EPROTOTYPE, FT_ERR_INVALID_ARGUMENT},
+    {ENOPROTOOPT, FT_ERR_INVALID_ARGUMENT},
+    {EPROTONOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {ESOCKTNOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {EOPNOTSUPP, FT_ERR_INVALID_OPERATION},
 #if defined(ENOTSUP)
-    if (error_code == ENOTSUP)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOTSUP, FT_ERR_INVALID_OPERATION},
 #endif
-    if (error_code == EPFNOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
-    if (error_code == EAFNOSUPPORT)
-        return (FT_ERR_UNSUPPORTED_TYPE);
+    {EPFNOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
+    {EAFNOSUPPORT, FT_ERR_UNSUPPORTED_TYPE},
 #if defined(ENAMETOOLONG)
-    if (error_code == ENAMETOOLONG)
-        return (FT_ERR_INVALID_ARGUMENT);
+    {ENAMETOOLONG, FT_ERR_OUT_OF_RANGE},
 #endif
 #if defined(ELOOP)
-    if (error_code == ELOOP)
-        return (FT_ERR_INVALID_OPERATION);
+    {ELOOP, FT_ERR_INVALID_OPERATION},
 #endif
-    if (error_code == ENOBUFS)
-        return (FT_ERR_NO_MEMORY);
-    if (error_code == ENOMEM)
-        return (FT_ERR_NO_MEMORY);
-    if (error_code == EIO)
-        return (FT_ERR_IO);
+    {ENOBUFS, FT_ERR_NO_MEMORY},
+    {ENOMEM, FT_ERR_NO_MEMORY},
+    {EIO, FT_ERR_IO},
 #if defined(ENODATA)
-    if (error_code == ENODATA)
-        return (FT_ERR_IO);
+    {ENODATA, FT_ERR_IO},
 #endif
 #if defined(ETIME)
-    if (error_code == ETIME)
-        return (FT_ERR_IO);
+    {ETIME, FT_ERR_IO},
 #endif
 #if defined(EBADMSG)
-    if (error_code == EBADMSG)
-        return (FT_ERR_IO);
+    {EBADMSG, FT_ERR_IO},
 #endif
 #if defined(EMULTIHOP)
-    if (error_code == EMULTIHOP)
-        return (FT_ERR_IO);
+    {EMULTIHOP, FT_ERR_IO},
 #endif
 #if defined(EPROTO)
-    if (error_code == EPROTO)
-        return (FT_ERR_IO);
+    {EPROTO, FT_ERR_IO},
 #endif
 #if defined(EREMOTEIO)
-    if (error_code == EREMOTEIO)
-        return (FT_ERR_IO);
+    {EREMOTEIO, FT_ERR_IO},
 #endif
 #if defined(ENONET)
-    if (error_code == ENONET)
-        return (FT_ERR_IO);
+    {ENONET, FT_ERR_IO},
 #endif
-    if (error_code == ENOSPC)
-        return (FT_ERR_FULL);
+    {ENOSPC, FT_ERR_FULL},
 #if defined(EOVERFLOW)
-    if (error_code == EOVERFLOW)
-        return (FT_ERR_OUT_OF_RANGE);
+    {EOVERFLOW, FT_ERR_OUT_OF_RANGE},
 #endif
-    if (error_code == ERANGE)
-        return (FT_ERR_OUT_OF_RANGE);
+    {ERANGE, FT_ERR_OUT_OF_RANGE},
 #if defined(EILSEQ)
-    if (error_code == EILSEQ)
-        return (FT_ERR_INVALID_ARGUMENT);
+    {EILSEQ, FT_ERR_INVALID_ARGUMENT},
 #endif
 #if defined(ECANCELED)
-    if (error_code == ECANCELED)
-        return (FT_ERR_TERMINATED);
+    {ECANCELED, FT_ERR_TERMINATED},
 #endif
 #if defined(ENOSYS)
-    if (error_code == ENOSYS)
-        return (FT_ERR_UNSUPPORTED_TYPE);
+    {ENOSYS, FT_ERR_UNSUPPORTED_TYPE},
 #endif
 #if defined(ENOLINK)
-    if (error_code == ENOLINK)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOLINK, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ENOSTR)
-    if (error_code == ENOSTR)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOSTR, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ENOSR)
-    if (error_code == ENOSR)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOSR, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ENOTEMPTY)
-    if (error_code == ENOTEMPTY)
-        return (FT_ERR_INVALID_OPERATION);
+    {ENOTEMPTY, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(EROFS)
-    if (error_code == EROFS)
-        return (FT_ERR_INVALID_OPERATION);
+    {EROFS, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(EXDEV)
-    if (error_code == EXDEV)
-        return (FT_ERR_INVALID_OPERATION);
+    {EXDEV, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ETXTBSY)
-    if (error_code == ETXTBSY)
-        return (FT_ERR_INVALID_OPERATION);
+    {ETXTBSY, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(EUCLEAN)
-    if (error_code == EUCLEAN)
-        return (FT_ERR_INVALID_OPERATION);
+    {EUCLEAN, FT_ERR_INVALID_OPERATION},
 #endif
 #if defined(ENOTUNIQ)
-    if (error_code == ENOTUNIQ)
-        return (FT_ERR_ALREADY_EXISTS);
+    {ENOTUNIQ, FT_ERR_ALREADY_EXISTS},
 #endif
 #if defined(EOWNERDEAD)
-    if (error_code == EOWNERDEAD)
-        return (FT_ERR_INVALID_STATE);
+    {EOWNERDEAD, FT_ERR_INVALID_STATE},
 #endif
 #if defined(ENOTRECOVERABLE)
-    if (error_code == ENOTRECOVERABLE)
-        return (FT_ERR_INVALID_STATE);
+    {ENOTRECOVERABLE, FT_ERR_INVALID_STATE},
 #endif
 #if defined(ERFKILL)
-    if (error_code == ERFKILL)
-        return (FT_ERR_INVALID_STATE);
+    {ERFKILL, FT_ERR_INVALID_STATE},
 #endif
 #if defined(EHWPOISON)
-    if (error_code == EHWPOISON)
-        return (FT_ERR_INVALID_STATE);
+    {EHWPOISON, FT_ERR_INVALID_STATE},
 #endif
 #if defined(EIDRM)
-    if (error_code == EIDRM)
-        return (FT_ERR_NOT_FOUND);
+    {EIDRM, FT_ERR_NOT_FOUND},
 #endif
-    if (error_code == ENETDOWN)
-        return (FT_ERR_IO);
-    if (error_code == ENETUNREACH)
-        return (FT_ERR_IO);
-    if (error_code == ENETRESET)
-        return (FT_ERR_IO);
-    if (error_code == ECONNABORTED)
-        return (FT_ERR_IO);
-    if (error_code == ECONNRESET)
-        return (FT_ERR_IO);
-    if (error_code == ETIMEDOUT)
-        return (FT_ERR_IO);
-    if (error_code == ECONNREFUSED)
-        return (FT_ERR_SOCKET_CONNECT_FAILED);
-    if (error_code == EHOSTDOWN)
-        return (FT_ERR_IO);
-    if (error_code == EHOSTUNREACH)
-        return (FT_ERR_IO);
+    {ENETDOWN, FT_ERR_IO},
+    {ENETUNREACH, FT_ERR_IO},
+    {ENETRESET, FT_ERR_IO},
+    {ECONNABORTED, FT_ERR_IO},
+    {ECONNRESET, FT_ERR_IO},
+    {ETIMEDOUT, FT_ERR_IO},
+    {ECONNREFUSED, FT_ERR_SOCKET_CONNECT_FAILED},
+    {EHOSTDOWN, FT_ERR_IO},
+    {EHOSTUNREACH, FT_ERR_IO},
 #if defined(EPROCLIM)
-    if (error_code == EPROCLIM)
-        return (FT_ERR_FULL);
+    {EPROCLIM, FT_ERR_FULL},
 #endif
 #if defined(EUSERS)
-    if (error_code == EUSERS)
-        return (FT_ERR_FULL);
+    {EUSERS, FT_ERR_FULL},
 #endif
 #if defined(EDQUOT)
-    if (error_code == EDQUOT)
-        return (FT_ERR_FULL);
+    {EDQUOT, FT_ERR_FULL},
 #endif
 #if defined(ESTALE)
-    if (error_code == ESTALE)
-        return (FT_ERR_IO);
+    {ESTALE, FT_ERR_IO},
 #endif
 #if defined(EREMOTE)
-    if (error_code == EREMOTE)
-        return (FT_ERR_IO);
+    {EREMOTE, FT_ERR_IO},
 #endif
-    if (error_code == EISCONN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == ENOTCONN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == ESHUTDOWN)
-        return (FT_ERR_INVALID_STATE);
-    if (error_code == ETOOMANYREFS)
-        return (FT_ERR_FULL);
-    if (error_code == EPIPE)
-        return (FT_ERR_IO);
-    return (error_code + ERRNO_OFFSET);
+    {EISCONN, FT_ERR_INVALID_STATE},
+    {ENOTCONN, FT_ERR_INVALID_STATE},
+    {ESHUTDOWN, FT_ERR_INVALID_STATE},
+    {ETOOMANYREFS, FT_ERR_FULL},
+    {EPIPE, FT_ERR_IO},
+};
+
+static int32_t cmp_translate_posix_error(int32_t error_code)
+{
+    constexpr int32_t POSIX_TABLE_LIMIT = 4095;
+    static constexpr int32_t POSIX_MAX_MAPPED_ERROR = []() constexpr
+    {
+        int32_t highest = 0;
+        ft_size_t index = 0;
+        while (index < sizeof(POSIX_ERROR_MAPPINGS) / sizeof(POSIX_ERROR_MAPPINGS[0]))
+        {
+            highest = std::max(highest, POSIX_ERROR_MAPPINGS[index].native_error);
+            ++index;
+        }
+        return (highest);
+    }();
+    static constexpr int32_t POSIX_TABLE_MAX = std::min(POSIX_MAX_MAPPED_ERROR, POSIX_TABLE_LIMIT);
+    static constexpr auto POSIX_ERRORS =
+        cmp_make_system_error_table<0, POSIX_TABLE_MAX>(POSIX_ERROR_MAPPINGS);
+    if (error_code >= 0 && error_code <= POSIX_TABLE_MAX)
+    {
+        const int32_t translated = POSIX_ERRORS[static_cast<ft_size_t>(error_code)];
+        if (translated != FT_ERR_SUCCESS)
+            return (translated);
+    }
+    else if (error_code > POSIX_TABLE_MAX && error_code <= POSIX_MAX_MAPPED_ERROR)
+    {
+        // Keep mappings on targets whose errno constants fall outside the table.
+        ft_size_t index = 0;
+        while (index < sizeof(POSIX_ERROR_MAPPINGS) / sizeof(POSIX_ERROR_MAPPINGS[0]))
+        {
+            const auto &mapping = POSIX_ERROR_MAPPINGS[index];
+            if (mapping.native_error == error_code)
+                return (mapping.libft_error);
+            ++index;
+        }
+    }
+    return (cmp_system_error_with_offset(error_code));
 }
 #endif
 
@@ -533,6 +492,7 @@ int32_t cmp_decode_errno_offset_error(int32_t error_code)
     return (normalized_error);
 }
 
+#if defined(LIBFT_TEST_BUILD)
 void cmp_set_force_unsetenv_result(int32_t result, int32_t errno_value)
 {
     global_force_unsetenv_enabled = 1;
@@ -664,6 +624,7 @@ void cmp_clear_force_total_memory_result(void)
 #endif
     return ;
 }
+#endif
 
 int32_t cmp_secure_memzero(void *buffer, ft_size_t length)
 {
@@ -755,6 +716,7 @@ int32_t cmp_unsetenv(const char *name)
         return (FT_ERR_INVALID_ARGUMENT);
     }
 #if defined(_WIN32) || defined(_WIN64)
+#if defined(LIBFT_TEST_BUILD)
     if (global_force_unsetenv_enabled != 0)
     {
         errno = global_force_unsetenv_errno_value;
@@ -762,6 +724,7 @@ int32_t cmp_unsetenv(const char *name)
         WSASetLastError(global_force_unsetenv_socket_error);
         return (global_force_unsetenv_result);
     }
+#endif
     errno = 0;
     SetLastError(0);
     WSASetLastError(0);
@@ -774,11 +737,13 @@ int32_t cmp_unsetenv(const char *name)
     }
     return (FT_ERR_SUCCESS);
 #else
+#if defined(LIBFT_TEST_BUILD)
     if (global_force_unsetenv_enabled != 0)
     {
         errno = global_force_unsetenv_errno_value;
         return (global_force_unsetenv_result);
     }
+#endif
     errno = 0;
     int32_t result = unsetenv(name);
     if (result != 0)
@@ -797,6 +762,7 @@ int32_t cmp_putenv(char *string)
     {
         return (FT_ERR_INVALID_ARGUMENT);
     }
+#if defined(LIBFT_TEST_BUILD)
     if (global_force_putenv_enabled != 0)
     {
         errno = global_force_putenv_errno_value;
@@ -809,6 +775,7 @@ int32_t cmp_putenv(char *string)
             return (cmp_environment_map_last_error());
         return (FT_ERR_SUCCESS);
     }
+#endif
 #if defined(_WIN32) || defined(_WIN64)
     SetLastError(0);
     WSASetLastError(0);
@@ -841,7 +808,7 @@ char **cmp_get_environ_entries(void)
 const char *cmp_system_strerror(int32_t error_code)
 {
 #if defined(_WIN32) || defined(_WIN64)
-    static char message_buffer[512];
+    static thread_local char message_buffer[512];
     DWORD system_error;
     DWORD format_result;
 
@@ -867,11 +834,13 @@ const char *cmp_system_strerror(int32_t error_code)
                 && current_character != '\t' && current_character != ' '
                 && current_character != '\0')
                 break ;
-            message_buffer[format_result - 1] = '\0';
-            format_result--;
+            --format_result;
         }
         if (format_result != 0)
+        {
+            message_buffer[format_result] = '\0';
             return (message_buffer);
+        }
     }
     return (strerror(static_cast<int32_t>(system_error)));
 #else
@@ -886,37 +855,21 @@ const char *cmp_system_strerror(int32_t error_code)
 #endif
 }
 
-[[maybe_unused]] static char *cmp_join_two_c_strings(const char *string_left, const char *string_right)
+#if defined(_WIN32) || defined(_WIN64)
+static char *cmp_join_two_c_strings(const char *string_left, const char *string_right)
 {
-    ft_size_t left_length;
-    ft_size_t right_length;
-    ft_size_t total_length;
-    ft_size_t index;
-    char *output;
-
-    if (string_left == ft_nullptr || string_right == ft_nullptr)
+    const ft_size_t left_length = ft_strlen_size_t(string_left);
+    const ft_size_t right_length = ft_strlen_size_t(string_right);
+    if (left_length >= FT_SYSTEM_SIZE_MAX - right_length)
         return (ft_nullptr);
-    left_length = ft_strlen_size_t(string_left);
-    right_length = ft_strlen_size_t(string_right);
-    total_length = left_length + right_length;
-    output = static_cast<char *>(cma_malloc(total_length + 1));
+    char *output = static_cast<char *>(cma_malloc(left_length + right_length + 1U));
     if (output == ft_nullptr)
         return (ft_nullptr);
-    index = 0;
-    while (index < left_length)
-    {
-        output[index] = string_left[index];
-        index++;
-    }
-    index = 0;
-    while (index < right_length)
-    {
-        output[left_length + index] = string_right[index];
-        index++;
-    }
-    output[total_length] = '\0';
+    (void)ft_memcpy(output, string_left, left_length);
+    (void)ft_memcpy(output + left_length, string_right, right_length + 1U);
     return (output);
 }
+#endif
 
 char *cmp_get_home_directory(void)
 {
@@ -932,8 +885,10 @@ char *cmp_get_home_directory(void)
         return (home);
     }
     home_drive = su_getenv("HOMEDRIVE");
+    if (home_drive == ft_nullptr)
+        return (ft_nullptr);
     home_path = su_getenv("HOMEPATH");
-    if (home_drive == ft_nullptr || home_path == ft_nullptr)
+    if (home_path == ft_nullptr)
     {
         return (ft_nullptr);
     }
@@ -957,12 +912,14 @@ char *cmp_get_home_directory(void)
 
 uint32_t cmp_get_cpu_count(void)
 {
+#if defined(LIBFT_TEST_BUILD)
     if (global_force_cpu_count_enabled != 0)
     {
         if (global_force_cpu_count_should_fail != 0)
             return (0);
         return (global_force_cpu_count_value);
     }
+#endif
 #if defined(_WIN32) || defined(_WIN64)
     SYSTEM_INFO system_info;
 
@@ -996,6 +953,7 @@ int32_t cmp_get_total_memory(uint64_t *total_memory)
     {
         return (FT_ERR_INVALID_ARGUMENT);
     }
+#if defined(LIBFT_TEST_BUILD)
     if (global_force_total_memory_enabled != 0)
     {
 #if defined(_WIN32) || defined(_WIN64)
@@ -1023,6 +981,7 @@ int32_t cmp_get_total_memory(uint64_t *total_memory)
         *total_memory = global_force_total_memory_value;
         return (FT_ERR_SUCCESS);
     }
+#endif
 #if defined(_WIN32) || defined(_WIN64)
     MEMORYSTATUSEX memory_status;
 

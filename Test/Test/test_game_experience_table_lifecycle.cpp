@@ -27,3 +27,38 @@ FT_TEST(test_game_experience_table_thread_safe_lifecycle)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.destroy());
     return (1);
 }
+
+FT_TEST(test_game_experience_table_busy_move_and_destroy_are_retryable)
+{
+    game_experience_table source;
+    game_experience_table destination;
+    const int32_t source_levels[] = {10, 30, 20};
+    const int32_t destination_levels[] = {25, 50};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
+    FT_ASSERT_EQ(FT_ERR_CONFIGURATION, source.set_levels(source_levels, 3));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.set_levels(destination_levels, 2));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source._mutex->lock());
+    const int32_t move_status = destination.move(source);
+    int32_t destroy_status = FT_ERR_INVALID_STATE;
+    if (move_status == FT_ERR_THREAD_BUSY)
+        destroy_status = source.destroy();
+    const ft_bool kept_lock = source._mutex != ft_nullptr;
+    if (kept_lock)
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, source._mutex->unlock());
+    FT_ASSERT_EQ(FT_TRUE, kept_lock);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, move_status);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, destroy_status);
+
+    FT_ASSERT_EQ(25, destination.get_value(0));
+    FT_ASSERT_EQ(30, source.get_value(1));
+    FT_ASSERT_EQ(20, source.check_for_error());
+    FT_ASSERT_EQ(FT_ERR_CONFIGURATION, source.get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT_EQ(20, destination.check_for_error());
+    FT_ASSERT_EQ(FT_ERR_CONFIGURATION, destination.get_error());
+    FT_ASSERT_EQ(FT_FALSE, destination.is_thread_safe());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    return (1);
+}

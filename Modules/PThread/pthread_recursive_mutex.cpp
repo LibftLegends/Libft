@@ -6,8 +6,13 @@
 #include "../Basic/basic.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "pthread_lock_tracking.hpp"
+#include "pthread_internal.hpp"
 #include <cstdlib>
 #include <new>
+
+#ifdef LIBFT_TEST_BUILD
+thread_local bool pt_recursive_mutex_fail_native_allocation_for_test = false;
+#endif
 
 pt_recursive_mutex::pt_recursive_mutex()
     : _owner(0), _lock(false), _lock_depth(0),
@@ -27,8 +32,9 @@ pt_recursive_mutex::~pt_recursive_mutex()
 
 int pt_recursive_mutex::ensure_native_mutex() const
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "pt_recursive_mutex::ensure_native_mutex");
+    if (this->_initialised_state != pt_recursive_mutex::_state_initialised)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "pt_recursive_mutex::ensure_native_mutex");
     if (this->_native_mutex == ft_nullptr)
     {
         errno_abort_lifecycle(this->_initialised_state,
@@ -54,7 +60,13 @@ int pt_recursive_mutex::initialize()
         std::free(this->_native_mutex);
         this->_native_mutex = ft_nullptr;
     }
-    void *native_storage = std::malloc(sizeof(std::mutex));
+    void *native_storage = ft_nullptr;
+#ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_fail_native_allocation_for_test)
+        pt_recursive_mutex_fail_native_allocation_for_test = false;
+    else
+#endif
+        native_storage = std::malloc(sizeof(std::mutex));
     if (native_storage == ft_nullptr)
     {
         this->_initialised_state = pt_recursive_mutex::_state_destroyed;
@@ -82,25 +94,24 @@ int pt_recursive_mutex::destroy()
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state != pt_recursive_mutex::_state_initialised)
         return (FT_ERR_INVALID_STATE);
-    if (this->_native_mutex == ft_nullptr)
+    const bool native_mutex_missing = this->_native_mutex == ft_nullptr;
+    if (!native_mutex_missing)
     {
-        errno_abort_lifecycle(this->_initialised_state,
-            "pt_recursive_mutex::destroy",
-            "native mutex pointer is null while object is initialised");
-        return (FT_ERR_INVALID_STATE);
+        if (this->_lock.load(std::memory_order_acquire)
+            || this->_lock_depth.load(std::memory_order_acquire) != 0)
+            return (FT_ERR_THREAD_BUSY);
+        this->_native_mutex->~mutex();
+        std::free(this->_native_mutex);
     }
-    if (this->_lock.load(std::memory_order_acquire))
-        return (FT_ERR_THREAD_BUSY);
-    if (this->_lock_depth.load(std::memory_order_acquire) != 0)
-        return (FT_ERR_THREAD_BUSY);
-    this->_native_mutex->~mutex();
-    std::free(this->_native_mutex);
     this->_native_mutex = ft_nullptr;
     this->_initialised_state = pt_recursive_mutex::_state_destroyed;
     this->_valid_state.store(false, std::memory_order_release);
     this->_lock.store(false, std::memory_order_release);
     this->_owner.store(0, std::memory_order_release);
     this->_lock_depth.store(0, std::memory_order_release);
+    this->teardown_thread_safety();
+    if (native_mutex_missing)
+        return (FT_ERR_INVALID_STATE);
     return (FT_ERR_SUCCESS);
 }
 
@@ -155,6 +166,8 @@ int pt_recursive_mutex::lock_state(bool *lock_acquired) const
         "pt_recursive_mutex::lock_state");
     int lock_error;
 
+    if (lock_acquired != ft_nullptr)
+        *lock_acquired = false;
     lock_error = this->lock();
     if (lock_error != FT_ERR_SUCCESS)
         return (-1);

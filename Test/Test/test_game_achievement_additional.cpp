@@ -5,12 +5,65 @@
 
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Basic/limits.hpp"
+#include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
 #include "../../Modules/Template/pair.hpp"
 #ifndef LIBFT_TEST_BUILD
 #endif
+
+FT_TEST(test_achievement_goal_replacement_preserves_goals_on_failure)
+{
+    game_achievement source;
+    game_achievement destination;
+    game_achievement copy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
+    source.set_id(17);
+    source.set_goal(7, 20);
+    source.set_progress(7, 12);
+    source.set_goal(3, 9);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_goals().at(7).enable_thread_safety());
+    destination.set_goal(9, 13);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_goals().enable_thread_safety());
+
+    cma_set_alloc_limit(1);
+    destination.set_goals(source.get_goals());
+    const int32_t replacement_error = destination.get_error();
+    const int32_t copy_error = copy.initialize(source);
+    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, replacement_error);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_error);
+    FT_ASSERT_EQ(1U, destination.get_goals().size());
+    FT_ASSERT_EQ(13, destination.get_goal(9));
+
+    destination.set_goals(source.get_goals());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_error());
+    destination.set_goals(destination.get_goals());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_error());
+    FT_ASSERT_EQ(2U, destination.get_goals().size());
+    FT_ASSERT_EQ(20, destination.get_goal(7));
+    FT_ASSERT_EQ(12, destination.get_progress(7));
+    FT_ASSERT_EQ(9, destination.get_goal(3));
+    FT_ASSERT_EQ(FT_TRUE, destination.get_goals().is_thread_safe());
+    FT_ASSERT_EQ(FT_FALSE, destination.get_goals().at(7).is_thread_safe());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy.initialize(source));
+    FT_ASSERT_EQ(17, copy.get_id());
+    FT_ASSERT_EQ(20, copy.get_goal(7));
+    FT_ASSERT_EQ(12, copy.get_progress(7));
+
+    source.get_goals().remove(3);
+    cma_set_alloc_limit(1);
+    destination.set_goals(source.get_goals());
+    const int32_t single_error = destination.get_error();
+    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, single_error);
+    FT_ASSERT_EQ(1U, destination.get_goals().size());
+    FT_ASSERT_EQ(20, destination.get_goal(7));
+    FT_ASSERT_EQ(12, destination.get_progress(7));
+    return (1);
+}
 
 FT_TEST(test_goal_default_state)
 {

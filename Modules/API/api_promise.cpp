@@ -1,7 +1,6 @@
 #include "promise.hpp"
 #include "../Networking/openssl_support.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../CMA/CMA.hpp"
 #include "../Errno/errno.hpp"
 
 api_promise::api_promise() noexcept
@@ -24,8 +23,10 @@ ft_bool api_promise::request(const char *ip_address, uint16_t port,
                                         headers, status, timeout);
     if (!response_body)
         return (FT_FALSE);
-    set_value(response_body);
-    return (FT_TRUE);
+    if (this->try_set_value(response_body) == FT_ERR_SUCCESS)
+        return (FT_TRUE);
+    json_free_groups(response_body);
+    return (FT_FALSE);
 }
 
 api_string_promise::api_string_promise() noexcept
@@ -48,8 +49,10 @@ ft_bool api_string_promise::request(const char *ip_address, uint16_t port,
                                     headers, status, timeout);
     if (!response_body)
         return (FT_FALSE);
-    set_value(response_body);
-    return (FT_TRUE);
+    if (this->try_set_value(response_body) == FT_ERR_SUCCESS)
+        return (FT_TRUE);
+    cma_free(response_body);
+    return (FT_FALSE);
 }
 
 api_tls_promise::api_tls_promise() noexcept
@@ -73,8 +76,10 @@ ft_bool api_tls_promise::request(const char *host, uint16_t port,
                                             headers, status, timeout);
     if (!response_body)
         return (FT_FALSE);
-    set_value(response_body);
-    return (FT_TRUE);
+    if (this->try_set_value(response_body) == FT_ERR_SUCCESS)
+        return (FT_TRUE);
+    json_free_groups(response_body);
+    return (FT_FALSE);
 #else
     (void)host;
     (void)port;
@@ -109,8 +114,10 @@ ft_bool api_tls_string_promise::request(const char *host, uint16_t port,
                                         headers, status, timeout);
     if (!response_body)
         return (FT_FALSE);
-    set_value(response_body);
-    return (FT_TRUE);
+    if (this->try_set_value(response_body) == FT_ERR_SUCCESS)
+        return (FT_TRUE);
+    cma_free(response_body);
+    return (FT_FALSE);
 #else
     (void)host;
     (void)port;

@@ -1,9 +1,12 @@
 #include "game_voxel_region.hpp"
 #include "../Basic/basic.hpp"
+#include "../Buffer/buffer_endian.hpp"
 #include "../CMA/CMA.hpp"
+#include "../Compatebility/compatebility_internal.hpp"
 #include "../Errno/errno_internal.hpp"
-#include "../File/file_utils.hpp"
-#include "../Printf/printf.hpp"
+#include "../File/file_internal.hpp"
+#include "../System_utils/system_utils.hpp"
+#include <charconv>
 #include <climits>
 #include <cstdio>
 #include <new>
@@ -11,8 +14,18 @@
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
-#define GAME_VOXEL_REGION_MAGIC 0x474D5247U
-#define GAME_VOXEL_REGION_VERSION 1U
+static constexpr uint32_t GAME_VOXEL_REGION_MAGIC = 0x474D5247U;
+static constexpr uint32_t GAME_VOXEL_REGION_VERSION = 1U;
+static constexpr ft_size_t GAME_VOXEL_REGION_HEADER_PREFIX_SIZE = 4U * sizeof(uint32_t);
+static constexpr ft_size_t GAME_VOXEL_REGION_TABLE_ENTRY_SIZE = sizeof(uint64_t) + sizeof(uint32_t);
+static constexpr ft_size_t GAME_VOXEL_REGION_HEADER_SIZE = GAME_VOXEL_REGION_HEADER_PREFIX_SIZE
+    + GAME_VOXEL_REGION_TABLE_ENTRY_SIZE * GAME_VOXEL_REGION_CHUNK_COUNT;
+static constexpr char GAME_VOXEL_REGION_FILE_PREFIX[] = "region_";
+static constexpr char GAME_VOXEL_REGION_FILE_EXTENSION[] = ".dat";
+static constexpr ft_size_t GAME_VOXEL_REGION_COORDINATE_DIGITS = sizeof("2147483648") - 1U;
+static constexpr ft_size_t GAME_VOXEL_REGION_FILE_NAME_SIZE =
+    sizeof(GAME_VOXEL_REGION_FILE_PREFIX) - 1U + 2U * (1U + GAME_VOXEL_REGION_COORDINATE_DIGITS)
+    + sizeof(GAME_VOXEL_REGION_FILE_EXTENSION) - 1U;
 
 thread_local int32_t game_voxel_region::_last_error = FT_ERR_SUCCESS;
 
@@ -20,6 +33,7 @@ typedef struct s_game_voxel_region_table_entry
 {
     uint64_t offset;
     uint32_t size;
+    uint16_t slot;
 }   t_game_voxel_region_table_entry;
 
 static int32_t game_voxel_floor_mod(int32_t value, int32_t divisor) noexcept
@@ -41,60 +55,46 @@ int32_t game_voxel_region_start_coordinate(int32_t coordinate) noexcept
     return (coordinate - remainder);
 }
 
-static int32_t game_voxel_append_signed_coordinate(ft_string &target,
+static char *game_voxel_format_signed_coordinate(char *target,
     int32_t coordinate) noexcept
 {
-    char number_buffer[32];
-    uint32_t absolute_value;
-
+    char sign = 'P';
+    uint32_t absolute_value = static_cast<uint32_t>(coordinate);
     if (coordinate < 0)
     {
-        if (target.append('N') != FT_ERR_SUCCESS)
-            return (target.get_error());
-        if (coordinate == INT_MIN)
-            absolute_value = static_cast<uint32_t>(INT_MAX) + 1U;
-        else
-            absolute_value = static_cast<uint32_t>(-coordinate);
+        sign = 'N';
+        absolute_value = static_cast<uint32_t>(-static_cast<int64_t>(coordinate));
     }
-    else
-    {
-        if (target.append('P') != FT_ERR_SUCCESS)
-            return (target.get_error());
-        absolute_value = static_cast<uint32_t>(coordinate);
-    }
-    if (pf_snprintf(number_buffer, sizeof(number_buffer), "%u",
-            absolute_value) < 0)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (target.append(number_buffer) != FT_ERR_SUCCESS)
-        return (target.get_error());
-    return (FT_ERR_SUCCESS);
+    *target++ = sign;
+    return (std::to_chars(target, target + GAME_VOXEL_REGION_COORDINATE_DIGITS,
+        absolute_value).ptr);
+}
+
+static ft_size_t game_voxel_format_region_file_name(char *target,
+    int32_t region_start_x, int32_t region_start_z) noexcept
+{
+    constexpr ft_size_t PREFIX_SIZE = sizeof(GAME_VOXEL_REGION_FILE_PREFIX) - 1U;
+    constexpr ft_size_t EXTENSION_SIZE = sizeof(GAME_VOXEL_REGION_FILE_EXTENSION) - 1U;
+    ft_memcpy_fixed<PREFIX_SIZE>(target, GAME_VOXEL_REGION_FILE_PREFIX);
+    char *end = game_voxel_format_signed_coordinate(target + PREFIX_SIZE, region_start_x);
+    end = game_voxel_format_signed_coordinate(end, region_start_z);
+    ft_memcpy_fixed<EXTENSION_SIZE>(end, GAME_VOXEL_REGION_FILE_EXTENSION);
+    return (static_cast<ft_size_t>(end - target) + EXTENSION_SIZE);
 }
 
 int32_t game_voxel_region_file_name_from_start(int32_t region_start_x,
     int32_t region_start_z, ft_string &file_name) noexcept
 {
-    int32_t error_code;
-
     if (file_name.is_initialised() == FT_FALSE)
     {
-        error_code = file_name.initialize();
+        const int32_t error_code = file_name.initialize();
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
     }
-    file_name.clear();
-    if (file_name.append("region_") != FT_ERR_SUCCESS)
-        return (file_name.get_error());
-    error_code = game_voxel_append_signed_coordinate(file_name,
-        region_start_x);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    error_code = game_voxel_append_signed_coordinate(file_name,
-        region_start_z);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    if (file_name.append(".dat") != FT_ERR_SUCCESS)
-        return (file_name.get_error());
-    return (FT_ERR_SUCCESS);
+    char formatted[GAME_VOXEL_REGION_FILE_NAME_SIZE];
+    const ft_size_t length = game_voxel_format_region_file_name(formatted,
+        region_start_x, region_start_z);
+    return (file_name.assign(formatted, length));
 }
 
 int32_t game_voxel_region_file_name(int32_t world_x, int32_t world_z,
@@ -105,235 +105,57 @@ int32_t game_voxel_region_file_name(int32_t world_x, int32_t world_z,
         game_voxel_region_start_coordinate(world_z), file_name));
 }
 
-static int32_t game_voxel_write_file(FILE *file, const void *data,
+static int32_t game_voxel_write_file(int32_t descriptor, const void *data,
     ft_size_t size) noexcept
 {
-    if (size == 0)
+    int32_t status;
+    if (su_write_with_error(descriptor, data, size, &status) == static_cast<int64_t>(size))
         return (FT_ERR_SUCCESS);
-    if (std::fwrite(data, 1, size, file) != size)
+    if (status == FT_ERR_SUCCESS)
+        return (FT_ERR_IO);
+    return (status);
+}
+
+static int32_t game_voxel_read_file(FILE *file, uint8_t *data, ft_size_t size) noexcept
+{
+    if (std::fread(data, 1U, FT_UINT64_TO_NATIVE_SIZE_CAST(size), file) != size)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
 }
 
-static int32_t game_voxel_write_u32_le(FILE *file, uint32_t value) noexcept
+static int32_t game_voxel_read_region_header(FILE *file, int32_t start_x,
+    int32_t start_z, t_game_voxel_region_table_entry *table, uint16_t &entry_count) noexcept
 {
-    uint8_t bytes[4];
-
-    bytes[0] = static_cast<uint8_t>(value & 0xFFU);
-    bytes[1] = static_cast<uint8_t>((value >> 8) & 0xFFU);
-    bytes[2] = static_cast<uint8_t>((value >> 16) & 0xFFU);
-    bytes[3] = static_cast<uint8_t>((value >> 24) & 0xFFU);
-    return (game_voxel_write_file(file, bytes, sizeof(bytes)));
-}
-
-static int32_t game_voxel_write_i32_le(FILE *file, int32_t value) noexcept
-{
-    return (game_voxel_write_u32_le(file, static_cast<uint32_t>(value)));
-}
-
-static int32_t game_voxel_write_u64_le(FILE *file, uint64_t value) noexcept
-{
-    uint8_t bytes[8];
-
-    bytes[0] = static_cast<uint8_t>(value & 0xFFULL);
-    bytes[1] = static_cast<uint8_t>((value >> 8) & 0xFFULL);
-    bytes[2] = static_cast<uint8_t>((value >> 16) & 0xFFULL);
-    bytes[3] = static_cast<uint8_t>((value >> 24) & 0xFFULL);
-    bytes[4] = static_cast<uint8_t>((value >> 32) & 0xFFULL);
-    bytes[5] = static_cast<uint8_t>((value >> 40) & 0xFFULL);
-    bytes[6] = static_cast<uint8_t>((value >> 48) & 0xFFULL);
-    bytes[7] = static_cast<uint8_t>((value >> 56) & 0xFFULL);
-    return (game_voxel_write_file(file, bytes, sizeof(bytes)));
-}
-
-static int32_t game_voxel_read_file(FILE *file, void *data,
-    ft_size_t size) noexcept
-{
-    if (size == 0)
-        return (FT_ERR_SUCCESS);
-    if (std::fread(data, 1, size, file) != size)
+    uint8_t bytes[GAME_VOXEL_REGION_HEADER_SIZE];
+    if (game_voxel_read_file(file, bytes, sizeof(bytes)) != FT_ERR_SUCCESS)
         return (FT_ERR_IO);
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_read_u32_le(FILE *file, uint32_t *value_out) noexcept
-{
-    uint8_t bytes[4];
-    int32_t error_code;
-
-    if (value_out == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    error_code = game_voxel_read_file(file, bytes, sizeof(bytes));
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    *value_out = static_cast<uint32_t>(bytes[0])
-        | (static_cast<uint32_t>(bytes[1]) << 8)
-        | (static_cast<uint32_t>(bytes[2]) << 16)
-        | (static_cast<uint32_t>(bytes[3]) << 24);
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_read_i32_le(FILE *file, int32_t *value_out) noexcept
-{
-    uint32_t unsigned_value;
-    int32_t error_code;
-
-    if (value_out == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    error_code = game_voxel_read_u32_le(file, &unsigned_value);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    *value_out = static_cast<int32_t>(unsigned_value);
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_read_u64_le(FILE *file, uint64_t *value_out) noexcept
-{
-    uint8_t bytes[8];
-    int32_t error_code;
-
-    if (value_out == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    error_code = game_voxel_read_file(file, bytes, sizeof(bytes));
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    *value_out = static_cast<uint64_t>(bytes[0])
-        | (static_cast<uint64_t>(bytes[1]) << 8)
-        | (static_cast<uint64_t>(bytes[2]) << 16)
-        | (static_cast<uint64_t>(bytes[3]) << 24)
-        | (static_cast<uint64_t>(bytes[4]) << 32)
-        | (static_cast<uint64_t>(bytes[5]) << 40)
-        | (static_cast<uint64_t>(bytes[6]) << 48)
-        | (static_cast<uint64_t>(bytes[7]) << 56);
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_read_region_table(FILE *file,
-    t_game_voxel_region_table_entry *table) noexcept
-{
-    uint16_t slot;
-    int32_t error_code;
-
-    if (table == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    slot = 0;
+    if (buffer_load_le<uint32_t>(bytes) != GAME_VOXEL_REGION_MAGIC
+        || buffer_load_le<uint32_t>(bytes + 4U) != GAME_VOXEL_REGION_VERSION
+        || buffer_load_le<uint32_t>(bytes + 8U) != static_cast<uint32_t>(start_x)
+        || buffer_load_le<uint32_t>(bytes + 12U) != static_cast<uint32_t>(start_z))
+        return (FT_ERR_IO);
+    ft_size_t file_size;
+    if (cmp_file_stream_size(file, &file_size) != FT_ERR_SUCCESS
+        || file_size < GAME_VOXEL_REGION_HEADER_SIZE)
+        return (FT_ERR_IO);
+    entry_count = 0U;
+    const uint8_t *entry = bytes + GAME_VOXEL_REGION_HEADER_PREFIX_SIZE;
+    uint16_t slot = 0U;
     while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
     {
-        error_code = game_voxel_read_u64_le(file, &table[slot].offset);
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
-        error_code = game_voxel_read_u32_le(file, &table[slot].size);
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
-        slot += 1;
-    }
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_write_region_table(FILE *file,
-    const t_game_voxel_region_table_entry *table) noexcept
-{
-    uint16_t slot;
-    int32_t error_code;
-
-    if (table == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
-    {
-        error_code = game_voxel_write_u64_le(file, table[slot].offset);
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
-        error_code = game_voxel_write_u32_le(file, table[slot].size);
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
-        slot += 1;
-    }
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_region_file_size(FILE *file,
-    uint64_t *file_size) noexcept
-{
-    int64_t current_position;
-    int64_t end_position;
-
-    if (file_size == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-#if defined(_WIN32) || defined(_WIN64)
-    current_position = _ftelli64(file);
-#else
-    current_position = std::ftell(file);
-#endif
-    if (current_position < 0)
-        return (FT_ERR_IO);
-    if (std::fseek(file, 0, SEEK_END) != 0)
-        return (FT_ERR_IO);
-#if defined(_WIN32) || defined(_WIN64)
-    end_position = _ftelli64(file);
-#else
-    end_position = std::ftell(file);
-#endif
-    if (end_position < 0)
-        return (FT_ERR_IO);
-#if defined(_WIN32) || defined(_WIN64)
-    if (_fseeki64(file, current_position, SEEK_SET) != 0)
-#else
-    if (current_position > LONG_MAX
-        || std::fseek(file, current_position, SEEK_SET) != 0)
-#endif
-        return (FT_ERR_IO);
-    *file_size = static_cast<uint64_t>(end_position);
-    return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_region_validate_table(
-    const t_game_voxel_region_table_entry *table, uint64_t file_size) noexcept
-{
-    uint16_t slot;
-    uint64_t header_size;
-
-    header_size = 16U + (12U * GAME_VOXEL_REGION_CHUNK_COUNT);
-    if (file_size < header_size)
-        return (FT_ERR_IO);
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
-    {
-        if (table[slot].size > 0)
+        const uint32_t size = buffer_load_le<uint32_t>(entry + sizeof(uint64_t));
+        if (size != 0U)
         {
-            if (table[slot].offset < header_size
-                || table[slot].offset > file_size
-                || static_cast<uint64_t>(table[slot].size)
-                    > file_size - table[slot].offset
-                || table[slot].offset > static_cast<uint64_t>(LONG_MAX))
+            const uint64_t offset = buffer_load_le<uint64_t>(entry);
+            if (offset < GAME_VOXEL_REGION_HEADER_SIZE || offset > file_size
+                || size > file_size - offset || offset > static_cast<uint64_t>(LONG_MAX))
                 return (FT_ERR_IO);
+            table[entry_count++] = {offset, size, slot};
         }
-        slot += 1;
+        entry += GAME_VOXEL_REGION_TABLE_ENTRY_SIZE;
+        ++slot;
     }
     return (FT_ERR_SUCCESS);
-}
-
-static int32_t game_voxel_region_destroy_buffers(
-    ft_byte_buffer *chunk_buffers) noexcept
-{
-    uint16_t slot;
-    int32_t first_error;
-    int32_t destroy_error;
-
-    first_error = FT_ERR_SUCCESS;
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
-    {
-        if (chunk_buffers[slot].is_initialised() == FT_TRUE)
-        {
-            destroy_error = chunk_buffers[slot].destroy();
-            if (first_error == FT_ERR_SUCCESS
-                && destroy_error != FT_ERR_SUCCESS)
-                first_error = destroy_error;
-        }
-        slot += 1;
-    }
-    return (first_error);
 }
 
 int32_t game_voxel_region::set_error(int32_t error_code) noexcept
@@ -538,8 +360,8 @@ int32_t game_voxel_region::set_region_storage_path(
     return (this->set_error(FT_ERR_SUCCESS));
 }
 
-uint16_t game_voxel_region::chunk_slot_from_local(int32_t local_chunk_x,
-    int32_t local_chunk_z) noexcept
+uint16_t game_voxel_region::chunk_slot_from_local(uint32_t local_chunk_x,
+    uint32_t local_chunk_z) noexcept
 {
     return (static_cast<uint16_t>(local_chunk_x
         + (local_chunk_z * GAME_VOXEL_REGION_CHUNKS_X)));
@@ -547,46 +369,24 @@ uint16_t game_voxel_region::chunk_slot_from_local(int32_t local_chunk_x,
 
 int32_t game_voxel_region::build_file_path(ft_string &file_path) const noexcept
 {
-    ft_string file_name;
-    int32_t error_code;
-
-    error_code = file_name.initialize();
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    error_code = game_voxel_region_file_name_from_start(
-        this->_region_start_x, this->_region_start_z, file_name);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)file_name.destroy();
-        return (error_code);
-    }
     if (file_path.is_initialised() == FT_FALSE)
     {
-        error_code = file_path.initialize();
+        const int32_t error_code = file_path.initialize();
         if (error_code != FT_ERR_SUCCESS)
-        {
-            (void)file_name.destroy();
             return (error_code);
-        }
     }
-    file_path = this->_storage_path;
-    if (file_path.get_error() != FT_ERR_SUCCESS)
-    {
-        (void)file_name.destroy();
-        return (file_path.get_error());
-    }
-    if (file_path.size() > 0 && file_path[file_path.size() - 1] != '/')
-    {
-        error_code = file_path.append('/');
-        if (error_code != FT_ERR_SUCCESS)
-        {
-            (void)file_name.destroy();
-            return (error_code);
-        }
-    }
-    error_code = file_path.append(file_name);
-    (void)file_name.destroy();
-    return (error_code);
+    char suffix[1U + GAME_VOXEL_REGION_FILE_NAME_SIZE];
+    char *file_name = suffix;
+    const ft_size_t storage_path_length = this->_storage_path.size();
+    if (storage_path_length != 0U && this->_storage_path[storage_path_length - 1U] != '/')
+        *file_name++ = '/';
+    const ft_size_t file_name_length = game_voxel_format_region_file_name(file_name,
+        this->_region_start_x, this->_region_start_z);
+    const int32_t error_code = file_path.assign(this->_storage_path);
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    return (file_path.append(suffix, static_cast<ft_size_t>(file_name - suffix)
+        + file_name_length));
 }
 
 int32_t game_voxel_region::ensure_chunk(uint16_t slot,
@@ -618,13 +418,8 @@ int32_t game_voxel_region::load_region(int32_t world_x,
 {
     ft_string file_path;
     FILE *file;
-    uint32_t magic;
-    uint32_t version;
-    int32_t file_start_x;
-    int32_t file_start_z;
     t_game_voxel_region_table_entry table[GAME_VOXEL_REGION_CHUNK_COUNT];
-    uint16_t slot;
-    uint64_t file_size;
+    uint16_t entry_count;
     int32_t error_code;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
@@ -650,177 +445,151 @@ int32_t game_voxel_region::load_region(int32_t world_x,
         this->_dirty = FT_FALSE;
         return (this->set_error(FT_ERR_SUCCESS));
     }
-    error_code = game_voxel_read_u32_le(file, &magic);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_read_u32_le(file, &version);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_read_i32_le(file, &file_start_x);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_read_i32_le(file, &file_start_z);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_read_region_table(file, table);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_region_file_size(file, &file_size);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_region_validate_table(table, file_size);
-    if (error_code != FT_ERR_SUCCESS || magic != GAME_VOXEL_REGION_MAGIC
-        || version != GAME_VOXEL_REGION_VERSION
-        || file_start_x != this->_region_start_x
-        || file_start_z != this->_region_start_z)
+    error_code = game_voxel_read_region_header(file, this->_region_start_x,
+        this->_region_start_z, table, entry_count);
+    if (error_code != FT_ERR_SUCCESS)
     {
         (void)std::fclose(file);
         (void)this->clear_chunks();
         return (this->set_error(FT_ERR_IO));
     }
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
+    uint64_t current_position = GAME_VOXEL_REGION_HEADER_SIZE;
+    uint8_t *payload = ft_nullptr;
+    ft_size_t payload_capacity = 0U;
+    uint16_t index = 0U;
+    while (index < entry_count)
     {
-        if (table[slot].size > 0)
+        const t_game_voxel_region_table_entry &entry = table[index++];
+        const ft_size_t size = entry.size;
+        if (entry.offset != current_position && std::fseek(file,
+                static_cast<decltype(std::ftell(file))>(entry.offset), SEEK_SET) != 0)
         {
-            ft_byte_buffer chunk_buffer;
-            game_voxel_chunk *chunk;
-            uint8_t *raw_chunk_data;
-
-            raw_chunk_data = ft_nullptr;
-            if (std::fseek(file,
-                    static_cast<decltype(std::ftell(file))>(table[slot].offset),
-                    SEEK_SET) != 0)
-                error_code = FT_ERR_IO;
-            else
-                error_code = chunk_buffer.initialize(table[slot].size,
-                    FT_FALSE);
-            if (error_code == FT_ERR_SUCCESS)
-            {
-                raw_chunk_data = static_cast<uint8_t *>(cma_malloc(
-                    table[slot].size));
-                if (raw_chunk_data == ft_nullptr)
-                    error_code = FT_ERR_NO_MEMORY;
-            }
-            if (error_code == FT_ERR_SUCCESS)
-                error_code = game_voxel_read_file(file, raw_chunk_data,
-                    table[slot].size);
-            if (error_code == FT_ERR_SUCCESS)
-                error_code = chunk_buffer.append(raw_chunk_data,
-                    table[slot].size);
-            if (error_code == FT_ERR_SUCCESS)
-                error_code = this->ensure_chunk(slot, &chunk);
-            if (error_code == FT_ERR_SUCCESS)
-                error_code = chunk->deserialize(chunk_buffer);
-            if (raw_chunk_data != ft_nullptr)
-                cma_free(raw_chunk_data);
-            (void)chunk_buffer.destroy();
-            if (error_code != FT_ERR_SUCCESS)
-            {
-                (void)std::fclose(file);
-                (void)this->clear_chunks();
-                return (this->set_error(error_code));
-            }
+            error_code = FT_ERR_IO;
+            break ;
         }
-        slot += 1;
+        if (size > payload_capacity)
+        {
+            cma_free(payload);
+            payload = static_cast<uint8_t *>(cma_malloc(size));
+            if (payload == ft_nullptr)
+            {
+                error_code = FT_ERR_NO_MEMORY;
+                break ;
+            }
+            payload_capacity = size;
+        }
+        error_code = game_voxel_read_file(file, payload, size);
+        if (error_code != FT_ERR_SUCCESS)
+            break ;
+        game_voxel_chunk *chunk = new (std::nothrow) game_voxel_chunk();
+        if (chunk == ft_nullptr)
+        {
+            error_code = FT_ERR_NO_MEMORY;
+            break ;
+        }
+        // The slot stays empty until the newly constructed chunk is decoded.
+        error_code = chunk->initialize_from_serialized_view(payload, size);
+        if (error_code != FT_ERR_SUCCESS)
+        {
+            delete chunk;
+            break ;
+        }
+        this->_chunks[entry.slot] = chunk;
+        current_position = entry.offset + size;
     }
-    (void)std::fclose(file);
+    cma_free(payload);
+    if (std::fclose(file) != 0 && error_code == FT_ERR_SUCCESS)
+        error_code = FT_ERR_IO;
+    if (error_code != FT_ERR_SUCCESS)
+    {
+        (void)this->clear_chunks();
+        return (this->set_error(error_code));
+    }
     this->_dirty = FT_FALSE;
     return (this->set_error(FT_ERR_SUCCESS));
 }
 
+struct s_game_voxel_region_save_context
+{
+    game_voxel_chunk *const *chunks;
+    int32_t start_x;
+    int32_t start_z;
+    ft_bool started;
+};
+
+int32_t game_voxel_region::stage_region(int32_t descriptor, void *context) noexcept
+{
+    auto *region = static_cast<s_game_voxel_region_save_context *>(context);
+    region->started = FT_TRUE;
+    constexpr off_t payload_start = static_cast<off_t>(GAME_VOXEL_REGION_HEADER_SIZE);
+    if (su_lseek(descriptor, payload_start, SEEK_SET) != payload_start)
+        return (FT_ERR_IO);
+    ft_byte_buffer payload;
+    int32_t status = payload.initialize();
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    uint8_t header[GAME_VOXEL_REGION_HEADER_SIZE]{};
+    buffer_store_le(header, GAME_VOXEL_REGION_MAGIC);
+    buffer_store_le(header + 4U, GAME_VOXEL_REGION_VERSION);
+    buffer_store_le(header + 8U, static_cast<uint32_t>(region->start_x));
+    buffer_store_le(header + 12U, static_cast<uint32_t>(region->start_z));
+    uint64_t offset = GAME_VOXEL_REGION_HEADER_SIZE;
+    uint16_t slot = 0U;
+    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
+    {
+        if (region->chunks[slot] != ft_nullptr)
+        {
+            status = payload.clear();
+            if (status == FT_ERR_SUCCESS)
+                status = region->chunks[slot]->serialize_locked(payload);
+            if (status != FT_ERR_SUCCESS)
+                return (status);
+            const ft_size_t size = payload.size();
+            if (size > UINT32_MAX)
+                return (FT_ERR_OUT_OF_RANGE);
+            status = game_voxel_write_file(descriptor, payload.data(), size);
+            if (status != FT_ERR_SUCCESS)
+                return (status);
+            uint8_t *entry = header + GAME_VOXEL_REGION_HEADER_PREFIX_SIZE
+                + slot * GAME_VOXEL_REGION_TABLE_ENTRY_SIZE;
+            buffer_store_le(entry, offset);
+            buffer_store_le(entry + sizeof(uint64_t), static_cast<uint32_t>(size));
+            offset += size;
+        }
+        ++slot;
+    }
+    if (su_lseek(descriptor, 0, SEEK_SET) != 0)
+        return (FT_ERR_IO);
+    return (game_voxel_write_file(descriptor, header, sizeof(header)));
+}
+
 int32_t game_voxel_region::save_region() noexcept
 {
-    ft_string file_path;
-    FILE *file;
-    uint32_t magic;
-    uint32_t version;
-    t_game_voxel_region_table_entry table[GAME_VOXEL_REGION_CHUNK_COUNT];
-    ft_byte_buffer chunk_buffers[GAME_VOXEL_REGION_CHUNK_COUNT];
-    uint16_t slot;
-    uint64_t offset;
-    int32_t error_code;
-    int32_t cleanup_error;
-
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_voxel_region::save_region");
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
+    ft_string file_path;
+    int32_t status = file_path.initialize();
+    if (status == FT_ERR_SUCCESS)
+        status = this->build_file_path(file_path);
+    if (status != FT_ERR_SUCCESS)
+        return (this->set_error(status));
+
+    s_game_voxel_region_save_context context{
+        this->_chunks, this->_region_start_x, this->_region_start_z, FT_FALSE};
+    status = file_replace_stream(file_path.c_str(), FT_FALSE, stage_region, &context);
+    if (status != FT_ERR_SUCCESS)
     {
-        table[slot].offset = 0;
-        table[slot].size = 0;
-        slot += 1;
+        if (context.started == FT_FALSE && status != FT_ERR_NO_MEMORY)
+            return (this->set_error(FT_ERR_FILE_OPEN_FAILED));
+        return (this->set_error(status));
     }
-    offset = 16U + (12U * GAME_VOXEL_REGION_CHUNK_COUNT);
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
-    {
-        if (this->_chunks[slot] != ft_nullptr)
-        {
-            error_code = chunk_buffers[slot].initialize();
-            if (error_code != FT_ERR_SUCCESS)
-            {
-                (void)game_voxel_region_destroy_buffers(chunk_buffers);
-                return (this->set_error(error_code));
-            }
-            error_code = this->_chunks[slot]->serialize(chunk_buffers[slot]);
-            if (error_code != FT_ERR_SUCCESS)
-            {
-                (void)game_voxel_region_destroy_buffers(chunk_buffers);
-                return (this->set_error(error_code));
-            }
-            table[slot].offset = offset;
-            table[slot].size = static_cast<uint32_t>(chunk_buffers[slot].size());
-            offset += table[slot].size;
-        }
-        slot += 1;
-    }
-    error_code = file_path.initialize();
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)game_voxel_region_destroy_buffers(chunk_buffers);
-        return (this->set_error(error_code));
-    }
-    error_code = this->build_file_path(file_path);
-    if (error_code != FT_ERR_SUCCESS)
-    {
-        (void)file_path.destroy();
-        (void)game_voxel_region_destroy_buffers(chunk_buffers);
-        return (this->set_error(error_code));
-    }
-    file = std::fopen(file_path.c_str(), "wb");
-    (void)file_path.destroy();
-    if (file == ft_nullptr)
-    {
-        (void)game_voxel_region_destroy_buffers(chunk_buffers);
-        return (this->set_error(FT_ERR_FILE_OPEN_FAILED));
-    }
-    magic = GAME_VOXEL_REGION_MAGIC;
-    version = GAME_VOXEL_REGION_VERSION;
-    error_code = game_voxel_write_u32_le(file, magic);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_write_u32_le(file, version);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_write_i32_le(file, this->_region_start_x);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_write_i32_le(file, this->_region_start_z);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = game_voxel_write_region_table(file, table);
-    slot = 0;
-    while (slot < GAME_VOXEL_REGION_CHUNK_COUNT
-        && error_code == FT_ERR_SUCCESS)
-    {
-        if (table[slot].size > 0)
-            error_code = game_voxel_write_file(file,
-                chunk_buffers[slot].data(), chunk_buffers[slot].size());
-        slot += 1;
-    }
-    (void)std::fclose(file);
-    cleanup_error = game_voxel_region_destroy_buffers(chunk_buffers);
-    if (error_code != FT_ERR_SUCCESS)
-        return (this->set_error(error_code));
-    if (cleanup_error != FT_ERR_SUCCESS)
-        return (this->set_error(cleanup_error));
-    slot = 0;
+
+    uint16_t slot = 0U;
     while (slot < GAME_VOXEL_REGION_CHUNK_COUNT)
     {
         if (this->_chunks[slot] != ft_nullptr)
             this->_chunks[slot]->clear_dirty();
-        slot += 1;
+        ++slot;
     }
     this->_dirty = FT_FALSE;
     return (this->set_error(FT_ERR_SUCCESS));
@@ -829,19 +598,17 @@ int32_t game_voxel_region::save_region() noexcept
 int32_t game_voxel_region::load_chunk(int32_t world_chunk_x,
     int32_t world_chunk_z, game_voxel_chunk **chunk_out) noexcept
 {
-    int32_t local_chunk_x;
-    int32_t local_chunk_z;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_voxel_region::load_chunk");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_voxel_region::load_chunk");
     if (chunk_out == ft_nullptr)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
-    local_chunk_x = world_chunk_x
-        - (this->_region_start_x / GAME_VOXEL_CHUNK_WIDTH);
-    local_chunk_z = world_chunk_z
-        - (this->_region_start_z / GAME_VOXEL_CHUNK_DEPTH);
-    if (local_chunk_x < 0 || local_chunk_x >= GAME_VOXEL_REGION_CHUNKS_X
-        || local_chunk_z < 0 || local_chunk_z >= GAME_VOXEL_REGION_CHUNKS_Z)
+    const uint32_t local_chunk_x = static_cast<uint32_t>(world_chunk_x)
+        - static_cast<uint32_t>(this->_region_start_x / GAME_VOXEL_CHUNK_WIDTH);
+    const uint32_t local_chunk_z = static_cast<uint32_t>(world_chunk_z)
+        - static_cast<uint32_t>(this->_region_start_z / GAME_VOXEL_CHUNK_DEPTH);
+    if (local_chunk_x >= GAME_VOXEL_REGION_CHUNKS_X
+        || local_chunk_z >= GAME_VOXEL_REGION_CHUNKS_Z)
         return (this->set_error(FT_ERR_OUT_OF_RANGE));
     return (this->ensure_chunk(this->chunk_slot_from_local(local_chunk_x,
             local_chunk_z), chunk_out));
@@ -851,19 +618,21 @@ int32_t game_voxel_region::save_chunk(int32_t world_chunk_x,
     int32_t world_chunk_z, const game_voxel_chunk &chunk) noexcept
 {
     game_voxel_chunk *destination;
-    ft_byte_buffer buffer;
+    game_voxel_chunk staged;
     int32_t error_code;
 
     error_code = this->load_chunk(world_chunk_x, world_chunk_z, &destination);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    error_code = buffer.initialize();
+    error_code = staged.initialize(chunk);
     if (error_code != FT_ERR_SUCCESS)
         return (this->set_error(error_code));
-    error_code = chunk.serialize(buffer);
-    if (error_code == FT_ERR_SUCCESS)
-        error_code = destination->deserialize(buffer);
-    (void)buffer.destroy();
+    if (staged._initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (this->set_error(FT_ERR_INVALID_STATE));
+    // Match the persistent snapshot: dirty state and request replay are transient.
+    staged._dirty = FT_FALSE;
+    staged._last_request_valid = FT_FALSE;
+    error_code = destination->move(staged);
     if (error_code != FT_ERR_SUCCESS)
         return (this->set_error(error_code));
     this->_dirty = FT_TRUE;
@@ -873,71 +642,69 @@ int32_t game_voxel_region::save_chunk(int32_t world_chunk_x,
 int32_t game_voxel_region::read_block(int32_t world_x, int32_t world_y,
     int32_t world_z, uint32_t *block_id) const noexcept
 {
-    int32_t local_x;
-    int32_t local_z;
-    int32_t chunk_x;
-    int32_t chunk_z;
-    uint16_t slot;
 
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_voxel_region::read_block");
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_voxel_region::read_block");
     if (block_id == ft_nullptr)
         return (game_voxel_region::set_error(FT_ERR_INVALID_ARGUMENT));
-    if (world_y < 0 || world_y >= GAME_VOXEL_CHUNK_HEIGHT)
+    if (static_cast<uint32_t>(world_y) >= GAME_VOXEL_CHUNK_HEIGHT)
         return (game_voxel_region::set_error(FT_ERR_OUT_OF_RANGE));
-    local_x = world_x - this->_region_start_x;
-    local_z = world_z - this->_region_start_z;
-    if (local_x < 0 || local_x >= GAME_VOXEL_REGION_BLOCK_WIDTH
-        || local_z < 0 || local_z >= GAME_VOXEL_REGION_BLOCK_WIDTH)
+    const uint32_t local_x = static_cast<uint32_t>(world_x)
+        - static_cast<uint32_t>(this->_region_start_x);
+    const uint32_t local_z = static_cast<uint32_t>(world_z)
+        - static_cast<uint32_t>(this->_region_start_z);
+    if (local_x >= GAME_VOXEL_REGION_BLOCK_WIDTH
+        || local_z >= GAME_VOXEL_REGION_BLOCK_WIDTH)
         return (game_voxel_region::set_error(FT_ERR_OUT_OF_RANGE));
-    chunk_x = local_x >> 4;
-    chunk_z = local_z >> 4;
-    slot = game_voxel_region::chunk_slot_from_local(chunk_x, chunk_z);
-    if (this->_chunks[slot] == ft_nullptr)
+    const uint16_t slot = game_voxel_region::chunk_slot_from_local(
+        local_x / GAME_VOXEL_CHUNK_WIDTH, local_z / GAME_VOXEL_CHUNK_DEPTH);
+    const game_voxel_chunk *chunk = this->_chunks[slot];
+    if (chunk == ft_nullptr)
     {
         *block_id = GAME_VOXEL_AIR_BLOCK;
         return (game_voxel_region::set_error(FT_ERR_SUCCESS));
     }
-    return (this->set_error(this->_chunks[slot]->read_block(local_x & 15,
-            world_y, local_z & 15, block_id)));
+    return (this->set_error(chunk->read_block(
+            static_cast<int32_t>(local_x % GAME_VOXEL_CHUNK_WIDTH), world_y,
+            static_cast<int32_t>(local_z % GAME_VOXEL_CHUNK_DEPTH), block_id)));
 }
 
 int32_t game_voxel_region::write_block(int32_t world_x, int32_t world_y,
     int32_t world_z, uint32_t block_id) noexcept
 {
-    int32_t local_x;
-    int32_t local_z;
-    int32_t chunk_x;
-    int32_t chunk_z;
-    uint16_t slot;
-    game_voxel_chunk *chunk;
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_voxel_region::write_block");
+    if (static_cast<uint32_t>(world_y) >= GAME_VOXEL_CHUNK_HEIGHT)
+        return (this->set_error(FT_ERR_OUT_OF_RANGE));
+    const uint32_t local_x = static_cast<uint32_t>(world_x)
+        - static_cast<uint32_t>(this->_region_start_x);
+    const uint32_t local_z = static_cast<uint32_t>(world_z)
+        - static_cast<uint32_t>(this->_region_start_z);
+    if (local_x >= GAME_VOXEL_REGION_BLOCK_WIDTH
+        || local_z >= GAME_VOXEL_REGION_BLOCK_WIDTH)
+        return (this->set_error(FT_ERR_OUT_OF_RANGE));
+    const uint16_t slot = game_voxel_region::chunk_slot_from_local(
+        local_x / GAME_VOXEL_CHUNK_WIDTH, local_z / GAME_VOXEL_CHUNK_DEPTH);
+    game_voxel_chunk *chunk = this->_chunks[slot];
+    if (chunk == ft_nullptr)
+    {
+        if (block_id == GAME_VOXEL_AIR_BLOCK)
+            return (this->set_error(FT_ERR_SUCCESS));
+        const int32_t error_code = this->ensure_chunk(slot, &chunk);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+    }
     game_block_edit_op edit;
-    int32_t error_code;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_voxel_region::write_block");
-    if (world_y < 0 || world_y >= GAME_VOXEL_CHUNK_HEIGHT)
-        return (this->set_error(FT_ERR_OUT_OF_RANGE));
-    local_x = world_x - this->_region_start_x;
-    local_z = world_z - this->_region_start_z;
-    if (local_x < 0 || local_x >= GAME_VOXEL_REGION_BLOCK_WIDTH
-        || local_z < 0 || local_z >= GAME_VOXEL_REGION_BLOCK_WIDTH)
-        return (this->set_error(FT_ERR_OUT_OF_RANGE));
-    chunk_x = local_x >> 4;
-    chunk_z = local_z >> 4;
-    slot = game_voxel_region::chunk_slot_from_local(chunk_x, chunk_z);
-    if (block_id == GAME_VOXEL_AIR_BLOCK && this->_chunks[slot] == ft_nullptr)
-        return (this->set_error(FT_ERR_SUCCESS));
-    error_code = this->ensure_chunk(slot, &chunk);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
     edit.world_x = world_x;
     edit.world_y = world_y;
     edit.world_z = world_z;
     edit.block_type = block_id;
     edit.tick = 0U;
-    error_code = chunk->apply_block_edit(local_x & 15, world_y,
-        local_z & 15, edit);
+    const int32_t error_code = chunk->apply_block_edit(
+        static_cast<int32_t>(local_x % GAME_VOXEL_CHUNK_WIDTH), world_y,
+        static_cast<int32_t>(local_z % GAME_VOXEL_CHUNK_DEPTH), edit);
     if (error_code != FT_ERR_SUCCESS)
         return (this->set_error(error_code));
     this->_dirty = FT_TRUE;
@@ -947,39 +714,32 @@ int32_t game_voxel_region::write_block(int32_t world_x, int32_t world_y,
 int32_t game_voxel_region::write_generated_block(int32_t world_x,
     int32_t world_y, int32_t world_z, uint32_t block_id) noexcept
 {
-    int32_t local_x;
-    int32_t local_z;
-    int32_t chunk_x;
-    int32_t chunk_z;
-    uint16_t slot;
-    game_voxel_chunk *chunk;
-    int32_t error_code;
-
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_voxel_region::write_generated_block");
-    if (world_y < 0 || world_y >= GAME_VOXEL_CHUNK_HEIGHT)
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+            "game_voxel_region::write_generated_block");
+    if (static_cast<uint32_t>(world_y) >= GAME_VOXEL_CHUNK_HEIGHT)
         return (this->set_error(FT_ERR_OUT_OF_RANGE));
-    local_x = world_x - this->_region_start_x;
-    local_z = world_z - this->_region_start_z;
-    if (local_x < 0 || local_x >= GAME_VOXEL_REGION_BLOCK_WIDTH
-        || local_z < 0 || local_z >= GAME_VOXEL_REGION_BLOCK_WIDTH)
+    const uint32_t local_x = static_cast<uint32_t>(world_x)
+        - static_cast<uint32_t>(this->_region_start_x);
+    const uint32_t local_z = static_cast<uint32_t>(world_z)
+        - static_cast<uint32_t>(this->_region_start_z);
+    if (local_x >= GAME_VOXEL_REGION_BLOCK_WIDTH
+        || local_z >= GAME_VOXEL_REGION_BLOCK_WIDTH)
         return (this->set_error(FT_ERR_OUT_OF_RANGE));
-    if (block_id == GAME_VOXEL_AIR_BLOCK)
+    const uint16_t slot = game_voxel_region::chunk_slot_from_local(
+        local_x / GAME_VOXEL_CHUNK_WIDTH, local_z / GAME_VOXEL_CHUNK_DEPTH);
+    game_voxel_chunk *chunk = this->_chunks[slot];
+    if (chunk == ft_nullptr)
     {
-        chunk_x = local_x >> 4;
-        chunk_z = local_z >> 4;
-        slot = game_voxel_region::chunk_slot_from_local(chunk_x, chunk_z);
-        if (this->_chunks[slot] == ft_nullptr)
+        if (block_id == GAME_VOXEL_AIR_BLOCK)
             return (this->set_error(FT_ERR_SUCCESS));
+        const int32_t error_code = this->ensure_chunk(slot, &chunk);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
     }
-    chunk_x = local_x >> 4;
-    chunk_z = local_z >> 4;
-    slot = game_voxel_region::chunk_slot_from_local(chunk_x, chunk_z);
-    error_code = this->ensure_chunk(slot, &chunk);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    error_code = chunk->write_generated_block(local_x & 15, world_y,
-        local_z & 15, block_id);
+    const int32_t error_code = chunk->write_generated_block(
+        static_cast<int32_t>(local_x % GAME_VOXEL_CHUNK_WIDTH), world_y,
+        static_cast<int32_t>(local_z % GAME_VOXEL_CHUNK_DEPTH), block_id);
     if (error_code != FT_ERR_SUCCESS)
         return (this->set_error(error_code));
     this->_dirty = FT_TRUE;
@@ -995,17 +755,14 @@ ft_bool game_voxel_region::has_chunk(int32_t world_chunk_x,
 ft_bool game_voxel_region::is_chunk_loaded(int32_t world_chunk_x,
     int32_t world_chunk_z) const noexcept
 {
-    int32_t local_chunk_x;
-    int32_t local_chunk_z;
-
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_FALSE);
-    local_chunk_x = world_chunk_x
-        - (this->_region_start_x / GAME_VOXEL_CHUNK_WIDTH);
-    local_chunk_z = world_chunk_z
-        - (this->_region_start_z / GAME_VOXEL_CHUNK_DEPTH);
-    if (local_chunk_x < 0 || local_chunk_x >= GAME_VOXEL_REGION_CHUNKS_X
-        || local_chunk_z < 0 || local_chunk_z >= GAME_VOXEL_REGION_CHUNKS_Z)
+    const uint32_t local_chunk_x = static_cast<uint32_t>(world_chunk_x)
+        - static_cast<uint32_t>(this->_region_start_x / GAME_VOXEL_CHUNK_WIDTH);
+    const uint32_t local_chunk_z = static_cast<uint32_t>(world_chunk_z)
+        - static_cast<uint32_t>(this->_region_start_z / GAME_VOXEL_CHUNK_DEPTH);
+    if (local_chunk_x >= GAME_VOXEL_REGION_CHUNKS_X
+        || local_chunk_z >= GAME_VOXEL_REGION_CHUNKS_Z)
         return (FT_FALSE);
     if (this->_chunks[this->chunk_slot_from_local(local_chunk_x,
             local_chunk_z)] == ft_nullptr)
@@ -1017,20 +774,14 @@ ft_bool game_voxel_region::is_chunk_visible(int32_t world_chunk_x,
     int32_t world_chunk_z, const geometry_frustum &frustum) const noexcept
 {
     geometry_aabb3 chunk_box;
-    int32_t chunk_origin_x;
-    int32_t chunk_origin_z;
-
     if (this->is_chunk_loaded(world_chunk_x, world_chunk_z) == FT_FALSE)
         return (FT_FALSE);
-    chunk_origin_x = world_chunk_x * GAME_VOXEL_CHUNK_WIDTH;
-    chunk_origin_z = world_chunk_z * GAME_VOXEL_CHUNK_DEPTH;
-    if (chunk_box.minimum.initialize(static_cast<double>(chunk_origin_x), 0.0,
-            static_cast<double>(chunk_origin_z)) != FT_ERR_SUCCESS)
+    const double chunk_origin_x = static_cast<double>(world_chunk_x) * GAME_VOXEL_CHUNK_WIDTH;
+    const double chunk_origin_z = static_cast<double>(world_chunk_z) * GAME_VOXEL_CHUNK_DEPTH;
+    if (chunk_box.minimum.initialize(chunk_origin_x, 0.0, chunk_origin_z) != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    if (chunk_box.maximum.initialize(static_cast<double>(chunk_origin_x
-            + GAME_VOXEL_CHUNK_WIDTH), static_cast<double>(
-            GAME_VOXEL_CHUNK_HEIGHT), static_cast<double>(chunk_origin_z
-            + GAME_VOXEL_CHUNK_DEPTH)) != FT_ERR_SUCCESS)
+    if (chunk_box.maximum.initialize(chunk_origin_x + GAME_VOXEL_CHUNK_WIDTH,
+            GAME_VOXEL_CHUNK_HEIGHT, chunk_origin_z + GAME_VOXEL_CHUNK_DEPTH) != FT_ERR_SUCCESS)
         return (FT_FALSE);
     return (geometry_frustum_intersect_aabb3(frustum, chunk_box));
 }

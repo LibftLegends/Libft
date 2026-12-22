@@ -120,6 +120,7 @@ FT_TEST(test_game_map3d_concurrent_set_operations)
         ft_test_fail(failure_expression, __FILE__, failure_line);
         return (0);
     }
+    FT_ASSERT_EQ(512U, map_instance._route_revision.load(std::memory_order_relaxed));
     thread_index = 0;
     while (thread_index < 4)
     {

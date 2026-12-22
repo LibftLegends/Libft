@@ -676,7 +676,7 @@ FT_TEST(test_pt_mutex_unlock_without_locking)
 {
     pt_mutex mutex_object;
     struct sigaction sigabrt_action;
-    struct sigaction previous_sigabrt_action;
+    struct sigaction previous_sigabrt_action = {};
     int handler_installed;
 
     handler_installed = 0;
@@ -1227,9 +1227,31 @@ FT_TEST(test_pt_lock_tracking_owner_index_tracks_acquire_release)
         static_cast<const void *>(&mutex_object), THREAD_ID);
     FT_ASSERT_NEQ(snapshot.size, snapshot_index);
     FT_ASSERT_EQ(pt_thread_id_type(), snapshot.data[snapshot_index].owner_thread);
+
+    // The new native owner can register before the previous owner's release.
+    const void *mutex_address = static_cast<const void *>(&mutex_object);
+    const pt_thread_id_type previous_owner = capture_state.thread_identifier.load();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_acquired(
+        previous_owner, mutex_address));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_acquired(
+        THREAD_ID, mutex_address));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_released(
+        previous_owner, mutex_address));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_wait(
+        previous_owner, mutex_address));
+    snapshot_error = pt_lock_tracking::snapshot_waiters(snapshot);
+    snapshot_index = find_wait_snapshot_index(snapshot, mutex_address,
+        previous_owner);
+    const pt_thread_id_type recorded_owner = snapshot_index < snapshot.size
+        ? snapshot.data[snapshot_index].owner_thread : pt_thread_id_type();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_released(
+        THREAD_ID, mutex_address));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_thread_exit(previous_owner));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_thread_exit(THREAD_ID));
     pt_buffer_destroy(snapshot);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex_object.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, snapshot_error);
+    FT_ASSERT_EQ(THREAD_ID, recorded_owner);
     return (1);
 }
 

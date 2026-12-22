@@ -26,7 +26,7 @@ if [ "$1" = "--from-archives" ]; then
     done
 else
     for object_path in "$@"; do
-        expected_members="$expected_members$(basename "$object_path")\n"
+        expected_members="$expected_members${object_path##*/}\n"
     done
 fi
 

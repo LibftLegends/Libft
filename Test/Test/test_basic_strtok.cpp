@@ -2,6 +2,7 @@
 #include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
+#include <future>
 #include <thread>
 
 #ifndef LIBFT_TEST_BUILD
@@ -88,23 +89,24 @@ FT_TEST(test_basic_strtok_thread_local_state)
     char *second_thread_token_one = ft_nullptr;
     char *second_thread_token_two = ft_nullptr;
 
-    std::thread first_thread([
-    &first_thread_buffer,
-    &first_thread_token_one,
-    &first_thread_token_two
-    ]()
+    std::promise<void> first_started;
+    std::promise<void> second_started;
+    std::promise<void> first_resumed;
+    std::thread first_thread([&]()
     {
         first_thread_token_one = ft_strtok(first_thread_buffer, " ");
+        first_started.set_value();
+        second_started.get_future().wait();
         first_thread_token_two = ft_strtok(ft_nullptr, " ");
+        first_resumed.set_value();
         return ;
     });
-    std::thread second_thread([
-    &second_thread_buffer,
-    &second_thread_token_one,
-    &second_thread_token_two
-    ]()
+    std::thread second_thread([&]()
     {
+        first_started.get_future().wait();
         second_thread_token_one = ft_strtok(second_thread_buffer, " ");
+        second_started.set_value();
+        first_resumed.get_future().wait();
         second_thread_token_two = ft_strtok(ft_nullptr, " ");
         return ;
     });

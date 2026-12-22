@@ -97,3 +97,44 @@ FT_TEST(test_pt_lock_tracking_std_thread_cleanup)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex_object.destroy());
     return (1);
 }
+
+FT_TEST(test_pt_lock_tracking_std_thread_cleans_published_ownership)
+{
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_thread_exit(THREAD_ID));
+    int32_t error_code = FT_ERR_SUCCESS;
+    pt_buffer<s_pt_thread_lock_info> *thread_infos =
+        pt_lock_tracking::get_thread_infos(&error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
+    FT_ASSERT(thread_infos != ft_nullptr);
+    const ft_size_t initial_count = thread_infos->size;
+    uint32_t marker = 0U;
+    uint32_t iteration = 0U;
+    while (iteration < 16U)
+    {
+        pt_thread_id_type worker_id{};
+        int32_t wait_error = FT_ERR_INVALID_STATE;
+        int32_t acquire_error = FT_ERR_INVALID_STATE;
+        std::thread worker([&]()
+        {
+            worker_id = THREAD_ID;
+            wait_error = pt_lock_tracking::notify_wait(worker_id, &marker);
+            if (wait_error == FT_ERR_SUCCESS)
+                acquire_error = pt_lock_tracking::notify_acquired(worker_id, &marker);
+            return ;
+        });
+        worker.join();
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, wait_error);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, acquire_error);
+        thread_infos = pt_lock_tracking::get_thread_infos(&error_code);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
+        FT_ASSERT(thread_infos != ft_nullptr);
+        FT_ASSERT_EQ(initial_count, thread_infos->size);
+        pt_mutex_vector owned = pt_lock_tracking::get_owned_mutexes(worker_id, &error_code);
+        const ft_size_t owned_count = owned.size;
+        pt_buffer_destroy(owned);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
+        FT_ASSERT_EQ(0U, owned_count);
+        ++iteration;
+    }
+    return (1);
+}

@@ -41,7 +41,7 @@ struct api_oauth1_parameters
     const char *token_secret;
     const char *timestamp;
     const char *nonce;
-    const char *signature_method;
+    const char *signature_method; // Null selects HMAC-SHA256, the supported method.
     const char *version;
     const api_oauth1_parameter *additional_parameters;
     ft_size_t additional_parameter_count;

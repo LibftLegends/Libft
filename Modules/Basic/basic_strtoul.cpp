@@ -1,7 +1,6 @@
 #include "basic.hpp"
 #include "limits.hpp"
 #include "../Basic/class_nullptr.hpp"
-#include <climits>
 
 static int32_t ft_digit_value(char character)
 {
@@ -20,7 +19,6 @@ uint64_t ft_strtoul(const char *input_string, char **end_pointer, int32_t numeri
     int32_t sign_value = 1;
     uint64_t accumulated_value = 0;
     int32_t digit_value;
-    ft_bool overflow_detected = FT_FALSE;
     ft_bool digit_processed = FT_FALSE;
     uint64_t base_value;
     uint64_t limit_value;
@@ -66,26 +64,27 @@ uint64_t ft_strtoul(const char *input_string, char **end_pointer, int32_t numeri
         current_character += 2;
     base_value = static_cast<uint64_t>(numeric_base);
     limit_value = FT_ULLONG_MAX;
+    const uint64_t limit_division = limit_value / base_value;
+    const uint64_t limit_remainder = limit_value % base_value;
     while ((digit_value = ft_digit_value(*current_character)) >= 0
             && digit_value < numeric_base)
     {
         uint64_t digit_as_unsigned;
-        uint64_t limit_division;
-        uint64_t limit_remainder;
 
         digit_as_unsigned = static_cast<uint64_t>(digit_value);
         digit_processed = FT_TRUE;
-        if (base_value == 0)
-            break ;
-        limit_division = limit_value / base_value;
-        limit_remainder = limit_value % base_value;
         if (accumulated_value > limit_division
                 || (accumulated_value == limit_division
                     && digit_as_unsigned > limit_remainder))
         {
-            overflow_detected = FT_TRUE;
-            accumulated_value = limit_value;
-            break ;
+            do
+            {
+                ++current_character;
+                digit_value = ft_digit_value(*current_character);
+            } while (digit_value >= 0 && digit_value < numeric_base);
+            if (end_pointer != ft_nullptr)
+                *end_pointer = const_cast<char *>(current_character);
+            return (limit_value);
         }
         accumulated_value = accumulated_value * base_value
                           + digit_as_unsigned;
@@ -100,8 +99,6 @@ uint64_t ft_strtoul(const char *input_string, char **end_pointer, int32_t numeri
     if (end_pointer)
         *end_pointer = const_cast<char *>(current_character);
     if (sign_value < 0)
-        return (ULONG_MAX);
-    if (overflow_detected)
-        return (limit_value);
+        return (uint64_t{0} - accumulated_value);
     return (accumulated_value);
 }

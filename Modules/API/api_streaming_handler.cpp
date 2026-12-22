@@ -101,6 +101,20 @@ int32_t api_streaming_handler::initialize(
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         this->abort_lifecycle_error("api_streaming_handler::initialize(copy)",
             "source is uninitialised");
+    api_stream_headers_callback headers_callback = ft_nullptr;
+    api_stream_body_callback body_callback = ft_nullptr;
+    void *user_data = ft_nullptr;
+    if (other._initialised_state == FT_CLASS_STATE_INITIALISED)
+    {
+        pt_recursive_mutex *source_mutex = other._mutex;
+        const int32_t lock_result = pt_recursive_mutex_lock_if_not_null(source_mutex);
+        if (lock_result != FT_ERR_SUCCESS)
+            return (lock_result);
+        headers_callback = other._headers_callback;
+        body_callback = other._body_callback;
+        user_data = other._user_data;
+        (void)pt_recursive_mutex_unlock_if_not_null(source_mutex);
+    }
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_result = this->destroy();
@@ -112,9 +126,9 @@ int32_t api_streaming_handler::initialize(
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
-    this->_headers_callback = other._headers_callback;
-    this->_body_callback = other._body_callback;
-    this->_user_data = other._user_data;
+    this->_headers_callback = headers_callback;
+    this->_body_callback = body_callback;
+    this->_user_data = user_data;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
 }
@@ -143,10 +157,12 @@ int32_t api_streaming_handler::initialize(
     this->_headers_callback = other._headers_callback;
     this->_body_callback = other._body_callback;
     this->_user_data = other._user_data;
+    this->_mutex = other._mutex;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._headers_callback = ft_nullptr;
     other._body_callback = ft_nullptr;
     other._user_data = ft_nullptr;
+    other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
@@ -155,12 +171,12 @@ int32_t api_streaming_handler::destroy() noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_SUCCESS);
-    (void)this->disable_thread_safety();
+    const int32_t teardown_status = this->disable_thread_safety();
     this->_headers_callback = ft_nullptr;
     this->_body_callback = ft_nullptr;
     this->_user_data = ft_nullptr;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (FT_ERR_SUCCESS);
+    return (teardown_status);
 }
 
 uint32_t api_streaming_handler::move(api_streaming_handler &other) noexcept
@@ -214,13 +230,12 @@ ft_bool api_streaming_handler::invoke_headers_callback(int32_t status_code,
     api_stream_headers_callback callback;
     void *user_data;
 
-    callback = ft_nullptr;
-    user_data = ft_nullptr;
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    pt_recursive_mutex *mutex_pointer = this->_mutex;
+    if (pt_recursive_mutex_lock_if_not_null(mutex_pointer) != FT_ERR_SUCCESS)
         return (FT_FALSE);
     callback = this->_headers_callback;
     user_data = this->_user_data;
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
     if (callback == ft_nullptr)
         return (FT_TRUE);
     callback(status_code, headers, user_data);
@@ -233,14 +248,13 @@ ft_bool api_streaming_handler::invoke_body_callback(const char *chunk_data,
     api_stream_body_callback callback;
     void *user_data;
 
-    callback = ft_nullptr;
-    user_data = ft_nullptr;
     should_continue = FT_TRUE;
-    if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
+    pt_recursive_mutex *mutex_pointer = this->_mutex;
+    if (pt_recursive_mutex_lock_if_not_null(mutex_pointer) != FT_ERR_SUCCESS)
         return (FT_FALSE);
     callback = this->_body_callback;
     user_data = this->_user_data;
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
     if (callback == ft_nullptr)
         return (FT_TRUE);
     should_continue = callback(chunk_data, chunk_size, is_final_chunk, user_data);

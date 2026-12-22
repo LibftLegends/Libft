@@ -13,62 +13,45 @@ struct s_pt_owned_mutex_buffer_cache;
 
 static thread_local bool g_registry_mutex_owned = false;
 static std::atomic<uint64_t> g_pt_lock_tracking_next_generation(1);
-static thread_local uint64_t g_pt_lock_tracking_generation = 0;
-static thread_local ft_bool g_pt_lock_tracking_exit_cleanup_armed = FT_FALSE;
 static pthread_key_t g_pt_lock_tracking_exit_key;
 static std::atomic<ft_bool> g_pt_lock_tracking_exit_key_initialised(FT_FALSE);
 static pthread_once_t g_pt_lock_tracking_exit_mutex_once = PTHREAD_ONCE_INIT;
 static std::mutex *g_pt_lock_tracking_exit_mutex = nullptr;
 static pthread_once_t g_pt_owned_mutex_buffer_cache_once = PTHREAD_ONCE_INIT;
 static s_pt_owned_mutex_buffer_cache *g_pt_owned_mutex_buffer_cache = nullptr;
-static void pt_lock_tracking_arm_thread_exit_cleanup(void);
 
 struct s_pt_local_lock_tracking_state
 {
+    pt_thread_id_type thread_identifier;
+    uint64_t generation;
     ft_bool initialised;
     ft_bool registry_published;
     ft_bool registry_tracking_required;
     pt_mutex_vector owned_mutexes;
     const void *waiting_mutex;
     int64_t wait_started_ms;
+    pt_mutex_vector cycle_mutexes;
+    pt_thread_vector cycle_threads;
 };
 
-static thread_local s_pt_local_lock_tracking_state
-    g_pt_local_lock_tracking_state = {FT_FALSE, FT_FALSE, FT_FALSE,
-        {nullptr, 0, 0}, nullptr, 0};
-
-static s_pt_local_lock_tracking_state *pt_lock_tracking_get_local_state(
-    int *error_code)
+static s_pt_local_lock_tracking_state *pt_lock_tracking_current_state(void)
 {
-    int init_error;
-
-    if (g_pt_local_lock_tracking_state.initialised == FT_TRUE)
-    {
-        if (error_code)
-            *error_code = FT_ERR_SUCCESS;
-        return (&g_pt_local_lock_tracking_state);
-    }
-    pt_buffer_init(g_pt_local_lock_tracking_state.owned_mutexes);
-    g_pt_local_lock_tracking_state.waiting_mutex = ft_nullptr;
-    g_pt_local_lock_tracking_state.wait_started_ms = 0;
-    g_pt_local_lock_tracking_state.registry_published = FT_FALSE;
-    g_pt_local_lock_tracking_state.registry_tracking_required = FT_FALSE;
-    init_error = FT_ERR_SUCCESS;
-    pt_lock_tracking_arm_thread_exit_cleanup();
-    if (error_code)
-        *error_code = init_error;
-    g_pt_local_lock_tracking_state.initialised = FT_TRUE;
-    return (&g_pt_local_lock_tracking_state);
+    if (g_pt_lock_tracking_exit_key_initialised.load(std::memory_order_acquire) != FT_TRUE)
+        return (ft_nullptr);
+    return (static_cast<s_pt_local_lock_tracking_state *>(
+        pthread_getspecific(g_pt_lock_tracking_exit_key)));
 }
 
-static void pt_lock_tracking_reset_local_state(void)
+static void pt_lock_tracking_reset_local_state(s_pt_local_lock_tracking_state &state)
 {
-    pt_buffer_destroy(g_pt_local_lock_tracking_state.owned_mutexes);
-    g_pt_local_lock_tracking_state.initialised = FT_FALSE;
-    g_pt_local_lock_tracking_state.registry_published = FT_FALSE;
-    g_pt_local_lock_tracking_state.registry_tracking_required = FT_FALSE;
-    g_pt_local_lock_tracking_state.waiting_mutex = ft_nullptr;
-    g_pt_local_lock_tracking_state.wait_started_ms = 0;
+    pt_buffer_destroy(state.owned_mutexes);
+    pt_buffer_destroy(state.cycle_mutexes);
+    pt_buffer_destroy(state.cycle_threads);
+    state.initialised = FT_FALSE;
+    state.registry_published = FT_FALSE;
+    state.registry_tracking_required = FT_FALSE;
+    state.waiting_mutex = ft_nullptr;
+    state.wait_started_ms = 0;
     return ;
 }
 
@@ -91,16 +74,7 @@ static std::mutex *pt_lock_tracking_get_exit_key_mutex(void)
     return (g_pt_lock_tracking_exit_mutex);
 }
 
-static void pt_lock_tracking_thread_exit_key_cleanup(void *argument)
-{
-    if (argument == ft_nullptr)
-        return ;
-    (void)pthread_setspecific(g_pt_lock_tracking_exit_key, ft_nullptr);
-    (void)pt_lock_tracking::notify_thread_exit(THREAD_ID);
-    return ;
-}
-
-static void pt_lock_tracking_initialise_exit_key(void)
+static void pt_lock_tracking_initialise_exit_key(void (*cleanup)(void *))
 {
     std::mutex *exit_key_mutex;
 
@@ -114,48 +88,50 @@ static void pt_lock_tracking_initialise_exit_key(void)
     if (g_pt_lock_tracking_exit_key_initialised.load(std::memory_order_relaxed)
         == FT_FALSE
         && pthread_key_create(&g_pt_lock_tracking_exit_key,
-            pt_lock_tracking_thread_exit_key_cleanup) == 0)
+            cleanup) == 0)
         g_pt_lock_tracking_exit_key_initialised.store(FT_TRUE,
             std::memory_order_release);
     exit_key_mutex->unlock();
     return ;
 }
 
-struct s_pt_lock_tracking_thread_exit_guard
+s_pt_local_lock_tracking_state *pt_lock_tracking::get_local_state(int32_t *error_code,
+        ft_bool use_local_tracking)
 {
-    pt_thread_id_type thread_identifier;
-
-    s_pt_lock_tracking_thread_exit_guard()
-        : thread_identifier(THREAD_ID)
+    s_pt_local_lock_tracking_state *state = pt_lock_tracking_current_state();
+    if (state == ft_nullptr)
     {
-        g_pt_lock_tracking_generation =
-            g_pt_lock_tracking_next_generation.fetch_add(1,
-                std::memory_order_relaxed);
-        return ;
+        pt_lock_tracking_initialise_exit_key(pt_lock_tracking::cleanup_thread_state);
+        if (g_pt_lock_tracking_exit_key_initialised.load(std::memory_order_acquire) == FT_TRUE)
+        {
+            // Global C++ allocation may enter the allocator and its lock tracking.
+            void *storage = std::malloc(sizeof(s_pt_local_lock_tracking_state));
+            if (storage != ft_nullptr)
+            {
+                state = new (storage) s_pt_local_lock_tracking_state{};
+                if (pthread_setspecific(g_pt_lock_tracking_exit_key, state) != 0)
+                {
+                    std::free(storage);
+                    state = ft_nullptr;
+                }
+                else
+                {
+                    state->thread_identifier = THREAD_ID;
+                    state->generation = g_pt_lock_tracking_next_generation.fetch_add(
+                        1U, std::memory_order_relaxed);
+                }
+            }
+        }
     }
-
-    ~s_pt_lock_tracking_thread_exit_guard()
+    if (error_code != ft_nullptr)
     {
-        (void)pt_lock_tracking::notify_thread_exit(this->thread_identifier);
-        return ;
+        *error_code = FT_ERR_SUCCESS;
+        if (state == ft_nullptr)
+            *error_code = FT_ERR_NO_MEMORY;
     }
-};
-
-static thread_local s_pt_lock_tracking_thread_exit_guard
-    g_pt_lock_tracking_thread_exit_guard;
-
-static void pt_lock_tracking_arm_thread_exit_cleanup(void)
-{
-    if (g_pt_lock_tracking_exit_cleanup_armed == FT_TRUE)
-        return ;
-    pt_lock_tracking_initialise_exit_key();
-    if (g_pt_lock_tracking_exit_key_initialised.load(std::memory_order_acquire)
-        == FT_TRUE)
-        (void)pthread_setspecific(g_pt_lock_tracking_exit_key,
-            reinterpret_cast<void *>(static_cast<uintptr_t>(1U)));
-    g_pt_lock_tracking_exit_cleanup_armed = FT_TRUE;
-    (void)g_pt_lock_tracking_thread_exit_guard;
-    return ;
+    if (state != ft_nullptr && use_local_tracking == FT_TRUE)
+        state->initialised = FT_TRUE;
+    return (state);
 }
 
 #ifdef LIBFT_TEST_BUILD
@@ -370,7 +346,8 @@ static int pt_lock_tracking_set_mutex_owner(const void *mutex_pointer,
     return (FT_ERR_SUCCESS);
 }
 
-static void pt_lock_tracking_clear_mutex_owner(const void *mutex_pointer)
+static void pt_lock_tracking_clear_mutex_owner(const void *mutex_pointer,
+    pt_thread_id_type releasing_thread)
 {
     pt_mutex_owner_vector *mutex_owners;
     ft_size_t index;
@@ -385,7 +362,8 @@ static void pt_lock_tracking_clear_mutex_owner(const void *mutex_pointer)
     {
         if (mutex_owners->data[index].mutex_pointer == mutex_pointer)
         {
-            pt_buffer_erase(*mutex_owners, index);
+            if (mutex_owners->data[index].owner_thread == releasing_thread)
+                pt_buffer_erase(*mutex_owners, index);
             return ;
         }
         index += 1;
@@ -397,23 +375,27 @@ static void pt_lock_tracking_clear_mutex_owners_for_thread(
     pt_thread_id_type thread_identifier)
 {
     pt_mutex_owner_vector *mutex_owners;
-    ft_size_t index;
+    ft_size_t source_index;
+    ft_size_t destination_index;
     int error_code;
 
     error_code = FT_ERR_SUCCESS;
     mutex_owners = pt_lock_tracking_get_mutex_owners(&error_code);
     if (mutex_owners == ft_nullptr)
         return ;
-    index = 0;
-    while (index < mutex_owners->size)
+    source_index = 0U;
+    destination_index = 0U;
+    while (source_index < mutex_owners->size)
     {
-        if (mutex_owners->data[index].owner_thread == thread_identifier)
+        if (mutex_owners->data[source_index].owner_thread != thread_identifier)
         {
-            pt_buffer_erase(*mutex_owners, index);
-            continue ;
+            if (destination_index != source_index)
+                mutex_owners->data[destination_index] = mutex_owners->data[source_index];
+            ++destination_index;
         }
-        index += 1;
+        ++source_index;
     }
+    mutex_owners->size = destination_index;
     return ;
 }
 
@@ -439,11 +421,12 @@ pt_mutex_vector pt_lock_tracking::get_owned_mutexes
 
     pt_buffer_init(owned_mutexes);
     error_code = FT_ERR_SUCCESS;
-    if (thread_identifier == THREAD_ID
-        && g_pt_local_lock_tracking_state.initialised == FT_TRUE)
+    const s_pt_local_lock_tracking_state *local_state = pt_lock_tracking_current_state();
+    if (thread_identifier == THREAD_ID && local_state != ft_nullptr
+        && local_state->initialised == FT_TRUE)
     {
         copy_error = pt_buffer_copy(owned_mutexes,
-            g_pt_local_lock_tracking_state.owned_mutexes);
+            local_state->owned_mutexes);
         if (error_code_out)
             *error_code_out = copy_error;
         if (copy_error != FT_ERR_SUCCESS)
@@ -517,7 +500,7 @@ pt_mutex_vector pt_lock_tracking::get_owned_mutexes
 }
 
 s_pt_thread_lock_info *pt_lock_tracking::find_thread_info
-    (pt_thread_id_type thread_identifier, int *error_code)
+    (pt_thread_id_type thread_identifier, uint64_t generation, int *error_code)
 {
     ft_size_t index;
     pt_buffer<s_pt_thread_lock_info> *thread_infos;
@@ -534,7 +517,7 @@ s_pt_thread_lock_info *pt_lock_tracking::find_thread_info
         info = &thread_infos->data[index];
         if (info->thread_identifier == thread_identifier)
         {
-            if (info->generation == g_pt_lock_tracking_generation)
+            if (info->generation == generation)
                 return (info);
             pt_lock_tracking_clear_mutex_owners_for_thread(
                 info->thread_identifier);
@@ -553,7 +536,7 @@ s_pt_thread_lock_info *pt_lock_tracking::find_thread_info
         return (ft_nullptr);
     }
     new_info.thread_identifier = thread_identifier;
-    new_info.generation = g_pt_lock_tracking_generation;
+    new_info.generation = generation;
     new_info.owned_mutexes = owned_mutex_buffer_cache->buffer;
     pt_buffer_clear(new_info.owned_mutexes);
     pt_buffer_init(owned_mutex_buffer_cache->buffer);
@@ -629,60 +612,43 @@ int pt_lock_tracking::detect_cycle(const s_pt_thread_lock_info *origin,
         const void *requested_mutex, pt_mutex_vector *visited_mutexes,
         pt_thread_vector *visited_threads, bool *cycle_detected)
 {
-    pt_buffer<s_pt_thread_lock_info> *thread_infos;
-    s_pt_mutex_owner_info *owner_info;
-    s_pt_thread_lock_info *info;
-    int error_code;
-
     *cycle_detected = false;
-    if (pt_lock_tracking::vector_contains_mutex(*visited_mutexes, requested_mutex))
-        return (FT_ERR_SUCCESS);
+    while (!pt_lock_tracking::vector_contains_mutex(*visited_mutexes, requested_mutex))
+    {
 #ifdef LIBFT_TEST_BUILD
-    error_code = pt_lock_tracking_detect_cycle_override_error_code.load();
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
+        const int override_error = pt_lock_tracking_detect_cycle_override_error_code.load();
+        if (override_error != FT_ERR_SUCCESS)
+            return (override_error);
 #endif
-    if (pt_buffer_push(*visited_mutexes, requested_mutex) != FT_ERR_SUCCESS)
-        return (FT_ERR_NO_MEMORY);
-    error_code = FT_ERR_SUCCESS;
-    owner_info = pt_lock_tracking_lookup_mutex_owner(requested_mutex, &error_code);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    if (owner_info == ft_nullptr)
-        return (FT_ERR_SUCCESS);
-    if (owner_info->owner_thread == origin->thread_identifier)
-        return (FT_ERR_SUCCESS);
-    thread_infos = pt_lock_tracking::get_thread_infos(&error_code);
-    if (thread_infos == ft_nullptr)
-        return (error_code);
-    info = pt_lock_tracking::lookup_thread_info(owner_info->owner_thread, &error_code);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    if (info == ft_nullptr)
-        return (FT_ERR_SUCCESS);
-    if (info->waiting_mutex == ft_nullptr)
-        return (FT_ERR_SUCCESS);
-    if (pt_lock_tracking::vector_contains_mutex(origin->owned_mutexes,
+        const int mutex_error = pt_buffer_push(*visited_mutexes, requested_mutex);
+        if (mutex_error != FT_ERR_SUCCESS)
+            return (mutex_error);
+        int error_code = FT_ERR_SUCCESS;
+        const s_pt_mutex_owner_info *owner = pt_lock_tracking_lookup_mutex_owner(
+                requested_mutex, &error_code);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+        if (owner == ft_nullptr || owner->owner_thread == origin->thread_identifier)
+            return (FT_ERR_SUCCESS);
+        const s_pt_thread_lock_info *info = pt_lock_tracking::lookup_thread_info(
+                owner->owner_thread, &error_code);
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
+        if (info == ft_nullptr || info->waiting_mutex == ft_nullptr)
+            return (FT_ERR_SUCCESS);
+        if (pt_lock_tracking::vector_contains_mutex(origin->owned_mutexes,
                 info->waiting_mutex))
-    {
-        *cycle_detected = true;
-        return (FT_ERR_SUCCESS);
-    }
-    if (!pt_lock_tracking::vector_contains_thread(*visited_threads,
+        {
+            *cycle_detected = true;
+            return (FT_ERR_SUCCESS);
+        }
+        if (pt_lock_tracking::vector_contains_thread(*visited_threads,
                 info->thread_identifier))
-    {
-#ifdef LIBFT_TEST_BUILD
-        error_code = pt_lock_tracking_detect_cycle_override_error_code.load();
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
-#endif
-        if (pt_buffer_push(*visited_threads, info->thread_identifier)
-                != FT_ERR_SUCCESS)
-            return (FT_ERR_NO_MEMORY);
-        error_code = pt_lock_tracking::detect_cycle(origin, info->waiting_mutex,
-                visited_mutexes, visited_threads, cycle_detected);
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
+            return (FT_ERR_SUCCESS);
+        const int thread_error = pt_buffer_push(*visited_threads, info->thread_identifier);
+        if (thread_error != FT_ERR_SUCCESS)
+            return (thread_error);
+        requested_mutex = info->waiting_mutex;
     }
     return (FT_ERR_SUCCESS);
 }
@@ -720,7 +686,10 @@ int pt_lock_tracking::notify_wait(pt_thread_id_type thread_identifier,
     int error_code = FT_ERR_SUCCESS;
     int result_code = FT_ERR_SUCCESS;
 
-    pt_lock_tracking_arm_thread_exit_cleanup();
+    s_pt_local_lock_tracking_state *local_state = pt_lock_tracking::get_local_state(
+        &error_code, thread_identifier == THREAD_ID);
+    if (local_state == ft_nullptr)
+        return (error_code);
     if (!pt_lock_tracking::ensure_registry_mutex_initialised(&error_code))
         return (error_code);
     if (!g_registry_mutex_owned)
@@ -731,7 +700,7 @@ int pt_lock_tracking::notify_wait(pt_thread_id_type thread_identifier,
         g_registry_mutex_owned = true;
         lock_acquired = true;
     }
-    info = pt_lock_tracking::find_thread_info(thread_identifier, &error_code);
+    info = pt_lock_tracking::find_thread_info(thread_identifier, local_state->generation, &error_code);
     if (info == ft_nullptr)
     {
         if (!lock_acquired && error_code == FT_ERR_SUCCESS)
@@ -741,24 +710,19 @@ int pt_lock_tracking::notify_wait(pt_thread_id_type thread_identifier,
     }
     else
     {
-        if (thread_identifier == THREAD_ID)
+        const ft_bool is_local_thread = (thread_identifier == THREAD_ID);
+        int64_t wait_started_ms = info->wait_started_ms;
+        if (is_local_thread == FT_TRUE || info->waiting_mutex != requested_mutex
+            || wait_started_ms == 0)
+            wait_started_ms = time_now_ms();
+        if (is_local_thread == FT_TRUE)
         {
-            int local_error;
-            s_pt_local_lock_tracking_state *local_state;
-
-            local_state = pt_lock_tracking_get_local_state(&local_error);
-            if (local_state == ft_nullptr)
-                result_code = local_error;
-            else
+            result_code = pt_lock_tracking_publish_local_state(info, *local_state);
+            if (result_code == FT_ERR_SUCCESS)
             {
-                result_code = pt_lock_tracking_publish_local_state(info,
-                    *local_state);
-                if (result_code == FT_ERR_SUCCESS)
-                {
-                    local_state->waiting_mutex = requested_mutex;
-                    local_state->wait_started_ms = time_now_ms();
-                    local_state->registry_published = FT_TRUE;
-                }
+                local_state->waiting_mutex = requested_mutex;
+                local_state->wait_started_ms = wait_started_ms;
+                local_state->registry_published = FT_TRUE;
             }
         }
         if (result_code != FT_ERR_SUCCESS)
@@ -766,25 +730,20 @@ int pt_lock_tracking::notify_wait(pt_thread_id_type thread_identifier,
         bool cycle_detected;
         int detect_error;
 
-        if (info->waiting_mutex != requested_mutex)
-            info->wait_started_ms = time_now_ms();
-        if (info->wait_started_ms == 0)
-            info->wait_started_ms = time_now_ms();
+        if (info->waiting_mutex != requested_mutex || info->wait_started_ms == 0)
+            info->wait_started_ms = wait_started_ms;
         info->waiting_mutex = requested_mutex;
-        pt_mutex_vector visited_mutexes_inner;
-        pt_thread_vector visited_threads_inner;
-        pt_buffer_init(visited_mutexes_inner);
-        pt_buffer_init(visited_threads_inner);
+        s_pt_local_lock_tracking_state &workspace = *local_state;
+        pt_buffer_clear(workspace.cycle_mutexes);
+        pt_buffer_clear(workspace.cycle_threads);
         detect_error = pt_lock_tracking::detect_cycle(info, requested_mutex,
-                &visited_mutexes_inner, &visited_threads_inner, &cycle_detected);
+                &workspace.cycle_mutexes, &workspace.cycle_threads, &cycle_detected);
         if (detect_error != FT_ERR_SUCCESS)
             result_code = detect_error;
         else if (cycle_detected)
             result_code = FT_ERR_MUTEX_ALREADY_LOCKED;
         else
             result_code = FT_ERR_SUCCESS;
-        pt_buffer_destroy(visited_threads_inner);
-        pt_buffer_destroy(visited_mutexes_inner);
     }
 cleanup_wait:
     if (lock_acquired)
@@ -805,32 +764,27 @@ int pt_lock_tracking::notify_acquired(pt_thread_id_type thread_identifier,
     int error_code = FT_ERR_SUCCESS;
     int result_code = FT_ERR_SUCCESS;
 
-    pt_lock_tracking_arm_thread_exit_cleanup();
 #ifdef LIBFT_TEST_BUILD
     result_code = pt_lock_tracking_notify_acquired_override_error_code.load();
     if (result_code != FT_ERR_SUCCESS)
         return (result_code);
 #endif
+    s_pt_local_lock_tracking_state *local_state = pt_lock_tracking::get_local_state(&error_code);
+    if (local_state == ft_nullptr)
+        return (error_code);
+    if (thread_identifier == THREAD_ID
+        && local_state->waiting_mutex == ft_nullptr
+        && local_state->registry_published == FT_FALSE
+        && local_state->registry_tracking_required == FT_FALSE)
     {
-        s_pt_local_lock_tracking_state *local_state;
-
-        local_state = pt_lock_tracking_get_local_state(&error_code);
-        if (local_state == ft_nullptr)
-            return (error_code);
-        if (thread_identifier == THREAD_ID
-            && local_state->waiting_mutex == ft_nullptr
-            && local_state->registry_published == FT_FALSE
-            && local_state->registry_tracking_required == FT_FALSE)
+        index = 0;
+        while (index < local_state->owned_mutexes.size)
         {
-            index = 0;
-            while (index < local_state->owned_mutexes.size)
-            {
-                if (local_state->owned_mutexes.data[index] == mutex_pointer)
-                    return (FT_ERR_SUCCESS);
-                index += 1;
-            }
-            return (pt_buffer_push(local_state->owned_mutexes, mutex_pointer));
+            if (local_state->owned_mutexes.data[index] == mutex_pointer)
+                return (FT_ERR_SUCCESS);
+            index += 1;
         }
+        return (pt_buffer_push(local_state->owned_mutexes, mutex_pointer));
     }
     if (!pt_lock_tracking::ensure_registry_mutex_initialised(&error_code))
         return (error_code);
@@ -842,7 +796,7 @@ int pt_lock_tracking::notify_acquired(pt_thread_id_type thread_identifier,
         g_registry_mutex_owned = true;
         lock_acquired = true;
     }
-    info = pt_lock_tracking::find_thread_info(thread_identifier, &error_code);
+    info = pt_lock_tracking::find_thread_info(thread_identifier, local_state->generation, &error_code);
     if (info == ft_nullptr)
     {
         if (!lock_acquired && error_code == FT_ERR_SUCCESS)
@@ -867,12 +821,12 @@ int pt_lock_tracking::notify_acquired(pt_thread_id_type thread_identifier,
     info->wait_started_ms = 0;
     if (thread_identifier == THREAD_ID)
     {
-        g_pt_local_lock_tracking_state.waiting_mutex = ft_nullptr;
-        g_pt_local_lock_tracking_state.wait_started_ms = 0;
+        local_state->waiting_mutex = ft_nullptr;
+        local_state->wait_started_ms = 0;
         if (!pt_lock_tracking::vector_contains_mutex(
-                g_pt_local_lock_tracking_state.owned_mutexes, mutex_pointer))
+                local_state->owned_mutexes, mutex_pointer))
             result_code = pt_buffer_push(
-                g_pt_local_lock_tracking_state.owned_mutexes, mutex_pointer);
+                local_state->owned_mutexes, mutex_pointer);
     }
 cleanup_acquired:
     if (lock_acquired)
@@ -883,56 +837,60 @@ cleanup_acquired:
     return (result_code);
 }
 
-int pt_lock_tracking::notify_thread_exit(pt_thread_id_type thread_identifier)
+int32_t pt_lock_tracking::remove_thread_registry(pt_thread_id_type thread_identifier,
+        ft_bool registry_mutex_owned)
 {
-    int lock_error;
-    pt_buffer<s_pt_thread_lock_info> *thread_infos;
-    ft_size_t thread_index;
-    bool lock_acquired;
-    int error_code;
-
-    error_code = FT_ERR_SUCCESS;
-    lock_acquired = false;
-    if (!pt_lock_tracking::ensure_registry_mutex_initialised(&error_code))
-        return (error_code);
-    if (!g_registry_mutex_owned)
+    int32_t error_code = FT_ERR_SUCCESS;
+    if (registry_mutex_owned == FT_FALSE)
     {
-        lock_error = pt_lock_tracking::lock_registry_mutex();
-        if (lock_error != FT_ERR_SUCCESS)
-            return (lock_error);
-        g_registry_mutex_owned = true;
-        lock_acquired = true;
+        error_code = pt_lock_tracking::lock_registry_mutex();
+        if (error_code != FT_ERR_SUCCESS)
+            return (error_code);
     }
     pt_lock_tracking_clear_mutex_owners_for_thread(thread_identifier);
-    thread_infos = pt_lock_tracking::get_thread_infos(&error_code);
-    if (thread_infos == ft_nullptr)
+    pt_buffer<s_pt_thread_lock_info> *thread_infos = pt_lock_tracking::get_thread_infos(&error_code);
+    if (thread_infos != ft_nullptr)
     {
-        if (lock_acquired)
+        ft_size_t index = 0U;
+        while (index < thread_infos->size)
         {
-            pt_lock_tracking::unlock_registry_mutex();
-            g_registry_mutex_owned = false;
+            s_pt_thread_lock_info &info = thread_infos->data[index];
+            if (info.thread_identifier == thread_identifier)
+            {
+                pt_buffer_destroy(info.owned_mutexes);
+                pt_buffer_erase(*thread_infos, index);
+                break ;
+            }
+            ++index;
         }
+    }
+    if (registry_mutex_owned == FT_FALSE)
+        (void)pt_lock_tracking::unlock_registry_mutex();
+    return (error_code);
+}
+
+void pt_lock_tracking::cleanup_thread_state(void *argument)
+{
+    // pthread supplies the context directly after clearing its key.
+    auto *state = static_cast<s_pt_local_lock_tracking_state *>(argument);
+    (void)pt_lock_tracking::remove_thread_registry(state->thread_identifier, FT_FALSE);
+    pt_lock_tracking_reset_local_state(*state);
+    std::free(state);
+    return ;
+}
+
+int pt_lock_tracking::notify_thread_exit(pt_thread_id_type thread_identifier)
+{
+    const int error_code = pt_lock_tracking::remove_thread_registry(
+        thread_identifier, g_registry_mutex_owned);
+    if (error_code != FT_ERR_SUCCESS)
         return (error_code);
-    }
-    thread_index = 0;
-    while (thread_index < thread_infos->size)
-    {
-        if (thread_infos->data[thread_index].thread_identifier
-                == thread_identifier)
-        {
-            pt_buffer_destroy(thread_infos->data[thread_index].owned_mutexes);
-            pt_buffer_erase(*thread_infos, thread_index);
-            break ;
-        }
-        thread_index += 1;
-    }
-    if (lock_acquired)
-    {
-        pt_lock_tracking::unlock_registry_mutex();
-        g_registry_mutex_owned = false;
-    }
     if (thread_identifier == THREAD_ID)
-        pt_lock_tracking_reset_local_state();
+    {
+        s_pt_local_lock_tracking_state *state = pt_lock_tracking_current_state();
+        if (state != ft_nullptr)
+            pt_lock_tracking_reset_local_state(*state);
+    }
     return (FT_ERR_SUCCESS);
 }
 
@@ -941,8 +899,7 @@ int pt_lock_tracking::notify_thread_enter(pt_thread_id_type thread_identifier)
     int error_code;
     s_pt_local_lock_tracking_state *local_state;
 
-    pt_lock_tracking_arm_thread_exit_cleanup();
-    local_state = pt_lock_tracking_get_local_state(&error_code);
+    local_state = pt_lock_tracking::get_local_state(&error_code);
     if (local_state == ft_nullptr)
         return (error_code);
     if (thread_identifier == THREAD_ID)
@@ -960,23 +917,21 @@ int pt_lock_tracking::notify_released(pt_thread_id_type thread_identifier,
     int error_code = FT_ERR_SUCCESS;
     int result_code = FT_ERR_SUCCESS;
 
-    pt_lock_tracking_arm_thread_exit_cleanup();
+    s_pt_local_lock_tracking_state *local_state = pt_lock_tracking::get_local_state(
+        &error_code, thread_identifier == THREAD_ID);
+    if (local_state == ft_nullptr)
+        return (error_code);
     if (thread_identifier == THREAD_ID)
     {
-        s_pt_local_lock_tracking_state *local_state;
-
-        local_state = pt_lock_tracking_get_local_state(&error_code);
-        if (local_state == ft_nullptr)
-            return (error_code);
-        index = 0;
-        while (index < local_state->owned_mutexes.size)
+        index = local_state->owned_mutexes.size;
+        while (index != 0U)
         {
+            --index;
             if (local_state->owned_mutexes.data[index] == mutex_pointer)
             {
                 pt_buffer_erase(local_state->owned_mutexes, index);
                 break ;
             }
-            index += 1;
         }
         if (local_state->waiting_mutex == mutex_pointer)
         {
@@ -996,7 +951,7 @@ int pt_lock_tracking::notify_released(pt_thread_id_type thread_identifier,
         g_registry_mutex_owned = true;
         lock_acquired = true;
     }
-    info = pt_lock_tracking::find_thread_info(thread_identifier, &error_code);
+    info = pt_lock_tracking::find_thread_info(thread_identifier, local_state->generation, &error_code);
     if (info == ft_nullptr)
     {
         if (!lock_acquired && error_code == FT_ERR_SUCCESS)
@@ -1005,26 +960,26 @@ int pt_lock_tracking::notify_released(pt_thread_id_type thread_identifier,
             result_code = error_code;
         goto cleanup_released;
     }
-    index = 0;
-    while (index < info->owned_mutexes.size)
+    index = info->owned_mutexes.size;
+    while (index != 0U)
     {
+        --index;
         if (info->owned_mutexes.data[index] == mutex_pointer)
         {
             pt_buffer_erase(info->owned_mutexes, index);
             break ;
         }
-        index += 1;
     }
-    pt_lock_tracking_clear_mutex_owner(mutex_pointer);
+    pt_lock_tracking_clear_mutex_owner(mutex_pointer, thread_identifier);
     if (info->waiting_mutex == mutex_pointer)
     {
         info->waiting_mutex = ft_nullptr;
         info->wait_started_ms = 0;
     }
     if (thread_identifier == THREAD_ID
-        && g_pt_local_lock_tracking_state.owned_mutexes.size == 0
-        && g_pt_local_lock_tracking_state.waiting_mutex == ft_nullptr)
-        g_pt_local_lock_tracking_state.registry_published = FT_FALSE;
+        && local_state->owned_mutexes.size == 0
+        && local_state->waiting_mutex == ft_nullptr)
+        local_state->registry_published = FT_FALSE;
 cleanup_released:
     if (lock_acquired)
     {
@@ -1121,13 +1076,14 @@ int pt_lock_tracking::get_thread_state(pt_thread_id_type thread_identifier,
     state.thread_identifier = thread_identifier;
     state.waiting_mutex = ft_nullptr;
     state.wait_started_ms = 0;
-    if (thread_identifier == THREAD_ID
-        && g_pt_local_lock_tracking_state.initialised == FT_TRUE)
+    const s_pt_local_lock_tracking_state *local_state = pt_lock_tracking_current_state();
+    if (thread_identifier == THREAD_ID && local_state != ft_nullptr
+        && local_state->initialised == FT_TRUE)
     {
-        state.waiting_mutex = g_pt_local_lock_tracking_state.waiting_mutex;
-        state.wait_started_ms = g_pt_local_lock_tracking_state.wait_started_ms;
+        state.waiting_mutex = local_state->waiting_mutex;
+        state.wait_started_ms = local_state->wait_started_ms;
         result_code = pt_buffer_copy(state.owned_mutexes,
-            g_pt_local_lock_tracking_state.owned_mutexes);
+            local_state->owned_mutexes);
         return (result_code);
     }
     if (!g_registry_mutex_owned)

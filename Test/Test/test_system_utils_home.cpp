@@ -70,6 +70,9 @@ FT_TEST(test_su_get_home_directory_windows_missing_guard_sets_errno)
     FT_ASSERT_EQ(0, cmp_unsetenv("HOMEPATH"));
     home_directory = su_get_home_directory();
     FT_ASSERT_EQ(ft_nullptr, home_directory);
+    FT_ASSERT_EQ(0, cmp_unsetenv("HOMEDRIVE"));
+    FT_ASSERT_EQ(0, cmp_setenv("HOMEPATH", "\\OnlyPath", 1));
+    FT_ASSERT_EQ(ft_nullptr, su_get_home_directory());
     restore_environment_value("USERPROFILE", original_userprofile,
                               original_userprofile_present);
     restore_environment_value("HOMEDRIVE", original_home_drive,
@@ -98,6 +101,7 @@ FT_TEST(test_su_get_home_directory_windows_concatenates_success)
 
     forced_home_drive = "Z:";
     forced_home_path = "\\ForcedPath";
+    forced_home_path.append(256, 'x');
     expected_home_directory = forced_home_drive + forced_home_path;
     capture_environment_value("USERPROFILE", original_userprofile,
                               original_userprofile_present);

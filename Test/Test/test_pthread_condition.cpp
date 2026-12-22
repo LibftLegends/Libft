@@ -2,6 +2,7 @@
 #include "../../Modules/PThread/condition.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
+#include <cerrno>
 
 #ifndef LIBFT_TEST_BUILD
 #endif
@@ -25,7 +26,16 @@ static void *pt_condition_signal_thread(void *argument)
     return (ft_nullptr);
 }
 
-FT_TEST(test_pt_cond_wait_updates_errno)
+FT_TEST(test_pt_cond_rejects_null_native_condition)
+{
+    FT_ASSERT_EQ(EINVAL, pt_cond_init(ft_nullptr, ft_nullptr));
+    FT_ASSERT_EQ(EINVAL, pt_cond_destroy(ft_nullptr));
+    FT_ASSERT_EQ(EINVAL, pt_cond_signal(ft_nullptr));
+    FT_ASSERT_EQ(EINVAL, pt_cond_broadcast(ft_nullptr));
+    return (1);
+}
+
+FT_TEST(test_pt_cond_wait_rejects_null_and_wakes_on_signal)
 {
     pthread_cond_t condition;
     pthread_mutex_t mutex;

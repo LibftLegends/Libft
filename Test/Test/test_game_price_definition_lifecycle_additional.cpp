@@ -369,3 +369,39 @@ FT_TEST(test_game_price_definition_destroy_twice_is_safe)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.destroy());
     return (1);
 }
+
+FT_TEST(test_game_price_definition_copy_and_busy_lifecycle)
+{
+    game_price_definition source;
+    game_price_definition copied;
+    game_price_definition destination;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(7, 2, 150, 110, 200));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(8, 3, 240, 200, 290));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
+    ft_bool lock_acquired = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.lock(&lock_acquired));
+    const int32_t copy_status = copied.initialize(source);
+    const int32_t move_status = destination.move(source);
+    int32_t destroy_status = FT_ERR_INVALID_STATE;
+    if (move_status == FT_ERR_THREAD_BUSY)
+        destroy_status = source.destroy();
+    const ft_bool kept_lock = source.is_thread_safe();
+    if (kept_lock)
+        source.unlock(lock_acquired);
+    FT_ASSERT_EQ(FT_TRUE, kept_lock);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy_status);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, move_status);
+    FT_ASSERT_EQ(FT_ERR_THREAD_BUSY, destroy_status);
+    FT_ASSERT_EQ(8, destination.get_item_id());
+    FT_ASSERT_EQ(7, source.get_item_id());
+    FT_ASSERT_EQ(7, copied.get_item_id());
+    FT_ASSERT_EQ(2, copied.get_rarity());
+    FT_ASSERT_EQ(150, copied.get_base_value());
+    FT_ASSERT_EQ(110, copied.get_minimum_value());
+    FT_ASSERT_EQ(200, copied.get_maximum_value());
+    FT_ASSERT_EQ(FT_FALSE, copied.is_thread_safe());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT_EQ(150, destination.get_base_value());
+    FT_ASSERT_EQ(FT_FALSE, destination.is_thread_safe());
+    return (1);
+}

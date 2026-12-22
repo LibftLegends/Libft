@@ -67,6 +67,8 @@ class api_streaming_handler
 #endif
 };
 
+struct api_retry_attempt_settings;
+
 class api_retry_policy
 {
 #ifdef LIBFT_TEST_BUILD
@@ -84,9 +86,16 @@ class api_retry_policy
         int32_t _circuit_breaker_half_open_successes;
         mutable pt_recursive_mutex *_mutex;
 
+        void clear_values() noexcept;
+        int32_t read_value(const int32_t &field) const noexcept;
+        void write_value(int32_t &field, int32_t value) noexcept;
+
         void abort_lifecycle_error(const char *method_name,
             const char *reason) const noexcept;
         void abort_if_not_initialised(const char *method_name) const noexcept;
+
+        friend api_retry_attempt_settings api_retry_get_attempt_settings(
+            const api_retry_policy *policy) noexcept;
 
     public:
         api_retry_policy() noexcept;
@@ -199,6 +208,8 @@ struct api_transport_hooks
 
 void    api_set_transport_hooks(const api_transport_hooks *hooks);
 void    api_clear_transport_hooks(void);
+// The returned snapshot is owned by the calling thread. A later query on
+// that thread may replace it. The application manages the lifetime of user_data.
 const api_transport_hooks    *api_get_transport_hooks(void);
 
 ft_bool    api_request_string_async(const char *ip_address, uint16_t port,

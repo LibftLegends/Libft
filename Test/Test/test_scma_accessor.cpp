@@ -42,6 +42,7 @@ FT_TEST(test_scma_accessor_struct_pointer_semantics)
         proxy->second = 14;
     }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, accessor.read_struct(result));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, accessor.get_error());
     FT_ASSERT_EQ(7, result.first);
     FT_ASSERT_EQ(14, result.second);
     scma_shutdown();
@@ -178,9 +179,10 @@ FT_TEST(test_scma_accessor_shared_handle_binding_semantics)
     pair_value.first = 77;
     pair_value.second = 88;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, secondary_accessor.write_struct(pair_value));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, primary_accessor.read_struct(pair_value));
-    FT_ASSERT_EQ(77, pair_value.first);
-    FT_ASSERT_EQ(88, pair_value.second);
+    scma_test_pair output = {-1, -2};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, primary_accessor.read_struct(output));
+    FT_ASSERT_EQ(77, output.first);
+    FT_ASSERT_EQ(88, output.second);
     scma_shutdown();
     return (1);
 }

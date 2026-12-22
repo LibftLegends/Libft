@@ -78,48 +78,46 @@ static void gpgr_clear_gl_functions() noexcept
 }
 
 #if defined(_WIN32)
-static void *gpgr_get_proc_address(const char *name)
+static void *gpgr_get_proc_address(const char *name) noexcept
 {
-    PROC proc = wglGetProcAddress(name);
-    if (proc != nullptr)
-        return reinterpret_cast<void *>(proc);
+    const PROC procedure = wglGetProcAddress(name);
+    const uintptr_t address = reinterpret_cast<uintptr_t>(procedure);
+    if (address > 3U && address != UINTPTR_MAX)
+        return (reinterpret_cast<void *>(procedure));
 
-    HMODULE module = GetModuleHandleA("opengl32.dll");
+    const HMODULE module = GetModuleHandleW(L"opengl32.dll");
     if (module == nullptr)
-        return nullptr;
-    return reinterpret_cast<void *>(GetProcAddress(module, name));
+        return (nullptr);
+    return (reinterpret_cast<void *>(GetProcAddress(module, name)));
 }
 #else
-static void *gpgr_get_proc_address(const char *name)
+static void *gpgr_get_proc_address(const char *name) noexcept
 {
-    return reinterpret_cast<void *>(glXGetProcAddressARB(
-        reinterpret_cast<const GLubyte *>(name)));
+    return (reinterpret_cast<void *>(glXGetProcAddressARB(
+        reinterpret_cast<const GLubyte *>(name))));
 }
 #endif
 
-template <typename Fn>
-static ft_bool gpgr_load_symbol(Fn &symbol, const char *name)
+template <typename Fn, typename Resolver>
+static ft_bool gpgr_load_symbol(Fn &symbol, const char *name, Resolver resolve) noexcept
 {
-    void *proc = gpgr_get_proc_address(name);
-    if (proc == nullptr)
+    void *const procedure = resolve(name);
+    if (procedure == nullptr)
         return (FT_FALSE);
-    ft_memcpy(&symbol, &proc, sizeof(symbol));
+    symbol = reinterpret_cast<Fn>(procedure);
     return (FT_TRUE);
 }
 
-#define GPGR_LOAD(name) \
-    if (gpgr_load_symbol(name, #name) == FT_FALSE) return (FT_FALSE)
+#define GPGR_LOAD(name)                                                  \
+    if (!gpgr_load_symbol(name##_ptr, #name, resolve))                     \
+    {                                                                    \
+        gpgr_clear_gl_functions();                                       \
+        return (FT_FALSE);                                               \
+    }
 
-ft_bool gpgr_load_gl_functions() noexcept
+template <typename Resolver>
+static ft_bool gpgr_resolve_gl_functions(Resolver resolve) noexcept
 {
-    gpgr_clear_gl_functions();
-#if defined(_WIN32)
-    if (wglGetCurrentContext() == nullptr)
-        return (FT_FALSE);
-#elif !defined(__APPLE__)
-    if (glXGetCurrentContext() == nullptr)
-        return (FT_FALSE);
-#endif
     GPGR_LOAD(glGenVertexArrays);
     GPGR_LOAD(glBindVertexArray);
     GPGR_LOAD(glDeleteVertexArrays);
@@ -151,22 +149,36 @@ ft_bool gpgr_load_gl_functions() noexcept
     GPGR_LOAD(glUniform2f);
     GPGR_LOAD(glUniform1f);
     GPGR_LOAD(glGenerateMipmap);
-    {
-        void *proc = gpgr_get_proc_address("glBufferSubData");
-        if (proc == nullptr)
-            return (FT_FALSE);
-        ft_memcpy(&glBufferSubData_ptr, &proc, sizeof(proc));
-    }
-    {
-        void *proc = gpgr_get_proc_address("glVertexAttribPointer");
-        if (proc == nullptr)
-            return (FT_FALSE);
-        ft_memcpy(&glVertexAttribPointer_ptr, &proc, sizeof(proc));
-    }
+    GPGR_LOAD(glBufferSubData);
+    GPGR_LOAD(glVertexAttribPointer);
     GPGR_LOAD(glActiveTexture);
     return (FT_TRUE);
 }
 
 #undef GPGR_LOAD
+
+ft_bool gpgr_load_gl_functions() noexcept
+{
+#if defined(_WIN32)
+    const ft_bool has_context = wglGetCurrentContext() != nullptr;
+#else
+    const ft_bool has_context = glXGetCurrentContext() != nullptr;
+#endif
+    if (!has_context)
+    {
+        gpgr_clear_gl_functions();
+        return (FT_FALSE);
+    }
+    return (gpgr_resolve_gl_functions([](const char *name) noexcept {
+        return (gpgr_get_proc_address(name));
+    }));
+}
+
+#ifdef LIBFT_TEST_BUILD
+ft_bool gpgr_test_load_gl_functions(void *(*resolve)(const char *)) noexcept
+{
+    return (gpgr_resolve_gl_functions(resolve));
+}
+#endif
 
 #endif

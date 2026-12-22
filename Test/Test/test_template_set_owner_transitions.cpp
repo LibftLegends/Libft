@@ -1,0 +1,50 @@
+#include "test_lifecycle_guard_fixture.hpp"
+#include "../../Modules/Template/set.hpp"
+
+FT_TEST(test_template_set_set_l01_initialize_twice)
+{
+    ft_set<int32_t> owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)owner.initialize();
+        return ;
+    }));
+    return (1);
+}
+
+FT_TEST(test_template_set_set_l02_destroy_fresh_then_initialize)
+{
+    ft_set<int32_t> owner;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    return (1);
+}
+
+FT_TEST(test_template_set_set_l04_reinitialize_after_population)
+{
+    ft_set<int32_t> owner;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    owner.insert(7);
+    FT_ASSERT_EQ(FT_FALSE, owner.empty());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_TRUE, owner.empty());
+    return (1);
+}
+
+FT_TEST(test_template_set_set_l09_uninitialised_source)
+{
+    ft_set<int32_t> owner;
+    ft_set<int32_t> source;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)owner.move(source);
+        return ;
+    }));
+    return (1);
+}

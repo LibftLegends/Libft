@@ -1,3 +1,4 @@
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/Game/game_pathfinding.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "test_game_lifecycle_helpers.hpp"
@@ -20,33 +21,6 @@ static void pathfinding_move_uninitialised(game_pathfinding &value)
 static void pathfinding_update_obstacle(game_pathfinding &value)
 {
     value.update_obstacle(0, 0, 0, 1);
-    return ;
-}
-
-static void pathfinding_astar_grid(game_pathfinding &value)
-{
-    game_map3d grid;
-    ft_vector<game_path_step> path;
-
-    (void)value.astar_grid(grid, 0, 0, 0, 1, 1, 1, path);
-    return ;
-}
-
-static void pathfinding_recalculate_path(game_pathfinding &value)
-{
-    game_map3d grid;
-    ft_vector<game_path_step> path;
-
-    (void)value.recalculate_path(grid, 0, 0, 0, 1, 1, 1, path);
-    return ;
-}
-
-static void pathfinding_dijkstra_graph(game_pathfinding &value)
-{
-    ft_graph<int32_t> graph;
-    ft_vector<ft_size_t> path;
-
-    (void)value.dijkstra_graph(graph, 0, 1, path);
     return ;
 }
 
@@ -73,22 +47,50 @@ FT_TEST(test_game_pathfinding_update_obstacle_uninitialised_aborts)
 
 FT_TEST(test_game_pathfinding_astar_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_pathfinding>(
-                        pathfinding_astar_grid));
+    game_pathfinding owner;
+    game_map3d grid;
+    ft_vector<game_path_step> path;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, grid.initialize(2U, 1U, 1U, 0));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.astar_grid(grid, 0U, 0U, 0U, 1U, 0U, 0U, path);
+        return ;
+    }));
     return (1);
 }
 
 FT_TEST(test_game_pathfinding_recalculate_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_pathfinding>(
-                        pathfinding_recalculate_path));
+    game_pathfinding owner;
+    game_map3d grid;
+    ft_vector<game_path_step> path;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, grid.initialize(2U, 1U, 1U, 0));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.recalculate_path(grid, 0U, 0U, 0U, 1U, 0U, 0U, path);
+        return ;
+    }));
     return (1);
 }
 
 FT_TEST(test_game_pathfinding_dijkstra_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_pathfinding>(
-                        pathfinding_dijkstra_graph));
+    game_pathfinding owner;
+    ft_graph<int32_t> graph;
+    ft_vector<ft_size_t> path;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, graph.initialize());
+    FT_ASSERT_EQ(0U, graph.add_vertex(1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.dijkstra_graph(graph, 0U, 0U, path);
+        return ;
+    }));
     return (1);
 }
 

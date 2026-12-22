@@ -4,9 +4,12 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Basic/limits.hpp"
+#include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
+#include <atomic>
+#include <thread>
 
 static ft_bool g_first_encrypt_invoked = FT_FALSE;
 static ft_bool g_first_decrypt_invoked = FT_FALSE;
@@ -184,5 +187,84 @@ FT_TEST(test_encryption_block_hooks_can_be_swapped_at_runtime)
     FT_ASSERT_EQ(FT_FALSE, g_second_encrypt_invoked);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, encryption_get_block_cipher_name(algorithm_name));
     FT_ASSERT_EQ(0, ft_strcmp(algorithm_name.c_str(), "aes-128-ecb-base64"));
+    return (1);
+}
+
+FT_TEST(test_encryption_block_hooks_name_reports_allocation_failure)
+{
+    const char long_name[] =
+        "block-cipher-with-a-name-long-enough-to-grow-the-destination-buffer";
+    const s_encryption_block_hooks hooks{};
+    ft_string name;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, name.initialize("old"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, encryption_register_block_hooks(hooks, long_name));
+
+    cma_set_alloc_limit(1);
+    const int32_t failure = encryption_get_block_cipher_name(name);
+    cma_set_alloc_limit(0);
+    const ft_bool retained_value = ft_strcmp(name.c_str(), "old") == 0;
+    const int32_t retry = encryption_get_block_cipher_name(name);
+    encryption_clear_block_hooks();
+
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failure);
+    FT_ASSERT_EQ(FT_TRUE, retained_value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry);
+    FT_ASSERT_EQ(0, ft_strcmp(name.c_str(), long_name));
+    return (1);
+}
+
+FT_TEST(test_encryption_block_hooks_concurrent_queries_return_complete_pairs)
+{
+    const s_encryption_block_hooks first = {
+        {encryption_test_first_encrypt_hook}, {encryption_test_first_decrypt_hook}
+    };
+    const s_encryption_block_hooks second = {
+        {encryption_test_second_encrypt_hook}, {encryption_test_second_decrypt_hook}
+    };
+    const char long_name[] =
+        "second-block-cipher-with-a-longer-name-than-the-default-name";
+    constexpr uint32_t ITERATIONS = 2000U;
+    std::atomic<ft_bool> start{FT_FALSE};
+    int32_t writer_status = FT_ERR_SUCCESS;
+    ft_string name;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, name.initialize());
+    encryption_clear_block_hooks();
+    std::thread writer([&]() {
+        while (!start.load(std::memory_order_acquire))
+            std::this_thread::yield();
+        uint32_t index = 0;
+        while (index < ITERATIONS && writer_status == FT_ERR_SUCCESS)
+        {
+            writer_status = encryption_register_block_hooks(first);
+            if (writer_status != FT_ERR_SUCCESS)
+                break ;
+            writer_status = encryption_register_block_hooks(second, long_name);
+            encryption_clear_block_hooks();
+            ++index;
+        }
+        return ;
+    });
+
+    start.store(FT_TRUE, std::memory_order_release);
+    uint32_t index = 0;
+    while (index < ITERATIONS)
+    {
+        s_encryption_block_hooks queried;
+        encryption_get_block_hooks(queried);
+        const ft_bool valid_pair =
+            (queried.encrypt == first.encrypt && queried.decrypt == first.decrypt)
+            || (queried.encrypt == second.encrypt && queried.decrypt == second.decrypt)
+            || (queried.encrypt == ft_nullptr && queried.decrypt == ft_nullptr);
+        if (!valid_pair || encryption_get_block_cipher_name(name) != FT_ERR_SUCCESS)
+            break ;
+        if (ft_strcmp(name.c_str(), "aes-128-ecb-base64") != 0
+            && ft_strcmp(name.c_str(), long_name) != 0)
+            break ;
+        ++index;
+    }
+    writer.join();
+    encryption_clear_block_hooks();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, writer_status);
+    FT_ASSERT_EQ(ITERATIONS, index);
     return (1);
 }

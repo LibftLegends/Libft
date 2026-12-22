@@ -411,8 +411,8 @@ FT_TEST(test_pathfinding_thread_safety)
     pathfinding_read_args *read_arguments;
     pthread_t recalc_thread;
     pthread_t read_thread;
-    int create_recalc_result;
-    int create_read_result;
+    int32_t create_recalc_result = 1;
+    int32_t create_read_result = 1;
     int join_result;
     int index;
     int test_failed;

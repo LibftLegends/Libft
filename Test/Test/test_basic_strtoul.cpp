@@ -23,7 +23,13 @@ FT_TEST(test_basic_strtoul_hex)
 
 FT_TEST(test_basic_strtoul_negative)
 {
-    FT_ASSERT_EQ(static_cast<unsigned long>(-1), ft_strtoul("-1", ft_nullptr, 10));
+    FT_ASSERT_EQ(FT_ULLONG_MAX, ft_strtoul("-1", ft_nullptr, 10));
+    return (1);
+}
+
+FT_TEST(test_basic_strtoul_negative_value_wraps_modulo_unsigned_width)
+{
+    FT_ASSERT_EQ(FT_ULLONG_MAX - 1ULL, ft_strtoul("-2", ft_nullptr, 10));
     return (1);
 }
 
@@ -97,12 +103,12 @@ FT_TEST(test_basic_strtoul_unsigned_long_max)
 
 FT_TEST(test_basic_strtoul_overflow)
 {
-    char *end;
-    const char *overflow_string;
+    const char overflow_string[] = "18446744073709551615999!";
+    char *end_pointer = ft_nullptr;
 
-    overflow_string = "184467440737095516159";
-    FT_ASSERT_EQ(FT_ULLONG_MAX, ft_strtoul(overflow_string, &end, 10));
-    FT_ASSERT_EQ('9', *end);
+    FT_ASSERT_EQ(FT_ULLONG_MAX, ft_strtoul(overflow_string, &end_pointer, 10));
+    FT_ASSERT(end_pointer == overflow_string + sizeof(overflow_string) - 2U);
+    FT_ASSERT_EQ('!', *end_pointer);
     return (1);
 }
 

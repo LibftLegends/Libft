@@ -5,6 +5,8 @@
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include <cerrno>
 #include <cstdio>
+#include <fcntl.h>
+#include <limits>
 
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
@@ -32,6 +34,48 @@ static void remove_file_if_present(const char *path)
 #endif
     return ;
 }
+
+FT_TEST(test_cmp_read_rejects_unrepresentable_native_length)
+{
+#if defined(_WIN32) || defined(_WIN64)
+    const int32_t descriptor = cmp_open("NUL");
+    constexpr ft_size_t MAX_READ = FT_INT32_MAX;
+#else
+    const int32_t descriptor = cmp_open("/dev/null");
+    constexpr ft_size_t MAX_READ = std::numeric_limits<ssize_t>::max();
+#endif
+    FT_ASSERT(descriptor >= 0);
+    char buffer = 'a';
+    int64_t bytes_read = -1;
+    int32_t system_error = -1;
+    const int32_t status = cmp_read(descriptor, &buffer, MAX_READ + 1U,
+        &bytes_read, &system_error);
+    const int32_t close_status = cmp_close(descriptor);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, close_status);
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, status);
+    FT_ASSERT_EQ(0, bytes_read);
+    FT_ASSERT_EQ(0, system_error);
+    FT_ASSERT_EQ('a', buffer);
+    return (1);
+}
+
+#if !defined(_WIN32) && !defined(_WIN64)
+FT_TEST(test_cmp_open_default_mode_excludes_group_and_other_permissions)
+{
+    const char *path = "libft_cmp_open_default_mode.tmp";
+    remove_file_if_present(path);
+    const int32_t descriptor = cmp_open(path, O_WRONLY | O_CREAT | O_EXCL);
+    FT_ASSERT(descriptor >= 0);
+    struct stat status = {};
+    const int32_t stat_status = fstat(descriptor, &status);
+    const int32_t close_status = cmp_close(descriptor);
+    remove_file_if_present(path);
+    FT_ASSERT_EQ(0, stat_status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, close_status);
+    FT_ASSERT_EQ(0, status.st_mode & (S_IRWXG | S_IRWXO));
+    return (1);
+}
+#endif
 
 static void remove_directory_if_present(const char *path)
 {

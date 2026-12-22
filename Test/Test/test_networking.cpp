@@ -58,8 +58,8 @@ static int make_test_socket_pair(int descriptors[2])
         nw_close(client);
         return (-1);
     }
-    descriptors[0] = static_cast<int>(server);
-    descriptors[1] = static_cast<int>(client);
+    descriptors[0] = server;
+    descriptors[1] = client;
     return (0);
 }
 
@@ -165,12 +165,31 @@ struct http_stream_handler_state
 {
     int         status_code;
     ft_bool     finished;
-    int         chunk_count;
+    int32_t     body_error;
     ft_string   headers;
-    ft_string   chunks[3];
+    ft_string   body;
 };
 
 static http_stream_handler_state *g_http_stream_handler_state = NULL;
+
+static ft_bool http_stream_test_read_request(int32_t client_fd)
+{
+    char request[512];
+    ft_size_t used = 0U;
+
+    while (used < sizeof(request) - 1U)
+    {
+        const ssize_t received = nw_recv(client_fd, request + used,
+            sizeof(request) - 1U - used, 0);
+        if (received <= 0)
+            return (FT_FALSE);
+        used += static_cast<ft_size_t>(received);
+        request[used] = '\0';
+        if (ft_strstr(request, "\r\n\r\n") != ft_nullptr)
+            return (FT_TRUE);
+    }
+    return (FT_FALSE);
+}
 
 static void http_stream_test_server(http_stream_test_server_context *context)
 {
@@ -196,6 +215,11 @@ static void http_stream_test_server(http_stream_test_server_context *context)
         reinterpret_cast<struct sockaddr*>(&address_storage), &address_length);
     if (client_fd < 0)
         return ;
+    if (http_stream_test_read_request(client_fd) == FT_FALSE)
+    {
+        nw_close(client_fd);
+        return ;
+    }
     header_block = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
     header_length = ft_strlen(header_block);
     send_result = nw_send(client_fd, header_block, header_length, 0);
@@ -252,12 +276,8 @@ static void test_http_streaming_handler(int status_code, const ft_string &header
         state->status_code = status_code;
     if (state->headers.empty())
         state->headers = headers;
-    if (chunk_size > 0)
-    {
-        if (state->chunk_count < 3)
-            state->chunks[state->chunk_count] = body_chunk;
-        state->chunk_count++;
-    }
+    if (chunk_size > 0U && state->body_error == FT_ERR_SUCCESS)
+        state->body_error = state->body.append(body_chunk, chunk_size);
     return ;
 }
 #endif
@@ -327,6 +347,47 @@ FT_TEST(test_network_send_receive_ipv4)
     return (ft_strcmp(buffer, message) == 0);
 }
 
+FT_TEST(test_network_targeted_send_tracks_swapped_client)
+{
+    if (!networking_test_local_ipv4_available())
+        return (1);
+    SocketConfig configuration;
+    ft_socket server;
+    ft_socket first_client;
+    ft_socket second_client;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, configuration.initialize());
+    configuration._port = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server.initialize(configuration));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server.enable_thread_safety());
+    struct sockaddr_in bound_address{};
+    socklen_t address_length = sizeof(bound_address);
+    FT_ASSERT_EQ(0, getsockname(server.get_file_descriptor(),
+            reinterpret_cast<sockaddr *>(&bound_address), &address_length));
+    configuration._type = SocketType::CLIENT;
+    configuration._port = ntohs(bound_address.sin_port);
+    configuration._recv_timeout = 500;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first_client.initialize(configuration));
+    const int32_t first_descriptor = server.accept_connection();
+    FT_ASSERT(first_descriptor >= 0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second_client.initialize(configuration));
+    const int32_t second_descriptor = server.accept_connection();
+    FT_ASSERT(second_descriptor >= 0);
+
+    FT_ASSERT(server.is_client_connected(first_descriptor));
+    FT_ASSERT(server.is_client_connected(second_descriptor));
+    FT_ASSERT(server.disconnect_client(first_descriptor));
+    FT_ASSERT_EQ(1U, server.get_client_count());
+    FT_ASSERT(!server.is_client_connected(first_descriptor));
+    FT_ASSERT(!server.disconnect_client(first_descriptor));
+    FT_ASSERT_EQ(-1, server.send_data("x", 1, 0, first_descriptor));
+    FT_ASSERT(server.is_client_connected(second_descriptor));
+    FT_ASSERT_EQ(1, server.send_data("y", 1, 0, second_descriptor));
+    char received = '\0';
+    FT_ASSERT_EQ(1, second_client.receive_data(&received, 1, 0));
+    FT_ASSERT_EQ('y', received);
+    return (1);
+}
+
 FT_TEST(test_udp_send_receive_ipv4)
 {
     if (networking_test_local_ipv4_available() == FT_FALSE)
@@ -381,6 +442,79 @@ FT_TEST(test_udp_send_receive_ipv4)
         return (0);
     buffer[receive_result] = '\0';
     return (ft_strcmp(buffer, message) == 0);
+}
+
+FT_TEST(test_udp_setup_ipv4_wildcard_default_peer_and_hostname)
+{
+    if (!networking_test_local_ipv4_available())
+        return (1);
+    SocketConfig configuration;
+    udp_socket server;
+    udp_socket default_peer;
+    udp_socket hostname_peer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, configuration.initialize());
+    configuration._ip[0] = '\0';
+    configuration._port = 0;
+    configuration._protocol = IPPROTO_UDP;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server.initialize(configuration));
+    const auto &wildcard = reinterpret_cast<const struct sockaddr_in &>(server.get_address());
+    FT_ASSERT_EQ(AF_INET, wildcard.sin_family);
+    FT_ASSERT_EQ(htonl(INADDR_ANY), wildcard.sin_addr.s_addr);
+    struct sockaddr_in bound_address{};
+    socklen_t address_length = sizeof(bound_address);
+    FT_ASSERT_EQ(0, getsockname(server.get_fd(), reinterpret_cast<sockaddr *>(&bound_address),
+            &address_length));
+
+    configuration._type = SocketType::CLIENT;
+    configuration._port = ntohs(bound_address.sin_port);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, default_peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, default_peer.initialize(configuration));
+    const auto &peer = reinterpret_cast<const struct sockaddr_in &>(default_peer.get_address());
+    FT_ASSERT_EQ(bound_address.sin_port, peer.sin_port);
+    FT_ASSERT_EQ(htonl(INADDR_LOOPBACK), peer.sin_addr.s_addr);
+
+    ft_memcpy_fixed<sizeof("localhost")>(configuration._ip, "localhost");
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, hostname_peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, hostname_peer.initialize(configuration));
+    const auto &named_peer = reinterpret_cast<const struct sockaddr_in &>(hostname_peer.get_address());
+    FT_ASSERT_EQ(bound_address.sin_port, named_peer.sin_port);
+    FT_ASSERT_EQ(htonl(INADDR_LOOPBACK), named_peer.sin_addr.s_addr);
+    return (1);
+}
+
+FT_TEST(test_udp_setup_ipv6_literal_and_default_peer)
+{
+    if (!networking_test_local_ipv6_available())
+        return (1);
+    SocketConfig configuration;
+    udp_socket server;
+    udp_socket default_peer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, configuration.initialize());
+    ft_memcpy_fixed<sizeof("::1")>(configuration._ip, "::1");
+    configuration._address_family = AF_INET6;
+    configuration._port = 0;
+    configuration._protocol = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server.initialize(configuration));
+    const auto &literal = reinterpret_cast<const struct sockaddr_in6 &>(server.get_address());
+    FT_ASSERT_EQ(AF_INET6, literal.sin6_family);
+    FT_ASSERT_EQ(0, ft_memcmp(&literal.sin6_addr, &in6addr_loopback, sizeof(in6addr_loopback)));
+
+    struct sockaddr_in6 bound_address{};
+    socklen_t address_length = sizeof(bound_address);
+    FT_ASSERT_EQ(0, getsockname(server.get_fd(), reinterpret_cast<sockaddr *>(&bound_address),
+            &address_length));
+    configuration._ip[0] = '\0';
+    configuration._type = SocketType::CLIENT;
+    configuration._port = ntohs(bound_address.sin6_port);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, default_peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, default_peer.initialize(configuration));
+    const auto &peer = reinterpret_cast<const struct sockaddr_in6 &>(default_peer.get_address());
+    FT_ASSERT_EQ(AF_INET6, peer.sin6_family);
+    FT_ASSERT_EQ(bound_address.sin6_port, peer.sin6_port);
+    FT_ASSERT_EQ(0, ft_memcmp(&peer.sin6_addr, &in6addr_loopback, sizeof(in6addr_loopback)));
+    return (1);
 }
 
 FT_TEST(test_udp_send_to_validates_destination_mode_and_length)
@@ -578,10 +712,9 @@ FT_TEST(test_http_client_streaming_chunks)
     http_stream_handler_state handler_state;
     int client_result;
     ft_string port_string;
-    int headers_initialized;
-    int chunk_zero_initialized;
-    int chunk_one_initialized;
-    int chunk_two_initialized;
+    int32_t headers_initialized = 0;
+    int32_t body_initialized = 0;
+    constexpr char EXPECTED_BODY[] = "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
 
     if (server_configuration.initialize() != FT_ERR_SUCCESS)
         return (0);
@@ -605,27 +738,13 @@ FT_TEST(test_http_client_streaming_chunks)
     usleep(50000);
     handler_state.status_code = 0;
     handler_state.finished = FT_FALSE;
-    handler_state.chunk_count = 0;
-    headers_initialized = 0;
-    chunk_zero_initialized = 0;
-    chunk_one_initialized = 0;
-    chunk_two_initialized = 0;
+    handler_state.body_error = FT_ERR_SUCCESS;
     if (handler_state.headers.initialize() != FT_ERR_SUCCESS)
         goto cleanup;
     headers_initialized = 1;
-    if (handler_state.chunks[0].initialize() != FT_ERR_SUCCESS)
+    if (handler_state.body.initialize() != FT_ERR_SUCCESS)
         goto cleanup;
-    chunk_zero_initialized = 1;
-    if (handler_state.chunks[1].initialize() != FT_ERR_SUCCESS)
-        goto cleanup;
-    chunk_one_initialized = 1;
-    if (handler_state.chunks[2].initialize() != FT_ERR_SUCCESS)
-        goto cleanup;
-    chunk_two_initialized = 1;
-    handler_state.headers.clear();
-    handler_state.chunks[0].clear();
-    handler_state.chunks[1].clear();
-    handler_state.chunks[2].clear();
+    body_initialized = 1;
     g_http_stream_handler_state = &handler_state;
     client_result = http_get_stream("127.0.0.1", "/", test_http_streaming_handler, FT_FALSE, port_string.c_str());
     g_http_stream_handler_state = NULL;
@@ -636,24 +755,16 @@ FT_TEST(test_http_client_streaming_chunks)
         return (0);
     if (handler_state.finished == FT_FALSE)
         return (0);
-    if (handler_state.chunk_count != 3)
-        return (0);
     if (ft_strcmp(handler_state.headers.c_str(), "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n") != 0)
         return (0);
-    if (ft_strcmp(handler_state.chunks[0].c_str(), "4\r\nWiki\r\n") != 0)
-        return (0);
-    if (ft_strcmp(handler_state.chunks[1].c_str(), "5\r\npedia\r\n") != 0)
-        goto cleanup;
-    if (ft_strcmp(handler_state.chunks[2].c_str(), "0\r\n\r\n") != 0)
+    if (handler_state.body_error != FT_ERR_SUCCESS
+        || handler_state.body.size() != sizeof(EXPECTED_BODY) - 1U
+        || ft_memcmp(handler_state.body.c_str(), EXPECTED_BODY, sizeof(EXPECTED_BODY) - 1U) != 0)
         goto cleanup;
     goto cleanup_success;
 
 cleanup_success:
-    if (handler_state.chunks[2].destroy() != FT_ERR_SUCCESS)
-        return (0);
-    if (handler_state.chunks[1].destroy() != FT_ERR_SUCCESS)
-        return (0);
-    if (handler_state.chunks[0].destroy() != FT_ERR_SUCCESS)
+    if (handler_state.body.destroy() != FT_ERR_SUCCESS)
         return (0);
     if (handler_state.headers.destroy() != FT_ERR_SUCCESS)
         return (0);
@@ -668,12 +779,8 @@ cleanup:
         return (0);
     if (server_thread.joinable())
         server_thread.join();
-    if (chunk_two_initialized == 1)
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, handler_state.chunks[2].destroy());
-    if (chunk_one_initialized == 1)
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, handler_state.chunks[1].destroy());
-    if (chunk_zero_initialized == 1)
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, handler_state.chunks[0].destroy());
+    if (body_initialized == 1)
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, handler_state.body.destroy());
     if (headers_initialized == 1)
         FT_ASSERT_EQ(FT_ERR_SUCCESS, handler_state.headers.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, port_string.destroy());

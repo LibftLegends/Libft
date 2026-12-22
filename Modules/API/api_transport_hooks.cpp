@@ -1,61 +1,44 @@
 #include "api.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Basic/basic.hpp"
+#include <atomic>
+#include <mutex>
 
-struct api_transport_hooks_state
+static std::atomic<ft_bool> g_api_transport_enabled{FT_FALSE};
+static std::mutex g_api_transport_mutex;
+static api_transport_hooks g_api_transport_hooks{};
+
+void api_set_transport_hooks(const api_transport_hooks *hooks)
 {
-    ft_bool enabled;
-    api_transport_hooks hooks;
-};
-
-static void api_transport_reset_hooks(api_transport_hooks &hooks)
-{
-    hooks.request_stream = ft_nullptr;
-    hooks.request_stream_http2 = ft_nullptr;
-    hooks.request_stream_host = ft_nullptr;
-    hooks.request_stream_tls = ft_nullptr;
-    hooks.request_stream_tls_http2 = ft_nullptr;
-    hooks.request_string = ft_nullptr;
-    hooks.request_string_http2 = ft_nullptr;
-    hooks.request_string_host = ft_nullptr;
-    hooks.request_string_tls = ft_nullptr;
-    hooks.request_string_tls_http2 = ft_nullptr;
-    hooks.request_https = ft_nullptr;
-    hooks.request_https_http2 = ft_nullptr;
-    hooks.request_string_async = ft_nullptr;
-    hooks.request_string_tls_async = ft_nullptr;
-    hooks.user_data = ft_nullptr;
-    return ;
-}
-
-static api_transport_hooks_state g_api_transport_state = { FT_FALSE, {} };
-
-void    api_set_transport_hooks(const api_transport_hooks *hooks)
-{
-    if (!hooks)
+    if (hooks == ft_nullptr)
     {
-        g_api_transport_state.enabled = FT_FALSE;
-        api_transport_reset_hooks(g_api_transport_state.hooks);
+        api_clear_transport_hooks();
         return ;
     }
-    g_api_transport_state.hooks = *hooks;
-    g_api_transport_state.enabled = FT_TRUE;
+    g_api_transport_mutex.lock();
+    g_api_transport_hooks = *hooks;
+    g_api_transport_enabled.store(FT_TRUE, std::memory_order_release);
+    g_api_transport_mutex.unlock();
     return ;
 }
 
-void    api_clear_transport_hooks(void)
+void api_clear_transport_hooks(void)
 {
-    g_api_transport_state.enabled = FT_FALSE;
-    api_transport_reset_hooks(g_api_transport_state.hooks);
+    g_api_transport_mutex.lock();
+    g_api_transport_enabled.store(FT_FALSE, std::memory_order_release);
+    g_api_transport_mutex.unlock();
     return ;
 }
 
-const api_transport_hooks    *api_get_transport_hooks(void)
+const api_transport_hooks *api_get_transport_hooks(void)
 {
-    if (!g_api_transport_state.enabled)
+    if (!g_api_transport_enabled.load(std::memory_order_acquire))
         return (ft_nullptr);
-    return (&g_api_transport_state.hooks);
+    static thread_local api_transport_hooks snapshot;
+    g_api_transport_mutex.lock();
+    const ft_bool enabled = g_api_transport_enabled.load(std::memory_order_relaxed);
+    if (enabled)
+        snapshot = g_api_transport_hooks;
+    g_api_transport_mutex.unlock();
+    if (!enabled)
+        return (ft_nullptr);
+    return (&snapshot);
 }

@@ -12,7 +12,20 @@ void    su_abort(void);
 int64_t su_write(int32_t file_descriptor, const void *buffer,
             ft_size_t count);
 
+#ifdef LIBFT_TEST_BUILD
+struct errno_flush_probe
+{
+    ft_size_t bytes_written;
+    ft_size_t bytes_at_flush;
+    uint32_t flushes;
+};
+
+extern thread_local errno_flush_probe *g_errno_flush_probe;
+#endif
+
 int32_t errno_write_stderr(const char *string) noexcept;
+int32_t errno_write_stderr_fragments(const char *const *fragments,
+            ft_size_t fragment_count) noexcept;
 
 void    errno_abort_if_uninitialised_or_destroyed(uint8_t initialised_state,
             const char *method_name);

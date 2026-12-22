@@ -6,6 +6,7 @@
 #include "../../Modules/CPP_class/class_file.hpp"
 #include "../../Modules/CPP_class/class_file_stream.hpp"
 #include "../../Modules/Errno/errno.hpp"
+#include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "compatebility_system_test_hooks.hpp"
@@ -330,6 +331,24 @@ FT_TEST(test_file_path_dirname_uses_current_directory_for_leaf)
     return (1);
 }
 
+FT_TEST(test_file_path_dirname_preserves_absolute_drive_root)
+{
+    ft_string *directory = file_path_dirname_string("C:/save.bin");
+    FT_ASSERT(directory != ft_nullptr);
+    char *raw_directory = file_path_dirname("C:/save.bin");
+    FT_ASSERT(raw_directory != ft_nullptr);
+#if defined(_WIN32) || defined(_WIN64)
+    const char *expected = "C:\\";
+#else
+    const char *expected = "C:/";
+#endif
+    FT_ASSERT_EQ(FT_TRUE, *directory == expected);
+    FT_ASSERT_EQ(FT_TRUE, *directory == raw_directory);
+    cma_free(raw_directory);
+    delete directory;
+    return (1);
+}
+
 FT_TEST(test_file_path_extension_extracts_last_extension)
 {
     char *extension;
@@ -539,6 +558,7 @@ FT_TEST(test_ft_file_copy_to_propagates_errors)
 {
     ft_file source_file;
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_file.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_HANDLE, source_file.copy_to("ft_file_copy_to_destination.bin"));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, source_file.copy_to(ft_nullptr));
     return (1);
@@ -566,13 +586,75 @@ FT_TEST(test_ft_file_copy_to_streams_payload)
     cleanup_file_utils_artifacts();
     write_payload(source_path, payload, sizeof(payload));
     open_flags = O_RDONLY | TEST_FILE_BINARY_FLAG;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_file.initialize());
     FT_ASSERT_EQ(0, source_file.open(source_path, open_flags));
     FT_ASSERT_EQ(0, source_file.copy_to_with_buffer(destination_path, 8));
     source_size = read_payload(source_path, source_payload, sizeof(source_payload));
     destination_size = read_payload(destination_path, destination_payload, sizeof(destination_payload));
     FT_ASSERT_EQ(source_size, destination_size);
     FT_ASSERT_EQ(0, ft_memcmp(source_payload, destination_payload, source_size));
+    source_file.close();
     cleanup_file_utils_artifacts();
+    return (1);
+}
+
+FT_TEST(test_ft_file_copy_to_same_file_preserves_contents)
+{
+    const char *path = "test_ft_file_copy_to_streams_payload_source.bin";
+    const unsigned char expected[] = {7, 0, 3};
+    unsigned char actual[sizeof(expected)] = {};
+    ft_file file;
+
+    cleanup_file_utils_artifacts();
+    write_payload(path, expected, sizeof(expected));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file.open(path, O_RDONLY | TEST_FILE_BINARY_FLAG));
+    const int32_t copy_error = file.copy_to(path);
+    const int32_t stored_error = file.get_error();
+    file.close();
+    const size_t actual_size = read_payload(path, actual, sizeof(actual));
+    cleanup_file_utils_artifacts();
+    FT_ASSERT_EQ(FT_ERR_IO, copy_error);
+    FT_ASSERT_EQ(copy_error, stored_error);
+    FT_ASSERT_EQ(sizeof(expected), actual_size);
+    FT_ASSERT_EQ(0, ft_memcmp(expected, actual, sizeof(expected)));
+    return (1);
+}
+
+static int32_t ft_file_stalled_descriptor = -1;
+
+static int64_t ft_file_stall_write(int32_t descriptor, const void *, ft_size_t)
+{
+    ft_file_stalled_descriptor = descriptor;
+    return (0);
+}
+
+FT_TEST(test_ft_file_write_reports_stalled_io_and_can_retry)
+{
+    const char *path = "test_ft_file_copy_to_streams_payload_destination.bin";
+    ft_file file;
+
+    cleanup_file_utils_artifacts();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file.open(path,
+        O_WRONLY | O_CREAT | O_TRUNC | TEST_FILE_BINARY_FLAG));
+    const int32_t descriptor = file.get_file_descriptor();
+    ft_file_stalled_descriptor = -1;
+    su_set_write_syscall_hook(ft_file_stall_write);
+    const ssize_t failure = file.write("data");
+    const int32_t write_error = file.get_error();
+    su_reset_write_syscall_hook();
+    const ssize_t retry = file.write("data");
+    file.close();
+    unsigned char actual[8] = {};
+    const size_t actual_size = read_payload(path, actual, sizeof(actual));
+    cleanup_file_utils_artifacts();
+    FT_ASSERT_EQ(descriptor, ft_file_stalled_descriptor);
+    FT_ASSERT_EQ(-1, failure);
+    FT_ASSERT_EQ(FT_ERR_IO, write_error);
+    FT_ASSERT_EQ(4, retry);
+    FT_ASSERT_EQ(4, actual_size);
+    FT_ASSERT_EQ(0, ft_memcmp("data", actual, actual_size));
     return (1);
 }
 

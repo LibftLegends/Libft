@@ -7,30 +7,61 @@
 #include <stdexcept>
 #include <typeinfo>
 #include <new>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
 
-static int32_t assign_locale(const char *locale_name, std::locale &locale_object)
+struct locale_facets
 {
-    const char *name_pointer;
+    const std::ctype<char> *ctype;
+    const std::collate<char> *collate;
+};
 
-    name_pointer = locale_name;
+static const locale_facets &get_named_facets(const char *locale_name)
+{
+    static thread_local std::string cached_name;
+    static thread_local locale_facets cached_facets{};
+    if (cached_name != locale_name)
+    {
+        const std::locale selected(locale_name);
+        const auto &ctype = std::use_facet<std::ctype<char> >(selected);
+        const auto &collate = std::use_facet<std::collate<char> >(selected);
+        cached_name.assign(locale_name);
+        // Keep the owner alive while either cached facet can be used.
+        static thread_local std::locale cached_locale = std::locale::classic();
+        cached_locale = selected;
+        cached_facets = {&ctype, &collate};
+    }
+    return (cached_facets);
+}
+
+template <typename Facet, typename Operation>
+static int32_t with_locale_facet(const char *locale_name,
+    const Facet *locale_facets::*member, Operation operation)
+{
     try
     {
-        if (name_pointer == ft_nullptr || *name_pointer == '\0')
+        if (locale_name == ft_nullptr || *locale_name == '\0')
         {
+            std::locale selected = std::locale::classic();
             try
             {
-                locale_object = std::locale("");
+                selected = std::locale("");
             }
             catch (const std::runtime_error &)
             {
-                locale_object = std::locale::classic();
+                // Keep the classic locale if the environment cannot be resolved.
             }
+            return (operation(std::use_facet<Facet>(selected)));
         }
-        else
-            locale_object = std::locale(name_pointer);
+        if (locale_name[0] == 'C' && locale_name[1] == '\0')
+        {
+            static const Facet &classic_facet = std::use_facet<Facet>(std::locale::classic());
+            return (operation(classic_facet));
+        }
+
+        return (operation(*(get_named_facets(locale_name).*member)));
+    }
+    catch (const std::bad_cast &)
+    {
+        return (-1);
     }
     catch (const std::bad_alloc &)
     {
@@ -40,82 +71,42 @@ static int32_t assign_locale(const char *locale_name, std::locale &locale_object
     {
         return (-1);
     }
-    return (0);
 }
 
 int32_t su_locale_compare(const char *left, const char *right, const char *locale_name, int32_t *result)
 {
-    std::locale locale_object;
-    const std::collate<char> *collate_facet;
-    ft_size_t left_length;
-    ft_size_t right_length;
-    int32_t comparison_value;
-
     if (left == ft_nullptr || right == ft_nullptr || result == ft_nullptr)
         return (-1);
-    if (assign_locale(locale_name, locale_object) != 0)
-        return (-1);
-    try
+    return (with_locale_facet(locale_name, &locale_facets::collate,
+        [&](const std::collate<char> &collate) -> int32_t
     {
-        collate_facet = &std::use_facet<std::collate<char> >(locale_object);
-    }
-    catch (const std::bad_cast &)
-    {
-        return (-1);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return (-1);
-    }
-    left_length = std::char_traits<char>::length(left);
-    right_length = std::char_traits<char>::length(right);
-    comparison_value = collate_facet->compare(left, left + left_length, right, right + right_length);
-    *result = comparison_value;
-    return (0);
+        *result = collate.compare(left, left + ft_strlen_size_t(left),
+            right, right + ft_strlen_size_t(right));
+        return (0);
+    }));
 }
 
 int32_t su_locale_casefold(const char *input, const char *locale_name, ft_string &output)
 {
-    std::locale locale_object;
-    const std::ctype<char> *ctype_facet;
-    ft_size_t input_length;
-    std::string transformed_string;
-    ft_size_t index;
-    int32_t output_error;
-
     if (input == ft_nullptr)
         return (-1);
-    if (assign_locale(locale_name, locale_object) != 0)
-        return (-1);
-    try
+    return (with_locale_facet(locale_name, &locale_facets::ctype,
+        [&](const std::ctype<char> &ctype) -> int32_t
     {
-        ctype_facet = &std::use_facet<std::ctype<char> >(locale_object);
-    }
-    catch (const std::bad_cast &)
-    {
-        return (-1);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return (-1);
-    }
-    input_length = std::char_traits<char>::length(input);
-    try
-    {
-        transformed_string.assign(input, input + input_length);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return (-1);
-    }
-    index = 0;
-    while (index < input_length)
-    {
-        transformed_string[index] = ctype_facet->tolower(transformed_string[index]);
-        index++;
-    }
-    output_error = output.assign(transformed_string.c_str(), transformed_string.size());
-    if (output_error != FT_ERR_SUCCESS)
-        return (-1);
-    return (0);
+        const ft_size_t length = ft_strlen_size_t(input);
+        char stack_buffer[128];
+        if (length <= sizeof(stack_buffer))
+        {
+            (void)ft_memcpy(stack_buffer, input, length);
+            ctype.tolower(stack_buffer, stack_buffer + length);
+            if (output.assign(stack_buffer, length) != FT_ERR_SUCCESS)
+                return (-1);
+            return (0);
+        }
+        std::string transformed(input, input + length);
+        ctype.tolower(transformed.data(), transformed.data() + transformed.size());
+        if (output.assign(transformed.data(), length) != FT_ERR_SUCCESS)
+            return (-1);
+        return (0);
+    }));
 }

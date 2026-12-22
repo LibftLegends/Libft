@@ -29,6 +29,9 @@ FT_TEST(test_rsa_generate_key_pair_mod_inverse_failure_sets_errno)
     int result_value = rsa_generate_key_pair(&public_key_value, &private_key_value, &modulus_value, 32);
     rsa_set_force_mod_inverse_failure(false);
     FT_ASSERT_EQ(FT_ERR_INVALID_STATE, result_value);
+    FT_ASSERT_EQ(0U, public_key_value);
+    FT_ASSERT_EQ(0U, private_key_value);
+    FT_ASSERT_EQ(0U, modulus_value);
     return (1);
 }
 
@@ -43,5 +46,39 @@ FT_TEST(test_rsa_generate_key_pair_success_clears_errno)
     FT_ASSERT(public_key_value != 0);
     FT_ASSERT(private_key_value != 0);
     FT_ASSERT(modulus_value != 0);
+    return (1);
+}
+
+FT_TEST(test_rsa_key_size_boundaries_and_large_key_round_trip)
+{
+    uint64_t public_key = 0;
+    uint64_t private_key = 0;
+    uint64_t modulus = 0;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        rsa_generate_key_pair(&public_key, &private_key, &modulus, 5));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        rsa_generate_key_pair(&public_key, &private_key, &modulus, 65));
+    ft_seed_random_engine(1234U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        rsa_generate_key_pair(&public_key, &private_key, &modulus, 6));
+    FT_ASSERT(modulus == 15U || modulus == 21U || modulus == 35U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        rsa_generate_key_pair(&public_key, &private_key, &modulus, 64));
+    FT_ASSERT(modulus > UINT64_C(0xffffffff));
+    const uint64_t message = modulus - 2U;
+    FT_ASSERT_EQ(message, rsa_decrypt(rsa_encrypt(message, public_key, modulus),
+        private_key, modulus));
+    return (1);
+}
+
+FT_TEST(test_rsa_modular_power_with_full_width_modulus)
+{
+    constexpr uint64_t MESSAGE = UINT64_C(0xfedcba9876543210);
+    constexpr uint64_t MODULUS = UINT64_C(0xffffffffffffffc5);
+    FT_ASSERT_EQ(UINT64_C(0xf2130846478e5833), rsa_encrypt(MESSAGE, 65537U, MODULUS));
+    FT_ASSERT_EQ(UINT64_C(0x819afd05db094784),
+        rsa_decrypt(MESSAGE, UINT64_C(0xf123456789abcdef), MODULUS));
+    FT_ASSERT_EQ(0U, rsa_encrypt(MESSAGE, 1U, 0U));
+    FT_ASSERT_EQ(0U, rsa_decrypt(MESSAGE, 0U, 1U));
     return (1);
 }

@@ -13,6 +13,7 @@ FT_TEST(test_basic_size_add_checked)
     FT_ASSERT_EQ(static_cast<ft_size_t>(9), result);
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
         ft_size_add_checked(FT_SYSTEM_SIZE_MAX, 1, &result));
+    FT_ASSERT_EQ(9U, result);
     FT_ASSERT_EQ(FT_ERR_INVALID_POINTER, ft_size_add_checked(1, 1, ft_nullptr));
     return (1);
 }

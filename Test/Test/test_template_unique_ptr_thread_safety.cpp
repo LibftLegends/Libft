@@ -98,3 +98,35 @@ FT_TEST(test_ft_uniqueptr_lock_blocks_until_release)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, unique_pointer.get_error());
     return (1);
 }
+
+FT_TEST(test_ft_uniqueptr_array_bounds_and_empty_contract)
+{
+    ft_uniqueptr<uint32_t> zero_array;
+    ft_uniqueptr<uint32_t> null_array;
+    uint32_t *values = new uint32_t[2U]{11U, 29U};
+    ft_uniqueptr<uint32_t> array(values, FT_TRUE, 2U);
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, zero_array.initialize(static_cast<ft_size_t>(0)));
+    FT_ASSERT_EQ(ft_nullptr, zero_array.get());
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, zero_array[0U].get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, null_array.initialize(ft_nullptr, FT_TRUE, 3U));
+    FT_ASSERT_EQ(ft_nullptr, null_array.get());
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, null_array[0U].get_error());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, array[1U].get_error());
+    FT_ASSERT_EQ(29U, static_cast<uint32_t&>(array[1U]));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, array[2U].get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, array[0U].get_error());
+    FT_ASSERT_EQ(11U, static_cast<uint32_t&>(array[0U]));
+
+    ft_uniqueptr<uint32_t> retry;
+    const ft_size_t oversized_count = FT_SYSTEM_SIZE_MAX / sizeof(uint32_t) + 1U;
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, retry.initialize(oversized_count));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, retry.get_error());
+    uint32_t *retry_value = new uint32_t[1U]{37U};
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, retry.initialize(retry_value, FT_TRUE, oversized_count));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry.initialize(retry_value, FT_TRUE, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry[0U].get_error());
+    FT_ASSERT_EQ(37U, static_cast<uint32_t&>(retry[0U]));
+    return (1);
+}

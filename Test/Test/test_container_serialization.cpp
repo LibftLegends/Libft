@@ -15,6 +15,22 @@
 #ifndef LIBFT_TEST_BUILD
 #endif
 
+FT_TEST(test_container_serialization_rejects_invalid_unsigned_values)
+{
+    uint64_t value = 42U;
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        default_string_deserializer("-1", value));
+    FT_ASSERT_EQ(static_cast<uint64_t>(42U), value);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        default_string_deserializer("18446744073709551616", value));
+    FT_ASSERT_EQ(static_cast<uint64_t>(42U), value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS,
+        default_string_deserializer("18446744073709551615", value));
+    FT_ASSERT_EQ(UINT64_MAX, value);
+    return (1);
+}
+
 FT_TEST(test_container_serialization_json_round_trip_strings)
 {
     ft_vector<ft_string> input_values;

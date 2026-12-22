@@ -116,5 +116,10 @@ FT_TEST(test_game_world_empty_route_returns_not_found)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
                  value.plan_route(grid, 0, 0, 0, 0, 0, 0, path));
+    FT_ASSERT_EQ(1U, path.size());
+    grid.set(0U, 0U, 0U, 1);
+    FT_ASSERT_EQ(FT_ERR_GAME_INVALID_MOVE,
+        value.plan_route(grid, 0U, 0U, 0U, 0U, 0U, 0U, path));
+    FT_ASSERT_EQ(FT_ERR_GAME_INVALID_MOVE, value.get_error());
     return (1);
 }

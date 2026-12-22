@@ -23,12 +23,9 @@ static ft_bool dumb_controls_macos_key_is_down(CGKeyCode key_code_primary,
 
 ft_bool ft_dumb_platform_control_is_down(ft_dumb_control control)
 {
-    ft_dumb_keyboard_layout layout;
-
-    layout = ft_dumb_controls_get_keyboard_layout();
     if (control == FT_DUMB_CONTROL_UP)
     {
-        if (layout == FT_DUMB_KEYBOARD_LAYOUT_AZERTY)
+        if (ft_dumb_controls_get_keyboard_layout() == FT_DUMB_KEYBOARD_LAYOUT_AZERTY)
             return (dumb_controls_macos_key_is_down(6U, 126U, FT_TRUE));
         return (dumb_controls_macos_key_is_down(13U, 126U, FT_TRUE));
     }
@@ -36,7 +33,7 @@ ft_bool ft_dumb_platform_control_is_down(ft_dumb_control control)
         return (dumb_controls_macos_key_is_down(1U, 125U, FT_TRUE));
     if (control == FT_DUMB_CONTROL_LEFT)
     {
-        if (layout == FT_DUMB_KEYBOARD_LAYOUT_AZERTY)
+        if (ft_dumb_controls_get_keyboard_layout() == FT_DUMB_KEYBOARD_LAYOUT_AZERTY)
             return (dumb_controls_macos_key_is_down(12U, 123U, FT_TRUE));
         return (dumb_controls_macos_key_is_down(0U, 123U, FT_TRUE));
     }
@@ -52,6 +49,10 @@ ft_bool ft_dumb_platform_control_is_down(ft_dumb_control control)
         return (dumb_controls_macos_key_is_down(11U, 0U, FT_FALSE));
     if (control == FT_DUMB_CONTROL_SETTINGS)
         return (dumb_controls_macos_key_is_down(46U, 0U, FT_FALSE));
+    if (control == FT_DUMB_CONTROL_PLAYER_LIST)
+        return (dumb_controls_macos_key_is_down(48U, 0U, FT_FALSE));
+    if (control == FT_DUMB_CONTROL_INVENTORY)
+        return (dumb_controls_macos_key_is_down(14U, 0U, FT_FALSE));
     if (control == FT_DUMB_CONTROL_MOUSE_PRIMARY)
     {
         if (CGEventSourceButtonState(
@@ -92,7 +93,7 @@ ft_dumb_mouse_delta ft_dumb_platform_mouse_delta(void)
     CGEventRef event;
     CGPoint position;
     CGPoint center;
-    CGDirectDisplayID display_id;
+    CGRect display_bounds;
 
     delta.x = 0;
     delta.y = 0;
@@ -104,9 +105,9 @@ ft_dumb_mouse_delta ft_dumb_platform_mouse_delta(void)
     }
     position = CGEventGetLocation(event);
     CFRelease(event);
-    display_id = CGMainDisplayID();
-    center.x = static_cast<CGFloat>(CGDisplayPixelsWide(display_id)) * 0.5;
-    center.y = static_cast<CGFloat>(CGDisplayPixelsHigh(display_id)) * 0.5;
+    display_bounds = CGDisplayBounds(CGMainDisplayID());
+    center.x = CGRectGetMidX(display_bounds);
+    center.y = CGRectGetMidY(display_bounds);
     if (initialized == FT_TRUE)
     {
         delta.x = static_cast<int32_t>(position.x - center.x);
@@ -114,7 +115,8 @@ ft_dumb_mouse_delta ft_dumb_platform_mouse_delta(void)
     }
     if (ft_dumb_controls_get_mouse_captured() == FT_TRUE)
     {
-        CGWarpMouseCursorPosition(center);
+        if (!CGPointEqualToPoint(position, center))
+            CGWarpMouseCursorPosition(center);
         CGAssociateMouseAndMouseCursorPosition(true);
     }
     initialized = FT_TRUE;

@@ -1,7 +1,9 @@
 #include "cli_internal.hpp"
+#include "../Basic/basic.hpp"
 #include "../CPP_class/class_string.hpp"
 #include "../File/file_utils.hpp"
 #include <new>
+#include <memory>
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
@@ -16,13 +18,13 @@ static ft_bool cli_is_space(char character)
     return (FT_FALSE);
 }
 
-static const char *cli_skip_leading_space(const char *string)
+static const char *cli_skip_leading_space(const char *string, const char *end)
 {
     if (string == ft_nullptr)
     {
         return (ft_nullptr);
     }
-    while (*string != '\0' && cli_is_space(*string) == FT_TRUE)
+    while (string < end && cli_is_space(*string) == FT_TRUE)
     {
         string++;
     }
@@ -42,21 +44,10 @@ static const char *cli_skip_trailing_space(const char *begin, const char *end)
     return (end);
 }
 
-static ft_bool cli_char_is_dot(char character)
-{
-    if (character == '.')
-    {
-        return (FT_TRUE);
-    }
-    return (FT_FALSE);
-}
-
 static cli_option *cli_find_option_with_length(cli_command *command,
     const char *name, ft_size_t length)
 {
     ft_size_t index;
-    ft_size_t character_index;
-    ft_bool matches;
 
     if (command == ft_nullptr || name == ft_nullptr)
     {
@@ -65,24 +56,11 @@ static cli_option *cli_find_option_with_length(cli_command *command,
     index = 0;
     while (index < command->option_count)
     {
-        if (command->options[index].long_name != ft_nullptr)
+        const char *candidate = command->options[index].long_name;
+        if (candidate != ft_nullptr && ft_strncmp(candidate, name, length) == 0
+            && candidate[length] == '\0')
         {
-            character_index = 0;
-            matches = FT_TRUE;
-            while (character_index < length)
-            {
-                if (command->options[index].long_name[character_index]
-                    != name[character_index])
-                {
-                    matches = FT_FALSE;
-                }
-                character_index++;
-            }
-            if (matches == FT_TRUE
-                && command->options[index].long_name[character_index] == '\0')
-            {
-                return (command->options + index);
-            }
+            return (command->options + index);
         }
         index++;
     }
@@ -93,8 +71,6 @@ static cli_command *cli_find_subcommand_with_length(cli_command *command,
     const char *name, ft_size_t length)
 {
     ft_size_t index;
-    ft_size_t character_index;
-    ft_bool matches;
 
     if (command == ft_nullptr || name == ft_nullptr)
     {
@@ -103,24 +79,11 @@ static cli_command *cli_find_subcommand_with_length(cli_command *command,
     index = 0;
     while (index < command->subcommand_count)
     {
-        if (command->subcommands[index].name != ft_nullptr)
+        const char *candidate = command->subcommands[index].name;
+        if (candidate != ft_nullptr && ft_strncmp(candidate, name, length) == 0
+            && candidate[length] == '\0')
         {
-            character_index = 0;
-            matches = FT_TRUE;
-            while (character_index < length)
-            {
-                if (command->subcommands[index].name[character_index]
-                    != name[character_index])
-                {
-                    matches = FT_FALSE;
-                }
-                character_index++;
-            }
-            if (matches == FT_TRUE
-                && command->subcommands[index].name[character_index] == '\0')
-            {
-                return (command->subcommands + index);
-            }
+            return (command->subcommands + index);
         }
         index++;
     }
@@ -145,7 +108,7 @@ static cli_command *cli_find_command_path(cli_command *command, const char *path
     index = 0;
     while (index <= length)
     {
-        if (index == length || cli_char_is_dot(path[index]) == FT_TRUE)
+        if (index == length || path[index] == '.')
         {
             if (index == segment_start)
             {
@@ -254,8 +217,14 @@ static int32_t cli_apply_config_value(cli_option *option, const char *value_star
     return (error_code);
 }
 
-static int32_t cli_merge_config_line(cli_command *command, const char *line_start,
-    const char *line_end)
+struct cli_config_change
+{
+    cli_option *target;
+    cli_option value;
+};
+
+static int32_t cli_stage_config_line(cli_command *command, const char *line_start,
+    const char *line_end, cli_config_change &change)
 {
     const char *trimmed_start;
     const char *trimmed_end;
@@ -269,7 +238,7 @@ static int32_t cli_merge_config_line(cli_command *command, const char *line_star
     ft_size_t key_length;
     ft_size_t option_length;
 
-    trimmed_start = cli_skip_leading_space(line_start);
+    trimmed_start = cli_skip_leading_space(line_start, line_end);
     trimmed_end = cli_skip_trailing_space(trimmed_start, line_end);
     if (trimmed_start == ft_nullptr || trimmed_end == ft_nullptr)
     {
@@ -284,13 +253,17 @@ static int32_t cli_merge_config_line(cli_command *command, const char *line_star
         return (FT_ERR_SUCCESS);
     }
     equal_sign = ft_nullptr;
+    last_dot = ft_nullptr;
     line_start = trimmed_start;
     while (line_start < trimmed_end)
     {
-        if (*line_start == '=' && equal_sign == ft_nullptr)
+        if (*line_start == '=')
         {
             equal_sign = line_start;
+            break ;
         }
+        if (*line_start == '.')
+            last_dot = line_start;
         line_start++;
     }
     key_end = trimmed_end;
@@ -299,7 +272,7 @@ static int32_t cli_merge_config_line(cli_command *command, const char *line_star
     if (equal_sign != ft_nullptr)
     {
         key_end = cli_skip_trailing_space(trimmed_start, equal_sign);
-        value_start = cli_skip_leading_space(equal_sign + 1);
+        value_start = cli_skip_leading_space(equal_sign + 1, trimmed_end);
         value_end = cli_skip_trailing_space(value_start, trimmed_end);
         if (key_end == ft_nullptr || value_start == ft_nullptr || value_end == ft_nullptr)
         {
@@ -309,20 +282,6 @@ static int32_t cli_merge_config_line(cli_command *command, const char *line_star
     if (key_end <= trimmed_start)
     {
         return (FT_ERR_INVALID_ARGUMENT);
-    }
-    last_dot = ft_nullptr;
-    line_start = trimmed_start;
-    while (line_start < key_end)
-    {
-        if (cli_char_is_dot(*line_start) == FT_TRUE)
-        {
-            last_dot = line_start;
-        }
-        line_start++;
-    }
-    if (last_dot != ft_nullptr && last_dot >= key_end)
-    {
-        last_dot = ft_nullptr;
     }
     if (last_dot != ft_nullptr)
     {
@@ -349,6 +308,10 @@ static int32_t cli_merge_config_line(cli_command *command, const char *line_star
     {
         return (FT_ERR_NOT_FOUND);
     }
+    change.target = option;
+    change.value = *option;
+    change.value.value_string_storage = ft_nullptr;
+    option = &change.value;
     if (equal_sign == ft_nullptr)
     {
         return (cli_apply_config_value(option, ft_nullptr, 0, FT_FALSE));
@@ -376,6 +339,27 @@ int32_t cli_merge_config_text(cli_command *command, const char *config_text)
     {
         return (error_code);
     }
+    // Defer all writes to the caller's tree until every line is valid.
+    constexpr ft_size_t LOCAL_COUNT = 8;
+    cli_config_change local_changes[LOCAL_COUNT];
+    std::unique_ptr<cli_config_change[]> storage;
+    cli_config_change *changes = local_changes;
+    ft_size_t line_count = 1;
+    const char *cursor = config_text;
+    while (*cursor != '\0')
+    {
+        if (*cursor == '\n' || *cursor == '\r')
+            ++line_count;
+        ++cursor;
+    }
+    if (line_count > LOCAL_COUNT)
+    {
+        storage.reset(new (std::nothrow) cli_config_change[line_count]);
+        if (!storage)
+            return (FT_ERR_NO_MEMORY);
+        changes = storage.get();
+    }
+    ft_size_t count = 0;
     line_start = config_text;
     while (*line_start != '\0')
     {
@@ -384,18 +368,32 @@ int32_t cli_merge_config_text(cli_command *command, const char *config_text)
         {
             line_end++;
         }
-        error_code = cli_merge_config_line(command, line_start, line_end);
+        changes[count].target = ft_nullptr;
+        error_code = cli_stage_config_line(command, line_start, line_end, changes[count]);
+        if (changes[count].target != ft_nullptr)
+            ++count;
         if (error_code != FT_ERR_SUCCESS)
-        {
-            return (error_code);
-        }
+            break ;
         while (*line_end == '\r' || *line_end == '\n')
         {
             line_end++;
         }
         line_start = line_end;
     }
-    return (FT_ERR_SUCCESS);
+    ft_size_t index = 0;
+    while (index < count)
+    {
+        cli_config_change &change = changes[index];
+        if (error_code == FT_ERR_SUCCESS)
+        {
+            delete change.target->value_string_storage;
+            *change.target = change.value;
+        }
+        else
+            delete change.value.value_string_storage;
+        ++index;
+    }
+    return (error_code);
 }
 
 int32_t cli_merge_config_file(cli_command *command, const char *path)
@@ -418,7 +416,10 @@ int32_t cli_merge_config_file(cli_command *command, const char *path)
         (void)file_contents.destroy();
         return (error_code);
     }
-    error_code = cli_merge_config_text(command, file_contents.c_str());
+    if (ft_strlen_size_t(file_contents.c_str()) != file_contents.size())
+        error_code = FT_ERR_INVALID_ARGUMENT;
+    else
+        error_code = cli_merge_config_text(command, file_contents.c_str());
     (void)file_contents.destroy();
     return (error_code);
 }

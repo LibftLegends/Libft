@@ -2,17 +2,85 @@
 #include "../../Modules/PThread/condition.hpp"
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/pthread.hpp"
+#include "../../Modules/PThread/pthread_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Basic/basic.hpp"
 #include <atomic>
 #include <chrono>
 #include <thread>
 #include <cerrno>
+#include <limits>
 
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #ifndef LIBFT_TEST_BUILD
 #endif
+
+#ifdef LIBFT_TEST_BUILD
+FT_TEST(test_pt_condition_variable_can_retry_after_native_condition_init_failure)
+{
+    pt_condition_variable condition;
+    pt_cond_init_override_error_for_test = EINVAL;
+    const int32_t status = condition.signal();
+    const int32_t pending_override = pt_cond_init_override_error_for_test;
+    pt_cond_init_override_error_for_test = 0;
+    const bool native_condition_created = condition._condition_initialised.load();
+    const bool native_mutex_created = condition._mutex_initialised;
+    const int32_t retry_status = condition.signal();
+
+    FT_ASSERT_EQ(0, pending_override);
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, status);
+    FT_ASSERT(!native_condition_created);
+    FT_ASSERT(!native_mutex_created);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_status);
+    FT_ASSERT(condition._condition_initialised.load());
+    FT_ASSERT(condition._mutex_initialised);
+    return (1);
+}
+
+FT_TEST(test_pt_condition_variable_checks_wait_ownership_before_initializing)
+{
+    pt_condition_variable condition;
+    pt_mutex mutex;
+    const struct timespec absolute_time = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex.lock());
+    int32_t wait_status = FT_ERR_SUCCESS;
+    int32_t timed_status = FT_ERR_SUCCESS;
+    int32_t pending_override = 0;
+    std::thread waiter([&]() {
+        pt_cond_init_override_error_for_test = EINVAL;
+        wait_status = condition.wait(mutex);
+        timed_status = condition.wait_until(mutex, absolute_time);
+        pending_override = pt_cond_init_override_error_for_test;
+        pt_cond_init_override_error_for_test = 0;
+    });
+    waiter.join();
+    const int32_t unlock_status = mutex.unlock();
+    const int32_t cleanup_status = mutex.destroy();
+
+    FT_ASSERT_EQ(FT_ERR_MUTEX_NOT_OWNER, wait_status);
+    FT_ASSERT_EQ(FT_ERR_MUTEX_NOT_OWNER, timed_status);
+    FT_ASSERT_EQ(EINVAL, pending_override);
+    FT_ASSERT(!condition._condition_initialised.load());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, unlock_status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup_status);
+    return (1);
+}
+#endif
+
+FT_TEST(test_pthread_condition_variable_rejects_overflowing_relative_deadline)
+{
+    pt_condition_variable condition;
+    pt_mutex mutex;
+    struct timespec duration{};
+    duration.tv_sec = std::numeric_limits<decltype(duration.tv_sec)>::max();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex.initialize());
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, condition.wait_for(mutex, duration));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mutex.destroy());
+    return (1);
+}
 
 FT_TEST(test_pt_condition_variable_state_guard_controls)
 {
