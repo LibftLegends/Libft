@@ -51,6 +51,8 @@ ft_bool ft_dumb_platform_control_is_down(ft_dumb_control control)
         return (dumb_controls_macos_key_is_down(46U, 0U, FT_FALSE));
     if (control == FT_DUMB_CONTROL_PLAYER_LIST)
         return (dumb_controls_macos_key_is_down(48U, 0U, FT_FALSE));
+    if (control == FT_DUMB_CONTROL_INVENTORY)
+        return (dumb_controls_macos_key_is_down(14U, 0U, FT_FALSE));
     if (control == FT_DUMB_CONTROL_MOUSE_PRIMARY)
     {
         if (CGEventSourceButtonState(
