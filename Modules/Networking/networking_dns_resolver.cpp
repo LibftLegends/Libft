@@ -148,9 +148,17 @@ static const networking_resolved_address *networking_dns_entry_addresses(
     return (reinterpret_cast<const networking_resolved_address *>(entry + 1));
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local uint32_t dns_extra_numeric_results_for_test = 0U;
+thread_local ft_size_t dns_cached_reserve_for_test = 0U;
+#endif
+
 static int32_t networking_dns_copy_addresses(const networking_dns_cache_entry &entry,
     ft_vector<networking_resolved_address> &destination)
 {
+#ifdef LIBFT_TEST_BUILD
+    dns_cached_reserve_for_test = entry.address_count;
+#endif
     destination.reserve(entry.address_count);
     const int32_t reserve_error = destination.get_error();
     if (reserve_error != FT_ERR_SUCCESS)
@@ -396,6 +404,13 @@ static ft_bool networking_dns_resolve_query(const char *host, const char *servic
             ft_memcpy(&address.address, current->ai_addr, current->ai_addrlen);
             address.length = FT_NETWORKING_SOCKLEN_CAST(current->ai_addrlen);
             copy_error = out_addresses->push_back(address);
+#ifdef LIBFT_TEST_BUILD
+            while (dns_extra_numeric_results_for_test && copy_error == FT_ERR_SUCCESS)
+            {
+                --dns_extra_numeric_results_for_test;
+                copy_error = out_addresses->push_back(address);
+            }
+#endif
         }
         current = current->ai_next;
     }

@@ -1,5 +1,7 @@
 # Parser HTTP document backend contracts
 
+[Parser HTTP backends draft registrations](parser_http_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [backend implementation](../../Modules/Parser/parser_document_backend.cpp) and [registered backend tests](../../Test/Test/test_parser_document_backend.cpp) establish the conditional HTTP configuration and fixture transport paths. Use the existing compile-time stand-in transport and small ordinary payloads. Configuration and lifecycle tests only need the OpenSSL-enabled backend build. No live endpoint is involved.
 
 ## Receiver-state guards

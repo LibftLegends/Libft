@@ -1,5 +1,7 @@
 # Sink module test-case census
 
+[Verified Sink results and case index](sink_implementation_batch.md) cover the 13 planned Sink cases. Labels below reflect the original review.
+
 Initial source/body census. The [broader review](sink_module_review.md) supersedes this note's held transfer and allocation cases. One ordinary case is accepted locally: recording and retrieving a zero-length counted message. This module is a process-global record sink, not a lifecycle class. Its lifecycle-like boundary is the explicit `sink_clear()` reset.
 
 ## Evidence inspected

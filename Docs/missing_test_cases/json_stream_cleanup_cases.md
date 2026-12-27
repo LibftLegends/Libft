@@ -1,5 +1,7 @@
 # JSON stream initialization cleanup cases
 
+[JSON streaming draft registrations](json_stream_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The callback reader allocates its optional mutex during initialization, then allocates the input buffer. Four convenience wrappers create a local C reader and return directly when initialization fails. A failed buffer allocation therefore needs an explicit cleanup rule. These cases distinguish first initialization, replacement of an existing reader, and wrapper-local ownership.
 
 | ID | Independent test |

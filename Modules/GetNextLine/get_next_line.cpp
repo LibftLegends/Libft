@@ -3,8 +3,9 @@
 #include "../Basic/class_nullptr.hpp"
 #include "../Template/unordered_map.hpp"
 #include "../Errno/errno.hpp"
-#include "get_next_line.hpp"
+#include "gnl_internal.hpp"
 #include "gnl_stream.hpp"
+#include "gnl_test_hooks.hpp"
 #include <new>
 #include <unistd.h>
 #include "../Basic/limits.hpp"
@@ -62,6 +63,7 @@ static int32_t gnl_ensure_maps_initialised(void)
 
     if (g_gnl_leftovers.is_initialised() != FT_CLASS_STATE_INITIALISED)
     {
+        gnl_observe("initialize leftovers");
         initialise_error = g_gnl_leftovers.initialize();
         if (initialise_error != FT_ERR_SUCCESS)
             return (initialise_error);
@@ -71,6 +73,7 @@ static int32_t gnl_ensure_maps_initialised(void)
     }
     if (g_gnl_streams.is_initialised() != FT_CLASS_STATE_INITIALISED)
     {
+        gnl_observe("initialize streams");
         initialise_error = g_gnl_streams.initialize();
         if (initialise_error != FT_ERR_SUCCESS)
             return (initialise_error);
@@ -133,6 +136,7 @@ static gnl_stream *gnl_acquire_stream(int32_t file_descriptor, int32_t *stream_e
     }
     if (stream_iterator != g_gnl_streams.end())
         return (stream_iterator->second);
+    gnl_observe("stream", sizeof(gnl_stream));
     memory = cma_malloc(sizeof(gnl_stream));
     if (!memory)
     {
@@ -155,6 +159,7 @@ static gnl_stream *gnl_acquire_stream(int32_t file_descriptor, int32_t *stream_e
         return (ft_nullptr);
     }
     map_error_before = g_gnl_streams.get_error();
+    gnl_observe("insert stream", g_gnl_streams._capacity);
     g_gnl_streams.insert(file_descriptor, new_stream);
     if (stream_map_has_new_error(g_gnl_streams, map_error_before, &map_error_after))
     {
@@ -193,11 +198,10 @@ void    gnl_reset_leftover_alloc_hook(void)
 }
 #endif
 
-void    gnl_reset_all_streams(void)
+static void gnl_release_cached_entries(void)
 {
-    if (gnl_ensure_maps_initialised() != FT_ERR_SUCCESS)
-        return ;
-    if (g_gnl_leftovers.has_valid_storage())
+    if (g_gnl_leftovers.is_initialised() == FT_CLASS_STATE_INITIALISED
+        && g_gnl_leftovers.has_valid_storage())
     {
         ft_unordered_map<int32_t, char*>::iterator map_iterator = g_gnl_leftovers.begin();
 
@@ -212,7 +216,8 @@ void    gnl_reset_all_streams(void)
         }
         g_gnl_leftovers.clear();
     }
-    if (g_gnl_streams.has_valid_storage())
+    if (g_gnl_streams.is_initialised() == FT_CLASS_STATE_INITIALISED
+        && g_gnl_streams.has_valid_storage())
     {
         ft_unordered_map<int32_t, gnl_stream*>::iterator stream_iterator = g_gnl_streams.begin();
 
@@ -234,9 +239,17 @@ void    gnl_reset_all_streams(void)
     return ;
 }
 
+void    gnl_reset_all_streams(void)
+{
+    if (gnl_ensure_maps_initialised() == FT_ERR_SUCCESS)
+        gnl_release_cached_entries();
+    return ;
+}
+
 #ifdef LIBFT_TEST_BUILD
 void    gnl_destroy_streams_for_tests(void)
 {
+    gnl_release_cached_entries();
     (void)g_gnl_leftovers.destroy();
     (void)g_gnl_streams.destroy();
     return ;
@@ -288,12 +301,14 @@ static int32_t append_read_chunk(char *&combined, ft_size_t &length,
         if (capacity <= SIZE_MAX / 2U && capacity * 2U > required)
             new_capacity = capacity * 2U;
         char *resized;
+        gnl_observe("combine", new_capacity);
         if (combined == ft_nullptr)
             resized = static_cast<char *>(cma_malloc(new_capacity));
         else
             resized = static_cast<char *>(cma_realloc(combined, new_capacity));
         if (resized == ft_nullptr && new_capacity != required)
         {
+            gnl_observe("fallback", required);
             resized = static_cast<char *>(cma_realloc(combined, required));
             new_capacity = required;
         }
@@ -310,7 +325,7 @@ static int32_t append_read_chunk(char *&combined, ft_size_t &length,
 }
 
 static char *read_stream(gnl_stream &stream, char *combined, ft_size_t buffer_size,
-    ft_size_t &length, ft_size_t &line_length, ft_bool &has_newline)
+    ft_size_t &length, ft_size_t &line_length, ft_bool &has_newline, int32_t &status)
 {
     length = ft_strlen_size_t(combined);
     line_length = length;
@@ -325,9 +340,11 @@ static char *read_stream(gnl_stream &stream, char *combined, ft_size_t buffer_si
             return (combined);
         }
     }
+    gnl_observe("chunk", buffer_size);
     char *chunk = static_cast<char *>(cma_malloc(buffer_size));
     if (chunk == ft_nullptr)
     {
+        status = FT_ERR_NO_MEMORY;
         cma_free(combined);
         return (ft_nullptr);
     }
@@ -336,9 +353,17 @@ static char *read_stream(gnl_stream &stream, char *combined, ft_size_t buffer_si
         capacity = length + 1U;
     while (FT_TRUE)
     {
-        const int64_t bytes_read = stream.read(chunk, buffer_size);
+        gnl_observe("read", buffer_size);
+        int64_t bytes_read;
+#ifdef LIBFT_TEST_BUILD
+        if (g_gnl_reader != ft_nullptr)
+            bytes_read = g_gnl_reader(stream, chunk, buffer_size);
+        else
+#endif
+            bytes_read = stream.read(chunk, buffer_size);
         if (bytes_read < 0 || static_cast<ft_size_t>(bytes_read) > buffer_size)
         {
+            status = FT_ERR_IO;
             cma_free(combined);
             combined = ft_nullptr;
             break ;
@@ -348,7 +373,8 @@ static char *read_stream(gnl_stream &stream, char *combined, ft_size_t buffer_si
         const ft_size_t chunk_length = ft_strnlen(chunk, static_cast<ft_size_t>(bytes_read));
         const char *newline = static_cast<const char *>(ft_memchr(chunk, '\n', chunk_length));
         const ft_size_t previous_length = length;
-        if (append_read_chunk(combined, length, capacity, chunk, chunk_length) != FT_ERR_SUCCESS)
+        status = append_read_chunk(combined, length, capacity, chunk, chunk_length);
+        if (status != FT_ERR_SUCCESS)
         {
             cma_free(combined);
             combined = ft_nullptr;
@@ -378,6 +404,7 @@ int32_t gnl_clear_stream(int32_t file_descriptor)
     if (init_error != FT_ERR_SUCCESS)
         return (init_error);
     map_error_before = g_gnl_leftovers.get_error();
+    gnl_observe("clear lookup");
     ft_unordered_map<int32_t, char*>::iterator map_iterator(g_gnl_leftovers.find(file_descriptor));
     if (map_has_new_error(g_gnl_leftovers, map_error_before, &map_error_after))
         return (map_error_after);
@@ -416,25 +443,31 @@ int32_t gnl_clear_stream(int32_t file_descriptor)
     return (FT_ERR_SUCCESS);
 }
 
-char *get_next_line(int32_t file_descriptor, ft_size_t buffer_size)
+char *gnl_read_line(int32_t file_descriptor, ft_size_t buffer_size, int32_t &status)
 {
+    status = FT_ERR_INVALID_ARGUMENT;
     if (buffer_size == 0U || buffer_size >= SIZE_MAX || file_descriptor < 0)
         return (ft_nullptr);
-    gnl_stream *stream = gnl_acquire_stream(file_descriptor, ft_nullptr);
+    gnl_stream *stream = gnl_acquire_stream(file_descriptor, &status);
     if (stream == ft_nullptr)
         return (ft_nullptr);
+    int32_t map_error;
     int32_t map_error_before = g_gnl_leftovers.get_error();
     auto iterator = g_gnl_leftovers.find(file_descriptor);
-    if (map_has_new_error(g_gnl_leftovers, map_error_before, ft_nullptr))
+    if (map_has_new_error(g_gnl_leftovers, map_error_before, &map_error))
+    {
+        status = map_error;
         return (ft_nullptr);
+    }
     char *combined = ft_nullptr;
     if (iterator != g_gnl_leftovers.end())
     {
         combined = iterator->second;
         map_error_before = g_gnl_leftovers.get_error();
         g_gnl_leftovers.erase(file_descriptor);
-        if (map_has_new_error(g_gnl_leftovers, map_error_before, ft_nullptr))
+        if (map_has_new_error(g_gnl_leftovers, map_error_before, &map_error))
         {
+            status = map_error;
             cma_free(combined);
             return (ft_nullptr);
         }
@@ -442,12 +475,13 @@ char *get_next_line(int32_t file_descriptor, ft_size_t buffer_size)
     ft_size_t length;
     ft_size_t line_length;
     ft_bool has_newline;
-    combined = read_stream(*stream, combined, buffer_size, length, line_length, has_newline);
+    combined = read_stream(*stream, combined, buffer_size, length, line_length, has_newline, status);
     if (combined == ft_nullptr)
         return (ft_nullptr);
     char *line = ft_nullptr;
     if (line_length != 0U)
     {
+        gnl_observe("output", line_length + 1U);
         line = static_cast<char *>(cma_malloc(line_length + 1U));
         if (line != ft_nullptr)
         {
@@ -458,9 +492,11 @@ char *get_next_line(int32_t file_descriptor, ft_size_t buffer_size)
     char *leftover = ft_nullptr;
     if (has_newline == FT_TRUE)
     {
+        gnl_observe("leftover", length - line_length + 2U);
         leftover = copy_leftover(combined + line_length, length - line_length);
         if (leftover == ft_nullptr)
         {
+            status = FT_ERR_NO_MEMORY;
             ft_bzero(combined, length);
             cma_free(combined);
             cma_free(line);
@@ -471,9 +507,11 @@ char *get_next_line(int32_t file_descriptor, ft_size_t buffer_size)
     if (leftover != ft_nullptr)
     {
         map_error_before = g_gnl_leftovers.get_error();
+        gnl_observe("insert leftover", g_gnl_leftovers._capacity);
         g_gnl_leftovers.insert(file_descriptor, leftover);
-        if (map_has_new_error(g_gnl_leftovers, map_error_before, ft_nullptr))
+        if (map_has_new_error(g_gnl_leftovers, map_error_before, &map_error))
         {
+            status = map_error;
             cma_free(leftover);
             cma_free(line);
             return (ft_nullptr);
@@ -482,5 +520,14 @@ char *get_next_line(int32_t file_descriptor, ft_size_t buffer_size)
         gnl_untrack_runtime_leaks();
 #endif
     }
+    if (line == ft_nullptr && line_length != 0U)
+        status = FT_ERR_NO_MEMORY;
     return (line);
+}
+
+char *get_next_line(int32_t file_descriptor, ft_size_t buffer_size)
+{
+    int32_t status;
+
+    return (gnl_read_line(file_descriptor, buffer_size, status));
 }

@@ -1,10 +1,13 @@
 #include "../test_internal.hpp"
+#include "../../Modules/System_utils/system_utils_locale_test_hooks.hpp"
 #include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/CPP_class/class_string.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include <locale>
+#include <cstring>
+#include <thread>
 #include <stdexcept>
 
 #include "../../Modules/Basic/limits.hpp"
@@ -199,6 +202,18 @@ static ft_bool locale_test_name_supported(const char *name)
     }
 }
 
+static thread_local uint32_t named_builds = 0U;
+
+static std::locale observed_locale(const char *name)
+{
+    if (std::strcmp(name, "fixture_named") == 0)
+    {
+        ++named_builds;
+        return (std::locale::classic());
+    }
+    return (std::locale(name));
+}
+
 FT_TEST(test_su_locale_cached_facets_preserve_output_and_named_results)
 {
     constexpr char SAMPLE_TEXT[] = "AbC\xC4\xD6";
@@ -235,5 +250,20 @@ FT_TEST(test_su_locale_cached_facets_preserve_output_and_named_results)
         FT_ASSERT_EQ(0, su_locale_casefold(SAMPLE_TEXT, name, output));
         FT_ASSERT(output == expected);
     }
+    ft_bool cached = FT_FALSE;
+    std::thread worker([&]()
+    {
+        ft_string folded;
+        if (folded.initialize() != FT_ERR_SUCCESS)
+            return ;
+        su_locale_factory_for_test = observed_locale;
+        int32_t result = 99;
+        cached = su_locale_compare("a", "b", "fixture_named", &result) == 0
+            && result < 0 && su_locale_casefold("AbC", "fixture_named", folded) == 0
+            && folded == "abc" && named_builds == 1U;
+        su_locale_factory_for_test = ft_nullptr;
+    });
+    worker.join();
+    FT_ASSERT(cached);
     return (1);
 }

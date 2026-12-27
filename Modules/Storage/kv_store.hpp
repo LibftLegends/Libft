@@ -224,6 +224,7 @@ class kv_store
         kv_store &operator=(const kv_store &other) noexcept = delete;
         kv_store &operator=(kv_store &&other) noexcept = delete;
         ~kv_store() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         int32_t move(kv_store &other) noexcept;
         int32_t enable_thread_safety() noexcept;
         int32_t disable_thread_safety() noexcept;
@@ -236,17 +237,19 @@ class kv_store
         int32_t prune_expired();
         int32_t kv_set(const char *key_string, const char *value_string, int64_t ttl_seconds = -1);
         const char *kv_get(const char *key_string) const;
+        int32_t kv_lookup(const char *key_string, const char *&value) const;
         ft_bool kv_contains(const char *key_string) const;
         int32_t kv_delete(const char *key_string);
         int32_t kv_insert_if_absent(ft_string &&key, ft_string &&value);
         int32_t kv_delete_if_value_matches(const char *key_string, const char *expected_value);
         // The views must refer to buffers that stay valid throughout the operation.
         int32_t kv_delete_unreplicated_keys_by_suffix(const std::string_view *prefixes,
-            ft_size_t prefix_count, std::string_view suffix);
+            ft_size_t prefix_count, std::string_view suffix, ft_bool exact = FT_FALSE);
         int32_t kv_flush() const;
         int32_t configure_encryption(const char *encryption_key, ft_bool enable_encryption, const char *encryption_algorithm_name = ft_nullptr);
         int32_t set_backend(kv_store_backend_type backend_type, const char *location);
         kv_store_backend_type get_backend() const;
+        ft_bool has_operation_listeners() const noexcept;
         int32_t kv_apply(const ft_vector<kv_store_operation> &operations);
         int32_t kv_apply_incrementing(ft_vector<kv_store_operation> &operations,
             ft_size_t counter_count);

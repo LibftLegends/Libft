@@ -204,6 +204,8 @@ struct json_partial_sink
 {
     std::string output;
     ft_size_t largest_offer;
+    std::string remainder;
+    ft_bool exact = FT_TRUE;
 };
 
 static ft_size_t json_partial_sink_write(void *user_data, const char *buffer, ft_size_t size)
@@ -211,8 +213,14 @@ static ft_size_t json_partial_sink_write(void *user_data, const char *buffer, ft
     json_partial_sink *sink = static_cast<json_partial_sink *>(user_data);
     if (size > sink->largest_offer)
         sink->largest_offer = size;
+    if (!sink->remainder.empty() && sink->remainder.compare(0, std::string::npos, buffer, size) != 0)
+        sink->exact = FT_FALSE;
+    sink->remainder.clear();
     if (size > 17U)
+    {
+        sink->remainder.assign(buffer + 17U, size - 17U);
         size = 17U;
+    }
     sink->output.append(buffer, size);
     return (size);
 }
@@ -238,6 +246,7 @@ FT_TEST(test_json_stream_writer_batches_plain_spans_and_retries_partial_writes)
     json_stream_writer_destroy(&writer);
     FT_ASSERT_EQ(expected, sink.output);
     FT_ASSERT_EQ(prefix.size(), sink.largest_offer);
+    FT_ASSERT(sink.exact && sink.remainder.empty());
     return (1);
 }
 

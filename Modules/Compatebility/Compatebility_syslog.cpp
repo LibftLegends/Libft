@@ -22,6 +22,7 @@ void cmp_syslog_close(void)
 #include <limits>
 #include <new>
 #include <syslog.h>
+#include "compatebility_diagnostic_test_hooks.hpp"
 
 struct s_cmp_syslog_configuration
 {
@@ -52,15 +53,20 @@ int32_t cmp_syslog_open(const char *identifier)
         const ft_size_t length = ft_strlen_size_t(identifier);
         if (length >= std::numeric_limits<std::size_t>::max())
             return (FT_ERR_OUT_OF_RANGE);
-        owned_identifier = new (std::nothrow) char[
-            ft_platform_cast<std::size_t>(length + 1U)];
+#ifdef LIBFT_TEST_BUILD
+        if (g_cmp_diagnostic_native.allocate != ft_nullptr)
+            owned_identifier = g_cmp_diagnostic_native.allocate(length + 1U);
+        else
+#endif
+            owned_identifier = new (std::nothrow) char[
+                ft_platform_cast<std::size_t>(length + 1U)];
         if (owned_identifier == ft_nullptr)
             return (FT_ERR_NO_MEMORY);
         ft_memcpy(owned_identifier, identifier, length + 1U);
     }
     else if (previous_identifier != ft_nullptr)
-        closelog();
-    openlog(owned_identifier, LOG_PID | LOG_CONS, LOG_USER);
+        CMP_DIAG(closelog)();
+    CMP_DIAG(openlog)(owned_identifier, LOG_PID | LOG_CONS, LOG_USER);
     delete[] previous_identifier;
     g_syslog_configuration.identifier = owned_identifier;
     g_syslog_configuration.configured = FT_TRUE;
@@ -69,13 +75,13 @@ int32_t cmp_syslog_open(const char *identifier)
 
 void cmp_syslog_write(const char *message)
 {
-    syslog(LOG_INFO, "%s", message);
+    CMP_DIAG(syslog)(LOG_INFO, "%s", message);
     return ;
 }
 
 void cmp_syslog_close(void)
 {
-    closelog();
+    CMP_DIAG(closelog)();
     delete[] g_syslog_configuration.identifier;
     g_syslog_configuration.identifier = ft_nullptr;
     g_syslog_configuration.configured = FT_FALSE;

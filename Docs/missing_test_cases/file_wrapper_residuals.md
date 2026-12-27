@@ -1,5 +1,7 @@
 # File wrapper residual inventory
 
+[Verified resolution cases and File reconciliation](file_resolution_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence
 
 Static Windows-workspace audit of remaining `Modules/File` public wrappers for directory iteration/listing, simple existence/delete/move, and hash/metadata. Compared wrapper bodies in `file_check_directory.cpp`, `file_delete.cpp`, `file_move.cpp`, `file_list_directory.cpp`, `file_status.cpp`, `file_metadata.cpp`, and `file_hash.cpp` with their `FT_TEST` bodies and the existing File, Compatebility, and Filesystem ledgers cited below. No implementation or tests were changed or executed. No WSL use or failure reproduction was performed.

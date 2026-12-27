@@ -26,7 +26,11 @@ class voxel_runtime_block_handle
     friend int32_t voxel_acquire_block(uint32_t block_id,
         voxel_runtime_block_handle &handle) noexcept;
 
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         voxel_runtime_block *_block;
         uint8_t _initialised_state;
 
@@ -63,6 +67,9 @@ int32_t voxel_acquire_block(uint32_t block_id,
     voxel_runtime_block_handle &handle) noexcept;
 
 #ifdef LIBFT_TEST_BUILD
+extern thread_local ft_bool g_voxel_fail_reference_lock;
+extern thread_local ft_bool g_voxel_fail_asset_read;
+extern thread_local ft_bool g_voxel_failed_asset_closed;
 void voxel_runtime_reset_for_tests(void) noexcept;
 #endif
 

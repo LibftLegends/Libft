@@ -1,5 +1,7 @@
 # PThread lock-tracking follow-up
 
+[PThread lock tracking draft registrations](pthread_tracking_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This review adds **22 ordinary MISSING cases** and **one existing-body correction**, with no historical MISSING retirements. The tracker exposes static operations. These cases cover bookkeeping and allocation ownership rather than a class lifecycle state machine.
 
 The [implementation](../../Modules/PThread/pthread_lock_tracking.cpp) and [buffer helper](../../Modules/PThread/pt_buffer.hpp) were matched to the [lock-tracking tests](../../Test/Test/test_pthread_lock_tracking.cpp), [foreign-thread cleanup tests](../../Test/Test/test_pthread_lock_tracking_foreign_cleanup.cpp), and [buffer audit](pthread_rwlock_buffer.md). Existing bodies cover cycle detection, current and remote ownership, owner-index updates, query misses without registry growth, and cleanup after detached or foreign workers exit.

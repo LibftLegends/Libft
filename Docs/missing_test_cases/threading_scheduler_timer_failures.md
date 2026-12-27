@@ -1,5 +1,7 @@
 # Scheduler setup, worker and timer errors
 
+[Threading scheduler timers draft registrations](threading_scheduler_timers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [scheduler implementation](../../Modules/Threading/threading_task_scheduler.cpp) starts workers and a timer after native synchronization and storage setup. Its worker and timer loops have early returns that lack a caller-visible error result. The [runtime operation cases](threading_scheduler_operations_followup.md) cover specific native startup, cancellation and nested scheduling outcomes. The cases below narrow later fault stages. Each fault is selected at one owner and thread through a scoped test-build observer, with all unrelated operations allowed to complete.
 
 Use real scheduled work and explicit gates at the named operation. The owner remains alive until the affected worker has acknowledged exit, and each scheduled handle and future remains owned until its publication outcome is observed. A fatal background failure must surface to the scheduler owner and resolve or cancel affected work before its ownership is released. Use bounded checks and an ordinary retry or real shutdown rather than waiting indefinitely for a failed timer.

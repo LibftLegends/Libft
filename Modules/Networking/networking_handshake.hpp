@@ -26,6 +26,9 @@ enum class networking_handshake_state : uint8_t
 class networking_handshake
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct transport_state_probe;
+#endif
         uint8_t _initialised_state;
         networking_handshake_role _role;
         networking_handshake_state _state;

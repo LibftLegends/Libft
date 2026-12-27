@@ -1,5 +1,7 @@
 # Math evaluator and roll allocation checkpoints
 
+[Math roll allocation draft registrations](math_roll_allocation_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [integer evaluator](../../Modules/Math/math_eval.cpp), [dice evaluator](../../Modules/Math/math_roll.cpp), [vector storage](../../Modules/Template/vector.hpp) and [current evaluator and roll bodies](../../Test/Test/test_math_roll.cpp) establish the covered routes. Existing deep-expression tests verify successful evaluation. There is no existing failure test that selects either parent/group growth request or the final owning integer allocation.
 
 Use the [CMA failure controller](../../Test/Test/test_cma_failure_injection.cpp). Build all character fixtures before enabling it. An expression with 17 matched pairs of parentheses forces growth from inline capacity 8 to 16, then to 32. For integer evaluators, the element is the production `s_math_eval_frame`. Record both requests as 16 and 32 frame widths, using a scoped hook at entry to capture the element count and failed size if needed. The dice parser uses 16 and 32 elements of `int32_t`. There is no random outcome dependency when using `1d1`.

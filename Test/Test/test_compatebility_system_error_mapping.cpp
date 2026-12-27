@@ -37,7 +37,12 @@ FT_TEST(test_cmp_service_pid_line_preserves_output_and_truncation)
     FT_ASSERT_EQ('?', output[expected_length]);
     FT_ASSERT_EQ(FT_ERR_IO, cmp_service_format_pid_line(output, 1, ft_nullptr));
     FT_ASSERT_EQ('\0', output[0]);
+    // CSV-S01
+    output[0] = '!';
+    actual_length = 117U;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, cmp_service_format_pid_line(output, 0, &actual_length));
+    FT_ASSERT_EQ('!', output[0]);
+    FT_ASSERT_EQ(117U, actual_length);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, cmp_service_format_pid_line(ft_nullptr, 32, &actual_length));
     return (1);
 }

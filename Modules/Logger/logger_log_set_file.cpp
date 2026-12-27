@@ -9,6 +9,11 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include "../Errno/errno.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "logger_file_test_hooks.hpp"
+# define cmp_open logger_test_open
+# define cmp_close logger_test_close
+#endif
 
 int32_t logger_write_file_unlocked(s_file_sink &sink, const char *message)
 {

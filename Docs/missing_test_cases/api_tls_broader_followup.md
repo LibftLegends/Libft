@@ -1,5 +1,11 @@
 # API TLS client and request-wrapper follow-up
 
+[API TLS copy draft registrations](api_copy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API TLS wrappers draft registrations](api_tls_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API TLS owner boundaries draft registrations](api_tls_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source/body inventory for the OpenSSL-enabled `api_tls_client` and TLS-prefixed request wrappers. Reviewed `tls_client.hpp`, `api_tls_client.cpp`, `api_request_tls.cpp`, `api_request_async.cpp`, `api.hpp`, the existing TLS lifecycle/owner-failure ledgers, and registered TLS/API test bodies. This supplements `api_tls_lifecycle_followup.md` and `api_tls_owner_failures.md`; it does not duplicate API-01a/b input checks, API-03a/b destroy cases, API-04a/F01–F05 move cases, or their documented repair note. No source/tests/build/rollup edits or runs. Tests below can use API transport hooks or the existing local in-memory TLS fixture; none needs external networking.
 
 ## `api_tls_client` lifecycle entry guards

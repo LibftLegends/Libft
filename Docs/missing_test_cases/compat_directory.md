@@ -1,8 +1,10 @@
 # Compatebility directory enumeration
 
+See [implementation and verification results](compat_directory_batch.md) for the current status of this original plan.
+
 This review adds **20 ordinary MISSING cases** and **two existing-body corrections**, with no historical MISSING retirements. The [directory backends](../../Modules/Compatebility/Compatebility_file_dir.cpp) were matched to the [direct directory bodies](../../Test/Test/test_file_directory.cpp), [mutex-failure bodies](../../Test/Test/test_compatebility_mutex_failure.cpp), and [File adapter](../../Modules/File/file_opendir.cpp).
 
-Use native-call recording scoped to an ordinary fixture directory. Failure fixtures should verify the intended acquisition or operation ran and identify the specific resource released. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.
+Use native-call recording scoped to an ordinary fixture directory. Failure fixtures should verify the intended acquisition or operation ran and identify the specific resource released. Linux cases now have Ubuntu execution evidence. CDR-16 still needs a non-Linux POSIX run.
 
 ## Open and rollback
 
@@ -16,7 +18,7 @@ Use native-call recording scoped to an ordinary fixture directory. Failure fixtu
 | CDR-06 | Reach mutex initialization after acquiring native directory resources and allocating all directory storage. Use the plain `pt_mutex_fail_native_allocation_for_test` hook. Assert that it is consumed, the mutex error reaches the caller, and the backend releases all acquired resources. |
 | CDR-07 | Fail the native directory-open operation with a known error distinct from missing path. Assert the mapped status and no live stream. Use a backend-specific native stub so allocation failure cannot satisfy the assertion. |
 
-**CDR-S01** strengthens the existing allocation-failure body. A one-byte CMA cap fails the temporary search-path allocation on Windows and the outer stream allocation after native open on POSIX. Verify the reached site on each backend, verify ownership cleanup where acquisition occurred, and clear the cap before assertions can exit. The current body checks only the null result and no-memory status.
+**CDR-S01** strengthens the existing allocation-failure body. A one-byte CMA cap fails the temporary search-path allocation on Windows and the outer stream allocation after native open on POSIX. Verify the reached site on each backend, verify ownership cleanup where acquisition occurred, and clear the cap before assertions can exit. The original body checked only the null result and no-memory status.
 
 ## Read and status
 

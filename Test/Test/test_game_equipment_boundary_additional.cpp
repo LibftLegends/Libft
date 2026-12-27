@@ -8,6 +8,8 @@ FT_TEST(test_game_equipment_invalid_negative_slot_is_rejected)
     ft_sharedptr<game_item> item_pointer;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item_pointer.initialize(new game_item()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item_pointer->initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, value.equip(-1, item_pointer));
     return (1);
 }
@@ -18,7 +20,9 @@ FT_TEST(test_game_equipment_invalid_large_slot_is_rejected)
     ft_sharedptr<game_item> item_pointer;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, value.equip(3, item_pointer));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item_pointer.initialize(new game_item()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item_pointer->initialize());
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, value.equip(EQUIP_OFF_HAND + 1, item_pointer));
     return (1);
 }
 

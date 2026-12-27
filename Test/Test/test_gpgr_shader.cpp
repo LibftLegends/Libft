@@ -24,6 +24,7 @@ struct s_gpgr_fake_gl_state
     GLint uniform_result;
     uint32_t create_shader_calls;
     uint32_t shader_source_calls;
+    GLuint empty_source_shader;
     uint32_t compile_shader_calls;
     uint32_t get_shader_parameter_calls;
     uint32_t delete_shader_calls;
@@ -105,9 +106,9 @@ static GLuint GPGR_TEST_APIENTRY gpgr_fake_gl_create_shader(GLenum type)
 static void GPGR_TEST_APIENTRY gpgr_fake_gl_shader_source(GLuint shader,
     GLsizei count, const GLchar *const *source, const GLint *length)
 {
-    (void)shader;
-    (void)source;
-    (void)length;
+    if (count == 1 && source && source[0] && source[0][0] == '\0'
+        && (!length || length[0] <= 0))
+        g_gpgr_fake_gl_state.empty_source_shader = shader;
     g_gpgr_fake_gl_state.shader_source_calls += static_cast<uint32_t>(count);
     return ;
 }
@@ -258,7 +259,7 @@ static GLint GPGR_TEST_APIENTRY gpgr_fake_gl_get_uniform_location(
         return (-1);
     std::snprintf(g_gpgr_fake_gl_state.last_uniform_name,
         sizeof(g_gpgr_fake_gl_state.last_uniform_name), "%s", name);
-    if (std::strcmp(name, "u_model") == 0)
+    if (name[0] == '\0' || std::strcmp(name, "u_model") == 0)
         return (g_gpgr_fake_gl_state.uniform_result);
     return (-1);
 }
@@ -348,6 +349,11 @@ FT_TEST(test_gpgr_shader_uninitialised_access_aborts)
 {
     FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_gpu_shader>(
         gpgr_shader_use_uninitialised));
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_uninitialised_uniform_aborts)
+{
     FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_gpu_shader>(
         gpgr_shader_uniform_uninitialised));
     return (1);
@@ -356,36 +362,52 @@ FT_TEST(test_gpgr_shader_uninitialised_access_aborts)
 FT_TEST(test_gpgr_shader_destroyed_access_aborts)
 {
     ft_gpu_shader shader;
-
     gpgr_fake_gl_reset();
     gpgr_fake_gl_install();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(shader));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
     g_gpgr_shader_abort_target = &shader;
-    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
-        gpgr_shader_use_destroyed));
-    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
-        gpgr_shader_uniform_destroyed));
-    g_gpgr_shader_abort_target = nullptr;
+    const int32_t aborted = test_expect_sigabrt_signal(gpgr_shader_use_destroyed);
+    g_gpgr_shader_abort_target = ft_nullptr;
+    FT_ASSERT_EQ(1, aborted);
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_destroyed_uniform_aborts)
+{
+    ft_gpu_shader shader;
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(shader));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    g_gpgr_shader_abort_target = &shader;
+    const int32_t aborted = test_expect_sigabrt_signal(gpgr_shader_uniform_destroyed);
+    g_gpgr_shader_abort_target = ft_nullptr;
+    FT_ASSERT_EQ(1, aborted);
     return (1);
 }
 
 FT_TEST(test_gpgr_shader_lifecycle_source_guards_abort)
 {
     ft_gpu_shader shader;
-    ft_gpu_shader uninitialised_shader;
-
     gpgr_fake_gl_reset();
     gpgr_fake_gl_install();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(shader));
     g_gpgr_shader_abort_target = &shader;
-    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
-        gpgr_shader_initialize_already_initialised));
+    const int32_t aborted = test_expect_sigabrt_signal(gpgr_shader_initialize_already_initialised);
+    g_gpgr_shader_abort_target = ft_nullptr;
+    FT_ASSERT_EQ(1, aborted);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
-    g_gpgr_shader_abort_target = &uninitialised_shader;
-    FT_ASSERT_EQ(1, test_expect_sigabrt_signal(
-        gpgr_shader_move_uninitialised_source));
-    g_gpgr_shader_abort_target = nullptr;
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_move_uninitialised_aborts)
+{
+    ft_gpu_shader shader;
+    g_gpgr_shader_abort_target = &shader;
+    const int32_t aborted = test_expect_sigabrt_signal(gpgr_shader_move_uninitialised_source);
+    g_gpgr_shader_abort_target = ft_nullptr;
+    FT_ASSERT_EQ(1, aborted);
     return (1);
 }
 
@@ -454,8 +476,8 @@ FT_TEST(test_gpgr_shader_use_and_uniform_forward_to_gl)
     FT_ASSERT_EQ(0, std::strcmp("u_model",
         g_gpgr_fake_gl_state.last_uniform_name));
     FT_ASSERT_EQ(-1, shader.uniform("u_missing"));
-    FT_ASSERT_EQ(-1, shader.uniform(nullptr));
-    FT_ASSERT_EQ(3U, g_gpgr_fake_gl_state.uniform_calls);
+    FT_ASSERT_EQ(-1, shader.uniform(ft_nullptr));
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.uniform_calls);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
     return (1);
 }
@@ -657,11 +679,120 @@ FT_TEST(test_gpgr_shader_move_destroyed_source_replaces_destination)
     gpgr_fake_gl_install();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(source_shader));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(destination_shader));
+    const GLuint previous = destination_shader._program;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_shader.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_shader.move(source_shader));
     FT_ASSERT_EQ(FT_FALSE, destination_shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination_shader._initialised_state);
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.delete_program_calls);
+    FT_ASSERT_EQ(previous, g_gpgr_fake_gl_state.deleted_program_ids[1]);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_shader.destroy());
     FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.delete_program_calls);
+    return (1);
+}
+
+// GPG-L01
+FT_TEST(test_gpgr_shader_move_into_destroyed)
+{
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    ft_gpu_shader source;
+    ft_gpu_shader target;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(target));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.destroy());
+    const GLuint program = source._program;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.move(source));
+    FT_ASSERT_EQ(FT_TRUE, target.ready());
+    FT_ASSERT_EQ(FT_FALSE, source.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    target.use();
+    FT_ASSERT_EQ(program, g_gpgr_fake_gl_state.last_used_program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(1U, g_gpgr_fake_gl_state.delete_program_calls);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.destroy());
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.delete_program_calls);
+    FT_ASSERT_EQ(program, g_gpgr_fake_gl_state.deleted_program_ids[1]);
+    return (1);
+}
+
+// GPS-11
+FT_TEST(test_gpgr_shader_move_both_destroyed)
+{
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    ft_gpu_shader source;
+    ft_gpu_shader target;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(target));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.delete_program_calls);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.move(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, target._initialised_state);
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.delete_program_calls);
+    return (1);
+}
+
+// GPS-04
+FT_TEST(test_gpgr_shader_empty_uniform)
+{
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    ft_gpu_shader shader;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(shader));
+    FT_ASSERT_EQ(17, shader.uniform(""));
+    FT_ASSERT_EQ(1U, g_gpgr_fake_gl_state.uniform_calls);
+    FT_ASSERT_EQ(shader._program, g_gpgr_fake_gl_state.last_uniform_program);
+    FT_ASSERT_EQ(0, g_gpgr_fake_gl_state.last_uniform_name[0]);
+    return (1);
+}
+
+// GPS-10
+FT_TEST(test_gpgr_shader_null_uniform)
+{
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    ft_gpu_shader shader;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gpgr_fake_shader_initialize(shader));
+    FT_ASSERT_EQ(-1, shader.uniform(ft_nullptr));
+    FT_ASSERT_EQ(0U, g_gpgr_fake_gl_state.uniform_calls);
+    return (1);
+}
+
+// GPS-05
+FT_TEST(test_gpgr_shader_empty_vertex)
+{
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    ft_gpu_shader shader;
+    g_gpgr_fake_gl_state.fail_vertex_compile = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INITIALIZATION_FAILED, shader.initialize("", "void main() {}"));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(1U, g_gpgr_fake_gl_state.shader_source_calls);
+    FT_ASSERT_EQ(g_gpgr_fake_gl_state.shader_ids[0], g_gpgr_fake_gl_state.empty_source_shader);
+    FT_ASSERT_EQ(1U, g_gpgr_fake_gl_state.delete_shader_calls);
+    FT_ASSERT_EQ(0U, g_gpgr_fake_gl_state.create_program_calls);
+    FT_ASSERT_EQ(g_gpgr_fake_gl_state.shader_ids[0], g_gpgr_fake_gl_state.deleted_shader_ids[0]);
+    return (1);
+}
+
+// GPS-06
+FT_TEST(test_gpgr_shader_empty_fragment)
+{
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    ft_gpu_shader shader;
+    g_gpgr_fake_gl_state.fail_fragment_compile = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INITIALIZATION_FAILED, shader.initialize("void main() {}", ""));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.shader_source_calls);
+    FT_ASSERT_EQ(g_gpgr_fake_gl_state.shader_ids[1], g_gpgr_fake_gl_state.empty_source_shader);
+    FT_ASSERT_EQ(2U, g_gpgr_fake_gl_state.delete_shader_calls);
+    FT_ASSERT_EQ(0U, g_gpgr_fake_gl_state.create_program_calls);
+    FT_ASSERT_EQ(g_gpgr_fake_gl_state.shader_ids[0], g_gpgr_fake_gl_state.deleted_shader_ids[1]);
+    FT_ASSERT_EQ(g_gpgr_fake_gl_state.shader_ids[1], g_gpgr_fake_gl_state.deleted_shader_ids[0]);
     return (1);
 }
 

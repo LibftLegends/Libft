@@ -1,5 +1,7 @@
 # Logger initialized receiver lock failures
 
+[Logger instance locks draft registrations](logger_instance_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [instance implementation](../../Modules/Logger/logger.cpp) forwards these entry points through the instance recursive mutex. Give the fixture a live initialized logger, enable only the relevant instance mutex, use valid ordinary arguments, and set the existing recursive-mutex override only around the selected operation. Choose a non-success status distinct from the fallback. Require the exact status in `get_error()` before further calls, and verify state after resetting the override. Early failure must leave the shared runtime untouched.
 
 | ID | Public instance call | Independent outcome |

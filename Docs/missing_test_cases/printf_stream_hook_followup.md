@@ -1,5 +1,7 @@
 # Printf temporary stream hook outcomes
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 The [hooked buffer path](../../Modules/Printf/printf_vsnprintf.cpp) opens a temporary stream, formats and flushes through `ft_vfprintf`, flushes again, obtains its position, rewinds, and copies a bounded prefix. Existing [bounded tests](../../Test/Test/test_printf_snprintf.cpp) cover failure on open, flush and tell, plus a throwing tell hook. The accepted direct `ft_vfprintf` final flush case remains PRT-O10.
 
 | ID | Independent fixture | Required observation |

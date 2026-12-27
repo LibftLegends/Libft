@@ -42,7 +42,7 @@ class matrix4
                 double m30, double m31, double m32, double m33) noexcept;
         int32_t initialize(const matrix4 &other) noexcept;
         int32_t initialize(matrix4 &&other) noexcept;
-        uint32_t destroy() noexcept;
+        int32_t destroy() noexcept;
         int32_t move(matrix4 &other) noexcept;
         static matrix4 make_translation(double translation_x, double translation_y, double translation_z);
         static matrix4 make_scale(double scale_x, double scale_y, double scale_z);
@@ -52,8 +52,8 @@ class matrix4
         vector4 transform(const vector4 &vector) const;
         matrix4 multiply(const matrix4 &other) const;
         matrix4 invert() const;
-        uint32_t enable_thread_safety() noexcept;
-        uint32_t disable_thread_safety() noexcept;
+        int32_t enable_thread_safety() noexcept;
+        int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
         int32_t get_error() const noexcept;
         const char *get_error_str() const noexcept;

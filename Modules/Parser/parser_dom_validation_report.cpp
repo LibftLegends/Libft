@@ -82,7 +82,10 @@ int32_t ft_dom_validation_error::initialize(
         return (error_code);
     error_code = this->message.initialize(other.message);
     if (error_code != FT_ERR_SUCCESS)
+    {
+        (void)this->path.destroy();
         return (error_code);
+    }
     return (FT_ERR_SUCCESS);
 }
 
@@ -153,7 +156,7 @@ int32_t ft_dom_validation_report::enable_thread_safety() noexcept
     pt_recursive_mutex *mutex_pointer;
     int32_t initialize_error;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_validation_report::enable_thread_safety");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_validation_report::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
         return (set_error(FT_ERR_SUCCESS));
     mutex_pointer = new (std::nothrow) pt_recursive_mutex();
@@ -217,7 +220,7 @@ int32_t ft_dom_validation_report::lock(ft_bool *lock_acquired) const noexcept
 
 void ft_dom_validation_report::unlock(ft_bool lock_acquired) const noexcept
 {
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_validation_report::unlock");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_validation_report::unlock");
     (void)this->unlock_internal(lock_acquired);
     set_error(FT_ERR_SUCCESS);
     return ;
@@ -264,7 +267,7 @@ void ft_dom_validation_report::mark_valid() noexcept
     ft_bool lock_acquired;
     int32_t lock_error;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_validation_report::mark_valid");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_validation_report::mark_valid");
     lock_acquired = false;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -318,7 +321,9 @@ int32_t ft_dom_validation_report::add_error(const ft_string &path,
     ft_bool lock_acquired;
     int32_t lock_error;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_validation_report::add_error");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_validation_report::add_error");
+    (void)path.size();
+    (void)message.size();
     lock_error = error_entry.path.initialize(path);
     if (lock_error != FT_ERR_SUCCESS)
         return (set_error(lock_error));

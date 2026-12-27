@@ -1,5 +1,7 @@
 # System_utils environment snapshot and sandbox follow-up
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md) are recorded separately from this original audit.
+
 This review adds **20 MISSING cases** (five lifecycle, 15 ordinary) and **two existing-body corrections**, with no historical MISSING retirements. The [environment implementation](../../Modules/System_utils/System_utils_env.cpp) was matched to the [snapshot and sandbox tests](../../Test/Test/test_system_utils_env_sandbox.cpp), [environment wrapper tests](../../Test/Test/test_system_utils_env.cpp), and [additional direct bodies](../../Test/Test/test_system_utils_additional_coverage_2.cpp). Existing home, putenv, and null-disposal cases remain with the [process and environment audit](system_utils_process_env.md).
 
 Use an isolated child or a scoped fake environment with fixture-owned names. Mutation scripts should record only the fixture inputs and compare before/after state in memory. With allocation failures, verify which allocation actually failed and allow all previous stages to succeed.

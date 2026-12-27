@@ -22,6 +22,21 @@ namespace ft_promise_detail
     // Only publication clears WAITING, so one timeout cannot hide other waiters.
     inline constexpr uint32_t WAITING = 1U;
     inline constexpr uint32_t READY = 2U;
+    inline constexpr uint32_t TERMINATED = 3U;
+
+    inline void abandon(std::atomic<uint32_t> &state)
+    {
+        uint32_t expected = state.load(std::memory_order_acquire);
+        while (expected == PENDING || expected == WAITING)
+        {
+            if (state.compare_exchange_weak(expected, TERMINATED, std::memory_order_acq_rel))
+            {
+                if (expected == WAITING)
+                    (void)pt_thread_wake_all_uint32(&state);
+                return ;
+            }
+        }
+    }
 
     inline void publish_ready(std::atomic<uint32_t> &state)
     {
@@ -42,8 +57,13 @@ namespace ft_promise_detail
 
         using wait_clock = std::chrono::steady_clock;
         const auto deadline = wait_clock::now() + timeout;
-        while (state.load(std::memory_order_acquire) != READY)
+        while (true)
         {
+            const uint32_t current = state.load(std::memory_order_acquire);
+            if (current == READY)
+                return (FT_ERR_SUCCESS);
+            if (current == TERMINATED)
+                return (FT_ERR_TERMINATED);
             const auto remaining = deadline - wait_clock::now();
             if (remaining <= wait_clock::duration::zero())
                 return (FT_ERR_TIMEOUT);
@@ -53,7 +73,6 @@ namespace ft_promise_detail
             if (wait_error != FT_ERR_SUCCESS && wait_error != FT_ERR_TIMEOUT)
                 return (wait_error);
         }
-        return (FT_ERR_SUCCESS);
     }
 }
 
@@ -61,6 +80,7 @@ template <typename ValueType>
 class ft_promise
 {
     private:
+        friend class ft_task_scheduler;
         friend class ft_future<ValueType>;
         ValueType _value;
         mutable std::atomic<uint32_t> _readiness;
@@ -71,9 +91,21 @@ class ft_promise
         int32_t wait_ready() const;
 
     protected:
+        struct defer_initialization {};
+        explicit ft_promise(defer_initialization) noexcept
+            : _value(), _readiness(ft_promise_detail::PENDING), _mutex(ft_nullptr),
+              _initialised_state(FT_CLASS_STATE_UNINITIALISED)
+        {
+        }
+
         int32_t try_set_value(const ValueType &value);
 
     public:
+        void require_pending_owner(const char *method) const noexcept
+        {
+            errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, method);
+        }
+
         ft_promise();
         ft_promise(const ft_promise& other) = delete;
         ft_promise(ft_promise&& other) = delete;
@@ -100,6 +132,7 @@ template <>
 class ft_promise<void>
 {
     private:
+        friend class ft_task_scheduler;
         friend class ft_future<void>;
         mutable std::atomic<uint32_t> _readiness;
         mutable pt_recursive_mutex *_mutex;
@@ -109,6 +142,11 @@ class ft_promise<void>
         int32_t wait_ready() const;
 
     public:
+        void require_pending_owner(const char *method) const noexcept
+        {
+            errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, method);
+        }
+
         ft_promise();
         ft_promise(const ft_promise& other) = delete;
         ft_promise(ft_promise&& other) = delete;

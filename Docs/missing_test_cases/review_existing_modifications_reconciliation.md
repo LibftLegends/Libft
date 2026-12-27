@@ -127,29 +127,29 @@ The OpenSSL owner ledger's named compile-fixture repair is counted separately fr
 
 | Registered body | Canonical correction ID |
 |---|---|
-| `test_compress_stream_options_disable_thread_safety_releases_mutex` | CMP-LS01 |
-| `test_ft_compress_stream_reports_deflate_init_failure` | CMP-MS01 |
-| `test_ft_compress_stream_reports_read_failure` | CMP-MS02 |
-| `test_ft_compress_stream_reports_deflate_failure` | CMP-MS03 |
-| `test_ft_compress_stream_reports_buffer_exhaustion` | CMP-MS04 |
-| `test_ft_compress_stream_reports_write_failure` | CMP-MS05 |
-| `test_ft_decompress_stream_reports_inflate_init_failure` | CMP-MS06 |
-| `test_ft_decompress_stream_reports_read_failure` | CMP-MS07 |
-| `test_ft_decompress_stream_reports_inflate_failure` | CMP-MS08 |
-| `test_ft_decompress_stream_reports_buffer_exhaustion` | CMP-MS09 |
-| `test_ft_decompress_stream_reports_stream_errors` | CMP-MS10 |
-| `test_ft_decompress_stream_reports_write_failure` | CMP-MS11 |
-| `test_ft_decompress_stream_rejects_trailing_bytes` | CMP-MS12 |
-| `test_ft_decompress_stream_reports_truncated_input` | CMP-MS13 |
-| `test_ft_decompress_vector_to_string_reports_allocator_failure` | CMP-AS01 |
+| `test_compress_stream_options_disable_thread_safety_releases_mutex` | CMP-LS01 [Corrected](compression_implementation_batch.md) |
+| `test_ft_compress_stream_reports_deflate_init_failure` | CMP-MS01 [Corrected](compression_implementation_batch.md) |
+| `test_ft_compress_stream_reports_read_failure` | CMP-MS02 [Corrected](compression_implementation_batch.md) |
+| `test_ft_compress_stream_reports_deflate_failure` | CMP-MS03 [Corrected](compression_implementation_batch.md) |
+| `test_ft_compress_stream_reports_buffer_exhaustion` | CMP-MS04 [Corrected](compression_implementation_batch.md) |
+| `test_ft_compress_stream_reports_write_failure` | CMP-MS05 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_inflate_init_failure` | CMP-MS06 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_read_failure` | CMP-MS07 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_inflate_failure` | CMP-MS08 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_buffer_exhaustion` | CMP-MS09 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_stream_errors` | CMP-MS10 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_write_failure` | CMP-MS11 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_rejects_trailing_bytes` | CMP-MS12 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_stream_reports_truncated_input` | CMP-MS13 [Corrected](compression_implementation_batch.md) |
+| `test_ft_decompress_vector_to_string_reports_allocator_failure` | CMP-AS01 [Corrected](compression_implementation_batch.md) |
 
 ### Command identities (3)
 
 | Registered body | Canonical correction ID |
 |---|---|
-| `test_command_stack_undo_failure_restores_undo_entry` | CMD-C02: preserve model and exact action/context on undo callback failure |
-| `test_command_stack_redo_failure_restores_redo_entry` | CMD-C03: preserve model and exact action/context on redo callback failure |
-| `test_command_stack_execute_reports_full_when_no_undo_capacity` | CMD-C04: require preflight failure without callback/history mutation |
+| `test_command_stack_undo_failure_restores_undo_entry` | [Corrected](command_implementation_batch.md) / CMD-C02: preserve model and exact action/context on undo callback failure |
+| `test_command_stack_redo_failure_restores_redo_entry` | [Corrected](command_implementation_batch.md) / CMD-C03: preserve model and exact action/context on redo callback failure |
+| `test_command_stack_execute_reports_full_when_no_undo_capacity` | [Corrected](command_implementation_batch.md) / CMD-C04: require preflight failure without callback/history mutation |
 
 ### Crypto identities (5)
 
@@ -215,13 +215,13 @@ The table names ten bodies; FAR-02/03 are optional shrink suggestions and are ex
 
 | Registered body | Canonical correction IDs / ledgers |
 |---|---|
-| `test_buffer_byte_buffer_self_append_keeps_source_after_growth` | Buffer module review; split and force relocation |
-| `test_buffer_byte_buffer_self_prepend_preserves_cursor_and_failure` | Buffer module review; split fixed-cap rejection from growable success |
-| `test_buffer_byte_buffer_shrink_to_fit_reduces_capacity` | Buffer module review; preserve nonzero cursor and payload |
-| `test_buffer_byte_buffer_lifecycle_guards_invalid_state_operations` | FND-06b existing-body lifecycle fixture repair |
-| `test_buffer_byte_buffer_sized_append_commits_only_complete_writes` | Buffer serialization follow-up; assert state after writer failure/short write |
-| `test_game_world_delta_snapshot_append_preserves_prefix_and_cursor` | Buffer serialization follow-up; prove cap denies helper growth before writer |
-| `test_voxel_generation_config_loads_legacy_ore_records` | Buffer checklist clear case; assert retained capacity and fixed-capacity state |
+| `test_buffer_byte_buffer_self_append_keeps_source_after_growth` | [Corrected](buffer_implementation_batch.md) / Buffer module review; split and force relocation |
+| `test_buffer_byte_buffer_self_prepend_preserves_cursor_and_failure` | [Corrected](buffer_implementation_batch.md) / Buffer module review; split fixed-cap rejection from growable success |
+| `test_buffer_byte_buffer_shrink_to_fit_reduces_capacity` | [Corrected](buffer_implementation_batch.md) / Buffer module review; preserve nonzero cursor and payload |
+| `test_buffer_byte_buffer_lifecycle_guards_invalid_state_operations` | [Corrected](buffer_implementation_batch.md) / FND-06b existing-body lifecycle fixture repair |
+| `test_buffer_byte_buffer_sized_append_commits_only_complete_writes` | [Corrected](buffer_implementation_batch.md) / Buffer serialization follow-up; assert state after writer failure/short write |
+| `test_game_world_delta_snapshot_append_preserves_prefix_and_cursor` | [Corrected](buffer_implementation_batch.md) / Buffer serialization follow-up; prove cap denies helper growth before writer |
+| `test_voxel_generation_config_loads_legacy_ore_records` | [Corrected](buffer_implementation_batch.md) / Buffer checklist clear case; assert retained capacity and fixed-capacity state |
 
 The Buffer module review also specifies exact allocation refinements for FND-07b.1, FND-07c.1, FND-07d.1, FND-07e.1, BUF-OP-13 and BUF-OP-30. These are existing-ID body changes, but that table does not supply their exact `FT_TEST` names. They are six additional distinct modification candidates, not included in the seven named subtotal until their registration identities are traced. The two compile-time checks and test-only relocation/lock selectors are excluded.
 
@@ -287,21 +287,21 @@ The following exact A–P bodies are included in the subtotal above. Named targe
 | BMP | `test_bmp_empty_resize_and_extreme_brightness` | BMP-L13 initialization/destroy state assertions |
 | BMP | `test_bmp_rejects_encode_buffer_errors` | BMP-E07 output-size and byte preservation |
 | BMP | `test_bmp_rejects_invalid_pixel_coordinates_and_outputs` | BMP-E23/E24 share one body |
-| Compression | `test_compress_stream_options_disable_thread_safety_releases_mutex` | CMP-LS01 |
-| Compression | `test_ft_compress_stream_reports_deflate_init_failure` | CMP-MS01 |
-| Compression | `test_ft_compress_stream_reports_read_failure` | CMP-MS02 |
-| Compression | `test_ft_compress_stream_reports_deflate_failure` | CMP-MS03 |
-| Compression | `test_ft_compress_stream_reports_buffer_exhaustion` | CMP-MS04 |
-| Compression | `test_ft_compress_stream_reports_write_failure` | CMP-MS05 |
-| Compression | `test_ft_decompress_stream_reports_inflate_init_failure` | CMP-MS06 |
-| Compression | `test_ft_decompress_stream_reports_read_failure` | CMP-MS07 |
-| Compression | `test_ft_decompress_stream_reports_inflate_failure` | CMP-MS08 |
-| Compression | `test_ft_decompress_stream_reports_buffer_exhaustion` | CMP-MS09 |
-| Compression | `test_ft_decompress_stream_reports_stream_errors` | CMP-MS10 |
-| Compression | `test_ft_decompress_stream_reports_write_failure` | CMP-MS11 |
-| Compression | `test_ft_decompress_stream_rejects_trailing_bytes` | CMP-MS12 |
-| Compression | `test_ft_decompress_stream_reports_truncated_input` | CMP-MS13 |
-| Compression | `test_ft_decompress_vector_to_string_reports_allocator_failure` | CMP-AS01 |
+| Compression | `test_compress_stream_options_disable_thread_safety_releases_mutex` | CMP-LS01 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_compress_stream_reports_deflate_init_failure` | CMP-MS01 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_compress_stream_reports_read_failure` | CMP-MS02 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_compress_stream_reports_deflate_failure` | CMP-MS03 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_compress_stream_reports_buffer_exhaustion` | CMP-MS04 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_compress_stream_reports_write_failure` | CMP-MS05 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_inflate_init_failure` | CMP-MS06 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_read_failure` | CMP-MS07 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_inflate_failure` | CMP-MS08 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_buffer_exhaustion` | CMP-MS09 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_stream_errors` | CMP-MS10 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_write_failure` | CMP-MS11 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_rejects_trailing_bytes` | CMP-MS12 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_stream_reports_truncated_input` | CMP-MS13 [Corrected](compression_implementation_batch.md) |
+| Compression | `test_ft_decompress_vector_to_string_reports_allocator_failure` | CMP-AS01 [Corrected](compression_implementation_batch.md) |
 | Command | `test_command_stack_undo_failure_restores_undo_entry` | CMD-C02 |
 | Command | `test_command_stack_redo_failure_restores_redo_entry` | CMD-C03 |
 | Command | `test_command_stack_execute_reports_full_when_no_undo_capacity` | CMD-C04 |

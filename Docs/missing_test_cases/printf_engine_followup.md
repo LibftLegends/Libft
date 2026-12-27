@@ -1,5 +1,7 @@
 # Printf engine formatting and callback outcomes
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 The [Printf README](../../Modules/Printf/README.md) specifies printf-compatible output, a callback-based engine, and contiguous positional arguments. The [existing bounded tests](../../Test/Test/test_printf_snprintf.cpp) cover exact fit, truncation, positive dynamic width, rejected minimum width, several malformed format fields, sequential and positional `%ln`, and sequential `%jn` and `%tn`. This ledger adds independent behaviors and separates the format rules from output-stream injection.
 
 | ID | Single format or call | Required observation |

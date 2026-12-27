@@ -1,4 +1,4 @@
-#include "../test_internal.hpp"
+#include "test_printf_stream_probe.hpp"
 #include "../../Modules/Printf/printf.hpp"
 #include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -139,25 +139,33 @@ FT_TEST(test_ft_vfprintf_null_arguments_return_error)
     return (1);
 }
 
-FT_TEST(test_ft_vfprintf_write_failure_sets_errno)
+FT_TEST(test_ft_vfprintf_rejected_write_skips_flush)
 {
-    FILE *stream;
+    stream_probe probe;
+    FT_ASSERT(probe.file != ft_nullptr);
+    pf_set_stream_write_probe(stream_probe::reject_write);
+    pf_set_fflush_function(stream_probe::flush);
+    const int32_t result = call_ft_vfprintf(probe.file, "%s", "fail");
+    probe.reset();
+    FT_ASSERT_EQ(-1, result);
+    FT_ASSERT_EQ(1U, probe.writes);
+    FT_ASSERT(probe.exact);
+    FT_ASSERT_EQ(0U, probe.flushes);
+    FT_ASSERT(probe.contains(""));
+    return (1);
+}
 
-    stream = std::tmpfile();
-    if (stream == ft_nullptr)
-        return (0);
-#if defined(_WIN32) || defined(_WIN64)
-    int descriptor = _fileno(stream);
-    if (descriptor != -1)
-        _close(descriptor);
-#else
-    int descriptor = fileno(stream);
-    if (descriptor != -1)
-        close(descriptor);
-#endif
-    int printed = call_ft_vfprintf(stream, "%s", "fail");
-    FT_ASSERT_EQ(-1, printed);
-    fclose(stream);
+// PRT-O10
+FT_TEST(test_printf_failed_final_flush)
+{
+    stream_probe probe;
+    FT_ASSERT(probe.file != ft_nullptr);
+    probe.reject_flush = 1U;
+    pf_set_fflush_function(stream_probe::flush);
+    const int32_t result = call_ft_vfprintf(probe.file, "%s", "sent");
+    FT_ASSERT(probe.contains("sent"));
+    FT_ASSERT_EQ(-1, result);
+    FT_ASSERT_EQ(1U, probe.flushes);
     return (1);
 }
 

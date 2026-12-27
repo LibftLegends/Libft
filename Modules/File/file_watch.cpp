@@ -1,4 +1,5 @@
 #include "file_watch.hpp"
+#include "file_watch_test_hooks.hpp"
 #include "../Compatebility/compatebility_file_watch.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
 #include "../Template/move.hpp"
@@ -15,7 +16,7 @@ static thread_local ft_file_watch *g_file_watch_worker = ft_nullptr;
 ft_file_watch::ft_file_watch()
     : _path(), _callback(ft_nullptr), _typed_callback(ft_nullptr),
     _user_data(ft_nullptr), _thread(), _running(FT_FALSE), _stopped(FT_TRUE),
-    _debounce_milliseconds(0), _mutex(ft_nullptr), _state(ft_nullptr),
+    _cleanup_pending(FT_FALSE), _debounce_milliseconds(0), _mutex(ft_nullptr), _state(ft_nullptr),
     _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
     return ;
@@ -40,7 +41,10 @@ int32_t ft_file_watch::initialize()
     this->_user_data = ft_nullptr;
     this->_running = FT_FALSE;
     this->_stopped = FT_TRUE;
+    this->_cleanup_pending = FT_FALSE;
     this->_debounce_milliseconds = 0;
+    if (this->_thread.get_lifecycle_state() != FT_CLASS_STATE_INITIALISED)
+        (void)this->_thread.initialize();
     this->_state = cmp_file_watch_create();
     if (this->_state == ft_nullptr)
     {
@@ -61,7 +65,11 @@ int32_t ft_file_watch::initialize(const ft_file_watch &other)
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    {
+        const int32_t cleanup_error = this->destroy();
+        if (cleanup_error != FT_ERR_SUCCESS)
+            return (cleanup_error);
+    }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -86,7 +94,11 @@ int32_t ft_file_watch::initialize(ft_file_watch &&other)
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    {
+        const int32_t cleanup_error = this->destroy();
+        if (cleanup_error != FT_ERR_SUCCESS)
+            return (cleanup_error);
+    }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -127,6 +139,10 @@ int32_t ft_file_watch::destroy()
     disable_error = this->disable_thread_safety();
     const int32_t destroy_error = this->_path.destroy();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+#ifdef LIBFT_TEST_BUILD
+    if (g_watch_test_hooks && g_watch_test_hooks->destroy_error)
+        return (g_watch_test_hooks->destroy_error);
+#endif
     if (disable_error != FT_ERR_SUCCESS)
         return (disable_error);
     return (destroy_error);
@@ -257,6 +273,10 @@ int32_t ft_file_watch::watch_directory_internal(const char *path,
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (FT_ERR_INVALID_STATE);
     }
+#ifdef LIBFT_TEST_BUILD
+    if (g_watch_test_hooks && g_watch_test_hooks->before_path)
+        g_watch_test_hooks->before_path();
+#endif
     initialization_error = this->_path.assign(path, ft_strlen_size_t(path));
     if (initialization_error != FT_ERR_SUCCESS)
     {
@@ -281,14 +301,31 @@ int32_t ft_file_watch::watch_directory_internal(const char *path,
     }
     this->_running = FT_TRUE;
     this->_stopped = FT_FALSE;
-    new_thread = ft_thread(&ft_file_watch::event_loop, this);
-    if (!new_thread.joinable())
+#ifdef LIBFT_TEST_BUILD
+    if (g_watch_test_hooks && g_watch_test_hooks->before_launch)
+        g_watch_test_hooks->before_launch();
+#endif
+    int32_t launch_error = FT_ERR_INVALID_STATE;
+    try
+    {
+        new_thread = ft_thread(&ft_file_watch::event_loop, this);
+    }
+    catch (const std::bad_alloc &)
+    {
+        launch_error = FT_ERR_NO_MEMORY;
+    }
+    if (new_thread.get_lifecycle_state() != FT_CLASS_STATE_INITIALISED
+        || !new_thread.joinable())
     {
         this->_running.store(FT_FALSE);
         this->_stopped = FT_TRUE;
         cmp_file_watch_stop(this->_state);
+        this->_callback = ft_nullptr;
+        this->_typed_callback = ft_nullptr;
+        this->_user_data = ft_nullptr;
+        this->_path.clear();
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        return (FT_ERR_INVALID_STATE);
+        return (launch_error);
     }
     this->_thread = ft_move(new_thread);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
@@ -306,17 +343,29 @@ void ft_file_watch::stop()
         return ;
     this->_running.store(FT_FALSE);
     cmp_file_watch_request_stop(this->_state);
-    if (g_file_watch_worker == this || !this->_thread.joinable())
+    // An empty thread can also mean another caller is still joining it.
+    if (!this->_cleanup_pending.exchange(FT_FALSE))
     {
+        if (g_file_watch_worker == this || !this->_thread.joinable())
+        {
+            (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+            return ;
+        }
+        thread_to_join = ft_move(this->_thread);
+        (void)this->_thread.initialize();
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        return ;
+        thread_to_join.join();
+#ifdef LIBFT_TEST_BUILD
+        if (g_watch_test_hooks && g_watch_test_hooks->after_join)
+            g_watch_test_hooks->after_join();
+#endif
+        lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+        if (lock_error != FT_ERR_SUCCESS)
+        {
+            this->_cleanup_pending.store(FT_TRUE);
+            return ;
+        }
     }
-    thread_to_join = ft_move(this->_thread);
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    thread_to_join.join();
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
-    if (lock_error != FT_ERR_SUCCESS)
-        return ;
     cmp_file_watch_stop(this->_state);
     this->_stopped = FT_TRUE;
     this->_callback = ft_nullptr;

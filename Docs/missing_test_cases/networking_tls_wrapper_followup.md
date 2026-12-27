@@ -1,5 +1,7 @@
 # Networking TLS Wrapper Follow-up
 
+[Networking TLS wrappers draft registrations](networking_tls_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: borrowed `SSL *` read/write wrappers and the Networking TLS AEAD key/context setup helpers. Reviewed `Libft/AGENTS.md`, `Modules/Networking/ssl_wrapper.hpp`, `networking_ssl_wrapper.cpp`, `networking_tls_aead.hpp/.cpp`, the registered Networking SSL wrapper test, the OpenSSL-enabled TLS integration body in `Test/Test/test_encryption_aead.cpp`, `Docs/missing_test_cases/api_tls_lifecycle_followup.md`, `api_tls_owner_failures.md`, and the Encryption AEAD lifecycle, operation, and provider ledgers. OpenSSL remains the existing dependency. No code, tests, build files, or rollups were changed; no tests/builds were run.
 
 ## Existing coverage and ownership boundary

@@ -274,7 +274,6 @@ FT_TEST(test_readline_state_insert_and_delete_text)
     const char *buffer_pointer;
     int position;
 
-    ft_bzero(&state, sizeof(state));
     initialize_result = rl_initialize_state(&state);
     if (initialize_result != FT_ERR_SUCCESS)
         return (0);

@@ -5,6 +5,8 @@
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
+#include "voxel_lifecycle_guard.hpp"
+
 #include "voxel_internal.hpp"
 #include "../Errno/errno.hpp"
 #include "../Game/game_voxel_chunk.hpp"
@@ -3124,6 +3126,7 @@ int32_t voxel_generate_chunk(game_voxel_chunk &chunk,
     int32_t world_block_origin_x, int32_t world_block_origin_z,
     const char *seed_string) noexcept
 {
+    voxel_lifecycle_guard::require_active(chunk, "voxel_generate_chunk");
     voxel_generation_config config;
 
     if (voxel_default_generation_config(config) != FT_ERR_SUCCESS)
@@ -3908,6 +3911,8 @@ static int32_t voxel_generate_chunk_snapshot(game_voxel_chunk &chunk,
     ft_bool coordinate_seed_overridden, uint64_t coordinate_seed,
     uint32_t requested_stage_mask) noexcept
 {
+    voxel_lifecycle_guard::require_active(chunk, "voxel_generate_chunk_snapshot");
+    voxel_lifecycle_guard::require_active(requested_config, "voxel_generate_chunk_snapshot");
     voxel_generation_config config;
     if (config.initialize(requested_config) != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -3941,8 +3946,8 @@ int32_t voxel_generate_chunk_with_context(game_voxel_chunk &chunk,
     int32_t world_block_origin_x, int32_t world_block_origin_z,
     const char *seed_string, const voxel_generation_context &context) noexcept
 {
-    if (context.is_initialised() == FT_FALSE)
-        return (FT_ERR_INVALID_OPERATION);
+    voxel_lifecycle_guard::require_active(chunk, "voxel_generate_chunk_with_context");
+    voxel_lifecycle_guard::require_active(context, "voxel_generate_chunk_with_context");
     return (voxel_generate_chunk_from_config(chunk, world_block_origin_x,
         world_block_origin_z, seed_string, context.config(),
         voxel_get_cross_chunk_callbacks(context.config()), FT_TRUE,
@@ -3955,8 +3960,9 @@ int32_t voxel_generate_chunk_at_world_coordinate(game_voxel_chunk &chunk,
     const voxel_world_chunk_coordinate &coordinate,
     const char *seed_string, const voxel_generation_config &config) noexcept
 {
-    if (coordinate.is_initialised() == FT_FALSE)
-        return (FT_ERR_INVALID_ARGUMENT);
+    voxel_lifecycle_guard::require_active(chunk, "voxel_generate_chunk_at_world_coordinate");
+    voxel_lifecycle_guard::require_active(coordinate, "voxel_generate_chunk_at_world_coordinate");
+    voxel_lifecycle_guard::require_active(config, "voxel_generate_chunk_at_world_coordinate");
     return (voxel_generate_chunk_snapshot(chunk, 0, 0, seed_string, config,
         FT_TRUE, coordinate.hash(),
         VOXEL_STAGE_BASE_TERRAIN | VOXEL_STAGE_CAVES | VOXEL_STAGE_FLUIDS
@@ -3967,6 +3973,8 @@ int32_t voxel_generate_chunk_in_region(game_voxel_region &region,
     int32_t world_block_origin_x, int32_t world_block_origin_z,
     const char *seed_string, const voxel_generation_config &config) noexcept
 {
+    voxel_lifecycle_guard::require_active(region, "voxel_generate_chunk_in_region");
+    voxel_lifecycle_guard::require_active(config, "voxel_generate_chunk_in_region");
     voxel_generation_context context;
 
     if (voxel_generation_context_initialize(context, config)
@@ -3981,11 +3989,11 @@ int32_t voxel_generate_chunk_in_region_with_context(
     int32_t world_block_origin_z, const char *seed_string,
     const voxel_generation_context &context) noexcept
 {
+    voxel_lifecycle_guard::require_active(region, "voxel_generate_chunk_in_region_with_context");
+    voxel_lifecycle_guard::require_active(context, "voxel_generate_chunk_in_region_with_context");
     game_voxel_chunk *chunk;
     int32_t error_code;
 
-    if (context.is_initialised() == FT_FALSE)
-        return (FT_ERR_INVALID_OPERATION);
     error_code = region.load_chunk(voxel_floor_div(world_block_origin_x,
             GAME_VOXEL_CHUNK_WIDTH), voxel_floor_div(world_block_origin_z,
             GAME_VOXEL_CHUNK_DEPTH), &chunk);

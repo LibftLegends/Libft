@@ -77,6 +77,11 @@ int32_t game_server::initialize() noexcept
 int32_t game_server::initialize(const ft_sharedptr<game_world> &world,
     const char *auth_token) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(world.get_lifecycle_state(),
+        "game_server::initialize");
+    if (world)
+        errno_abort_if_uninitialised_or_destroyed(world->get_lifecycle_state(),
+            "game_server::initialize");
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         errno_abort_lifecycle(this->_initialised_state, "game_server::initialize",
@@ -351,6 +356,9 @@ int32_t game_server::send_to_client(int32_t client_handle,
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_server::send_to_client");
+    if (!message.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_server::send_to_client",
+            "message is not initialised");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

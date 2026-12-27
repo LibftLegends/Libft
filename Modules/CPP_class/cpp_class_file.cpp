@@ -1,4 +1,5 @@
 #include "class_file.hpp"
+#include "file_test_observer.hpp"
 #include "class_file_stream.hpp"
 #include "../Basic/basic.hpp"
 #include "../Errno/errno.hpp"
@@ -168,6 +169,10 @@ int32_t ft_file::close_descriptor() noexcept
     if (file_descriptor < 0)
         return (FT_ERR_SUCCESS);
     this->_file_descriptor = -1;
+#ifdef LIBFT_TEST_BUILD
+    if (file_test_observer::current)
+        return (file_test_observer::current->released(file_descriptor, su_close(file_descriptor)));
+#endif
     return (su_close(file_descriptor));
 }
 
@@ -180,7 +185,12 @@ int32_t ft_file::replace_descriptor(int32_t new_descriptor) noexcept
     const int32_t close_error = this->close_descriptor();
     if (close_error != FT_ERR_SUCCESS)
     {
-        (void)su_close(new_descriptor);
+#ifdef LIBFT_TEST_BUILD
+        if (file_test_observer::current)
+            (void)file_test_observer::current->released(new_descriptor, su_close(new_descriptor));
+        else
+#endif
+            (void)su_close(new_descriptor);
         return (close_error);
     }
     this->_file_descriptor = new_descriptor;
@@ -198,6 +208,10 @@ int32_t ft_file::open(const char* filename, int32_t flags, mode_t mode) noexcept
         pf_printf("Opening %s\n", filename);
     int32_t descriptor = -1;
     int32_t open_error = FT_ERR_SUCCESS;
+#ifdef LIBFT_TEST_BUILD
+    if (file_test_observer::current)
+        ++file_test_observer::current->opens;
+#endif
     int32_t final_error = su_open_with_error(filename, flags, mode, &descriptor,
         &open_error);
     if (final_error == FT_ERR_SUCCESS)
@@ -343,7 +357,23 @@ int32_t ft_file::seek(off_t offset, int32_t whence) noexcept
         final_error = FT_ERR_INVALID_HANDLE;
     else
     {
-        result = cmp_file_seek(this->_file_descriptor, ft_platform_cast<int64_t>(offset), whence);
+#ifdef LIBFT_TEST_BUILD
+        file_test_observer *observer = file_test_observer::current;
+        if (observer)
+        {
+            observer->sought = this->_file_descriptor;
+            observer->offset = ft_platform_cast<int64_t>(offset);
+            observer->origin = whence;
+        }
+        if (observer && observer->fail_seek == this->_file_descriptor)
+        {
+            observer->fail_seek = -1;
+            errno = EIO;
+            result = -1;
+        }
+        else
+#endif
+            result = cmp_file_seek(this->_file_descriptor, ft_platform_cast<int64_t>(offset), whence);
         if (result == -1)
             final_error = cmp_map_system_error_to_ft(errno);
     }

@@ -1,5 +1,7 @@
 # Time clock boundaries and failures
 
+All [22 clock and seven timezone cases](time_clock_batch.md) passed on Windows and Linux.
+
 This static review adds 22 ordinary cases for [active clocks](../../Modules/Time/time_active_clock.cpp), [high-resolution time](../../Modules/Time/time_high_resolution.cpp), and [clock translation](../../Modules/Time/time_monotonic_translate.cpp). It also specifies two existing-body corrections. The [Time owner inventory](time_owners.md) retains the earlier null and lifecycle cases.
 
 ## Active clock and high-resolution reads

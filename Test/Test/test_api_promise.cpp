@@ -42,6 +42,7 @@ template <typename PromiseType>
 static int32_t api_promise_test_text_response()
 {
     PromiseType promise;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, promise.initialize());
     FT_ASSERT_EQ(FT_FALSE, promise.is_ready());
     api_promise_test_response response = {"response"};
     api_promise_test_install_transport(response);
@@ -63,6 +64,7 @@ template <typename PromiseType>
 static int32_t api_promise_test_json_response()
 {
     PromiseType promise;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, promise.initialize());
     FT_ASSERT_EQ(FT_FALSE, promise.is_ready());
     api_promise_test_response response = {"{\"data\":{\"key\":\"value\"}}"};
     api_promise_test_install_transport(response);
@@ -96,7 +98,9 @@ FT_TEST(test_api_promise_tls_provider_behavior)
     FT_ASSERT_EQ(1, api_promise_test_json_response<api_tls_promise>());
 #else
     api_tls_string_promise text;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, text.initialize());
     api_tls_promise json;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, json.initialize());
     FT_ASSERT_EQ(FT_FALSE, text.request("127.0.0.1", 443, "GET", "/"));
     FT_ASSERT_EQ(FT_FALSE, json.request("127.0.0.1", 443, "GET", "/"));
     FT_ASSERT_EQ(FT_FALSE, text.is_ready());
@@ -108,6 +112,7 @@ FT_TEST(test_api_promise_tls_provider_behavior)
 FT_TEST(test_api_promise_releases_unpublished_response)
 {
     api_string_promise promise;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, promise.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, promise.enable_thread_safety());
     const ft_bool allocator_was_thread_safe = cma_is_thread_safe_enabled();
     if (allocator_was_thread_safe)

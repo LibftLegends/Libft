@@ -11,6 +11,7 @@ FT_TEST(test_game_dialogue_line_thread_safe_lifecycle)
     ft_vector<int32_t> next_line_ids;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, line.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, next_line_ids.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, speaker.initialize("villager"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, text.initialize("hello there"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS,

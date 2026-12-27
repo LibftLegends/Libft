@@ -1,5 +1,9 @@
 # Voxel nested configuration lifecycle cases
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 This checklist covers standalone `voxel_biome_definition`, `voxel_feature_rule`, `voxel_ore_rule`, `voxel_underground_structure_config`, `voxel_fluid_config`, and `voxel_layer_config`. Their [declarations](../../Modules/Voxel/voxel_config.hpp) and [implementations](../../Modules/Voxel/voxel_data.cpp) show scalar, fixed-array, and borrowed-template state. None allocates memory during the lifecycle methods reviewed here. The generation config owns additional storage and has its own checklist.
 
 [The existing nested configuration test](../../Test/Test/test_voxel_generator.cpp:2115) asserts initial success for all six classes, exercises selected setters, and asserts one destroy success per class. It does not assert the transitions below. [The JSON sweep](../../Test/Test/test_voxel_json_failure_sweep.cpp) and [unsigned roundtrip suite](../../Test/Test/test_voxel_json_unsigned_roundtrip.cpp) cover serialization and serialization failure. The [outer config copy test](../../Test/Test/test_voxel_config_copy.cpp) asserts rebasing of references in a full config copy. Those bodies provide neither standalone source/destination state coverage nor evidence that a standalone borrowed pointer should be rebased.

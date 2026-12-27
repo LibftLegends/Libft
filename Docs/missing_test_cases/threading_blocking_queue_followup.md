@@ -1,5 +1,11 @@
 # Scheduler blocking queue failure and lifecycle cases
 
+[Threading blocking queue parked consumers draft registrations](threading_blocking_waiters_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading blocking queue failure recovery draft registrations](threading_blocking_faults_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading blocking queue lifecycle and dispatch draft registrations](threading_blocking_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [blocking queue](../../Modules/Threading/task_scheduler.hpp) owns a mandatory queue mutex, optional public state mutex, condition helper and node-backed storage. The existing [three registered cases](../../Test/Test/test_pthread_blocking_queue_thread_safety.cpp) prove basic push/pop, optional safety and a two-waiter burst. The [earlier ledger](blocking_queue.md) records the first native mutex-init failure, node allocation failure, shutdown wakeup and a condition-init failure. The later-stage cases below target different operations.
 
 Use the [native lifecycle fixture](errno_diagnostic_cases.md) for abort cases. For owner failures select either a CMA allocation request or the exact native call through a test-build seam. Observe its object identity, call ordinal and consumed failure before checking cleanup. A bounded parked-waiter gate must establish both admission and completion. Keep the queue alive until all participants have left it.

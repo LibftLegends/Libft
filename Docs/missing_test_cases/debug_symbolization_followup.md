@@ -1,5 +1,7 @@
 # Debug symbolization and diagnostic publication
 
+[Verified Debug results and case index](debug_implementation_batch.md) cover the 24 planned Debug cases. Labels below reflect the original review. Compatebility cases are tracked separately.
+
 [Debug's wrapper](../../Modules/Debug/debug.cpp) passes all public arguments through to the compatibility symbolizer. The wrapper can supply its compiled source location for its own compatibility entry point when the backend leaves the location empty. [Existing tests](../../Test/Test/test_debug_symbolization.cpp) assert the real symbol name, real location, and Windows reuse after truncation. These cases isolate wrapper decisions from native lookup, debug symbols, process startup and cache state.
 
 Use a fixture-local compatibility-symbolizer seam for DB-S01–06. Use valid addresses of module functions and real caller buffers, record the forwarded address and capacities, and write fixture data only within those capacities. Start from the documented success baseline. Capture the direct return and stored Debug status separately, then remove the seam and restore the original enabled flag and success baseline before checking results. A fallback formatter seam is required only for DB-S06.

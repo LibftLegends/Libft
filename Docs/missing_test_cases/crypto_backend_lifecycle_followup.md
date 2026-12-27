@@ -1,5 +1,7 @@
 # Crypto backend lifecycle and forwarding
 
+[Crypto backend draft registrations](crypto_backend_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [backend owner](../../Modules/Crypto/crypto_network_backend.hpp) stores a fixed-size key for seal and open. Its [two registered tests](../../Test/Test/test_crypto_network_backend.cpp) call the wipe helper only. The [existing audit](crypto_lifecycle_backend.md) covers the missing normal forwarding, repeated destroy and output allocation cases. This follow-up compares the [backend implementation](../../Modules/Crypto/crypto_network_backend.cpp) with its [lifecycle contract](../../AGENTS.md) and actual callers.
 
 The random, wipe, hash, HMAC, public-key and key-derivation wrappers take their complete inputs directly and never read the instance's key or state. [The handshake](../../Modules/Networking/networking_handshake.cpp) uses those operations before key setup and during teardown. Preserve those calls by making the state-independent forwarding surface explicit. Seal and open require a keyed initialized owner. A successful seal or open can initialize the caller's output vector, as the normal standalone AEAD calls already do.

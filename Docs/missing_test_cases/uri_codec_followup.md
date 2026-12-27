@@ -1,5 +1,7 @@
 # URI percent codec wrapper follow-up
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 ## Scope and evidence
 
 This focused review compares `uri_percent_encode_component` and `uri_percent_decode_component` with their direct `FT_TEST` bodies and the decoder call through `uri_query_get_value`. The direct tests are `test_uri_percent_encode_component_encodes_reserved_bytes` and `test_uri_percent_decode_component_decodes_escaped_bytes`; the query wrapper delegates its matched value to the decoder with `output_size == ft_nullptr`.

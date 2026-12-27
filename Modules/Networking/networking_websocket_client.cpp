@@ -80,14 +80,24 @@ int32_t ft_websocket_client::initialize(const ft_websocket_client &other) noexce
 
 int32_t ft_websocket_client::initialize(ft_websocket_client &&other) noexcept
 {
-    int32_t initialize_error;
-
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    initialize_error = this->initialize(other);
-    if (initialize_error != FT_ERR_SUCCESS)
-        return (initialize_error);
-    (void)other.destroy();
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "ft_websocket_client::initialize",
+            "source is uninitialised");
+    int32_t result = this->destroy();
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (FT_ERR_SUCCESS);
+    result = this->_socket.move(other._socket);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->_mutex = other._mutex;
+    other._mutex = ft_nullptr;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
 

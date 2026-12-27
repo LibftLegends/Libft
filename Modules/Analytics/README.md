@@ -47,6 +47,9 @@ exporter and trace formatting changing the workload being measured.
 - `flush_exports()` waits for any active drain before taking over the queue. A
   callback that calls `flush_exports()` on its own session leaves the remaining
   work to the drain that is already running.
+- With one export buffer, draining temporarily owns that buffer. A producer
+  that needs the buffer during delivery receives FT_ERR_FULL. It can retry
+  once delivery completes. A nested flush from the callback is a no-op.
 - `analytics_session::destroy()` drains the exporter, flushes the file, and
   releases the session resources.
 - `analytics_session::get_export_error()` reports asynchronous file errors.

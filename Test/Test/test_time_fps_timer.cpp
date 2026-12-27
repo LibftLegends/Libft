@@ -113,7 +113,7 @@ FT_TEST(test_time_timer_zero_duration_finishes_immediately)
     return (1);
 }
 
-FT_TEST(test_time_timer_add_time_requires_running_timer)
+FT_TEST(test_time_timer_rejects_100ms_before_start)
 {
     time_timer  timer;
     int64_t     result;

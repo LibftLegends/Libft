@@ -1,3 +1,4 @@
+#include "encryption_file_test.hpp"
 #include "encryption.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Basic/class_nullptr.hpp"
@@ -13,7 +14,11 @@ int32_t encryption_fill_secure_buffer(uint8_t *buffer, ft_size_t buffer_length)
 {
     if (buffer == ft_nullptr || buffer_length == 0)
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    if (encryption_file_probe::entropy(buffer, buffer_length) != FT_ERR_SUCCESS)
+#else
     if (rng_secure_bytes(buffer, buffer_length) != FT_ERR_SUCCESS)
+#endif
         return (FT_ERR_INTERNAL);
     return (FT_ERR_SUCCESS);
 }
@@ -28,6 +33,9 @@ uint8_t *encryption_generate_symmetric_key(ft_size_t key_length)
     if (encryption_fill_secure_buffer(key_buffer, key_length) != FT_ERR_SUCCESS)
     {
         (void)cmp_secure_memzero(key_buffer, key_length);
+#ifdef LIBFT_TEST_BUILD
+        encryption_file_probe::observe(key_buffer, key_length);
+#endif
         cma_free(key_buffer);
         return (ft_nullptr);
     }

@@ -1,5 +1,7 @@
 # GetNextLine descriptor-cache follow-up
 
+[13 cache, read and join cases plus two support tests](get_next_line_cache_batch.md) passed on Windows and Linux. The support tests are separate from the production count.
+
 This static audit checks the [descriptor-cache implementation](../../Modules/GetNextLine/get_next_line.cpp), [direct tests](../../Test/Test/test_get_next_line.cpp), and [prior C API inventory](get_next_line_c_api.md). It adds seven missing production cases, one existing-body correction, and two test-support cases. The ten previously accepted C API cases retain their IDs.
 
 The original C API ledger listed five unestimated sites. The [file wrapper follow-up](get_next_line_file_wrapper_followup.md) resolves the fifth, post-prefix read/allocation failure, as two separate cases. Four sites remain unestimated.

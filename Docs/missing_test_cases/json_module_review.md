@@ -1,5 +1,19 @@
 # JSON broader review
 
+All 249 checklist entries have test registrations. The [earlier lifecycle batch](lifecycle_implementation_batch_2000.md) covers 66. The following drafts cover the remaining 183 and await compilation and execution. Historical review counts below are preserved.
+
+[JSON bridge and serialization draft registrations](json_bridge_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[JSON tree helpers and free I/O draft registrations](json_tree_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[JSON document lifecycle draft registrations](json_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[JSON document locks and I/O draft registrations](json_document_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[JSON streaming draft registrations](json_stream_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[JSON schema and migrations draft registrations](json_schema_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The broader source and registered-test review is complete for the 13 compiled files in the [JSon manifest](../../mk/modules/JSon.mk). The [document lifecycle](json_document_contract_followup.md), [lock](json_document_lock_followup.md), [ownership](json_document_ownership_cases.md), and [I/O](json_document_io_followup.md) inventories account for 149 previously accepted cases.
 
 | Follow-up | Additional cases |

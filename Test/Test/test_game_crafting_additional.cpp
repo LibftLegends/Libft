@@ -149,6 +149,7 @@ FT_TEST(test_game_crafting_missing_recipe)
     ft_sharedptr<game_item> result(new game_item());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, crafting.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.initialize(10, 10));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result->initialize());
     FT_ASSERT_EQ(FT_ERR_NOT_FOUND, crafting.craft_item(inventory, 999, result));
     return (1);
 }
@@ -160,6 +161,7 @@ FT_TEST(test_game_crafting_null_result)
     ft_sharedptr<game_item> result;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, crafting.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.initialize(10, 10));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, crafting.craft_item(inventory, 1, result));
     return (1);
 }

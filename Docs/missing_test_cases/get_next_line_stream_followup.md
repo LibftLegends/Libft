@@ -1,5 +1,7 @@
 # GetNextLine stream inventory follow-up
 
+[29 additional file and descriptor cases](get_next_line_file_batch.md) passed on Windows and Linux. The report includes the fix for GNL-FOWN-P01 and FND-09l5.
+
 This supplement reconciles `gnl_stream` source/header behavior with the current stream test bodies and the existing `get_next_line.md`, `get_next_line_file_ownership.md`, and `get_next_line_thread_safety_failure.md` ledgers. It is a read-only audit; no tests/builds were run and no source or test files were changed. It adds only atomic cases or corrections that do not double count accepted child IDs.
 
 ## Inventory result

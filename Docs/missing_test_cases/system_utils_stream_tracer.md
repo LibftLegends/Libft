@@ -1,5 +1,7 @@
 # System_utils stream and resource tracer failure cases
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md#descriptor-streams-and-resource-tracers) are recorded separately from this original audit.
+
 ## Stream operations
 
 The public `su_file` is a descriptor owner. [System_utils_file_stream.cpp](../../Modules/System_utils/System_utils_file_stream.cpp) sends writes directly through `su_write` and closes through `cmp_close`. It has no stream buffer or flush operation. This scope is distinct from the `FILE *` path in File, whose existing `ft_fclose` error test uses a CRT stream.

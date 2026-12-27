@@ -8,6 +8,15 @@
 #include <climits>
 #include <cerrno>
 
+#ifdef LIBFT_TEST_BUILD
+static thread_local t_pf_stream_write_probe g_pf_stream_write_probe = ft_nullptr;
+
+void pf_set_stream_write_probe(t_pf_stream_write_probe probe)
+{
+    g_pf_stream_write_probe = probe;
+}
+#endif
+
 static int32_t pf_stream_writer(const char *data, ft_size_t length, void *context,
     ft_size_t *written_count)
 {
@@ -17,7 +26,14 @@ static int32_t pf_stream_writer(const char *data, ft_size_t length, void *contex
         return (FT_ERR_OUT_OF_RANGE);
     FILE *stream = static_cast<FILE *>(context);
     errno = 0;
-    if (fwrite(data, 1U, FT_UINT64_TO_NATIVE_SIZE_CAST(length), stream) != length)
+    ft_size_t submitted;
+#ifdef LIBFT_TEST_BUILD
+    if (g_pf_stream_write_probe != ft_nullptr)
+        submitted = g_pf_stream_write_probe(data, length, stream);
+    else
+#endif
+        submitted = fwrite(data, 1U, FT_UINT64_TO_NATIVE_SIZE_CAST(length), stream);
+    if (submitted != length)
         return (FT_ERR_IO);
     *written_count += length;
     return (FT_ERR_SUCCESS);

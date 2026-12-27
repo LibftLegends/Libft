@@ -8,15 +8,32 @@
 #include "../Template/promise.hpp"
 #include "../Template/move.hpp"
 #include "../Errno/errno.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <mutex>
+
+#ifdef LIBFT_TEST_BUILD
+namespace concurrency_wait
+{
+    inline thread_local void (*observe)(std::unique_lock<std::mutex> &, bool) = ft_nullptr;
+    inline void boundary(std::unique_lock<std::mutex> &lock, bool waking)
+    {
+        if (observe)
+            observe(lock, waking);
+    }
+}
+#endif
 
 class ft_once
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct concurrency_probe;
+#endif
         mutable std::mutex _mutex;
         ft_bool _called;
         uint8_t _initialised_state;
@@ -40,10 +57,14 @@ class ft_once
 class ft_countdown_latch
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct concurrency_probe;
+#endif
         mutable std::mutex _mutex;
         std::condition_variable _condition;
         uint32_t _count;
         uint8_t _initialised_state;
+        uint64_t _lifetime = 0;
 
     public:
         ft_countdown_latch() noexcept;
@@ -66,12 +87,16 @@ class ft_countdown_latch
 class ft_barrier
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct concurrency_probe;
+#endif
         mutable std::mutex _mutex;
         std::condition_variable _condition;
         uint32_t _participant_count;
         uint32_t _waiting_count;
         uint32_t _generation;
         uint8_t _initialised_state;
+        uint64_t _lifetime = 0;
 
     public:
         ft_barrier() noexcept;
@@ -92,10 +117,15 @@ template <typename Type>
 class ft_thread_safe_queue
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct concurrency_probe;
+#endif
         mutable std::mutex _mutex;
         std::condition_variable _condition;
-        std::deque<Type> _queue;
+        std::optional<std::deque<Type>> _queue;
+        int32_t pop_unlocked(Type *output) noexcept;
         uint8_t _initialised_state;
+        uint64_t _lifetime = 0;
 
     public:
         ft_thread_safe_queue() noexcept;
@@ -122,6 +152,7 @@ template <typename ValueType, typename Function>
 int pt_async(ft_promise<ValueType> &promise, const ft_cancellation_token &token,
     Function function)
 {
+    promise.require_pending_owner("pt_async");
     if (token.is_cancellation_requested() == FT_TRUE)
     {
         promise.set_value(ValueType());
@@ -139,6 +170,7 @@ template <typename Function>
 int pt_async(ft_promise<void> &promise, const ft_cancellation_token &token,
     Function function)
 {
+    promise.require_pending_owner("pt_async");
     if (token.is_cancellation_requested() == FT_TRUE)
     {
         promise.set_value();
@@ -169,9 +201,23 @@ ft_thread_safe_queue<Type>::~ft_thread_safe_queue() noexcept
 template <typename Type>
 int32_t ft_thread_safe_queue<Type>::initialize() noexcept
 {
+    std::unique_lock<std::mutex> lock(this->_mutex);
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
-    this->_queue.clear();
+    {
+        lock.unlock();
+        errno_abort_lifecycle(FT_CLASS_STATE_INITIALISED,
+            "ft_thread_safe_queue::initialize", "already initialised");
+    }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    try
+    {
+        this->_queue.emplace();
+    }
+    catch (const std::bad_alloc &)
+    {
+        return (FT_ERR_NO_MEMORY);
+    }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
 }
@@ -180,13 +226,10 @@ template <typename Type>
 int32_t ft_thread_safe_queue<Type>::destroy() noexcept
 {
     std::lock_guard<std::mutex> lock(this->_mutex);
-
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
-    }
-    this->_queue.clear();
+    ++this->_lifetime;
+    this->_queue.reset();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     this->_condition.notify_all();
     return (FT_ERR_SUCCESS);
@@ -195,13 +238,18 @@ int32_t ft_thread_safe_queue<Type>::destroy() noexcept
 template <typename Type>
 int32_t ft_thread_safe_queue<Type>::push(const Type &value) noexcept
 {
-    std::lock_guard<std::mutex> lock(this->_mutex);
-
+    std::unique_lock<std::mutex> lock(this->_mutex);
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    {
+        const uint8_t state = this->_initialised_state;
+
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::push", "uninitialised or destroyed");
+    }
+
     try
     {
-        this->_queue.push_back(value);
+        this->_queue->push_back(value);
     }
     catch (...)
     {
@@ -214,13 +262,18 @@ int32_t ft_thread_safe_queue<Type>::push(const Type &value) noexcept
 template <typename Type>
 int32_t ft_thread_safe_queue<Type>::push(Type &&value) noexcept
 {
-    std::lock_guard<std::mutex> lock(this->_mutex);
-
+    std::unique_lock<std::mutex> lock(this->_mutex);
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    {
+        const uint8_t state = this->_initialised_state;
+
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::push", "uninitialised or destroyed");
+    }
+
     try
     {
-        this->_queue.push_back(ft_move(value));
+        this->_queue->push_back(ft_move(value));
     }
     catch (...)
     {
@@ -231,37 +284,71 @@ int32_t ft_thread_safe_queue<Type>::push(Type &&value) noexcept
 }
 
 template <typename Type>
+int32_t ft_thread_safe_queue<Type>::pop_unlocked(Type *output) noexcept
+{
+    try
+    {
+        *output = ft_move(this->_queue->front());
+    }
+    catch (const std::bad_alloc &)
+    {
+        return (FT_ERR_NO_MEMORY);
+    }
+    catch (...)
+    {
+        return (FT_ERR_INTERNAL);
+    }
+    this->_queue->pop_front();
+    return (FT_ERR_SUCCESS);
+}
+
+template <typename Type>
 int32_t ft_thread_safe_queue<Type>::try_pop(Type *output) noexcept
 {
-    std::lock_guard<std::mutex> lock(this->_mutex);
+    std::unique_lock<std::mutex> lock(this->_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    {
+        const uint8_t state = this->_initialised_state;
+
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::try_pop", "uninitialised or destroyed");
+    }
 
     if (output == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
-    if (this->_queue.empty())
+    if (this->_queue->empty())
         return (FT_ERR_EMPTY);
-    *output = ft_move(this->_queue.front());
-    this->_queue.pop_front();
-    return (FT_ERR_SUCCESS);
+    return (this->pop_unlocked(output));
 }
 
 template <typename Type>
 int32_t ft_thread_safe_queue<Type>::blocking_pop(Type *output) noexcept
 {
     std::unique_lock<std::mutex> lock(this->_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    {
+        const uint8_t state = this->_initialised_state;
+
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::blocking_pop", "uninitialised or destroyed");
+    }
+    const uint64_t lifetime = this->_lifetime;
 
     if (output == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
-    while (this->_queue.empty() && this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+    while (this->_lifetime == lifetime && this->_queue->empty())
+    {
+#ifdef LIBFT_TEST_BUILD
+        concurrency_wait::boundary(lock, false);
+#endif
         this->_condition.wait(lock);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+#ifdef LIBFT_TEST_BUILD
+        concurrency_wait::boundary(lock, true);
+#endif
+    }
+    if (this->_lifetime != lifetime)
         return (FT_ERR_TERMINATED);
-    *output = ft_move(this->_queue.front());
-    this->_queue.pop_front();
-    return (FT_ERR_SUCCESS);
+    return (this->pop_unlocked(output));
 }
 
 template <typename Type>
@@ -269,21 +356,32 @@ int32_t ft_thread_safe_queue<Type>::blocking_pop_for(Type *output,
     uint32_t timeout_milliseconds) noexcept
 {
     std::unique_lock<std::mutex> lock(this->_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    {
+        const uint8_t state = this->_initialised_state;
+
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::blocking_pop_for", "uninitialised or destroyed");
+    }
+    const uint64_t lifetime = this->_lifetime;
     std::chrono::milliseconds timeout(timeout_milliseconds);
 
     if (output == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
-    if (this->_queue.empty() && this->_condition.wait_for(lock, timeout, [this]()
-            { return (!this->_queue.empty()
-                    || this->_initialised_state != FT_CLASS_STATE_INITIALISED); }) == false)
+#ifdef LIBFT_TEST_BUILD
+    if (this->_queue->empty())
+        concurrency_wait::boundary(lock, false);
+#endif
+    if (this->_queue->empty() && this->_condition.wait_for(lock, timeout, [this, lifetime]()
+            { return (this->_lifetime != lifetime
+                    || !this->_queue->empty()); }) == false)
         return (FT_ERR_TIMEOUT);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+#ifdef LIBFT_TEST_BUILD
+    concurrency_wait::boundary(lock, true);
+#endif
+    if (this->_lifetime != lifetime)
         return (FT_ERR_TERMINATED);
-    *output = ft_move(this->_queue.front());
-    this->_queue.pop_front();
-    return (FT_ERR_SUCCESS);
+    return (this->pop_unlocked(output));
 }
 
 template <typename Type>
@@ -293,30 +391,47 @@ int32_t ft_thread_safe_queue<Type>::blocking_pop(Type *output,
     if (token.is_valid() == FT_FALSE)
         return (this->blocking_pop(output));
     std::unique_lock<std::mutex> lock(this->_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    {
+        const uint8_t state = this->_initialised_state;
+
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::blocking_pop", "uninitialised or destroyed");
+    }
+    const uint64_t lifetime = this->_lifetime;
 
     if (output == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
-    while (this->_queue.empty() && this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+    while (this->_lifetime == lifetime && this->_queue->empty())
     {
         if (token.is_cancellation_requested() == FT_TRUE)
             return (FT_ERR_TERMINATED);
+#ifdef LIBFT_TEST_BUILD
+        concurrency_wait::boundary(lock, false);
+#endif
         this->_condition.wait_for(lock, std::chrono::milliseconds(10));
+#ifdef LIBFT_TEST_BUILD
+        concurrency_wait::boundary(lock, true);
+#endif
     }
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    if (this->_lifetime != lifetime)
         return (FT_ERR_TERMINATED);
-    *output = ft_move(this->_queue.front());
-    this->_queue.pop_front();
-    return (FT_ERR_SUCCESS);
+    return (this->pop_unlocked(output));
 }
 
 template <typename Type>
 ft_bool ft_thread_safe_queue<Type>::empty() const noexcept
 {
-    std::lock_guard<std::mutex> lock(this->_mutex);
+    std::unique_lock<std::mutex> lock(this->_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    {
+        const uint8_t state = this->_initialised_state;
 
-    if (this->_queue.empty())
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::empty", "uninitialised or destroyed");
+    }
+
+    if (this->_queue->empty())
         return (FT_TRUE);
     return (FT_FALSE);
 }
@@ -324,9 +439,16 @@ ft_bool ft_thread_safe_queue<Type>::empty() const noexcept
 template <typename Type>
 ft_size_t ft_thread_safe_queue<Type>::size() const noexcept
 {
-    std::lock_guard<std::mutex> lock(this->_mutex);
+    std::unique_lock<std::mutex> lock(this->_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    {
+        const uint8_t state = this->_initialised_state;
 
-    return (static_cast<ft_size_t>(this->_queue.size()));
+        lock.unlock();
+        errno_abort_lifecycle(state, "ft_thread_safe_queue::size", "uninitialised or destroyed");
+    }
+
+    return (static_cast<ft_size_t>(this->_queue->size()));
 }
 
 #endif

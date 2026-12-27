@@ -1,5 +1,7 @@
 # Command module test-case census
 
+[All 28 planned additions and three existing corrections verified](command_implementation_batch.md). The original review below records the planning baseline.
+
 The broader review is complete for the [public API](../../Modules/Command/command.hpp) and the [15 registered bodies](../../Test/Test/test_command.cpp). The [storage follow-up](command_storage_followup.md) adds 10 cases, and the [operation follow-up](command_operations_followup.md) adds six, for **28 accepted cases** across the module. Three existing bodies need corrections or stronger assertions.
 
 The stack borrows its arrays and does not allocate. The operation tests require destination capacity to be checked before invoking a callback, so returning FT_ERR_FULL leaves both the model and history unchanged. Distinct storage and action-alias tests cover recording the same descriptor that ran. Native Windows execution remains pending.

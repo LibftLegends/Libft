@@ -2,7 +2,7 @@
 #include "../../Modules/Application/application.hpp"
 #include "../../Modules/Filesystem/filesystem.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
-#include "../../Modules/Time/time.hpp"
+#include "test_application_login_clock.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -128,6 +128,7 @@ FT_TEST(test_application_settings_configuration_and_service_integration)
     FT_ASSERT_EQ(1, timeout_seconds);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.get_login_signal_output_file_descriptor(output_file_descriptor));
     FT_ASSERT_EQ(pipe_descriptors[1], output_file_descriptor);
+    application_login_clock login_clock;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.request_login_signal_one_time_password("alice"));
     FT_ASSERT_EQ(0, close(pipe_descriptors[1]));
     std::memset(output_buffer, 0, sizeof(output_buffer));

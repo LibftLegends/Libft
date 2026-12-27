@@ -1,4 +1,6 @@
 #include "../test_internal.hpp"
+#include <atomic>
+#include <cerrno>
 #include "../../Modules/Game/game_pathfinding.hpp"
 #include "../../Modules/Game/game_map3d.hpp"
 #include "../../Modules/Template/vector.hpp"
@@ -17,6 +19,7 @@
 struct path_step_update_args
 {
     game_path_step *step_pointer;
+    std::atomic<ft_bool> stop{FT_FALSE};
     int           iterations;
     int           result_code;
 };
@@ -24,6 +27,7 @@ struct path_step_update_args
 struct path_step_read_args
 {
     game_path_step *step_pointer;
+    std::atomic<ft_bool> stop{FT_FALSE};
     int           iterations;
     int           result_code;
 };
@@ -32,6 +36,7 @@ struct pathfinding_recalc_args
 {
     game_pathfinding   *finder_pointer;
     const game_map3d   *grid_pointer;
+    std::atomic<ft_bool> stop{FT_FALSE};
     int               iterations;
     int               result_code;
 };
@@ -40,9 +45,22 @@ struct pathfinding_read_args
 {
     game_pathfinding   *finder_pointer;
     const game_map3d   *grid_pointer;
+    std::atomic<ft_bool> stop{FT_FALSE};
     int               iterations;
     int               result_code;
 };
+
+// A timed-out worker still owns references to its arguments and the shared
+// objects. Keep the timeout as a failure, but stop and join before cleanup.
+static int32_t finish_path_worker(pthread_t thread, std::atomic<ft_bool> &stop,
+    long timeout_ms, int32_t &join_result)
+{
+    join_result = pt_thread_timed_join(thread, ft_nullptr, timeout_ms);
+    if (join_result != ETIMEDOUT)
+        return (join_result);
+    stop.store(FT_TRUE);
+    return (pt_thread_timed_join(thread, ft_nullptr, 30000L));
+}
 
 static void *path_step_update_task(void *argument)
 {
@@ -53,7 +71,7 @@ static void *path_step_update_task(void *argument)
     if (arguments == ft_nullptr)
         return (ft_nullptr);
     index = 0;
-    while (index < arguments->iterations)
+    while (index < arguments->iterations && !arguments->stop.load())
     {
         size_t coordinate_value;
 
@@ -77,7 +95,7 @@ static void *path_step_read_task(void *argument)
     if (arguments == ft_nullptr)
         return (ft_nullptr);
     index = 0;
-    while (index < arguments->iterations)
+    while (index < arguments->iterations && !arguments->stop.load())
     {
         size_t x_value;
         size_t y_value;
@@ -119,7 +137,7 @@ static void *pathfinding_recalc_task(void *argument)
     if (arguments == ft_nullptr)
         return (ft_nullptr);
     index = 0;
-    while (index < arguments->iterations)
+    while (index < arguments->iterations && !arguments->stop.load())
     {
         ft_vector<game_path_step> thread_path;
         int thread_path_initialize_result;
@@ -153,7 +171,7 @@ static void *pathfinding_read_task(void *argument)
     if (arguments == ft_nullptr)
         return (ft_nullptr);
     index = 0;
-    while (index < arguments->iterations)
+    while (index < arguments->iterations && !arguments->stop.load())
     {
         ft_vector<game_path_step> thread_path;
         int thread_path_initialize_result;
@@ -218,7 +236,7 @@ FT_TEST(test_path_step_thread_safety)
     pthread_t read_thread;
     int create_update_result;
     int create_read_result;
-    int join_result;
+    int32_t join_result;
     int index;
     int test_failed;
     const char *failure_expression;
@@ -356,7 +374,8 @@ FT_TEST(test_path_step_thread_safety)
     }
     if (create_update_result == 0)
     {
-        join_result = pt_thread_timed_join(update_thread, ft_nullptr, join_timeout_ms);
+        FT_ASSERT_EQ(0, finish_path_worker(update_thread, update_arguments->stop,
+            join_timeout_ms, join_result));
         if (join_result != 0 && test_failed == 0)
         {
             test_failed = 1;
@@ -366,7 +385,8 @@ FT_TEST(test_path_step_thread_safety)
     }
     if (create_read_result == 0)
     {
-        join_result = pt_thread_timed_join(read_thread, ft_nullptr, join_timeout_ms);
+        FT_ASSERT_EQ(0, finish_path_worker(read_thread, read_arguments->stop,
+            join_timeout_ms, join_result));
         if (join_result != 0 && test_failed == 0)
         {
             test_failed = 1;
@@ -413,7 +433,7 @@ FT_TEST(test_pathfinding_thread_safety)
     pthread_t read_thread;
     int32_t create_recalc_result = 1;
     int32_t create_read_result = 1;
-    int join_result;
+    int32_t join_result;
     int index;
     int test_failed;
     const char *failure_expression;
@@ -500,7 +520,8 @@ FT_TEST(test_pathfinding_thread_safety)
     }
     if (create_recalc_result == 0)
     {
-        join_result = pt_thread_timed_join(recalc_thread, ft_nullptr, join_timeout_ms);
+        FT_ASSERT_EQ(0, finish_path_worker(recalc_thread, recalc_arguments->stop,
+            join_timeout_ms, join_result));
         if (join_result != 0 && test_failed == 0)
         {
             test_failed = 1;
@@ -510,7 +531,8 @@ FT_TEST(test_pathfinding_thread_safety)
     }
     if (create_read_result == 0)
     {
-        join_result = pt_thread_timed_join(read_thread, ft_nullptr, join_timeout_ms);
+        FT_ASSERT_EQ(0, finish_path_worker(read_thread, read_arguments->stop,
+            join_timeout_ms, join_result));
         if (join_result != 0 && test_failed == 0)
         {
             test_failed = 1;

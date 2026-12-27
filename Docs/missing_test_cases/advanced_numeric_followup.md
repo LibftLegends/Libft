@@ -1,5 +1,7 @@
 # Advanced numeric conversion follow-up
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 Static review of the native Windows workspace. This sheet covers direct `adv_atoi` input cases not asserted by an existing Advanced test body. Each ID is one input and one independently observable result. No source, tests, or builds were changed or run.
 
 `test_adv_atoi_parses_number` checks a positive value. `test_adv_atoi_accepts_explicit_sign` checks `+42`. `test_adv_atoi_rejects_invalid_input` checks malformed text, leading whitespace, and null. `test_adv_atoi_allocation_failure` checks a valid value whose result allocation is denied. These bodies do not check negative input, zero, signed limits, or range rejection. The `ft_atoi` wraparound test does not cover `adv_atoi`, which validates the complete input with `ft_validate_int` before calling `ft_atoi`.

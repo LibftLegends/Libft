@@ -1,4 +1,5 @@
 #include "rng.hpp"
+#include "rng_provider_test_hooks.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
 #include "../Errno/errno.hpp"
 #include "../Basic/limits.hpp"
@@ -10,6 +11,10 @@ int32_t rng_secure_bytes(unsigned char *buffer, ft_size_t length)
 {
     if (buffer == ft_nullptr && length > 0)
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    if (rng_bytes_for_test)
+        return (rng_bytes_for_test(buffer, length));
+#endif
     return (cmp_rng_secure_bytes(buffer, length));
 }
 

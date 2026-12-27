@@ -13,6 +13,9 @@
 
 class ft_bitset
 {
+#ifdef LIBFT_TEST_BUILD
+    friend struct bitset_state_probe;
+#endif
     private:
         static constexpr ft_size_t BITS_PER_BLOCK = sizeof(ft_size_t) * CHAR_BIT;
 

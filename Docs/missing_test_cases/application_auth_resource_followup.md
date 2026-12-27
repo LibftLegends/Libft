@@ -1,5 +1,7 @@
 # Application auth service resource and output cases
 
+[Application service resource boundaries draft registrations](application_service_resources_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These are public service tests of its own lifecycle and cleanup. The individual Storage backend and settings field failures remain tracked in their owning checklists. Start each failure fixture with private Windows paths and a fixture-owned service or settings object. Observe the targeted operation and the previous successful stages, and verify cleanup before the object leaves scope.
 
 | ID | Status | Test case |

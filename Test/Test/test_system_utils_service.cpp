@@ -45,8 +45,9 @@ FT_TEST(test_su_service_daemonize_creates_pid_file)
 #endif
     remove_file_if_exists(pid_path);
     su_service_force_no_fork(true);
-    FT_ASSERT_EQ(0, su_service_daemonize(".", pid_path, false));
-    su_service_force_no_fork(false);
+    const int32_t status = su_service_daemonize(".", pid_path, FT_FALSE);
+    su_service_force_no_fork(FT_FALSE);
+    FT_ASSERT_EQ(0, status);
     pid_file = std::fopen(pid_path, "r");
     FT_ASSERT(pid_file != ft_nullptr);
     std::memset(buffer, 0, sizeof(buffer));

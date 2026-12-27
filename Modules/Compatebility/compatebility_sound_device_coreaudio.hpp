@@ -14,7 +14,11 @@
 
 class ft_sound_device_coreaudio : public ft_sound_device
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         AudioQueueRef           _audio_queue;
         AudioQueueBufferRef     _buffers[2];
         uint32_t                _bytes_per_frame;

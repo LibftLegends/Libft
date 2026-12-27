@@ -1,5 +1,7 @@
 # Regex owner and allocation follow-up
 
+[Verified cases and current lifecycle contract](regex_implementation_batch.md) supersede the original coverage estimates below.
+
 Native Windows source-only inventory of Regex lifecycle, resource, and allocation behavior. Compared `Modules/Regex/regex.hpp/.cpp`, `Test/Test/test_regex_count_matches.cpp`, and [`regex.md`](regex.md). No source or test files were changed, and no builds or tests were run.
 
 ## Accepted independently runnable cases

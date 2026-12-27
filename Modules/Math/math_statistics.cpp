@@ -98,6 +98,17 @@ double ft_mean(const double *values, int32_t array_size)
         sum += values[array_index];
         array_index++;
     }
+    if (std::isinf(sum))
+    {
+        sum = 0.0;
+        array_index = 0;
+        while (array_index < array_size)
+        {
+            sum += values[array_index] / array_size;
+            ++array_index;
+        }
+        return (sum);
+    }
     return (sum / array_size);
 }
 

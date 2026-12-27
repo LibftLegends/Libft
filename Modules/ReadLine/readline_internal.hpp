@@ -53,6 +53,11 @@ struct s_readline_state
 };
 
 typedef struct s_readline_state readline_state_t;
+#ifdef LIBFT_TEST_BUILD
+inline thread_local void (*g_rl_before_key)(const readline_state_t &, int32_t) = ft_nullptr;
+const pt_recursive_mutex *rl_customization_mutex_for_test();
+inline thread_local int32_t g_rl_backend_calls = 0;
+#endif
 
 typedef int32_t (*t_rl_key_binding_callback)(readline_state_t *state, const char *prompt, void *user_data);
 
@@ -73,6 +78,7 @@ int32_t        rl_handle_tab_completion(readline_state_t *state, const char *pro
 int32_t        rl_handle_printable_char(readline_state_t *state, char character, const char *prompt);
 int32_t        rl_handle_reverse_history_search_key(readline_state_t *state, const char *prompt, void *user_data);
 int32_t        rl_update_display_metrics(readline_state_t *state);
+int32_t        rl_redraw_locked(readline_state_t *state, const char *prompt);
 int32_t        rl_utf8_compute_columns(const char *string, int32_t *columns);
 int32_t        rl_utf8_find_previous_grapheme(const char *buffer, int32_t cursor_pos,
             int32_t *start_byte, int32_t *end_byte, int32_t *display_width);

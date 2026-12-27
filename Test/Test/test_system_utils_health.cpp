@@ -170,6 +170,10 @@ FT_TEST(test_su_health_result_allocation_failure_reports_no_memory)
     const int32_t first_run_callbacks = callbacks;
     const ft_bool healthy = result.healthy;
     const int32_t error = result.error_code;
+    const uint8_t name_state = result.name.get_lifecycle_state();
+    const uint8_t detail_state = result.detail.get_lifecycle_state();
+    const ft_bool empty = detail_state == FT_CLASS_STATE_INITIALISED
+        && result.detail.size() == 0U;
     (void)result.name.destroy();
     (void)result.detail.destroy();
     const int32_t end_status = test_cma_failure_controller_end(controller);
@@ -179,6 +183,9 @@ FT_TEST(test_su_health_result_allocation_failure_reports_no_memory)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, begin_status);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, arm_status);
     FT_ASSERT_EQ(1U, attempts);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, name_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, detail_state);
+    FT_ASSERT(empty);
     FT_ASSERT_EQ(1, first_run_callbacks);
     FT_ASSERT_EQ(-1, status);
     FT_ASSERT_EQ(FT_FALSE, healthy);

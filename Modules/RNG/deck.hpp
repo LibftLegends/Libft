@@ -17,6 +17,9 @@ template<typename ElementType>
 class ft_deck : public ft_vector<ElementType*>
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct rng_owner_probe;
+#endif
         mutable pt_recursive_mutex *_mutex;
         uint8_t _initialised_state;
 

@@ -46,7 +46,8 @@ int32_t voxel_world_chunk_coordinate::initialize() noexcept
     int32_t error_code;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_world_chunk_coordinate::initialize",
+            "called while object is already initialised");
     error_code = this->_chunk_x.initialize();
     if (error_code != FT_ERR_SUCCESS)
     {
@@ -70,8 +71,15 @@ int32_t voxel_world_chunk_coordinate::initialize(
 {
     int32_t error_code;
 
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "voxel_world_chunk_coordinate::initialize source",
+            "called with uninitialised source object");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -118,8 +126,15 @@ uint32_t voxel_world_chunk_coordinate::move(
 {
     uint32_t error_code;
 
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "voxel_world_chunk_coordinate::move source",
+            "called with uninitialised source object");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -154,33 +169,53 @@ ft_bool voxel_world_chunk_coordinate::is_initialised() const noexcept
 int32_t voxel_world_chunk_coordinate::set_chunk_coordinates(
     const char *chunk_x, const char *chunk_z) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || chunk_x == ft_nullptr || chunk_z == ft_nullptr)
+    ft_big_number next_x;
+    ft_big_number next_z;
+    int32_t error_code;
+
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_world_chunk_coordinate::set_chunk_coordinates");
+    if (chunk_x == ft_nullptr || chunk_z == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    this->_chunk_x.assign(chunk_x);
-    const int32_t x_error = this->_chunk_x.get_error();
-    if (x_error != FT_ERR_SUCCESS)
-        return (x_error);
-    this->_chunk_z.assign(chunk_z);
-    const int32_t z_error = this->_chunk_z.get_error();
+    error_code = next_x.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    next_x.assign(chunk_x);
+    error_code = next_x.get_error();
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    error_code = next_z.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    next_z.assign(chunk_z);
+    error_code = next_z.get_error();
+    if (error_code != FT_ERR_SUCCESS)
+        return (error_code);
+    // Both private axes are mutex-free. Moving transfers ownership without allocating.
+    this->_chunk_x.move(next_x);
+    this->_chunk_z.move(next_z);
     this->_hash = voxel_hash_world_coordinate(this->_chunk_x.c_str(), this->_chunk_z.c_str());
-    return (z_error);
+    return (FT_ERR_SUCCESS);
 }
 
 const ft_big_number &voxel_world_chunk_coordinate::chunk_x() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_world_chunk_coordinate::chunk_x");
     return (this->_chunk_x);
 }
 
 const ft_big_number &voxel_world_chunk_coordinate::chunk_z() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_world_chunk_coordinate::chunk_z");
     return (this->_chunk_z);
 }
 
 uint64_t voxel_world_chunk_coordinate::hash() const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (0U);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_world_chunk_coordinate::hash");
     return (this->_hash);
 }
 

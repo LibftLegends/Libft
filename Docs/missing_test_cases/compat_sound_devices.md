@@ -1,5 +1,7 @@
 # Compatebility native sound devices
 
+See the [sound device results](compat_sound_batch.md) for current Compatebility test coverage.
+
 This review adds **30 ordinary MISSING cases** and **one existing-body correction**. The DUMB public factory and base lifecycle tests retain their existing counts. No historical MISSING rows are retired.
 
 The [Windows](../../Modules/Compatebility/Compatebility_dumb_sound_win32.cpp), [ALSA](../../Modules/Compatebility/Compatebility_dumb_sound_linux_alsa.cpp), and [CoreAudio](../../Modules/Compatebility/Compatebility_dumb_sound_macos_coreaudio.cpp) adapters were matched to the [Windows playback tests](../../Test/Test/test_dumb_sound_win32_playback.cpp), the [standalone CoreAudio check](../../Test/Efficiency/Standalone/check_macos_coreaudio_offline.cpp), and the [DUMB ownership audit](dumb.md). Use scoped device shims and fixture clips that outlive playback. Linux and macOS cases have source and test-body evidence only under the current Windows-only execution requirement.

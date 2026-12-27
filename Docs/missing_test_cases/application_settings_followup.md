@@ -1,5 +1,7 @@
 # Application settings follow-up
 
+[Application settings transitions draft registrations](application_settings_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and exact FT_TEST body inventory for `application_settings` arguments, setter/getter behavior, and allocation rollback. Reconciled against `application_lifecycle.md`, the Application README, `application_settings.hpp/.cpp`, `test_application_settings.cpp`, and `test_application_settings_lifecycle.cpp`. The existing operation-state matrix (APP-SET-G01–G17, each with uninitialized/destroyed receiver cases) and lifecycle IDs in `application_lifecycle.md` are referenced, not duplicated. No source, tests, builds, or rollups were changed or run.
 
 ## Independent missing cases

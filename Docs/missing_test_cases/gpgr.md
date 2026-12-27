@@ -1,5 +1,7 @@
 # GPGR missing-test census
 
+**Eight shader and loader cases passed. All [39 window cases](gpgr_window_batch.md) also passed.** See the [GPGR shaders and loader results](gpgr_shader_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Windows source and registered `FT_TEST` body review, 2026-12-07. One independently runnable lifecycle/state gap is retained. No test, code, or build was changed or run. The review used the GPGR implementation and test bodies directly; fake GL function-pointer seams in `test_gpgr_shader.cpp` are existing test infrastructure, not raw object fixtures.
 
 ## Confirmed missing case

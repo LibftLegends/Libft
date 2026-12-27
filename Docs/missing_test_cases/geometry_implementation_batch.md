@@ -1,5 +1,7 @@
 # Geometry regression batch
 
+[Geometry lock tracker draft registrations](geometry_tracker_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 147 new FT_TEST registrations across six files. Counts include strengthened coverage, separate hook windows for previously grouped assertions and additional numeric regressions.
 
 | File | Count | Inventory |

@@ -69,8 +69,34 @@ FT_TEST(test_chunk_mesh_respects_transparent_neighbors)
         VOXEL_GENERATOR_SHRUB_BLOCK));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_initialize(mesh));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk(mesh, chunk));
-    FT_ASSERT_EQ(44, mesh.vertices.size());
-    FT_ASSERT_EQ(66, mesh.indices.size());
+    // The stone keeps all six faces. The shrub has two double-sided quads.
+    FT_ASSERT_EQ(40U, mesh.vertices.size());
+    FT_ASSERT_EQ(60U, mesh.indices.size());
+    uint32_t stone_faces[6] = {};
+    uint32_t shrub_vertices = 0U;
+    ft_size_t index = 0U;
+    while (index < mesh.vertices.size())
+    {
+        const chunk_mesh_vertex &vertex = mesh.vertices[index++];
+        if (vertex.block_id == VOXEL_GENERATOR_STONE_BLOCK)
+        {
+            FT_ASSERT(vertex.face <= CHUNK_MESH_FACE_SOUTH);
+            stone_faces[vertex.face]++;
+        }
+        else
+        {
+            FT_ASSERT_EQ(VOXEL_GENERATOR_SHRUB_BLOCK, vertex.block_id);
+            FT_ASSERT_EQ(CHUNK_MESH_FACE_UP, vertex.face);
+            shrub_vertices++;
+        }
+    }
+    FT_ASSERT_EQ(16U, shrub_vertices);
+    index = 0U;
+    while (index < 6U)
+    {
+        FT_ASSERT_EQ(4U, stone_faces[index]);
+        index++;
+    }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(mesh));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
     return (1);

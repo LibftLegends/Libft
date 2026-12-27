@@ -1,5 +1,7 @@
 # `ft_string_proxy` forwarding: remaining cases
 
+[CPP_class string proxies draft registrations](cpp_class_string_proxies_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This inventory covers the member proxy `operator+` in [the public header](../../Modules/CPP_class/class_string.hpp) and [implementation](../../Modules/CPP_class/cpp_class_string_methods.cpp). The successful chain in `test_cpp_class_string_proxy_assignment_can_retry_after_copy_failure` calls the member overloads explicitly for C-string and char. The separately named `test_ft_string_operator_plus_chain_from_char_prefix_succeeds` currently asserts an allocation error in direct char-prefix concatenation.
 
 The proxy type is explicitly exempt from lifecycle helpers/state guards under `Libft/AGENTS.md`'s proxy exception. The underlying `ft_string` operands still obey lifecycle guards. Rows below are separate, independently runnable outcomes; no allocation or failure-path bug reproduction is proposed.

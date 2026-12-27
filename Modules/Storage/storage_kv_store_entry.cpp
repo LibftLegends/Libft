@@ -1,4 +1,5 @@
 #include "kv_store.hpp"
+#include "storage_mutex_test_hooks.hpp"
 
 #include "../Errno/errno_internal.hpp"
 #include "../Basic/class_nullptr.hpp"
@@ -47,6 +48,8 @@ int32_t s_kv_store_snapshot_entry::initialize(
     this->expiration_timestamp = other.expiration_timestamp;
     other.has_expiration = FT_FALSE;
     other.expiration_timestamp = 0;
+    (void)other.key.destroy();
+    (void)other.value.destroy();
     return (FT_ERR_SUCCESS);
 }
 
@@ -106,6 +109,8 @@ int32_t s_kv_store_operation::initialize(
     other._has_value = FT_FALSE;
     other._has_ttl = FT_FALSE;
     other._ttl_seconds = -1;
+    (void)other._key.destroy();
+    (void)other._value.destroy();
     return (FT_ERR_SUCCESS);
 }
 
@@ -155,13 +160,21 @@ int32_t kv_store_entry::enable_thread_safety() noexcept
         "kv_store_entry::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
         return (FT_ERR_SUCCESS);
+#ifdef LIBFT_TEST_BUILD
+    mutex_pointer = storage_mutex_test::allocate();
+#else
     mutex_pointer = new (std::nothrow) pt_recursive_mutex();
+#endif
     if (mutex_pointer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     mutex_error = mutex_pointer->initialize();
     if (mutex_error != FT_ERR_SUCCESS)
     {
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(mutex_pointer);
+#else
         delete mutex_pointer;
+#endif
         return (mutex_error);
     }
     this->_mutex = mutex_pointer;
@@ -323,7 +336,9 @@ int32_t kv_store_entry::set_value(const ft_string &value) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "kv_store_entry::set_value(const ft_string &)");
     ft_string replacement;
-    const int32_t error_code = replacement.initialize(value);
+    int32_t error_code = replacement.initialize();
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = replacement.assign(value);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     return (this->commit_value(replacement, FT_FALSE, FT_FALSE, 0));

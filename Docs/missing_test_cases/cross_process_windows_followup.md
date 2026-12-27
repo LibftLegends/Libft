@@ -1,5 +1,7 @@
 # CrossProcess Windows integration follow-up
 
+**All cases on this page passed.** See the [CrossProcess results](cross_process_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Scoped inventory of public CrossProcess mapping/read/write behavior on Windows, reconciled against `cross_process.md`, `compat_cross_process.md`, and actual test bodies in `test_cross_process_memory_windows.cpp`, `test_cross_process_mutex_wait.cpp`, and `test_cross_process_receive.cpp`. Use only fixture-created mappings, mutexes, and connected local sockets, or the existing one-shot unlock status hook. All message fields and result strings must be initialized and valid except for the single ordinary outcome under test. No arbitrary process access, malformed descriptors, exploit workflow, production/test/build/rollup changes, or test runs.
 
 The existing ledger already owns public receive mutex-timeout behavior as CP-WIN-01. The Compatibility ledger owns helper-level mapping/view failures, wait errors, native unlock failure, and wire/transport shims; those are not repeated. The Windows integration body currently covers write success and zero-filling, receive allocation failure and retry, successful consumption, and the synthetic post-release unlock status on receive.

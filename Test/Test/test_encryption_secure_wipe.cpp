@@ -38,6 +38,17 @@ FT_TEST(test_encryption_secure_wipe_overwrites_bytes)
         data_buffer[buffer_index] = static_cast<unsigned char>(0xAB);
         buffer_index++;
     }
+    // CSY-S01
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, encryption_secure_wipe(data_buffer + 1U, 6U));
+    FT_ASSERT_EQ(0xAB, data_buffer[0]);
+    FT_ASSERT_EQ(0xAB, data_buffer[7]);
+    buffer_index = 1U;
+    while (buffer_index < 7U)
+    {
+        FT_ASSERT_EQ(0, data_buffer[buffer_index]);
+        data_buffer[buffer_index] = 0xAB;
+        ++buffer_index;
+    }
     FT_ASSERT_EQ(0, encryption_secure_wipe(data_buffer, 8));
     buffer_index = 0;
     while (buffer_index < 8)

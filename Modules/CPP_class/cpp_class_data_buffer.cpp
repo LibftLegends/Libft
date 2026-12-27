@@ -113,9 +113,9 @@ DataBuffer::~DataBuffer() noexcept
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return ;
     }
-    int32_t destroy_error = this->destroy();
-    if (destroy_error != FT_ERR_SUCCESS)
-        this->set_error(destroy_error);
+    const int32_t previous = DataBuffer::_last_error;
+    (void)this->destroy();
+    this->set_error(previous);
     return ;
 }
 
@@ -211,17 +211,23 @@ int32_t DataBuffer::initialize(const DataBuffer &other) noexcept
         this->set_operation_error(prepare_error);
         return (prepare_error);
     }
-    const int32_t copy_error = this->_buffer.append(other._buffer.begin(),
-        other._buffer.size());
+    const int32_t copy_error = this->_buffer.copy_from(other._buffer);
     if (copy_error == FT_ERR_SUCCESS)
+    {
         this->_read_pos = other._read_pos;
+        this->_operation_error = other._operation_error;
+        this->_ok = other._ok;
+    }
     (void)pt_recursive_mutex_unlock_if_not_null(second_locked->_mutex);
     (void)pt_recursive_mutex_unlock_if_not_null(first_locked->_mutex);
     if (copy_error == FT_ERR_SUCCESS)
         this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     else
         (void)this->_buffer.destroy();
-    this->set_operation_error(copy_error);
+    if (copy_error == FT_ERR_SUCCESS)
+        this->set_error(this->_operation_error);
+    else
+        this->set_operation_error(copy_error);
     return (copy_error);
 }
 
@@ -405,21 +411,18 @@ ft_bool DataBuffer::seek(ft_size_t position) noexcept
 DataBuffer::operator ft_bool() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "DataBuffer::operator ft_bool");
-    const_cast<DataBuffer *>(this)->set_operation_error(FT_ERR_SUCCESS);
     return (this->_ok);
 }
 
 ft_bool DataBuffer::good() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "DataBuffer::good");
-    const_cast<DataBuffer *>(this)->set_operation_error(FT_ERR_SUCCESS);
     return (this->_ok);
 }
 
 ft_bool DataBuffer::bad() const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "DataBuffer::bad");
-    const_cast<DataBuffer *>(this)->set_operation_error(FT_ERR_SUCCESS);
     return (!this->_ok);
 }
 
@@ -481,7 +484,8 @@ int32_t DataBuffer::get_error() const noexcept
 
 const char *DataBuffer::get_error_str() const noexcept
 {
-    return (ft_strerror(this->get_error()));
+    errno_abort_if_uninitialised(this->_initialised_state, "DataBuffer::get_error_str");
+    return (ft_strerror(DataBuffer::_last_error));
 }
 
 int32_t DataBuffer::get_operation_error() const noexcept

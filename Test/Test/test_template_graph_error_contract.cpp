@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Template/graph.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Errno/errno.hpp"
@@ -45,6 +46,8 @@ FT_TEST(test_template_graph_error_contract_add_edge_success)
 
 FT_TEST(test_template_graph_neighbors_append_atomically_on_growth_failure)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_graph<int32_t> graph;
     ft_vector<ft_size_t> neighbors;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, graph.initialize());
@@ -59,10 +62,12 @@ FT_TEST(test_template_graph_neighbors_append_atomically_on_growth_failure)
         FT_ASSERT_EQ(FT_ERR_SUCCESS, graph.get_error());
         ++index;
     }
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const auto attempts = heap.control.allocation_attempts;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     graph.neighbors(0U, neighbors);
     const int32_t result = graph.get_error();
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(attempts + 1U, heap.control.allocation_attempts);
+    FT_ASSERT(heap.control.denied_size >= 11U * sizeof(ft_size_t));
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, result);
     FT_ASSERT_EQ(1U, neighbors.size());
     FT_ASSERT_EQ(99U, neighbors[0]);

@@ -310,7 +310,7 @@ vector3 vector3::normalize() const
     return (vector3(components[0], components[1], components[2]));
 }
 
-uint32_t vector3::enable_thread_safety() noexcept
+int32_t vector3::enable_thread_safety() noexcept
 {
     pt_recursive_mutex *mutex_pointer;
     int32_t mutex_error;
@@ -326,13 +326,13 @@ uint32_t vector3::enable_thread_safety() noexcept
     if (mutex_error != FT_ERR_SUCCESS)
     {
         delete mutex_pointer;
-        return (vector3::set_error(static_cast<uint32_t>(mutex_error)));
+        return (vector3::set_error(mutex_error));
     }
     this->_mutex = mutex_pointer;
     return (vector3::set_error(FT_ERR_SUCCESS));
 }
 
-uint32_t vector3::disable_thread_safety() noexcept
+int32_t vector3::disable_thread_safety() noexcept
 {
     int32_t mutex_error;
 
@@ -344,7 +344,7 @@ uint32_t vector3::disable_thread_safety() noexcept
         delete this->_mutex;
         this->_mutex = ft_nullptr;
         if (mutex_error != FT_ERR_SUCCESS)
-            return (vector3::set_error(static_cast<uint32_t>(mutex_error)));
+            return (vector3::set_error(mutex_error));
     }
     return (vector3::set_error(FT_ERR_SUCCESS));
 }

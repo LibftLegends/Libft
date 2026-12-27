@@ -7,6 +7,11 @@
 
 #include "crypto_primitives.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+inline thread_local int32_t (*test_label_status)(ft_size_t){};
+inline thread_local ft_bool *test_label_wiped{};
+#endif
+
 struct crypto_hkdf_sha256_label
 {
     const uint8_t *info;

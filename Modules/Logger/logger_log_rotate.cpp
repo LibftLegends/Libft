@@ -11,6 +11,12 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include "../Errno/errno.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "logger_file_test_hooks.hpp"
+# define cmp_open logger_test_open
+# define cmp_close logger_test_close
+# define cmp_file_get_size_and_mtime logger_test_metadata
+#endif
 
 static int32_t logger_build_rotation_path(const ft_string &rotation_base,
     ft_size_t entry_index, ft_string &path)
@@ -190,7 +196,11 @@ int32_t logger_write_rotating_file(s_file_sink *sink, const char *message)
             error = FT_ERR_INVALID_OPERATION;
     }
     if (error == FT_ERR_SUCCESS && should_rotate == FT_TRUE)
+    {
         logger_execute_rotation(sink);
+        if (sink->file_descriptor == -1)
+            error = FT_ERR_IO;
+    }
     file_sink_unlock(sink, acquired);
     return (error);
 }

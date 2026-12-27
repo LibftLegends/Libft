@@ -1,0 +1,74 @@
+# Application service receiver guards tests awaiting verification
+
+66 registrations are written. No compilation or execution has been attempted for this batch. The verified totals remain unchanged.
+
+Two lifecycle states for each public operation and state query. Ordinary arguments and initialized sentinels isolate receiver failures. Temporary files contain synthetic local fixture data.
+
+| Checklist | Registration |
+| --- | --- |
+| [APP-AUTH-G01-D](application_auth_lifecycle_followup.md) | [test_application_service_register_user_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G01-U](application_auth_lifecycle_followup.md) | [test_application_service_register_user_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G02-D](application_auth_lifecycle_followup.md) | [test_application_service_authenticate_user_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G02-U](application_auth_lifecycle_followup.md) | [test_application_service_authenticate_user_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G03-D](application_auth_lifecycle_followup.md) | [test_application_service_user_exists_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G03-U](application_auth_lifecycle_followup.md) | [test_application_service_user_exists_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G04-D](application_auth_lifecycle_followup.md) | [test_application_service_remove_user_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G04-U](application_auth_lifecycle_followup.md) | [test_application_service_remove_user_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G05-D](application_auth_lifecycle_followup.md) | [test_application_service_set_manual_login_approval_enabled_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G05-U](application_auth_lifecycle_followup.md) | [test_application_service_set_manual_login_approval_enabled_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G06-D](application_auth_lifecycle_followup.md) | [test_application_service_is_manual_login_approval_enabled_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G06-U](application_auth_lifecycle_followup.md) | [test_application_service_is_manual_login_approval_enabled_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G07-D](application_auth_lifecycle_followup.md) | [test_application_service_set_login_approval_required_for_user_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G07-U](application_auth_lifecycle_followup.md) | [test_application_service_set_login_approval_required_for_user_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G08-D](application_auth_lifecycle_followup.md) | [test_application_service_is_login_approval_required_for_user_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G08-U](application_auth_lifecycle_followup.md) | [test_application_service_is_login_approval_required_for_user_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G09-D](application_auth_lifecycle_followup.md) | [test_application_service_approve_login_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G09-U](application_auth_lifecycle_followup.md) | [test_application_service_approve_login_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G10-D](application_auth_lifecycle_followup.md) | [test_application_service_revoke_login_approval_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G10-U](application_auth_lifecycle_followup.md) | [test_application_service_revoke_login_approval_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G11-D](application_auth_lifecycle_followup.md) | [test_application_service_is_login_approved_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G11-U](application_auth_lifecycle_followup.md) | [test_application_service_is_login_approved_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G12-D](application_auth_lifecycle_followup.md) | [test_application_service_set_login_signal_output_file_descriptor_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G12-U](application_auth_lifecycle_followup.md) | [test_application_service_set_login_signal_output_file_descriptor_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G13-D](application_auth_lifecycle_followup.md) | [test_application_service_get_login_signal_output_file_descriptor_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G13-U](application_auth_lifecycle_followup.md) | [test_application_service_get_login_signal_output_file_descriptor_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G14-D](application_auth_lifecycle_followup.md) | [test_application_service_set_login_signal_token_timeout_seconds_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G14-U](application_auth_lifecycle_followup.md) | [test_application_service_set_login_signal_token_timeout_seconds_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G15-D](application_auth_lifecycle_followup.md) | [test_application_service_get_login_signal_token_timeout_seconds_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G15-U](application_auth_lifecycle_followup.md) | [test_application_service_get_login_signal_token_timeout_seconds_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G16-D](application_auth_lifecycle_followup.md) | [test_application_service_set_login_session_timeout_seconds_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G16-U](application_auth_lifecycle_followup.md) | [test_application_service_set_login_session_timeout_seconds_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G17-D](application_auth_lifecycle_followup.md) | [test_application_service_get_login_session_timeout_seconds_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G17-U](application_auth_lifecycle_followup.md) | [test_application_service_get_login_session_timeout_seconds_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G18-D](application_auth_lifecycle_followup.md) | [test_application_service_end_user_session_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G18-U](application_auth_lifecycle_followup.md) | [test_application_service_end_user_session_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G19-D](application_auth_lifecycle_followup.md) | [test_application_service_is_user_logged_in_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G19-U](application_auth_lifecycle_followup.md) | [test_application_service_is_user_logged_in_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G20-D](application_auth_lifecycle_followup.md) | [test_application_service_get_logged_in_usernames_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G20-U](application_auth_lifecycle_followup.md) | [test_application_service_get_logged_in_usernames_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G21-D](application_auth_lifecycle_followup.md) | [test_application_service_get_failed_login_count_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G21-U](application_auth_lifecycle_followup.md) | [test_application_service_get_failed_login_count_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G22-D](application_auth_lifecycle_followup.md) | [test_application_service_get_consecutive_failed_login_count_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G22-U](application_auth_lifecycle_followup.md) | [test_application_service_get_consecutive_failed_login_count_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G23-D](application_auth_lifecycle_followup.md) | [test_application_service_get_last_failed_login_ip_address_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G23-U](application_auth_lifecycle_followup.md) | [test_application_service_get_last_failed_login_ip_address_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G24-D](application_auth_lifecycle_followup.md) | [test_application_service_get_last_failed_login_timestamp_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G24-U](application_auth_lifecycle_followup.md) | [test_application_service_get_last_failed_login_timestamp_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G25-D](application_auth_lifecycle_followup.md) | [test_application_service_get_last_successful_login_ip_address_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G25-U](application_auth_lifecycle_followup.md) | [test_application_service_get_last_successful_login_ip_address_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G26-D](application_auth_lifecycle_followup.md) | [test_application_service_get_last_successful_login_timestamp_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G26-U](application_auth_lifecycle_followup.md) | [test_application_service_get_last_successful_login_timestamp_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G27-D](application_auth_lifecycle_followup.md) | [test_application_service_get_login_session_client_ip_address_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G27-U](application_auth_lifecycle_followup.md) | [test_application_service_get_login_session_client_ip_address_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G28-D](application_auth_lifecycle_followup.md) | [test_application_service_get_login_session_timestamp_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G28-U](application_auth_lifecycle_followup.md) | [test_application_service_get_login_session_timestamp_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G29-D](application_auth_lifecycle_followup.md) | [test_application_service_login_user_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G29-U](application_auth_lifecycle_followup.md) | [test_application_service_login_user_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G30-D](application_auth_lifecycle_followup.md) | [test_application_service_login_with_signal_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G30-U](application_auth_lifecycle_followup.md) | [test_application_service_login_with_signal_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G31-D](application_auth_lifecycle_followup.md) | [test_application_service_request_login_signal_one_time_password_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G31-U](application_auth_lifecycle_followup.md) | [test_application_service_request_login_signal_one_time_password_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G32-D](application_auth_lifecycle_followup.md) | [test_application_service_authenticate_login_signal_one_time_password_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G32-U](application_auth_lifecycle_followup.md) | [test_application_service_authenticate_login_signal_one_time_password_fresh](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G33-D](application_auth_lifecycle_followup.md) | [test_application_service_is_initialised_destroyed](../../Test/Test/test_application_service_guards.cpp) |
+| [APP-AUTH-G33-U](application_auth_lifecycle_followup.md) | [test_application_service_is_initialised_fresh](../../Test/Test/test_application_service_guards.cpp) |

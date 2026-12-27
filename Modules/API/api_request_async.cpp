@@ -270,7 +270,8 @@ ft_bool api_async_submit(void (*worker)(api_async_request *),
     try
     {
         ft_thread thread_worker(worker, data);
-        if (thread_worker.joinable())
+        if (thread_worker.get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+            && thread_worker.joinable())
         {
             thread_worker.detach();
             return (FT_TRUE);

@@ -1,5 +1,9 @@
 # Threading lock guard ownership cases
 
+[Threading guard arguments and release draft registrations](threading_guard_release_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading unique lock ownership draft registrations](threading_unique_locks_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed [unique_lock.hpp](../../Modules/Threading/unique_lock.hpp), [lock_guard.hpp](../../Modules/Threading/lock_guard.hpp), [errno_guard.hpp](../../Modules/Threading/errno_guard.hpp), the [Threading README](../../Modules/Threading/README.md) and [pthread_internal.hpp](../../Modules/PThread/pthread_internal.hpp). The complete Test tree search found no direct use of these guards. Mutex primitive tests provide setup precedents and do not establish wrapper ownership. Each ID denotes one registration. U is default constructed, I is initialized and D follows checked explicit destruction.
 
 Use initialized real `pt_mutex` and `pt_recursive_mutex` objects with the existing test-only lock overrides. Reset overrides before cleanup. Sample error codes before calling `owns_lock()`, `is_initialised()` or `mutex()`, since these accessors reset the guard's TLS error. Use test-build fields or PThread ownership queries to check postconditions without clearing error evidence. Recursive-depth tests may check the validation field or require two known release steps with the caller still owning after the first. Death fixtures use the existing lifecycle harness and keep cleanup outside a Windows signal jump.

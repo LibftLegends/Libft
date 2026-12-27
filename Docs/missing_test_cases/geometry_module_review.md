@@ -1,5 +1,7 @@
 # Geometry broader review
 
+[Geometry lock tracker draft registrations](geometry_tracker_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The broader source and registered-test review is complete for the six compiled sources in the [Geometry manifest](../../mk/modules/Geometry.mk). The [previous inventory](geometry.md), [shape intersections](geometry_shapes_followup.md), and [point queries](geometry_coordinates_followup.md) account for 14 accepted cases.
 
 | Follow-up | Additional cases |

@@ -1,5 +1,7 @@
 # Advanced regression batch
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 85 new FT_TEST registrations. Counts include strengthened checks and aliases, so they do not represent 85 distinct missing IDs.
 
 | File | Registrations | Inventory coverage |

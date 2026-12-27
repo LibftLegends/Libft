@@ -1,4 +1,5 @@
 #include "time.hpp"
+#include "time_pacing_test_hooks.hpp"
 #include "time_fps.hpp"
 
 #include "../Basic/class_nullptr.hpp"
@@ -38,7 +39,7 @@ int32_t time_fps::initialize(void) noexcept
         errno_abort_lifecycle(this->_initialised_state, "time_fps::initialize", "already initialised");
     this->_frame_duration_ms = 0.0;
     this->_frames_per_second = static_cast<int64_t>(0);
-    this->_last_frame_time = std::chrono::steady_clock::now();
+    this->_last_frame_time = TIME_PACING_NOW();
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
 }
@@ -166,13 +167,13 @@ int32_t time_fps::set_frames_per_second(int64_t frames_per_second) noexcept
     {
         this->_frames_per_second = static_cast<int64_t>(0);
         this->_frame_duration_ms = 0.0;
-        this->_last_frame_time = std::chrono::steady_clock::now();
+        this->_last_frame_time = TIME_PACING_NOW();
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (FT_ERR_INVALID_ARGUMENT);
     }
     this->_frames_per_second = frames_per_second;
     this->_frame_duration_ms = 1000.0 / static_cast<double>(frames_per_second);
-    this->_last_frame_time = std::chrono::steady_clock::now();
+    this->_last_frame_time = TIME_PACING_NOW();
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (FT_ERR_SUCCESS);
 }
@@ -191,13 +192,13 @@ void time_fps::sleep_to_next_frame(void) noexcept
         int64_t elapsed;
         double remaining_ms;
 
-        now = std::chrono::steady_clock::now();
+        now = TIME_PACING_NOW();
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - this->_last_frame_time).count();
         remaining_ms = this->_frame_duration_ms - static_cast<double>(elapsed);
         if (remaining_ms >= 1.0)
         {
-            time_sleep_ms(static_cast<uint32_t>(remaining_ms));
-            now = std::chrono::steady_clock::now();
+            TIME_PACING_SLEEP(static_cast<uint32_t>(remaining_ms));
+            now = TIME_PACING_NOW();
         }
         this->_last_frame_time = now;
     }

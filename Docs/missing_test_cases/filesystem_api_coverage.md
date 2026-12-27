@@ -1,5 +1,7 @@
 # Filesystem API coverage: temporary paths and traversal
 
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence
 
 This audit maps every declaration in `Libft/Modules/Filesystem/filesystem.hpp` to direct test evidence or an existing accepted checklist. It focuses on `filesystem_temp_path` and `filesystem_walk_recursive`, plus path declaration cross-references. Atomic replacement remains counted in [`file_atomic_replace.md`](file_atomic_replace.md); canonical paths and resolved-root ownership remain in [`filesystem_canonicalization_ownership.md`](filesystem_canonicalization_ownership.md); lexical and stdio helpers remain in [`file_stdio_path_helpers.md`](file_stdio_path_helpers.md). Those IDs are aliases, not new cases here.

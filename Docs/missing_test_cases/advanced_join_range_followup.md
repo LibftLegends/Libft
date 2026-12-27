@@ -1,5 +1,7 @@
 # Advanced join and range follow-up
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 Static audit of `adv_strjoin`, `adv_strjoin_multiple`, `adv_split`, `adv_strtrim`, and `adv_substr` source against registered `FT_TEST` bodies. This supplements [advanced_core.md](advanced_core.md); its accepted AC/FND IDs are not counted again. No implementation or tests were changed or run.
 
 ## Verified independent gaps

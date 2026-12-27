@@ -1,5 +1,7 @@
 # Void future test inventory
 
+[Template future void draft registrations](template_future_void_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows verification on 2026-12-19 covered 14 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_future_void-14) lists their IDs and registrations and supersedes their original missing labels below.
 
 Reviewed `ft_future<void>` in `Modules/Template/future.hpp`, its void promise wait call sites, shared-pointer binding operations, and direct future test registrations. U means default-constructed or constructed with a binding but not initialized, I initialized, and D explicitly destroyed. Each ID denotes one registration.

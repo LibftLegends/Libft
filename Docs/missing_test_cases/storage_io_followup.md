@@ -1,5 +1,9 @@
 # Storage Persistence I/O Follow-up
 
+[Storage disk failures draft registrations](storage_disk_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage persistence boundaries draft registrations](storage_persistence_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `kv_store` persistence stages only: initialization reads, backend loading, encrypted snapshot preparation, snapshot adapters, and durable file publication. Transaction batches and background worker compaction are excluded. This is a source-only audit of `Libft/AGENTS.md`, `Docs/missing_test_cases/storage.md`, Storage persistence implementations, compatibility hooks, and registered test bodies. No tests, builds, or code were changed.
 
 ## Existing registered coverage reviewed

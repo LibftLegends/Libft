@@ -1,5 +1,7 @@
 # Analytics public API and test-body audit
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 The [broader Analytics review](analytics_module_review.md) gives the current module totals. The provisional stream and startup rows here are expanded in the [native failure-stage checklist](analytics_exporter_io_followup.md). The earlier exact buffer-maximum candidate is accepted as AN-SO-03 in the [session operations checklist](analytics_session_operations_followup.md).
 
 Count-only audit of `analytics_session`, its runtime registration/scope API, output initialization and current exported queue behavior. This expands `AN-L5`–`AN-O2` from `tmp/libft_perf_review/missing-tests-count-services.md` and the atomic rows `AN-L5a`–`AN-O3a` in `tmp/libft_perf_review/missing-tests-atomic-math-services.md`. It preserves those aliases and distinguishes confirmed uncovered cases from policy or seam questions.

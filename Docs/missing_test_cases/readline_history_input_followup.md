@@ -1,5 +1,7 @@
 # ReadLine history and input follow-up inventory
 
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
 Native-Windows source-to-test review of ReadLine history storage, history input paths, and allocation gates, using exact `FT_TEST` registrations/bodies and `Libft/Docs/missing_test_cases/readline.md`. This is a follow-up inventory; it does not change source or tests. No builds, tests, WSL commands, or unsafe pointer reproductions were performed.
 
 ## Distinct bounded outcomes to add

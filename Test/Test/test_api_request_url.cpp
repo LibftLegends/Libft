@@ -162,6 +162,7 @@ FT_TEST(test_api_request_host_dispatches_minimum_and_maximum_ports)
     (void)api_request_string_host("127.0.0.1", 0U, "GET", "/", ft_nullptr,
         ft_nullptr, &status, 0);
     api_streaming_handler handler{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, handler.initialize());
     const ft_bool stream_result = api_request_stream_host("127.0.0.1", 65535U,
         "GET", "/", &handler, ft_nullptr, ft_nullptr, 0);
     api_clear_transport_hooks();

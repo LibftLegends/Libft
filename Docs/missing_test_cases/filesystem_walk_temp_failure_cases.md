@@ -1,5 +1,7 @@
 # Filesystem walk and temporary-path failure cases
 
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 This static review adds 19 cases, including three output lifecycle cases. It supplements the [walk and temporary-path evidence](filesystem_walk_temp_followup.md) and [prior API inventory](filesystem_api_coverage.md). Keep previously accepted callback and argument cases under their current IDs.
 
 ## Walk ownership and return precedence

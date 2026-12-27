@@ -1,5 +1,37 @@
 # API broader review
 
+**Writing progress**  All 404 accepted cases have registrations awaiting compilation and execution. The original ten fixture corrections and API-34 are drafted. Conditional AP-26 is supplemental and excluded from this total.
+
+[API TLS copy draft registrations](api_copy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API signing contracts draft registrations](api_signing_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API retry loopback draft registrations](api_retry_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API streaming and metrics draft registrations](api_metrics_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API promise and async draft registrations](api_async_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API TLS owner failures draft registrations](api_owner_failures_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API core owners draft registrations](api_core_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API TLS wrappers draft registrations](api_tls_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API TLS owner boundaries draft registrations](api_tls_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API plain requests draft registrations](api_plain_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API pool allocation failures draft registrations](api_pool_allocations_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API pool transfers draft registrations](api_pool_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API pool guards draft registrations](api_pool_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API request arguments draft registrations](api_arguments_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API receiver guards draft registrations](api_receiver_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The existing [streaming and retry inventory](api_lifecycle.md), [TLS lifecycle review](api_tls_lifecycle_followup.md), and [TLS owner failures](api_tls_owner_failures.md) contribute 56 accepted missing cases and one existing-body correction.
 
 | Checklist | New cases | Lifecycle subset | Existing registrations to correct |

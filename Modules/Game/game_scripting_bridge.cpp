@@ -171,6 +171,11 @@ int32_t game_script_context::initialize() noexcept
 int32_t game_script_context::initialize(game_state *state,
     const ft_sharedptr<game_world> &world) noexcept
 {
+    if (state != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(state->get_lifecycle_state(),
+            "game_script_context::initialize");
+    errno_abort_if_uninitialised_or_destroyed(world.get_lifecycle_state(),
+        "game_script_context::initialize");
     int32_t variable_error;
     int32_t world_error;
 
@@ -360,6 +365,9 @@ const ft_sharedptr<game_world> &game_script_context::get_world() const noexcept
 void game_script_context::set_state(game_state *state) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_script_context::set_state");
+    if (state != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(state->get_lifecycle_state(),
+            "game_script_context::set_state");
     this->_state = state;
     this->set_error(FT_ERR_SUCCESS);
     return ;
@@ -377,6 +385,8 @@ void game_script_context::set_user_data(void *user_data) noexcept
 void game_script_context::set_world(const ft_sharedptr<game_world> &world) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_script_context::set_world");
+    errno_abort_if_uninitialised_or_destroyed(world.get_lifecycle_state(),
+        "game_script_context::set_world");
     this->_world = world;
     this->set_error(FT_ERR_SUCCESS);
     return ;
@@ -385,6 +395,12 @@ void game_script_context::set_world(const ft_sharedptr<game_world> &world) noexc
 void game_script_context::set_variable(const ft_string &key, const ft_string &value) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_script_context::set_variable");
+    if (!key.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_context::set_variable",
+            "key is not initialised");
+    if (!value.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_context::set_variable",
+            "value is not initialised");
     if (this->_state)
     {
         this->_state->set_variable(key, value);
@@ -408,6 +424,9 @@ void game_script_context::set_variable(const ft_string &key, const ft_string &va
 const ft_string *game_script_context::get_variable(const ft_string &key) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_script_context::get_variable");
+    if (!key.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_context::get_variable",
+            "key is not initialised");
     if (this->_state)
     {
         const ft_string *value;
@@ -431,6 +450,9 @@ const ft_string *game_script_context::get_variable(const ft_string &key) const n
 void game_script_context::remove_variable(const ft_string &key) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_script_context::remove_variable");
+    if (!key.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_context::remove_variable",
+            "key is not initialised");
     if (this->_state)
     {
         this->_state->remove_variable(key);
@@ -765,6 +787,8 @@ const ft_string &game_script_bridge::get_language() const noexcept
 
 void game_script_bridge::set_max_operations(int32_t limit) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_script_bridge::set_max_operations");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t engine_error;
@@ -807,6 +831,9 @@ ft_size_t game_script_bridge::get_callback_count() const noexcept
 
 int32_t game_script_bridge::register_function(const ft_string &name, const ft_function<int32_t(game_script_context &, const ft_vector<ft_string> &)> &callback) noexcept
 {
+    if (!name.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_bridge::register_function",
+            "name is not initialised");
     ft_bool lock_acquired;
     int32_t lock_error;
     uint32_t native_id;
@@ -862,6 +889,9 @@ int32_t game_script_bridge::register_function(const ft_string &name, const ft_fu
 
 int32_t game_script_bridge::remove_function(const ft_string &name) noexcept
 {
+    if (!name.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_bridge::remove_function",
+            "name is not initialised");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -1089,6 +1119,12 @@ int32_t game_script_bridge::custom_callback_dispatch(
 int32_t game_script_bridge::execute_custom_with_user_data(
     const ft_string &script, game_state *state, void *user_data) noexcept
 {
+    if (!script.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_bridge::execute_custom_with_user_data",
+            "script is not initialised");
+    if (state != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(state->get_lifecycle_state(),
+            "game_script_bridge::execute_custom_with_user_data");
     ft_bool lock_acquired;
     int32_t error_code;
     int32_t destroy_error;
@@ -1134,6 +1170,12 @@ int32_t game_script_bridge::execute(const ft_string &script, game_state &state) 
 int32_t game_script_bridge::execute_with_user_data(const ft_string &script,
     game_state *state, void *user_data) noexcept
 {
+    if (!script.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_script_bridge::execute_with_user_data",
+            "script is not initialised");
+    if (state != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(state->get_lifecycle_state(),
+            "game_script_bridge::execute_with_user_data");
     ft_bool lock_acquired;
     int32_t lock_error;
     game_script_context context;
@@ -1143,6 +1185,8 @@ int32_t game_script_bridge::execute_with_user_data(const ft_string &script,
     ft_size_t start;
     int32_t operations;
 
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (this->set_error(FT_ERR_NOT_INITIALISED));
     if (this->_language == "custom"
         && game_script_uses_legacy_commands(script) == FT_FALSE)
         return (this->execute_custom_with_user_data(script, state, user_data));

@@ -97,12 +97,16 @@ static void api_request_copy_ip(char destination[46], const char *source)
     return ;
 }
 
+#endif
+
 char *api_request_https(const char *ip_address, uint16_t port,
     const char *method, const char *path, json_group *payload,
     const char *headers, int32_t *status, int32_t timeout,
     const char *ca_certificate, ft_bool verify_peer,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (ft_log_get_api_logging())
     {
         const char *log_ip = "(null)";
@@ -126,6 +130,7 @@ char *api_request_https(const char *ip_address, uint16_t port,
                 status, timeout, ca_certificate, verify_peer, retry_policy,
                 hooks->user_data));
     }
+#if NETWORKING_HAS_OPENSSL
     int32_t error_code = FT_ERR_SUCCESS;
     char *metrics_result_body;
     int32_t metrics_status_storage;
@@ -143,6 +148,9 @@ char *api_request_https(const char *ip_address, uint16_t port,
         &error_code);
 
     SocketConfig config;
+    error_code = config.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (ft_nullptr);
     config._type = SocketType::CLIENT;
     api_request_copy_ip(config._ip, ip_address);
     config._port = port;
@@ -216,6 +224,11 @@ char *api_request_https(const char *ip_address, uint16_t port,
         return (ft_nullptr);
     connection_guard.set_success();
     return (metrics_result_body);
+#else
+    if (status)
+        *status = 0;
+    return (ft_nullptr);
+#endif
 }
 
 char *api_request_https_http2(const char *ip_address, uint16_t port,
@@ -224,6 +237,8 @@ char *api_request_https_http2(const char *ip_address, uint16_t port,
     const char *ca_certificate, ft_bool verify_peer, ft_bool *used_http2,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (used_http2)
         *used_http2 = FT_FALSE;
     if (ft_log_get_api_logging())
@@ -249,6 +264,7 @@ char *api_request_https_http2(const char *ip_address, uint16_t port,
                 headers, status, timeout, ca_certificate, verify_peer,
                 used_http2, retry_policy, hooks->user_data));
     }
+#if NETWORKING_HAS_OPENSSL
     int32_t error_code = FT_ERR_SUCCESS;
     char *metrics_result_body;
     int32_t metrics_status_storage;
@@ -266,6 +282,9 @@ char *api_request_https_http2(const char *ip_address, uint16_t port,
         &error_code);
 
     SocketConfig config;
+    error_code = config.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (ft_nullptr);
     config._type = SocketType::CLIENT;
     api_request_copy_ip(config._ip, ip_address);
     config._port = port;
@@ -339,6 +358,11 @@ char *api_request_https_http2(const char *ip_address, uint16_t port,
         return (ft_nullptr);
     connection_guard.set_success();
     return (metrics_result_body);
+#else
+    if (status)
+        *status = 0;
+    return (ft_nullptr);
+#endif
 }
 
 ft_bool api_request_stream_tls(const char *host, uint16_t port,
@@ -347,6 +371,10 @@ ft_bool api_request_stream_tls(const char *host, uint16_t port,
     const char *headers, int32_t timeout, const char *ca_certificate,
     ft_bool verify_peer, const api_retry_policy *retry_policy)
 {
+    if (streaming_handler)
+        streaming_handler->require_active();
+    if (retry_policy)
+        retry_policy->require_active();
     if (ft_log_get_api_logging())
     {
         const char *log_host = "(null)";
@@ -373,9 +401,13 @@ ft_bool api_request_stream_tls(const char *host, uint16_t port,
                 streaming_handler, payload, headers, timeout, ca_certificate,
                 verify_peer, retry_policy, hooks->user_data));
     }
+#if NETWORKING_HAS_OPENSSL
     int32_t error_code = FT_ERR_SUCCESS;
 
     SocketConfig config;
+    error_code = config.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (FT_FALSE);
     config._type = SocketType::CLIENT;
     api_request_copy_ip(config._ip, host);
     config._port = port;
@@ -448,6 +480,9 @@ ft_bool api_request_stream_tls(const char *host, uint16_t port,
         return (FT_FALSE);
     connection_guard.set_success();
     return (FT_TRUE);
+#else
+    return (FT_FALSE);
+#endif
 }
 
 ft_bool api_request_stream_tls_http2(const char *host, uint16_t port,
@@ -456,6 +491,10 @@ ft_bool api_request_stream_tls_http2(const char *host, uint16_t port,
     const char *headers, int32_t timeout, const char *ca_certificate,
     ft_bool verify_peer, ft_bool *used_http2, const api_retry_policy *retry_policy)
 {
+    if (streaming_handler)
+        streaming_handler->require_active();
+    if (retry_policy)
+        retry_policy->require_active();
     if (used_http2)
         *used_http2 = FT_FALSE;
     if (ft_log_get_api_logging())
@@ -484,9 +523,13 @@ ft_bool api_request_stream_tls_http2(const char *host, uint16_t port,
                 streaming_handler, payload, headers, timeout, ca_certificate,
                 verify_peer, used_http2, retry_policy, hooks->user_data));
     }
+#if NETWORKING_HAS_OPENSSL
     int32_t error_code = FT_ERR_SUCCESS;
 
     SocketConfig config;
+    error_code = config.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (FT_FALSE);
     config._type = SocketType::CLIENT;
     api_request_copy_ip(config._ip, host);
     config._port = port;
@@ -559,6 +602,9 @@ ft_bool api_request_stream_tls_http2(const char *host, uint16_t port,
         return (FT_FALSE);
     connection_guard.set_success();
     return (FT_TRUE);
+#else
+    return (FT_FALSE);
+#endif
 }
 
 char *api_request_string_tls(const char *host, uint16_t port,
@@ -566,6 +612,8 @@ char *api_request_string_tls(const char *host, uint16_t port,
     const char *headers, int32_t *status, int32_t timeout,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (ft_log_get_api_logging())
     {
         const char *log_host = "(null)";
@@ -580,11 +628,8 @@ char *api_request_string_tls(const char *host, uint16_t port,
         ft_log_debug("api_request_string_tls %s:%u %s %s",
             log_host, port, log_method, log_path);
     }
-    int32_t error_code = FT_ERR_SUCCESS;
-
     if (!host || !method || !path)
     {
-        error_code = FT_ERR_INVALID_ARGUMENT;
         return (ft_nullptr);
     }
     const api_transport_hooks *hooks;
@@ -595,8 +640,13 @@ char *api_request_string_tls(const char *host, uint16_t port,
         return (hooks->request_string_tls(host, port, method, path, payload,
                 headers, status, timeout, retry_policy, hooks->user_data));
     }
+#if NETWORKING_HAS_OPENSSL
 
+    int32_t error_code = FT_ERR_SUCCESS;
     SocketConfig config;
+    error_code = config.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (ft_nullptr);
     config._type = SocketType::CLIENT;
     api_request_copy_ip(config._ip, host);
     config._port = port;
@@ -679,6 +729,11 @@ char *api_request_string_tls(const char *host, uint16_t port,
         return (ft_nullptr);
     connection_guard.set_success();
     return (metrics_result_body);
+#else
+    if (status)
+        *status = 0;
+    return (ft_nullptr);
+#endif
 }
 
 char *api_request_string_tls_http2(const char *host, uint16_t port,
@@ -686,6 +741,8 @@ char *api_request_string_tls_http2(const char *host, uint16_t port,
     const char *headers, int32_t *status, int32_t timeout, ft_bool *used_http2,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (used_http2)
         *used_http2 = FT_FALSE;
     if (ft_log_get_api_logging())
@@ -702,11 +759,8 @@ char *api_request_string_tls_http2(const char *host, uint16_t port,
         ft_log_debug("api_request_string_tls_http2 %s:%u %s %s",
             log_host, port, log_method, log_path);
     }
-    int32_t error_code = FT_ERR_SUCCESS;
-
     if (!host || !method || !path)
     {
-        error_code = FT_ERR_INVALID_ARGUMENT;
         return (ft_nullptr);
     }
     const api_transport_hooks *hooks;
@@ -718,8 +772,13 @@ char *api_request_string_tls_http2(const char *host, uint16_t port,
                 payload, headers, status, timeout, used_http2, retry_policy,
                 hooks->user_data));
     }
+#if NETWORKING_HAS_OPENSSL
 
+    int32_t error_code = FT_ERR_SUCCESS;
     SocketConfig config;
+    error_code = config.initialize();
+    if (error_code != FT_ERR_SUCCESS)
+        return (ft_nullptr);
     config._type = SocketType::CLIENT;
     api_request_copy_ip(config._ip, host);
     config._port = port;
@@ -801,6 +860,11 @@ char *api_request_string_tls_http2(const char *host, uint16_t port,
         return (ft_nullptr);
     connection_guard.set_success();
     return (metrics_result_body);
+#else
+    if (status)
+        *status = 0;
+    return (ft_nullptr);
+#endif
 }
 
 json_group *api_request_json_tls(const char *host, uint16_t port,
@@ -903,6 +967,7 @@ json_group *api_request_json_tls_basic(const char *host, uint16_t port,
     return (result);
 }
 
+#if NETWORKING_HAS_OPENSSL
 static ft_bool api_tls_async_wait_for_connect(int32_t socket_fd, int32_t timeout)
 {
     fd_set write_set;

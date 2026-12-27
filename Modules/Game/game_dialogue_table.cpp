@@ -410,6 +410,8 @@ int32_t game_dialogue_table::register_line(const game_dialogue_line &line) noexc
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_dialogue_table::register_line");
+    errno_abort_if_uninitialised_or_destroyed(line._initialised_state,
+        "game_dialogue_table::register_line");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result != FT_ERR_SUCCESS)
@@ -440,6 +442,8 @@ int32_t game_dialogue_table::register_line(const game_dialogue_line &line) noexc
 int32_t game_dialogue_table::register_script(const game_dialogue_script &script) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_table::register_script");
+    errno_abort_if_uninitialised_or_destroyed(script._initialised_state,
+        "game_dialogue_table::register_script");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
@@ -462,6 +466,8 @@ int32_t game_dialogue_table::fetch_line(int32_t line_id,
     game_dialogue_line &out_line) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_dialogue_table::fetch_line");
+    errno_abort_if_uninitialised_or_destroyed(out_line._initialised_state,
         "game_dialogue_table::fetch_line");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);

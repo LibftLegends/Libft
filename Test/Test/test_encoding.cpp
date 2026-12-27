@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_encoding_allocation_probe.hpp"
 #include "../../Modules/Encoding/encoding.hpp"
 #include "../../Modules/Encoding/encoding_internal.hpp"
 #include "../../Modules/Compression/compression.hpp"
@@ -36,6 +37,10 @@ FT_TEST(test_encoding_base64url_caller_buffer_checks_capacity)
     FT_ASSERT_EQ(0xa5U, decoded[2]);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         encoding_base64url_decode_into("+/8=", 4U, decoded, 2U, &decoded_size));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, encoding_get_error());
+    FT_ASSERT_EQ(0U, decoded_size);
+    FT_ASSERT_EQ(0, ft_memcmp(bytes, decoded, sizeof(bytes)));
+    FT_ASSERT_EQ(0xa5U, decoded[2]);
     return (1);
 }
 
@@ -181,13 +186,15 @@ FT_TEST(test_encoding_hex_caller_buffer_checks_capacity)
 {
     const uint8_t bytes[] = { 0xab, 0x05 };
     char output[] = "keep";
-    cma_set_alloc_limit(1);
+    encoding_probe probe;
+    FT_ASSERT(probe.begin());
     const int32_t short_result = encoding_hex_encode_into(bytes, sizeof(bytes),
         FT_TRUE, output, sizeof(output) - 1);
     const ft_bool output_unchanged = ft_strcmp(output, "keep") == 0;
+    FT_ASSERT(probe.released(0U));
     const int32_t exact_result = encoding_hex_encode_into(bytes, sizeof(bytes),
         FT_TRUE, output, sizeof(output));
-    cma_set_alloc_limit(0);
+    FT_ASSERT(probe.released(0U));
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, short_result);
     FT_ASSERT_EQ(FT_TRUE, output_unchanged);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, exact_result);
@@ -221,11 +228,14 @@ FT_TEST(test_encoding_hex_decode_rejects_invalid_input)
     uint8_t *decoded;
     ft_size_t decoded_size;
 
-    decoded_size = 0;
+    encoding_probe probe;
+    FT_ASSERT(probe.begin());
+    decoded_size = 73U;
     decoded = encoding_hex_decode("0G", 2, &decoded_size);
     FT_ASSERT(decoded == ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, encoding_get_error());
     FT_ASSERT_EQ(0, decoded_size);
+    FT_ASSERT(probe.released(1U, 2U));
     return (1);
 }
 
@@ -255,11 +265,14 @@ FT_TEST(test_encoding_percent_decode_rejects_short_escape)
     uint8_t *decoded;
     ft_size_t decoded_size;
 
-    decoded_size = 0;
+    encoding_probe probe;
+    FT_ASSERT(probe.begin());
+    decoded_size = 73U;
     decoded = encoding_percent_decode("abc%", 4, &decoded_size);
     FT_ASSERT(decoded == ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, encoding_get_error());
     FT_ASSERT_EQ(0, decoded_size);
+    FT_ASSERT(probe.released(1U, 5U));
     return (1);
 }
 

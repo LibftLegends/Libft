@@ -12,6 +12,9 @@ void    aes_encrypt_software(uint8_t *block_buffer, const uint8_t *key_buffer);
 void    aes_decrypt_software(uint8_t *block_buffer, const uint8_t *key_buffer);
 
 #ifdef LIBFT_TEST_BUILD
+class pt_mutex;
+const pt_mutex *encryption_registry_mutex_for_test();
+
 typedef int32_t (*t_be_open_function)(const char *path_name, int32_t flags,
     mode_t mode);
 typedef int64_t (*t_be_write_function)(int32_t file_descriptor,
@@ -21,6 +24,7 @@ typedef int64_t (*t_be_write_function)(int32_t file_descriptor,
 int32_t         be_save_game(const char *filename, const char *data,
                     const char *key_string);
 char            **be_decrypt_data(char **data_buffer, const char *key_string);
+char            **be_decrypt_data(char **data_buffer, const char *key_string, ft_size_t length);
 const char      *be_get_encryption_key();
 #ifdef LIBFT_TEST_BUILD
 void            be_set_save_game_hooks(t_be_open_function open_function,

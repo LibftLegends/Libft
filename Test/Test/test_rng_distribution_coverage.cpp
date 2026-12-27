@@ -22,12 +22,14 @@ FT_TEST(test_rng_gamma_pdf_cdf_reference)
     expected_pdf = 0.19196788093577974;
     expected_cdf = 0.45058404864721977;
     pdf_value = rng_gamma_pdf(2.5, 1.5, 3.0);
+    FT_ASSERT(std::isfinite(pdf_value));
     difference = pdf_value - expected_pdf;
     if (difference < 0.0)
         difference = -difference;
     if (difference > 0.000001)
         return (0);
     cdf_value = rng_gamma_cdf(2.5, 1.5, 3.0);
+    FT_ASSERT(std::isfinite(cdf_value));
     difference = cdf_value - expected_cdf;
     if (difference < 0.0)
         difference = -difference;
@@ -47,12 +49,14 @@ FT_TEST(test_rng_beta_pdf_cdf_reference)
     expected_pdf = 1.5552;
     expected_cdf = 0.76672;
     pdf_value = rng_beta_pdf(2.0, 5.0, 0.4);
+    FT_ASSERT(std::isfinite(pdf_value));
     difference = pdf_value - expected_pdf;
     if (difference < 0.0)
         difference = -difference;
     if (difference > 0.0001)
         return (0);
     cdf_value = rng_beta_cdf(2.0, 5.0, 0.4);
+    FT_ASSERT(std::isfinite(cdf_value));
     difference = cdf_value - expected_cdf;
     if (difference < 0.0)
         difference = -difference;
@@ -87,12 +91,14 @@ FT_TEST(test_rng_chi_squared_pdf_cdf_reference)
     expected_pdf = 0.08790080915922291;
     expected_cdf = 0.7602705204748466;
     pdf_value = rng_chi_squared_pdf(4.0, 5.5);
+    FT_ASSERT(std::isfinite(pdf_value));
     difference = pdf_value - expected_pdf;
     if (difference < 0.0)
         difference = -difference;
     if (difference > 0.0001)
         return (0);
     cdf_value = rng_chi_squared_cdf(4.0, 5.5);
+    FT_ASSERT(std::isfinite(cdf_value));
     difference = cdf_value - expected_cdf;
     if (difference < 0.0)
         difference = -difference;
@@ -118,6 +124,7 @@ FT_TEST(test_rng_gamma_sampling_mean)
         index = index + 1;
     }
     mean_value = sum / static_cast<double>(sample_total);
+    FT_ASSERT(std::isfinite(mean_value));
     difference = mean_value - 6.0;
     if (difference < 0.0)
         difference = -difference;
@@ -145,6 +152,7 @@ FT_TEST(test_rng_beta_sampling_mean)
     }
     mean_value = sum / static_cast<double>(sample_total);
     expected = 2.0 / 7.0;
+    FT_ASSERT(std::isfinite(mean_value));
     difference = mean_value - expected;
     if (difference < 0.0)
         difference = -difference;
@@ -170,6 +178,7 @@ FT_TEST(test_rng_chi_squared_sampling_mean)
         index = index + 1;
     }
     mean_value = sum / static_cast<double>(sample_total);
+    FT_ASSERT(std::isfinite(mean_value));
     difference = mean_value - 5.0;
     if (difference < 0.0)
         difference = -difference;

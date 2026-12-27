@@ -1,4 +1,5 @@
 #include "advanced.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../CMA/CMA.hpp"
 #include "../CPP_class/class_string.hpp"
@@ -60,8 +61,8 @@ ft_string *adv_strjoin_vector(const ft_vector<ft_string> &strings,
     ft_size_t string_count;
     ft_size_t separator_length;
 
-    if (strings.is_initialised() == FT_FALSE)
-        return (ft_nullptr);
+    errno_abort_if_uninitialised_or_destroyed(strings.is_initialised(),
+        "adv_strjoin_vector");
     if (separator == ft_nullptr)
         separator = "";
     joined_string = new (std::nothrow) ft_string();

@@ -44,7 +44,7 @@ class vector3
         int32_t initialize(double x_component, double y_component, double z_component) noexcept;
         int32_t initialize(const vector3 &other) noexcept;
         int32_t initialize(vector3 &&other) noexcept;
-        uint32_t destroy() noexcept;
+        int32_t destroy() noexcept;
         int32_t move(vector3 &other) noexcept;
         double  get_x() const;
         double  get_y() const;
@@ -56,8 +56,8 @@ class vector3
         vector3 cross(const vector3 &other) const;
         double  length() const;
         vector3 normalize() const;
-        uint32_t enable_thread_safety() noexcept;
-        uint32_t disable_thread_safety() noexcept;
+        int32_t enable_thread_safety() noexcept;
+        int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
         int32_t get_error() const noexcept;
         const char *get_error_str() const noexcept;

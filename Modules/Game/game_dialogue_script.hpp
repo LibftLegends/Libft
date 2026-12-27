@@ -13,6 +13,7 @@
 
 class game_dialogue_script
 {
+    friend class game_dialogue_table;
     #ifdef LIBFT_TEST_BUILD
         public:
     #else

@@ -1,5 +1,7 @@
 # Buffer module review
 
+[Verified Buffer results and case index](buffer_implementation_batch.md) cover the 219 planned cases and BUF-OP-22a/b. The review labels below record the original audit.
+
 The [build manifest](../../mk/modules/Buffer.mk) lists the compiled source and two public headers. The two internal headers are included directly by the compiled source and production callers. This pass specifies eight ordinary cases, three lifecycle cases, three existing-body corrections, and two separate compile-time checks.
 
 ## Additional independent cases

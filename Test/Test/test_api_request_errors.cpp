@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/API/api_http_internal.hpp"
 #include "../../Modules/API/api.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -137,16 +138,23 @@ FT_TEST(test_api_request_set_resolve_error_handles_system_errno)
 {
 #ifdef EAI_SYSTEM
 #ifdef _WIN32
-    FT_ASSERT_EQ(1, 1);
+    const int32_t previous = WSAGetLastError();
+    WSASetLastError(WSAEACCES);
+    const int32_t mapped = api_request_set_resolve_error(EAI_SYSTEM);
+    WSASetLastError(0);
+    const int32_t empty = api_request_set_resolve_error(EAI_SYSTEM);
+    WSASetLastError(previous);
+    FT_ASSERT_EQ(cmp_map_system_error_to_ft(WSAEACCES), mapped);
+    FT_ASSERT_EQ(cmp_map_system_error_to_ft(0), empty);
 #else
-    int previous_errno;
-
-    previous_errno = errno;
+    const int32_t previous = errno;
     errno = EDOM;
-    api_request_set_resolve_error(EAI_SYSTEM);
+    const int32_t mapped = api_request_set_resolve_error(EAI_SYSTEM);
     errno = 0;
-    api_request_set_resolve_error(EAI_SYSTEM);
-    errno = previous_errno;
+    const int32_t empty = api_request_set_resolve_error(EAI_SYSTEM);
+    errno = previous;
+    FT_ASSERT_EQ(cmp_map_system_error_to_ft(EDOM), mapped);
+    FT_ASSERT_EQ(FT_ERR_SOCKET_RESOLVE_FAIL, empty);
 #endif
 #endif
     return (1);

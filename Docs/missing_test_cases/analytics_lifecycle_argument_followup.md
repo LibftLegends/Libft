@@ -1,5 +1,7 @@
 # Analytics lifecycle argument follow-up
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 Static reconciliation of the Analytics class and public APIs against every
 registered Analytics test body and `Docs/missing_test_cases/analytics.md`.
 This slice is limited to lifecycle-class arguments, owner transitions and

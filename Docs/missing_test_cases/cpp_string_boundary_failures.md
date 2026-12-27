@@ -1,5 +1,7 @@
 # `ft_string` initialization, aliasing, and size boundaries
 
+[CPP_class string boundaries draft registrations](cpp_class_string_boundaries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This source and test-body review reconciles CPP-L02, CPP-O01, and CPP-O02. Each ID is one `FT_TEST` specification. Use the existing [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp) to assert the exact callback operation and attempts before retry. Capture error values before using public queries that can reset diagnostics. Measure retained allocations before ending the controller.
 
 ## C string initialization

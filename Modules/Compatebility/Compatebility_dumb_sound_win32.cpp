@@ -6,6 +6,11 @@
 
 static constexpr uint32_t WAVE_BUFFER_COUNT = 2;
 
+#if !defined(LIBFT_TEST_BUILD) || !defined(CMP_WAVE_TEST_STORAGE)
+# define CMP_WAVE_ALLOCATE(array) new (std::nothrow) array
+# define CMP_WAVE_RELEASE(pointer) delete[] pointer
+#endif
+
 ft_sound_device_win32::ft_sound_device_win32(void)
     : _wave_out(nullptr), _headers(nullptr), _buffer(nullptr), _buffer_capacity(0),
       _prepared_headers(0), _queued{}, _completion_event(nullptr), _stop_event(nullptr),
@@ -32,7 +37,7 @@ ft_sound_device_win32::ft_sound_device_win32(ft_sound_device_win32 &&other)
 
 ft_sound_device_win32::~ft_sound_device_win32(void)
 {
-    this->close();
+    (void)this->destroy();
     return ;
 }
 
@@ -94,8 +99,9 @@ int32_t ft_sound_device_win32::open_device(const ft_sound_spec &spec, DWORD buff
     this->_stop_event = CreateEventA(ft_nullptr, TRUE, FALSE, ft_nullptr);
     if (this->_completion_event == ft_nullptr || this->_stop_event == ft_nullptr)
         return (FT_ERR_IO);
-    this->_headers = new (std::nothrow) WAVEHDR[WAVE_BUFFER_COUNT]();
-    this->_buffer = new (std::nothrow) uint8_t[static_cast<ft_size_t>(buffer_capacity) * WAVE_BUFFER_COUNT];
+    this->_headers = CMP_WAVE_ALLOCATE(WAVEHDR[WAVE_BUFFER_COUNT]());
+    this->_buffer = CMP_WAVE_ALLOCATE(
+        uint8_t[static_cast<ft_size_t>(buffer_capacity) * WAVE_BUFFER_COUNT]);
     if (this->_headers == ft_nullptr || this->_buffer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     this->_buffer_capacity = buffer_capacity;
@@ -132,6 +138,7 @@ int32_t ft_sound_device_win32::open_device(const ft_sound_spec &spec, DWORD buff
 
 int32_t ft_sound_device_win32::open(const ft_sound_spec *spec)
 {
+    this->require_active("ft_sound_device_win32::open");
     if (spec == ft_nullptr || spec->freq <= 0 || spec->channels <= 0 || spec->samples <= 0)
         return (FT_ERR_INVALID_ARGUMENT);
     const ft_size_t frame_bytes = static_cast<ft_size_t>(spec->channels) * 2;
@@ -195,8 +202,8 @@ void ft_sound_device_win32::release_device(void)
         CloseHandle(this->_completion_event);
         this->_completion_event = ft_nullptr;
     }
-    delete[] this->_buffer;
-    delete[] this->_headers;
+    CMP_WAVE_RELEASE(this->_buffer);
+    CMP_WAVE_RELEASE(this->_headers);
     this->_buffer = ft_nullptr;
     this->_headers = ft_nullptr;
     this->_buffer_capacity = 0;
@@ -205,6 +212,7 @@ void ft_sound_device_win32::release_device(void)
 
 void ft_sound_device_win32::close(void)
 {
+    this->require_active("ft_sound_device_win32::close");
     AcquireSRWLockExclusive(&this->_playback_lock);
     if (this->_closing)
     {
@@ -231,6 +239,7 @@ void ft_sound_device_win32::close(void)
 
 void ft_sound_device_win32::pause(int32_t pause_on)
 {
+    this->require_active("ft_sound_device_win32::pause");
     AcquireSRWLockExclusive(&this->_playback_lock);
     if (this->_worker != ft_nullptr && !this->_closing)
     {
@@ -245,12 +254,14 @@ void ft_sound_device_win32::pause(int32_t pause_on)
 
 void ft_sound_device_win32::play(const ft_sound_clip *clip)
 {
+    this->require_active("ft_sound_device_win32::play");
     if (clip == ft_nullptr)
         return ;
+    const ft_size_t sample_size = clip->get_size();
     AcquireSRWLockExclusive(&this->_playback_lock);
     if (this->_worker != ft_nullptr && !this->_closing && this->reset_playback())
     {
-        this->_sample_size = clip->get_size();
+        this->_sample_size = sample_size;
         if (this->_sample_size != 0)
             this->_samples = clip->get_data();
         this->submit_buffer(0);
@@ -262,6 +273,7 @@ void ft_sound_device_win32::play(const ft_sound_clip *clip)
 
 void ft_sound_device_win32::stop(void)
 {
+    this->require_active("ft_sound_device_win32::stop");
     AcquireSRWLockExclusive(&this->_playback_lock);
     if (this->_worker != ft_nullptr && !this->_closing)
         (void)this->reset_playback();

@@ -23,12 +23,6 @@ static int queue_expect_sigabrt_uninitialised(void (*operation)(queue_type &))
     return (test_expect_sigabrt_signal_uninitialised<queue_type>(operation));
 }
 
-static void queue_call_destroy_uninitialised(queue_type &queue_value)
-{
-    (void)queue_value.destroy();
-    return ;
-}
-
 static void queue_call_enable_thread_safety_uninitialised(queue_type &queue_value)
 {
     (void)queue_value.enable_thread_safety();
@@ -130,16 +124,6 @@ static void queue_call_initialize_twice_aborts(void)
     return ;
 }
 
-static void queue_call_destroy_twice_aborts(void)
-{
-    queue_type queue_value;
-
-    (void)queue_value.initialize();
-    (void)queue_value.destroy();
-    (void)queue_value.destroy();
-    return ;
-}
-
 
 FT_TEST(test_ft_queue_uninitialised_destructor_is_noop)
 {
@@ -152,7 +136,7 @@ FT_TEST(test_ft_queue_uninitialised_destroy_is_noop)
 {
     queue_type queue_value;
 
-    queue_call_destroy_uninitialised(queue_value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, queue_value.destroy());
     return (1);
 }
 
@@ -250,12 +234,23 @@ FT_TEST(test_ft_queue_initialize_twice_aborts)
 
 FT_TEST(test_ft_queue_destroy_twice_is_noop)
 {
-    queue_call_destroy_twice_aborts();
+    queue_type queue_value;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, queue_value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, queue_value.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, queue_value.destroy());
     return (1);
 }
 
+static void queue_move_uninitialised(queue_type &source)
+{
+    queue_type destination;
+
+    (void)destination.move(source);
+}
+
+// QUE-L07
 FT_TEST(test_ft_queue_initialize_move_from_uninitialised_source_aborts)
 {
-    /* The move constructor/operator= are deleted, so no runtime move exists. */
+    FT_ASSERT_EQ(1, queue_expect_sigabrt_uninitialised(queue_move_uninitialised));
     return (1);
 }

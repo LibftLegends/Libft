@@ -19,6 +19,8 @@ enum class crypto_network_role : uint8_t
 class crypto_network_backend
 {
     private:
+        friend class networking_secure_channel;
+        int32_t exchange_state(crypto_network_backend &other) noexcept;
         uint8_t _initialised_state;
         uint8_t _encryption_key[32];
 
@@ -55,6 +57,8 @@ class crypto_network_backend
         int32_t swap(crypto_network_backend &other) noexcept;
 #ifdef LIBFT_TEST_BUILD
         ft_bool test_is_wiped() const noexcept;
+        uint8_t test_state() const noexcept { return (this->_initialised_state); }
+        static inline thread_local void (*test_cleanup)(const crypto_network_backend &){};
 #endif
         ft_bool seal(const uint8_t nonce[12], const uint8_t *associated_data,
             ft_size_t associated_data_length, const uint8_t *plaintext,

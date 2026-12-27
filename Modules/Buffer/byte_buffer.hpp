@@ -99,6 +99,7 @@ class ft_byte_buffer
         ft_size_t read_position() const noexcept;
         ft_size_t remaining() const noexcept;
         ft_bool is_fixed_capacity() const noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         ft_bool is_initialised() const noexcept;
 
         int32_t enable_thread_safety() noexcept;

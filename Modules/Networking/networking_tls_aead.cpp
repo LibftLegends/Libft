@@ -10,6 +10,17 @@
 
 #include <openssl/crypto.h>
 
+#ifdef LIBFT_TEST_BUILD
+thread_local uint32_t tls_fail_stage_for_test = 0U;
+thread_local uint32_t tls_seen_stage_for_test = 0U;
+
+static ft_bool tls_reject_stage(uint32_t stage)
+{
+    tls_seen_stage_for_test = stage;
+    return (tls_fail_stage_for_test == stage);
+}
+#endif
+
 struct networking_tls_aead_material
 {
     unsigned char bytes[2U * (EVP_MAX_KEY_LENGTH + EVP_MAX_IV_LENGTH)];
@@ -65,6 +76,10 @@ static ft_bool networking_tls_prepare_buffer(ft_vector<unsigned char> &buffer,
         if (initialize_error != FT_ERR_SUCCESS)
             return (FT_FALSE);
     }
+#ifdef LIBFT_TEST_BUILD
+    if (tls_reject_stage(tls_seen_stage_for_test + 1U))
+        return (FT_FALSE);
+#endif
     buffer.resize(length, 0);
     if (buffer.get_error() != FT_ERR_SUCCESS)
         return (FT_FALSE);
@@ -90,6 +105,10 @@ static ft_bool networking_tls_export_material(SSL *ssl_session, ft_bool outbound
     material.key_length = static_cast<ft_size_t>(key_length);
     material.iv_length = static_cast<ft_size_t>(iv_length);
     const ft_size_t direction_length = material.key_length + material.iv_length;
+#ifdef LIBFT_TEST_BUILD
+    if (tls_reject_stage(1U))
+        return (FT_FALSE);
+#endif
     if (SSL_export_keying_material(ssl_session, material.bytes,
             FT_UINT64_TO_NATIVE_SIZE_CAST(2U * direction_length),
             LABEL, sizeof(LABEL) - 1U, ft_nullptr, 0, 0) != 1)
@@ -148,9 +167,17 @@ ft_bool    networking_tls_initialize_aead_contexts(SSL *ssl_session, ft_bool out
         return (FT_FALSE);
     if (receive_context.initialize() != FT_ERR_SUCCESS)
         return (FT_FALSE);
+#ifdef LIBFT_TEST_BUILD
+    if (tls_reject_stage(6U))
+        return (FT_FALSE);
+#endif
     if (send_context.initialize_encrypt(material.send_key, material.key_length,
             send_iv.begin(), material.iv_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);
+#ifdef LIBFT_TEST_BUILD
+    if (tls_reject_stage(7U))
+        return (FT_FALSE);
+#endif
     if (receive_context.initialize_decrypt(material.receive_key,
             material.key_length, receive_iv.begin(), material.iv_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);

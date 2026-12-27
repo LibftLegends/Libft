@@ -69,6 +69,7 @@ FT_TEST(test_storage_kv_store_failed_move_keeps_source_usable)
     const int32_t result = destination.move(source);
     cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, result);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination.get_lifecycle_state());
     FT_ASSERT_EQ(0, ft_strcmp(source.kv_get("key"), "unsaved"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(path));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete(path));

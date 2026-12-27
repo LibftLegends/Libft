@@ -219,7 +219,6 @@ int32_t game_economy_table::destroy() noexcept
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
@@ -404,6 +403,8 @@ void game_economy_table::set_price_definitions(
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::set_price_definitions");
+    errno_abort_if_uninitialised_or_destroyed(price_definitions.is_initialised(),
+        "game_economy_table::set_price_definitions");
     (void)this->with_table_lock([this, &price_definitions]() noexcept
     {
         return (this->_price_definitions.copy_from(price_definitions));
@@ -415,6 +416,8 @@ void game_economy_table::set_rarity_bands(
     const ft_map<int32_t, game_rarity_band> &rarity_bands) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_economy_table::set_rarity_bands");
+    errno_abort_if_uninitialised_or_destroyed(rarity_bands.is_initialised(),
         "game_economy_table::set_rarity_bands");
     (void)this->with_table_lock([this, &rarity_bands]() noexcept
     {
@@ -428,6 +431,8 @@ void game_economy_table::set_vendor_profiles(
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::set_vendor_profiles");
+    errno_abort_if_uninitialised_or_destroyed(vendor_profiles.is_initialised(),
+        "game_economy_table::set_vendor_profiles");
     (void)this->with_table_lock([this, &vendor_profiles]() noexcept
     {
         return (this->_vendor_profiles.copy_from(vendor_profiles));
@@ -440,6 +445,8 @@ void game_economy_table::set_currency_rates(
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::set_currency_rates");
+    errno_abort_if_uninitialised_or_destroyed(currency_rates.is_initialised(),
+        "game_economy_table::set_currency_rates");
     (void)this->with_table_lock([this, &currency_rates]() noexcept
     {
         return (this->_currency_rates.copy_from(currency_rates));
@@ -451,9 +458,15 @@ int32_t game_economy_table::register_price_definition(const game_price_definitio
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::register_price_definition");
+    errno_abort_if_uninitialised_or_destroyed(definition._initialised_state,
+        "game_economy_table::register_price_definition");
     return (this->with_table_lock([this, &definition]() noexcept
     {
-        this->_price_definitions.insert(definition.get_item_id(), definition);
+        game_price_definition snapshot;
+        const int32_t result = snapshot.initialize(definition);
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+        this->_price_definitions.insert(snapshot._item_id, snapshot);
         return (this->_price_definitions.get_error());
     }));
 }
@@ -461,6 +474,8 @@ int32_t game_economy_table::register_price_definition(const game_price_definitio
 int32_t game_economy_table::register_rarity_band(const game_rarity_band &band) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_economy_table::register_rarity_band");
+    errno_abort_if_uninitialised_or_destroyed(band._initialised_state,
         "game_economy_table::register_rarity_band");
     return (this->with_table_lock([this, &band]() noexcept
     {
@@ -479,6 +494,8 @@ int32_t game_economy_table::register_vendor_profile(const game_vendor_profile &p
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::register_vendor_profile");
+    errno_abort_if_uninitialised_or_destroyed(profile._initialised_state,
+        "game_economy_table::register_vendor_profile");
     return (this->with_table_lock([this, &profile]() noexcept
     {
         errno_abort_if_uninitialised_or_destroyed(profile._initialised_state,
@@ -495,6 +512,8 @@ int32_t game_economy_table::register_vendor_profile(const game_vendor_profile &p
 int32_t game_economy_table::register_currency_rate(const game_currency_rate &rate) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_economy_table::register_currency_rate");
+    errno_abort_if_uninitialised_or_destroyed(rate._initialised_state,
         "game_economy_table::register_currency_rate");
     return (this->with_table_lock([this, &rate]() noexcept
     {
@@ -514,6 +533,8 @@ int32_t game_economy_table::fetch_price_definition(int32_t item_id,
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::fetch_price_definition");
+    errno_abort_if_uninitialised_or_destroyed(definition._initialised_state,
+        "game_economy_table::fetch_price_definition");
     return (this->with_table_lock([this, item_id, &definition]() noexcept
     {
         return (this->_price_definitions.visit_value(item_id,
@@ -528,6 +549,8 @@ int32_t game_economy_table::fetch_rarity_band(int32_t rarity,
     game_rarity_band &band) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_economy_table::fetch_rarity_band");
+    errno_abort_if_uninitialised_or_destroyed(band._initialised_state,
         "game_economy_table::fetch_rarity_band");
     return (this->with_table_lock([this, rarity, &band]() noexcept
     {
@@ -544,6 +567,8 @@ int32_t game_economy_table::fetch_vendor_profile(int32_t vendor_id,
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_economy_table::fetch_vendor_profile");
+    errno_abort_if_uninitialised_or_destroyed(profile._initialised_state,
+        "game_economy_table::fetch_vendor_profile");
     return (this->with_table_lock([this, vendor_id, &profile]() noexcept
     {
         return (this->_vendor_profiles.visit_value(vendor_id,
@@ -558,6 +583,8 @@ int32_t game_economy_table::fetch_currency_rate(int32_t currency_id,
     game_currency_rate &rate) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_economy_table::fetch_currency_rate");
+    errno_abort_if_uninitialised_or_destroyed(rate._initialised_state,
         "game_economy_table::fetch_currency_rate");
     return (this->with_table_lock([this, currency_id, &rate]() noexcept
     {

@@ -162,7 +162,8 @@ FT_TEST(test_task_scheduler_schedule_after)
         ft_future<int> future_value;
         FT_ASSERT_EQ(FT_ERR_SUCCESS, future_value.initialize(ft_move(schedule_result.key)));
         FT_ASSERT(future_value.valid());
-        ft_scheduled_task_handle handle_value = schedule_result.get_value();
+        ft_scheduled_task_handle handle_value;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, handle_value.initialize(schedule_result.value));
         FT_ASSERT(handle_value.valid());
         if (wait_for_flag_with_diagnostics("schedule_after",
                 task_completed, scheduler_instance, 300000, FT_FALSE,
@@ -178,7 +179,12 @@ FT_TEST(test_task_scheduler_schedule_after)
         FT_ASSERT_EQ(3, result_value);
         FT_ASSERT(elapsed_milliseconds >= 20);
         FT_ASSERT_EQ(FT_ERR_SUCCESS, future_value.destroy());
-        handle_value = ft_scheduled_task_handle();
+        FT_ASSERT_EQ(0, handle_value.enable_thread_safety());
+        FT_ASSERT(handle_value._state_mutex && handle_value._scheduler);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, handle_value.destroy());
+        FT_ASSERT(!handle_value._state_mutex && !handle_value._scheduler);
+        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, handle_value._initialised_state);
+        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, handle_value._state.get_lifecycle_state());
         FT_ASSERT_EQ(FT_ERR_SUCCESS, scheduler_instance.destroy());
     }
     return (1);

@@ -43,7 +43,7 @@ class vector2
         int32_t initialize(double x_component, double y_component) noexcept;
         int32_t initialize(const vector2 &other) noexcept;
         int32_t initialize(vector2 &&other) noexcept;
-        uint32_t destroy() noexcept;
+        int32_t destroy() noexcept;
         int32_t move(vector2 &other) noexcept;
         double  get_x() const;
         double  get_y() const;
@@ -52,8 +52,8 @@ class vector2
         double  dot(const vector2 &other) const;
         double  length() const;
         vector2 normalize() const;
-        uint32_t enable_thread_safety() noexcept;
-        uint32_t disable_thread_safety() noexcept;
+        int32_t enable_thread_safety() noexcept;
+        int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
         int32_t get_error() const noexcept;
         const char *get_error_str() const noexcept;

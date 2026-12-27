@@ -1,5 +1,7 @@
 # Atomic lifecycle checklist: `ft_stringbuf` read and snapshot APIs
 
+[CPP_class string buffers draft registrations](cpp_class_string_buffers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 **Implementation update (2026-12-10):** SB-IO12's grouped guards were split into individual registrations for each method and U/D state in [`test_cpp_class_stringbuf_copy_move.cpp`](../../Test/Test/test_cpp_class_stringbuf_copy_move.cpp). The fixtures keep storage/output objects valid and persistent so the owning `ft_stringbuf` guard is the intended abort point. These registrations passed the native Windows full suite (**7,918/7,918**); see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
 
 Scope: the `ft_stringbuf` public `read`, `get_string`, and `is_valid` behavior, their inactive-state guards, and the directly relevant cursor/error outcomes. This is a focused subset of the stream owner; lifecycle and mutex toggle internals are not exhaustively counted here. Each MISSING row is one independently runnable `FT_TEST` for one method/outcome. Existing grouped test bodies count as coverage only for the assertions they actually make.

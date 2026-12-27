@@ -1,5 +1,7 @@
 # Math regression batch
 
+[Reconciled 83 earlier cases](math_reconciliation.md). The additional lock-count assertions await verification.
+
 90 new registrations in ten test sources. The counts include strengthened checks and separate lock helper tests.
 
 | Test files in Test/Test | Count | Inventory |

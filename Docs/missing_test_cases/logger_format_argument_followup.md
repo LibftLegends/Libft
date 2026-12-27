@@ -1,5 +1,7 @@
 # Logger formatting and dispatch lifecycle-class arguments
 
+[Logger arguments draft registrations](logger_argument_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These call paths take typed `ft_string` or `ft_vector` arguments even though the public variadic and structured logging entry points take C strings and field records. Review the [internal declaration surface](../../Modules/Logger/logger_internal.hpp) against the shared [lifecycle contract](lifecycle_contract_cross_reference.md). A helper that explicitly initializes its output or scratch storage keeps that factory behavior.
 
 Use a native [lifecycle child fixture](errno_diagnostic_cases.md) with one real invalid argument, either default U or explicitly destroyed D. Prepare all companion objects and neutral fixtures before the call. A delegated method can enforce the guard if it always reaches it before side effects. Keep logging to isolated sinks or test-owned output. For async submission cases record worker/callback entry separately so termination in a worker cannot satisfy a before-submission expectation.

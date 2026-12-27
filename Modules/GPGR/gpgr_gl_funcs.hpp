@@ -57,6 +57,13 @@ extern PFNGLDELETEPROGRAMPROC           glDeleteProgram_ptr;
 extern PFNGLGETUNIFORMLOCATIONPROC      glGetUniformLocation_ptr;
 extern PFNGLUNIFORMMATRIX4FVPROC        glUniformMatrix4fv_ptr;
 extern PFNGLUNIFORM1IPROC               glUniform1i_ptr;
+extern PFNGLGENFRAMEBUFFERSPROC         glGenFramebuffers_ptr;
+extern PFNGLBINDFRAMEBUFFERPROC         glBindFramebuffer_ptr;
+extern PFNGLFRAMEBUFFERTEXTURE2DPROC    glFramebufferTexture2D_ptr;
+extern PFNGLCHECKFRAMEBUFFERSTATUSPROC  glCheckFramebufferStatus_ptr;
+extern PFNGLDELETEFRAMEBUFFERSPROC      glDeleteFramebuffers_ptr;
+extern PFNGLUNIFORM2FVPROC              glUniform2fv_ptr;
+extern PFNGLUNIFORM3FPROC               glUniform3f_ptr;
 extern PFNGLUNIFORM3FVPROC              glUniform3fv_ptr;
 extern PFNGLUNIFORM4FVPROC              glUniform4fv_ptr;
 extern PFNGLUNIFORM4FPROC               glUniform4f_ptr;
@@ -92,6 +99,13 @@ extern PFNGLACTIVETEXTUREPROC           glActiveTexture_ptr;
 # define glGetUniformLocation      glGetUniformLocation_ptr
 # define glUniformMatrix4fv        glUniformMatrix4fv_ptr
 # define glUniform1i               glUniform1i_ptr
+# define glGenFramebuffers         glGenFramebuffers_ptr
+# define glBindFramebuffer         glBindFramebuffer_ptr
+# define glFramebufferTexture2D    glFramebufferTexture2D_ptr
+# define glCheckFramebufferStatus  glCheckFramebufferStatus_ptr
+# define glDeleteFramebuffers      glDeleteFramebuffers_ptr
+# define glUniform2fv              glUniform2fv_ptr
+# define glUniform3f               glUniform3f_ptr
 # define glUniform3fv              glUniform3fv_ptr
 # define glUniform4fv              glUniform4fv_ptr
 # define glUniform4f               glUniform4f_ptr

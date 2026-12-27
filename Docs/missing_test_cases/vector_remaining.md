@@ -1,5 +1,7 @@
 # `ft_vector` remaining audit: raw-storage and contract residuals
 
+[Template vector draft registrations](template_vector_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 **Review date:** 2026-12-05. Documentation-only follow-up to `template_vector.md`. It preserves the bounded 90-row census; this QA pass reclassifies four rows from PROVISIONAL to MISSING, so the vector-local count is now 19 COVERED / 68 MISSING / 3 PROVISIONAL. Row count is unchanged; the global tracker is untouched. No source, tests, or builds were changed or run.
 
 ## Existing census inventory

@@ -1,5 +1,7 @@
 # Experimental QUIC lifecycle and resource coverage
 
+[Networking QUIC session ownership draft registrations](networking_quic_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These are defensive lifecycle and ordinary error-path cases for the experimental wrapper. Use the existing cooperative TLS pair or a scoped provider failure stub. The fixtures need no external endpoint and do not exercise security-boundary bypasses. Keep the fixture TLS owners alive until the wrapper has been destroyed. This review keeps the existing OpenSSL dependency.
 
 | ID | Status | Test case |

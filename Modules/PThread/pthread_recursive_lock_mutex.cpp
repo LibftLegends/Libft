@@ -28,6 +28,12 @@ int pt_recursive_mutex::lock_uninstrumented() const
     if (ensure_error != FT_ERR_SUCCESS)
         return (ensure_error);
 #ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_attempt_for_test)
+    {
+        const int32_t selected = pt_recursive_mutex_attempt_for_test(this);
+        if (selected != FT_ERR_SUCCESS)
+            return (selected);
+    }
     if (pt_recursive_mutex_fail_lock_for_test == this)
         return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
     int override_error = pt_recursive_mutex_lock_override_error_code.load(std::memory_order_acquire);
@@ -45,6 +51,10 @@ int pt_recursive_mutex::lock_uninstrumented() const
             // The owning thread is the only writer until the native lock is released.
             const std::size_t depth = this->_lock_depth.load(std::memory_order_relaxed);
             this->_lock_depth.store(depth + 1U, std::memory_order_relaxed);
+#ifdef LIBFT_TEST_BUILD
+            if (pt_recursive_mutex_transition_for_test)
+                pt_recursive_mutex_transition_for_test(this, true);
+#endif
             return (FT_ERR_SUCCESS);
         }
     }
@@ -87,6 +97,10 @@ int pt_recursive_mutex::lock_uninstrumented() const
                 pt_lock_tracking::notify_released(thread_id, mutex_handle);
                 return (notify_error);
             }
+#ifdef LIBFT_TEST_BUILD
+            if (pt_recursive_mutex_transition_for_test)
+                pt_recursive_mutex_transition_for_test(this, true);
+#endif
             return (FT_ERR_SUCCESS);
         }
     }
@@ -134,6 +148,10 @@ int pt_recursive_mutex::lock_uninstrumented() const
         return (notify_error);
     }
 
+#ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_transition_for_test)
+        pt_recursive_mutex_transition_for_test(this, true);
+#endif
     return (FT_ERR_SUCCESS);
 }
 

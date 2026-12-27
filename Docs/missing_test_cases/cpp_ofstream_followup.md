@@ -1,5 +1,7 @@
 # `ft_ofstream` direct-body reconciliation
 
+[CPP_class file output streams draft registrations](cpp_class_output_streams_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 **Implementation update (2026-12-10):** Destroyed-state `open`, `write`, `close`, and thread-safety operations are individually registered in [`test_cpp_class_ofstream_lifecycle.cpp`](../../Test/Test/test_cpp_class_ofstream_lifecycle.cpp) and passed the native Windows full suite (**7,918/7,918**). All other open cases below remain outstanding; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
 
 Scope: `ft_ofstream` only. Production reviewed: [`class_ofstream.hpp`](../../Modules/CPP_class/class_ofstream.hpp) and [`cpp_class_ofstream.cpp`](../../Modules/CPP_class/cpp_class_ofstream.cpp). Direct `FT_TEST` bodies reviewed in `test_cpp_class_ofstream_lifecycle.cpp`, `test_cpp_class_file_lifecycle.cpp`, and `test_cpp_class_lifecycle_methods.cpp`. Inherited stream tests and generic mutex/file tests are not counted as ofstream-owner evidence. No source or test files were changed; no builds or tests were run.

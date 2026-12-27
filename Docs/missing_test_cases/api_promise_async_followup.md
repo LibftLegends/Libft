@@ -1,5 +1,7 @@
 # API Promise and Async Follow-up Inventory
 
+[API promise and async draft registrations](api_async_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source-to-test-body inventory for `api_promise`, the four promise wrappers, and asynchronous request submission/callback ownership. Read `Libft/AGENTS.md`, `Modules/API/README.md`, `promise.hpp`, `api_promise.cpp`, `api_request_async.cpp`, `api_request_tls.cpp`, and the targeted test bodies. Inventory only; no tests/builds or code changes were made.
 
 ## Existing verified bodies

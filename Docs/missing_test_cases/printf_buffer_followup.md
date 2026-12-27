@@ -1,5 +1,7 @@
 # Printf bounded-buffer follow-up inventory
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 This inventory covers only the bounded output-buffer contract in `pf_snprintf`,
 `pf_vsnprintf`, and their shared writer in `printf_vsnprintf.cpp`. It uses the
 existing `Libft/Test/Test/test_printf_snprintf.cpp` assertions and excludes

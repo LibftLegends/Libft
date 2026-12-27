@@ -1,5 +1,9 @@
 # File stdio and path helper coverage
 
+[Verified File cases and current results](file_implementation_batch.md) are recorded separately from this audit.
+
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence rules
 
 This focused count covers the non-atomic `file_read_all` / `file_write_all` stdio routes and the File / Filesystem path parsing and classification helpers. Atomic replacement is counted in [`file_atomic_replace.md`](file_atomic_replace.md); descriptor I/O is counted in [`system_utils_file_io.md`](system_utils_file_io.md) and [`compat_file_io.md`](compat_file_io.md). Directory mutation, traversal, and `ft_file` ownership remain outside this slice.

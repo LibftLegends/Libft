@@ -1,5 +1,9 @@
 # Voxel API, block registry, and placement follow-up
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 Native Windows source and test-body audit for `voxel_api.hpp`, `voxel_block_registry.{hpp,cpp}`, and the tree placement implementation in `voxel_data.cpp`. Reconciled [voxel_registration_and_placement.md](voxel_registration_and_placement.md), matching test bodies in `test_voxel_block_registry.cpp`, `test_terrain_runtime_blocks.cpp`, `test_voxel_generator.cpp`, and `test_voxel_block_metadata.cpp`, and historical VX-O06–O08 rows. Read `Libft/AGENTS.md`. `Modules/Voxel` generation configuration/context lifecycle (VX-L13) is outside this slice. No tests/builds were run; no source, test, or rollup files were changed.
 
 ## Exact independently runnable MISSING cases

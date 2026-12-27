@@ -166,10 +166,11 @@ static ft_bool time_relative_months_to_year_month(__int128 total_months, int32_t
         month_value += static_cast<__int128>(12);
         year_value -= static_cast<__int128>(1);
     }
+    // Both tm_year and the full year must fit before narrowing.
+    if (year_value < static_cast<__int128>(std::numeric_limits<int32_t>::min()))
+        return (FT_FALSE);
     year_value += static_cast<__int128>(1900);
     if (year_value > static_cast<__int128>(std::numeric_limits<int32_t>::max()))
-        return (FT_FALSE);
-    if (year_value < static_cast<__int128>(std::numeric_limits<int32_t>::min()))
         return (FT_FALSE);
     *year_out = static_cast<int32_t>(year_value);
     *month_out = static_cast<int32_t>(month_value);

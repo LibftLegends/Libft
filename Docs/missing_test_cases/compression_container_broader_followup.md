@@ -1,5 +1,7 @@
 # Compression container adapter follow-up
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 This supplement records adapter cases verified against the native Windows source. It adds only cases not already enumerated in `compression.md`. Malformed-input reproduction and source-contract holds are intentionally excluded.
 
 ## Verified additional cases

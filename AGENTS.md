@@ -143,6 +143,7 @@ Lifecycle state:
 - Assignment operators and value setters (for example `operator=`, `set_*`) must not implicitly initialize an uninitialised lifecycle object; callers must call `initialize(...)` first, and assignment/value operations may assume the object is already initialised.
 - All fallible setup belongs in `initialize(...)`.
 - Lifecycle class instances may be created on stack or heap; in both cases, callers are responsible for calling `initialize(...)` before first use.
+- Before passing an object to a function that requires an initialised argument, the caller must initialise it and check the result before continuing. The receiving function assumes the object is ready and delegates lifecycle enforcement to the class method it invokes. Do not duplicate the state check in the receiving function or initialise a caller-owned argument there. For example, `regex_replace_all` leaves the output state check to `ft_string::assign`. Pointer validation and explicit lifecycle operations keep their own contracts.
 
 ## Error handling contract (Authoritative)
 

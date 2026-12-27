@@ -1,5 +1,7 @@
 # Parser DOM operation lock failures
 
+[Parser DOM operations draft registrations](parser_dom_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [node](../../Modules/Parser/parser_dom_node.cpp) and [document](../../Modules/Parser/parser_dom_document.cpp) implementations acquire their optional recursive mutex before the calls below. The registered Parser [DOM tests](../../Test/Test/test_parser_dom.cpp) cover ordinary operations and selected allocation failures. None forces these operation locks to fail.
 
 Use an initialized node or document with safety enabled and real valid contents. Set `pt_recursive_mutex_lock_override_error_code` around one operation. Restore it before checking retained state, releasing resources, or retrying. Where an unadopted node would transfer on success, keep its owning fixture until that success is verified.

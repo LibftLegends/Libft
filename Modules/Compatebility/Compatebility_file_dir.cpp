@@ -11,6 +11,29 @@
 # include <fcntl.h>
 #endif
 
+#include <new>
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_directory_test_hooks.hpp"
+# define CMP_DIRECTORY_CALL(name) g_cmp_directory_native.call_##name
+#else
+# define CMP_DIRECTORY_CALL(name) ::name
+#endif
+
+static file_dir *cmp_allocate_directory_stream()
+{
+    void *storage = cma_malloc(sizeof(file_dir));
+    if (storage == ft_nullptr)
+        return (ft_nullptr);
+    return (new (storage) file_dir{});
+}
+
+static void cmp_release_directory_stream(file_dir *stream)
+{
+    stream->~file_dir();
+    cma_free(stream);
+    return ;
+}
+
 static void cmp_set_error_code(int32_t *error_code_out, int32_t error_code)
 {
     if (error_code_out != ft_nullptr)
@@ -71,7 +94,7 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
         search_path[search_path_length + 1] = '*';
         search_path[search_path_length + 2] = '\0';
     }
-    HANDLE handle = FindFirstFileA(search_path, &find_data);
+    HANDLE handle = CMP_DIRECTORY_CALL(FindFirstFileA)(search_path, &find_data);
     if (handle == INVALID_HANDLE_VALUE)
     {
         DWORD last_error = GetLastError();
@@ -84,22 +107,21 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
         return (ft_nullptr);
     }
     cma_free(search_path);
-    file_dir *directory_stream = reinterpret_cast<file_dir*>(cma_malloc(sizeof(file_dir)));
+    file_dir *directory_stream = cmp_allocate_directory_stream();
     if (!directory_stream)
     {
-        FindClose(handle);
+        CMP_DIRECTORY_CALL(FindClose)(handle);
         cmp_set_error_code(error_code_out, FT_ERR_NO_MEMORY);
         return (ft_nullptr);
     }
-    ft_memset(directory_stream, 0, sizeof(file_dir));
     directory_stream->file_descriptor = reinterpret_cast<intptr_t>(handle);
     directory_stream->w_find_data = find_data;
     directory_stream->first_read = FT_TRUE;
     int32_t mutex_error = directory_stream->mutex.initialize();
     if (mutex_error != FT_ERR_SUCCESS)
     {
-        cma_free(directory_stream);
-        FindClose(handle);
+        cmp_release_directory_stream(directory_stream);
+        CMP_DIRECTORY_CALL(FindClose)(handle);
         cmp_set_error_code(error_code_out, mutex_error);
         return (ft_nullptr);
     }
@@ -142,7 +164,7 @@ file_dirent *cmp_dir_read(file_dir *directory_stream, int32_t *error_code_out)
     {
         directory_stream->first_read = FT_FALSE;
     }
-    else if (!FindNextFileA(handle, &directory_stream->w_find_data))
+    else if (!CMP_DIRECTORY_CALL(FindNextFileA)(handle, &directory_stream->w_find_data))
     {
         DWORD last_error;
 
@@ -205,13 +227,13 @@ int32_t cmp_dir_close(file_dir *directory_stream, int32_t *error_code_out)
         return (FT_ERR_INVALID_STATE);
     }
     directory_stream->closed = FT_TRUE;
-    FindClose(reinterpret_cast<HANDLE>(directory_stream->file_descriptor));
+    CMP_DIRECTORY_CALL(FindClose)(reinterpret_cast<HANDLE>(directory_stream->file_descriptor));
     int32_t unlock_result = directory_stream->mutex.unlock();
     if (unlock_result != FT_ERR_SUCCESS)
         cmp_set_error_code(error_code_out, unlock_result);
     directory_stream->mutex.destroy();
     directory_stream->mutex_initialised = FT_FALSE;
-    cma_free(directory_stream);
+    cmp_release_directory_stream(directory_stream);
     cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
 }
@@ -286,27 +308,26 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
         return (ft_nullptr);
     }
 #ifdef __linux__
-    int32_t file_descriptor = cmp_open(directory_path, O_DIRECTORY | O_RDONLY, 0);
+    int32_t file_descriptor = CMP_DIRECTORY_CALL(cmp_open)(directory_path, O_DIRECTORY | O_RDONLY, 0);
     if (file_descriptor < 0)
     {
         cmp_set_error_code(error_code_out, cmp_directory_error_to_ft(errno));
         return (ft_nullptr);
     }
-    file_dir *directory_stream = reinterpret_cast<file_dir*>(cma_malloc(sizeof(file_dir)));
+    file_dir *directory_stream = cmp_allocate_directory_stream();
     if (!directory_stream)
     {
-        cmp_close(file_descriptor);
+        CMP_DIRECTORY_CALL(cmp_close)(file_descriptor);
         cmp_set_error_code(error_code_out, FT_ERR_NO_MEMORY);
         return (ft_nullptr);
     }
-    ft_memset(directory_stream, 0, sizeof(file_dir));
     directory_stream->file_descriptor = static_cast<intptr_t>(file_descriptor);
     directory_stream->buffer_size = 4096;
     directory_stream->buffer = reinterpret_cast<char*>(cma_malloc(directory_stream->buffer_size));
     if (!directory_stream->buffer)
     {
-        cma_free(directory_stream);
-        cmp_close(file_descriptor);
+        cmp_release_directory_stream(directory_stream);
+        CMP_DIRECTORY_CALL(cmp_close)(file_descriptor);
         cmp_set_error_code(error_code_out, FT_ERR_NO_MEMORY);
         return (ft_nullptr);
     }
@@ -316,8 +337,8 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
     if (mutex_error != FT_ERR_SUCCESS)
     {
         cma_free(directory_stream->buffer);
-        cma_free(directory_stream);
-        cmp_close(file_descriptor);
+        cmp_release_directory_stream(directory_stream);
+        CMP_DIRECTORY_CALL(cmp_close)(file_descriptor);
         cmp_set_error_code(error_code_out, mutex_error);
         return (ft_nullptr);
     }
@@ -326,26 +347,25 @@ file_dir *cmp_dir_open(const char *directory_path, int32_t *error_code_out)
     cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
     return (directory_stream);
 #else
-    DIR *dir = opendir(directory_path);
+    DIR *dir = CMP_DIRECTORY_CALL(opendir)(directory_path);
     if (!dir)
     {
         cmp_set_error_code(error_code_out, cmp_directory_error_to_ft(errno));
         return (ft_nullptr);
     }
-    file_dir *directory_stream = reinterpret_cast<file_dir*>(cma_malloc(sizeof(file_dir)));
+    file_dir *directory_stream = cmp_allocate_directory_stream();
     if (!directory_stream)
     {
-        closedir(dir);
+        CMP_DIRECTORY_CALL(closedir)(dir);
         cmp_set_error_code(error_code_out, FT_ERR_NO_MEMORY);
         return (ft_nullptr);
     }
-    ft_memset(directory_stream, 0, sizeof(file_dir));
     directory_stream->file_descriptor = reinterpret_cast<intptr_t>(dir);
     int32_t mutex_error = directory_stream->mutex.initialize();
     if (mutex_error != FT_ERR_SUCCESS)
     {
-        cma_free(directory_stream);
-        closedir(dir);
+        cmp_release_directory_stream(directory_stream);
+        CMP_DIRECTORY_CALL(closedir)(dir);
         cmp_set_error_code(error_code_out, mutex_error);
         return (ft_nullptr);
     }
@@ -390,9 +410,15 @@ file_dirent *cmp_dir_read(file_dir *directory_stream, int32_t *error_code_out)
 
         directory_stream->buffer_offset = 0;
         directory_stream->buffer_used = 0;
-        bytes = syscall(SYS_getdents64, static_cast<int32_t>(directory_stream->file_descriptor),
-            reinterpret_cast<linux_dirent64*>(directory_stream->buffer),
-            directory_stream->buffer_size);
+        const int32_t descriptor = static_cast<int32_t>(directory_stream->file_descriptor);
+#ifdef LIBFT_TEST_BUILD
+        if (g_cmp_directory_native.refill)
+            bytes = g_cmp_directory_native.refill(descriptor, directory_stream->buffer,
+                directory_stream->buffer_size);
+        else
+#endif
+            bytes = syscall(SYS_getdents64, descriptor, directory_stream->buffer,
+                directory_stream->buffer_size);
         if (bytes <= 0)
         {
             if (bytes == 0)
@@ -448,7 +474,7 @@ file_dirent *cmp_dir_read(file_dir *directory_stream, int32_t *error_code_out)
     }
     DIR *dir = reinterpret_cast<DIR*>(directory_stream->file_descriptor);
     errno = 0;
-    struct dirent *entry = readdir(dir);
+    struct dirent *entry = CMP_DIRECTORY_CALL(readdir)(dir);
     if (!entry)
     {
         if (errno != 0)
@@ -503,14 +529,14 @@ int32_t cmp_dir_close(file_dir *directory_stream, int32_t *error_code_out)
         return (FT_ERR_INVALID_STATE);
     }
     directory_stream->closed = FT_TRUE;
-    cmp_close(static_cast<int32_t>(directory_stream->file_descriptor));
+    CMP_DIRECTORY_CALL(cmp_close)(static_cast<int32_t>(directory_stream->file_descriptor));
     cma_free(directory_stream->buffer);
     int32_t unlock_result = directory_stream->mutex.unlock();
     if (unlock_result != FT_ERR_SUCCESS)
         cmp_set_error_code(error_code_out, unlock_result);
     directory_stream->mutex.destroy();
     directory_stream->mutex_initialised = FT_FALSE;
-    cma_free(directory_stream);
+    cmp_release_directory_stream(directory_stream);
     cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
 #else
@@ -542,13 +568,13 @@ int32_t cmp_dir_close(file_dir *directory_stream, int32_t *error_code_out)
     }
     directory_stream->closed = FT_TRUE;
     DIR *dir = reinterpret_cast<DIR*>(directory_stream->file_descriptor);
-    closedir(dir);
+    CMP_DIRECTORY_CALL(closedir)(dir);
     int32_t unlock_result = directory_stream->mutex.unlock();
     if (unlock_result != FT_ERR_SUCCESS)
         cmp_set_error_code(error_code_out, unlock_result);
     directory_stream->mutex.destroy();
     directory_stream->mutex_initialised = FT_FALSE;
-    cma_free(directory_stream);
+    cmp_release_directory_stream(directory_stream);
     cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
 #endif

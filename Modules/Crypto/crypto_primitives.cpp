@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "crypto_primitives_internal.hpp"
 #include "../Errno/errno.hpp"
 
@@ -166,13 +167,18 @@ crypto_sha256::crypto_sha256() noexcept
 crypto_sha256::~crypto_sha256() noexcept
 {
     (void)this->destroy();
+#ifdef LIBFT_TEST_BUILD
+    if (test_on_destroy)
+        test_on_destroy(*this);
+#endif
     return ;
 }
 
 int32_t crypto_sha256::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state, "crypto_sha256::initialize",
+            "object is already initialised");
     ft_memcpy_fixed<sizeof(this->_hash)>(this->_hash, SHA256_INITIAL_HASH);
     ft_memset(this->_buffer, 0, sizeof(this->_buffer));
     this->_buffer_size = 0U;
@@ -213,11 +219,17 @@ ft_bool crypto_sha256::test_state_is_wiped() const noexcept
 
 int32_t crypto_sha256::move(crypto_sha256 &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state, "crypto_sha256::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
-    (void)this->destroy();
+    const int32_t error = this->destroy();
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     ft_memcpy(this->_hash, other._hash, sizeof(this->_hash));
     ft_memcpy(this->_buffer, other._buffer, sizeof(this->_buffer));
     this->_buffer_size = other._buffer_size;
@@ -316,8 +328,7 @@ void crypto_sha256::process_block(const uint8_t block[64]) noexcept
 
 int32_t crypto_sha256::update(const void *data, ft_size_t length) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "crypto_sha256::update");
     if (data == ft_nullptr && length != 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (length > 0x1fffffffffffffffULL - this->_message_length_bytes)
@@ -360,10 +371,9 @@ int32_t crypto_sha256::final(uint8_t digest[32]) noexcept
     ft_size_t index;
     uint64_t bit_length;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "crypto_sha256::final");
     if (digest != ft_nullptr)
         clear_sensitive(digest, 32U);
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (digest == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_buffer_size < 56U)
@@ -564,12 +574,30 @@ int32_t crypto_hkdf_sha256_expand_labels(const uint8_t pseudorandom_key[32],
         outer.copy_hmac_prefix(outer_prefix);
         result = finish_hmac_sha256(inner, outer, label.info, label.info_length,
             &FIRST_BLOCK, sizeof(FIRST_BLOCK), ft_nullptr, 0U, block);
+#ifdef LIBFT_TEST_BUILD
+        if (result == FT_ERR_SUCCESS && test_label_status)
+            result = test_label_status(index);
+#endif
         if (result != FT_ERR_SUCCESS)
             break ;
         ft_memcpy(label.output, block, label.output_length);
         index += 1U;
     }
     clear_sensitive(block, sizeof(block));
+#ifdef LIBFT_TEST_BUILD
+    if (test_label_wiped)
+    {
+        const uint8_t zero[32]{};
+        *test_label_wiped = FT_TRUE;
+        ft_size_t byte = 0;
+        while (byte < sizeof(block))
+        {
+            if (block[byte] != zero[byte])
+                *test_label_wiped = FT_FALSE;
+            ++byte;
+        }
+    }
+#endif
     if (result != FT_ERR_SUCCESS)
     {
         while (index != 0U)

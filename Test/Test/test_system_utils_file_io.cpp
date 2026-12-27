@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_filesystem_directory_fixture.hpp"
 #include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Errno/errno.hpp"
@@ -75,9 +76,17 @@ static int64_t su_write_one_byte_hook(int32_t file_descriptor,
 
 FT_TEST(test_cmp_open_failure_sets_errno)
 {
+    filesystem_fixture p;
+    FT_ASSERT(p.create());
     errno = 0;
-    std::remove("missing_cmp_file.txt");
-    FT_ASSERT_EQ(-1, cmp_open("missing_cmp_file.txt"));
+    const int32_t descriptor = cmp_open(p.leaf);
+    const int32_t error = cmp_get_last_open_error();
+    FT_ASSERT_EQ(-1, descriptor);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(ERROR_FILE_NOT_FOUND, error);
+#else
+    FT_ASSERT_EQ(ENOENT, error);
+#endif
     return (1);
 }
 
@@ -96,14 +105,16 @@ FT_TEST(test_cmp_file_stream_size_preserves_position)
     FT_ASSERT_EQ(4U, size);
     FT_ASSERT_EQ('a', second);
     FT_ASSERT_EQ(0, closed);
+    size = 91U;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, cmp_file_stream_size(ft_nullptr, &size));
     FT_ASSERT_EQ(0U, size);
 
     const int32_t descriptor = cmp_open("tmp/build_logs/test_cmp_system_io.txt");
     FT_ASSERT(descriptor >= 0);
     FT_ASSERT_EQ(2, cmp_file_seek(descriptor, 2, SEEK_SET));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_descriptor_size(descriptor, &size));
-    FT_ASSERT_EQ(4U, size);
+    ft_size_t descriptor_size = 95U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_descriptor_size(descriptor, &descriptor_size));
+    FT_ASSERT_EQ(4U, descriptor_size);
     FT_ASSERT_EQ(2, cmp_file_seek(descriptor, 0, SEEK_CUR));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_close(descriptor));
     return (1);

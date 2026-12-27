@@ -1,5 +1,7 @@
 # JSon bridge and serializer follow-up
 
+[JSON bridge and serialization draft registrations](json_bridge_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## Scope and evidence
 
 Static Windows-source inventory of `Modules/JSon/json_dom_bridge.hpp/.cpp`, `json_serializer.cpp`, `json.hpp`, and exact `FT_TEST` bodies. The JSon module manifest (`mk/modules/JSon.mk`) compiles both implementations. The bridge has three registered tests in `Test/Test/test_parser_dom.cpp`; the generic serializer has four in `Test/Test/test_json_serializer.cpp`.

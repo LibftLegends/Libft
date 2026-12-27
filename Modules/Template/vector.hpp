@@ -55,6 +55,10 @@ template <typename ElementType>
 class ft_vector
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct rng_owner_probe;
+        friend struct parser_vector_probe;
+#endif
         static const ft_size_t SMALL_CAPACITY = 8;
         static const ft_bool SMALL_BUFFER_AVAILABLE = ft_is_complete<ElementType>::value;
 
@@ -86,6 +90,7 @@ class ft_vector
         template <typename ArgType>
         int32_t construct_element_unlocked(ElementType *destination, ArgType &&value);
         int32_t replace_from_unlocked(const ft_vector<ElementType> &other);
+        int32_t insert_copy_unlocked(ft_size_t index, const ElementType &value);
         int32_t erase_at_unlocked(ft_size_t index);
         static int32_t set_error(int32_t error_code) noexcept;
 
@@ -141,6 +146,9 @@ class ft_vector
         const ElementType& operator[](ft_size_t index) const;
 
         void clear();
+        // Callers supply distinct vectors in a consistent lock order.
+        template <ft_size_t Count>
+        static int32_t clear_all(ft_vector<ElementType> *const (&items)[Count]);
         void reserve(ft_size_t new_capacity);
         void resize(ft_size_t new_size, const ElementType& value = ElementType());
 
@@ -304,7 +312,10 @@ int32_t ft_vector<ElementType>::initialize(const ft_vector<ElementType> &other)
         return (ft_vector<ElementType>::set_error(initialization_error));
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
         return (this->destroy());
-    return (ft_vector<ElementType>::set_error(this->copy_from(other)));
+    initialization_error = this->copy_from(other);
+    if (initialization_error != FT_ERR_SUCCESS)
+        (void)this->destroy();
+    return (ft_vector<ElementType>::set_error(initialization_error));
 }
 
 template <typename ElementType>
@@ -941,8 +952,53 @@ const ElementType& ft_vector<ElementType>::operator[](ft_size_t index) const
 }
 
 template <typename ElementType>
+template <ft_size_t Count>
+int32_t ft_vector<ElementType>::clear_all(ft_vector<ElementType> *const (&items)[Count])
+{
+    ft_bool acquired[Count]{};
+    ft_size_t locked = 0;
+    int32_t status = FT_ERR_SUCCESS;
+
+    while (locked < Count)
+    {
+        if (items[locked] == ft_nullptr)
+            return (FT_ERR_INVALID_ARGUMENT);
+        errno_abort_if_uninitialised_or_destroyed(items[locked]->_initialised_state,
+            "ft_vector::clear_all");
+        ++locked;
+    }
+    locked = 0;
+    while (locked < Count)
+    {
+        status = items[locked]->lock_internal(&acquired[locked]);
+        if (status != FT_ERR_SUCCESS)
+            break ;
+        ++locked;
+    }
+    if (status == FT_ERR_SUCCESS)
+    {
+        ft_size_t index = 0;
+        while (index < Count)
+        {
+            items[index]->destroy_elements_unlocked(0, items[index]->_size);
+            items[index]->_size = 0;
+            ++index;
+        }
+    }
+    while (locked > 0)
+    {
+        --locked;
+        const int32_t release = items[locked]->unlock_internal(acquired[locked]);
+        if (status == FT_ERR_SUCCESS)
+            status = release;
+    }
+    return (ft_vector<ElementType>::set_error(status));
+}
+
+template <typename ElementType>
 void ft_vector<ElementType>::clear()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_vector::clear");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -1017,8 +1073,8 @@ void ft_vector<ElementType>::resize(ft_size_t new_size, const ElementType& value
         index = this->_size;
         while (index < new_size)
         {
-            if (this->construct_element_unlocked(&this->_data[index], value)
-                != FT_ERR_SUCCESS)
+            const int32_t result = this->construct_element_unlocked(&this->_data[index], value);
+            if (result != FT_ERR_SUCCESS)
             {
                 while (index > this->_size)
                 {
@@ -1026,7 +1082,7 @@ void ft_vector<ElementType>::resize(ft_size_t new_size, const ElementType& value
                     ::destroy_at(&this->_data[index]);
                 }
                 this->unlock_internal(lock_acquired);
-                ft_vector<ElementType>::set_error(ft_vector<ElementType>::_last_error);
+                ft_vector<ElementType>::set_error(result);
                 return ;
             }
             ++index;
@@ -1036,6 +1092,51 @@ void ft_vector<ElementType>::resize(ft_size_t new_size, const ElementType& value
     this->unlock_internal(lock_acquired);
     ft_vector<ElementType>::set_error(FT_ERR_SUCCESS);
     return ;
+}
+
+template <typename ElementType>
+int32_t ft_vector<ElementType>::insert_copy_unlocked(ft_size_t index,
+    const ElementType &value)
+{
+    constexpr ft_size_t maximum = FT_SYSTEM_SIZE_MAX / sizeof(ElementType);
+    ft_size_t capacity = this->_capacity;
+
+    if (this->_size >= maximum)
+        return (FT_ERR_NO_MEMORY);
+    if (this->_size == capacity)
+    {
+        if (capacity > maximum / 2U)
+            capacity = maximum;
+        else
+            capacity *= 2U;
+    }
+    ElementType *pending = static_cast<ElementType *>(cma_malloc(capacity * sizeof(ElementType)));
+    if (pending == ft_nullptr)
+        return (FT_ERR_NO_MEMORY);
+    ft_size_t position = 0;
+    ft_size_t original = 0;
+    while (position <= this->_size)
+    {
+        const ElementType *source = std::addressof(value);
+        if (position != index)
+            source = this->_data + original++;
+        const int32_t status = this->construct_element_unlocked(pending + position, *source);
+        if (status != FT_ERR_SUCCESS)
+        {
+            while (position > 0)
+                ::destroy_at(pending + --position);
+            cma_free(pending);
+            return (status);
+        }
+        ++position;
+    }
+    this->destroy_elements_unlocked(0, this->_size);
+    if (!this->using_small_buffer())
+        cma_free(this->_data);
+    this->_data = pending;
+    this->_capacity = capacity;
+    ++this->_size;
+    return (FT_ERR_SUCCESS);
 }
 
 template <typename ElementType>
@@ -1063,6 +1164,20 @@ typename ft_vector<ElementType>::iterator ft_vector<ElementType>::insert(iterato
         this->unlock_internal(lock_acquired);
         ft_vector<ElementType>::set_error(FT_ERR_OUT_OF_RANGE);
         return (end_iterator);
+    }
+    // A fallible copy cannot safely shift live elements in place.
+    if constexpr (!std::is_constructible_v<ElementType, const ElementType &>
+        && ft_has_initialize_with_arg<ElementType, const ElementType &>::value)
+    {
+        if (index < this->_size)
+        {
+            const int32_t result = this->insert_copy_unlocked(index, value);
+            if (result != FT_ERR_SUCCESS)
+                index = this->_size;
+            this->unlock_internal(lock_acquired);
+            ft_vector<ElementType>::set_error(result);
+            return (this->_data + index);
+        }
     }
     constexpr ft_bool SCALAR_ELEMENT = std::is_scalar_v<ElementType>;
     std::conditional_t<SCALAR_ELEMENT, std::remove_cv_t<ElementType>, const ElementType *> source;

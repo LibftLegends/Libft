@@ -180,6 +180,7 @@ Fixtures that link the full test archive also need its platform libraries, inclu
 - `benchmark_system_pid_line.cpp` measures formatting the native process ID into a caller-provided buffer.
 - `benchmark_regex.cpp` measures repeated and alternating capture-count queries and a match count across a 512 KiB string.
 - `check_regex_locale.cpp` checks matching before, during, and after a custom C++ locale. Link with `-static-libstdc++` when running this check with CMA overrides on MinGW.
+- `check_regex_match_allocation.cpp` uses the test build, internal headers and CMA global overloads to verify that a native match allocation is denied and a retry succeeds. Link against the complete Libft test archive.
 - `benchmark_system_locale.cpp` measures case-folding and collation. Use `--fixtures` to compare short and long C-locale inputs, ambient selection, and a supported named locale.
 - `benchmark_environment_snapshot.cpp` measures environment snapshots. Use `--fixtures` for unchanged capture and restore, changing entry counts, and an 8 KiB variable value. Pass `--restore-plan` to compare unchanged restores, one or four variable changes, and rejection of an invalid final entry. This mode verifies values and reports CMA allocations.
 - `benchmark_system_file_copy.cpp` measures descriptor-based file copies. Pass `--sizes` to compare 4 KiB, 128 KiB and 4 MiB files with byte-for-byte verification.

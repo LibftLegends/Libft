@@ -1,5 +1,7 @@
 # System_utils file-copy and permission helpers
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md#file-copy-and-permissions) are recorded separately from this original audit.
+
 This review adds **18 ordinary MISSING cases** and **one existing-body correction**, with no historical MISSING retirements. The [file helper implementation](../../Modules/System_utils/System_utils_file_utils.cpp) was matched to the [direct file helper tests](../../Test/Test/test_system_utils_file_utils.cpp), [copy error tests](../../Test/Test/test_system_utils_file_copy_errors.cpp), and [compatibility preflight audit](compat_file_io.md).
 
 Use ordinary disposable fixture files and directories. Record failure by operation and descriptor or directory-stream identity. Cleanup should run before assertions can exit. POSIX behavior is source-reviewed under the current Windows-only execution requirement.

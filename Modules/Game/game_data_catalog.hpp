@@ -91,6 +91,7 @@ class game_item_definition
 
 class game_recipe_blueprint
 {
+    friend class game_data_catalog;
     #ifdef LIBFT_TEST_BUILD
         public:
     #else
@@ -189,6 +190,7 @@ class game_loadout_entry
 
 class game_loadout_blueprint
 {
+    friend class game_data_catalog;
     #ifdef LIBFT_TEST_BUILD
         public:
     #else

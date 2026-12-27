@@ -5,7 +5,8 @@
 #include <cerrno>
 #include "../System_utils/system_utils.hpp"
 #include "../Printf/printf.hpp"
-#include "compression.hpp"
+#include "compression_options_internal.hpp"
+#include "../Errno/errno_internal.hpp"
 #ifdef LIBFT_TEST_BUILD
 #include "compression_stream_test_hooks.hpp"
 #endif
@@ -22,43 +23,13 @@ static constexpr int32_t COMPRESS_STREAM_MIN_MEMORY_LEVEL = 1;
 static constexpr int32_t COMPRESS_STREAM_MAX_MEMORY_LEVEL = MAX_MEM_LEVEL;
 static constexpr int32_t COMPRESS_STREAM_DEFAULT_MEMORY_LEVEL = MAX_MEM_LEVEL - 1;
 
-struct s_compress_stream_options_snapshot
-{
-    std::size_t                            input_buffer_size;
-    std::size_t                            output_buffer_size;
-    t_compress_stream_progress_callback    progress_callback;
-    t_compress_stream_cancel_callback      cancel_callback;
-    void                                   *callback_user_data;
-    int                                     compression_level;
-    int                                     window_bits;
-    int                                     memory_level;
-    int                                     strategy;
-};
-
-void t_compress_stream_options::abort_lifecycle_error(const char *method_name,
-    const char *reason) const
-{
-    if (method_name == ft_nullptr)
-        method_name = "unknown";
-    if (reason == ft_nullptr)
-        reason = "unknown";
-    ft_fprintf(stderr, "t_compress_stream_options::%s lifecycle error: %s\n",
-        method_name, reason);
-    su_abort();
-}
-
-void t_compress_stream_options::abort_if_not_initialised(const char *method_name) const
-{
-    if (this->_initialised_state != this->_state_initialised)
-        this->abort_lifecycle_error(method_name, "object is not initialised");
-}
-
 int t_compress_stream_options::enable_thread_safety()
 {
     std::lock_guard<std::mutex> transition_lock(
         this->_thread_safety_transition_mutex);
 
-    this->abort_if_not_initialised("enable_thread_safety");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "t_compress_stream_options::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
     {
         this->_thread_safety_enabled.store(FT_TRUE, std::memory_order_release);
@@ -109,11 +80,17 @@ int t_compress_stream_options::unlock_for_access() const
 
 int t_compress_stream_options::disable_thread_safety()
 {
-    int destroy_error;
     std::lock_guard<std::mutex> transition_lock(
         this->_thread_safety_transition_mutex);
 
-    this->abort_if_not_initialised("disable_thread_safety");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "t_compress_stream_options::disable_thread_safety");
+    return (this->disable_thread_safety(transition_lock));
+}
+
+int t_compress_stream_options::disable_thread_safety(const std::lock_guard<std::mutex> &)
+{
+    int32_t destroy_error;
     this->_thread_safety_enabled.store(FT_FALSE, std::memory_order_release);
     if (this->_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
@@ -128,7 +105,8 @@ bool t_compress_stream_options::is_thread_safe() const
     std::lock_guard<std::mutex> transition_lock(
         this->_thread_safety_transition_mutex);
 
-    this->abort_if_not_initialised("is_thread_safe");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "t_compress_stream_options::is_thread_safe");
     return (this->_mutex != ft_nullptr
         && this->_thread_safety_enabled.load(std::memory_order_acquire)
             != FT_FALSE);
@@ -152,42 +130,45 @@ t_compress_stream_options::t_compress_stream_options(void)
     this->_strategy = Z_DEFAULT_STRATEGY;
     this->_mutex = ft_nullptr;
     this->_thread_safety_enabled.store(FT_FALSE, std::memory_order_relaxed);
-    this->_initialised_state = this->_state_uninitialised;
+    this->_initialised_state = FT_CLASS_STATE_UNINITIALISED;
     return ;
 }
 
 t_compress_stream_options::~t_compress_stream_options(void)
 {
-    if (this->_initialised_state == this->_state_initialised)
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
     return ;
 }
 
 int t_compress_stream_options::initialize(void)
 {
-    if (this->_initialised_state == this->_state_initialised)
-        return (FT_ERR_INVALID_STATE);
-    this->_initialised_state = this->_state_initialised;
-    return (FT_ERR_SUCCESS);
+    {
+        std::lock_guard<std::mutex> transition_lock(this->_thread_safety_transition_mutex);
+        if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        {
+            this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+            return (FT_ERR_SUCCESS);
+        }
+    }
+    errno_abort_lifecycle(FT_CLASS_STATE_INITIALISED,
+        "t_compress_stream_options::initialize", "called while object is already initialised");
+    return (FT_ERR_INVALID_STATE);
+}
+
+void t_compress_stream_options::prepare_preset()
+{
+    std::lock_guard<std::mutex> transition_lock(this->_thread_safety_transition_mutex);
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
 }
 
 int t_compress_stream_options::destroy(void)
 {
-    int destroy_error;
-    std::lock_guard<std::mutex> transition_lock(
-        this->_thread_safety_transition_mutex);
-
-    if (this->_initialised_state != this->_state_initialised)
-        return (FT_ERR_INVALID_STATE);
-    this->_thread_safety_enabled.store(FT_FALSE, std::memory_order_release);
-    destroy_error = FT_ERR_SUCCESS;
-    if (this->_mutex != ft_nullptr)
-    {
-        destroy_error = this->_mutex->destroy();
-        delete this->_mutex;
-        this->_mutex = ft_nullptr;
-    }
-    this->_initialised_state = this->_state_destroyed;
+    std::lock_guard<std::mutex> transition_lock(this->_thread_safety_transition_mutex);
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
+    const int32_t destroy_error = this->disable_thread_safety(transition_lock);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     return (destroy_error);
 }
 
@@ -533,12 +514,6 @@ int t_compress_stream_options::snapshot(struct s_compress_stream_options_snapsho
     return (result);
 }
 
-#ifdef LIBFT_TEST_BUILD
-pt_recursive_mutex *t_compress_stream_options::get_mutex_for_validation() const
-{
-    return (this->_mutex);
-}
-#endif
 
 #undef pt_recursive_mutex_lock_if_not_null
 #undef pt_recursive_mutex_unlock_if_not_null
@@ -548,13 +523,10 @@ pt_recursive_mutex *t_compress_stream_options::get_mutex_for_validation() const
 void    ft_compress_stream_apply_speed_preset(t_compress_stream_options *options)
 {
     int memory_level;
-    int initialize_error;
 
     if (options == ft_nullptr)
         return ;
-    initialize_error = options->initialize();
-    if (initialize_error != FT_ERR_SUCCESS && initialize_error != FT_ERR_INVALID_STATE)
-        return ;
+    options->prepare_preset();
     if (options->set_input_buffer_size(COMPRESS_STREAM_SPEED_BUFFER_SIZE) != FT_ERR_SUCCESS)
         return ;
     if (options->set_output_buffer_size(COMPRESS_STREAM_SPEED_BUFFER_SIZE) != FT_ERR_SUCCESS)
@@ -576,13 +548,10 @@ void    ft_compress_stream_apply_speed_preset(t_compress_stream_options *options
 void    ft_compress_stream_apply_ratio_preset(t_compress_stream_options *options)
 {
     int memory_level;
-    int initialize_error;
 
     if (options == ft_nullptr)
         return ;
-    initialize_error = options->initialize();
-    if (initialize_error != FT_ERR_SUCCESS && initialize_error != FT_ERR_INVALID_STATE)
-        return ;
+    options->prepare_preset();
     if (options->set_input_buffer_size(COMPRESS_STREAM_RATIO_BUFFER_SIZE) != FT_ERR_SUCCESS)
         return ;
     if (options->set_output_buffer_size(COMPRESS_STREAM_RATIO_BUFFER_SIZE) != FT_ERR_SUCCESS)
@@ -678,27 +647,12 @@ static void compression_stream_release_buffers(unsigned char *input_buffer, unsi
 static int compression_stream_write_all(int output_file_descriptor,
     const unsigned char *output_buffer, std::size_t output_size)
 {
-    std::size_t written_total;
-    ssize_t written_bytes;
-
-    if (output_size == 0)
-        return (0);
-    if (output_buffer == ft_nullptr)
+    int32_t error = FT_ERR_SUCCESS;
+    const int64_t written = su_write_with_error(output_file_descriptor,
+        output_buffer, output_size, &error);
+    if (error != FT_ERR_SUCCESS || written < 0
+        || static_cast<ft_size_t>(written) != output_size)
         return (1);
-    written_total = 0;
-    while (written_total < output_size)
-    {
-        written_bytes = su_write(output_file_descriptor,
-            output_buffer + written_total, output_size - written_total);
-        if (written_bytes > 0)
-        {
-            written_total += static_cast<std::size_t>(written_bytes);
-            continue ;
-        }
-        if (written_bytes < 0 && errno == EINTR)
-            continue ;
-        return (1);
-    }
     return (0);
 }
 

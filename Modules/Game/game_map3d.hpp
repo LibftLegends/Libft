@@ -44,6 +44,7 @@ class game_map3d
         game_map3d(const game_map3d &other) = delete;
         game_map3d(game_map3d &&other) = delete;
         ~game_map3d() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         game_map3d &operator=(const game_map3d &other) = delete;
         game_map3d &operator=(game_map3d &&other) = delete;
 

@@ -1,5 +1,7 @@
 # Printf module review
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 The broader review covers all eight sources and two declared headers in the [build manifest](../../mk/modules/Printf.mk), plus the directly included `printf_engine.hpp`. The current inventory specifies 69 independent missing registrations, all ordinary cases. The registry uses static storage and the thread-safety compatibility toggles perform no object allocation.
 
 | Source or header | Review and existing evidence |
@@ -15,7 +17,7 @@ The broader review covers all eight sources and two declared headers in the [bui
 - The grouped PRT-O08 and PRT-O09 proposals are resolved into individual route and argument cases. The allocation fixture arms the failure inside the callback immediately before the first output append. Parser allocation and handle cleanup have different evidence.
 - The final FILE flush remains a separate failure case from `fwrite`. Keep the exact write-failure fixture correction outside the new-registration total.
 - Open decisions concern stream rewind/read failure, count arithmetic at its reserved error value, native registry lock errors, and reliable string accessor failure status. These remain documented with the relevant stage. Review the copied argument list's cleanup on a throwing custom handler.
-- Source changes, regression registration and native Windows verification remain pending.
+- The accepted cases passed on Windows. The sequential engine now cleans up the copied argument list when a callback throws.
 
 ## Count reconciliation
 

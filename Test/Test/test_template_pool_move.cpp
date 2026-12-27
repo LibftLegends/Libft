@@ -77,6 +77,12 @@ FT_TEST(test_pool_move_into_initialized_destination_preserves_source_thread_safe
 
         FT_ASSERT(static_cast<bool>(object));
         FT_ASSERT_EQ(12, *object.operator->());
+        auto second = destination_pool.acquire(13);
+        FT_ASSERT(second);
+        FT_ASSERT_EQ(13, *second.operator->());
+        FT_ASSERT(!destination_pool.acquire(14));
+        FT_ASSERT_EQ(FT_ERR_EMPTY, destination_pool.get_error());
+        FT_ASSERT_EQ(12, *object.operator->());
     }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_pool.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_pool.initialize());

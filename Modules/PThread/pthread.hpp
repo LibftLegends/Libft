@@ -13,7 +13,10 @@
 #include "../Basic/basic.hpp"
 #include "../Basic/limits.hpp"
 #include "pt_buffer.hpp"
+#include "../Template/move.hpp"
 #include <atomic>
+#include <new>
+#include <type_traits>
 #include <cstddef>
 #ifdef _WIN32
     using pt_thread_id_type = DWORD;
@@ -159,12 +162,21 @@ int pt_async(ft_promise<ValueType>& promise, Function function)
     auto start_routine = [](void* arg) -> void*
     {
         AsyncData* data = static_cast<AsyncData*>(arg);
-        data->promise->set_value(data->function());
+        if constexpr (std::is_void_v<ValueType>)
+        {
+            data->function();
+            data->promise->set_value();
+        }
+        else
+            data->promise->set_value(data->function());
         delete data;
         return (ft_nullptr);
     };
 
-    AsyncData* data = new AsyncData{&promise, ft_move(function)};
+    promise.require_pending_owner("pt_async");
+    AsyncData* data = new (std::nothrow) AsyncData{&promise, ft_move(function)};
+    if (data == ft_nullptr)
+        return (FT_ERR_NO_MEMORY);
     pthread_t thread;
     int ret = pt_thread_create(&thread, ft_nullptr, start_routine, data);
     if (ret != 0)

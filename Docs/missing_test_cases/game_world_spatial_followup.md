@@ -1,6 +1,6 @@
 # Game world and spatial API follow-up
 
-**Implemented 118/155**  GSP-001–118. All three existing search fixtures now prepare live operands. GSP-119–155 remain open. [Batch evidence](game_cardgame_1000_implementation_batch.md)
+**Implemented 155/155**  The [first batch](game_cardgame_1000_implementation_batch.md) covered GSP-001 through GSP-118 and corrected three fixtures. The [spatial batch](game_spatial_inventory_regression_batch.md) covers GSP-119 through GSP-155.
 
 Source and test-body inventory for world replay, registry and region owners, region-definition backend selection, path steps/pathfinding, and 3D maps. The unit is one independently runnable `FT_TEST` for one public method and one relevant lifecycle state. I read `Libft/AGENTS.md`, the scoped declarations and implementations, matching `Libft/Test/Test/test_game_*.cpp` bodies, and the existing Game rows in the missing-test census. No tests were run and no source, test, build, or rollup files were changed.
 
@@ -135,43 +135,43 @@ For receiver cases, initialize every other lifecycle operand. For argument cases
 | GSP-116 | `game_pathfinding::get_error_str` | receiver in U | Require diagnostic access to abort on the fresh owner. | IMPLEMENTED |
 | GSP-117 | `game_map3d::get_error` | receiver in U | Require diagnostic access to abort on the fresh owner. | IMPLEMENTED |
 | GSP-118 | `game_map3d::get_error_str` | receiver in U | Require diagnostic access to abort on the fresh owner. | IMPLEMENTED |
-| GSP-119 | `game_world_replay_session::get_error_str` | receiver in D | Read the current diagnostic string from the destroyed owner without aborting or modifying it. | OPEN |
-| GSP-120 | `game_world_registry::register_region` | region in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-121 | `game_world_registry::register_region` | region in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-122 | `game_world_registry::register_world` | world in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-123 | `game_world_registry::register_world` | world in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-124 | `game_world_registry::set_regions` | regions map in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-125 | `game_world_registry::set_regions` | regions map in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-126 | `game_world_registry::set_world_regions` | world regions map in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-127 | `game_world_registry::set_world_regions` | world regions map in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-128 | `game_world_region::initialize(configured)` | region IDs vector in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-129 | `game_world_region::initialize(configured)` | region IDs vector in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-130 | `game_world_region::set_region_ids` | region IDs vector in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-131 | `game_world_region::set_region_ids` | region IDs vector in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-132 | `game_region_definition::initialize(configured)` | name in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-133 | `game_region_definition::initialize(configured)` | name in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-134 | `game_region_definition::initialize(configured)` | description in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-135 | `game_region_definition::initialize(configured)` | description in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-136 | `game_region_definition::set_name` | name in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-137 | `game_region_definition::set_name` | name in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-138 | `game_region_definition::set_description` | description in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-139 | `game_region_definition::set_description` | description in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-140 | `game_map3d::toggle_obstacle` | non-null listener in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-141 | `game_map3d::toggle_obstacle` | non-null listener in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-142 | `game_pathfinding::astar_grid` | grid in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-143 | `game_pathfinding::astar_grid` | grid in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-144 | `game_pathfinding::astar_grid` | output path in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-145 | `game_pathfinding::astar_grid` | output path in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-146 | `game_pathfinding::dijkstra_graph` | graph in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-147 | `game_pathfinding::dijkstra_graph` | graph in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-148 | `game_pathfinding::dijkstra_graph` | output path in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-149 | `game_pathfinding::dijkstra_graph` | output path in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-150 | `game_pathfinding::recalculate_path` | grid in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-151 | `game_pathfinding::recalculate_path` | grid in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-152 | `game_pathfinding::recalculate_path` | output path in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-153 | `game_pathfinding::recalculate_path` | output path in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | OPEN |
-| GSP-154 | `game_world_registry::fetch_region` | output in D | With an existing record, verify a destroyed definition destination receives a live copy via explicit initialization. | OPEN |
-| GSP-155 | `game_world_registry::fetch_world` | output in D | With an existing record, verify a destroyed world region destination receives a live copy via explicit initialization. | OPEN |
+| GSP-119 | `game_world_replay_session::get_error_str` | receiver in D | Read the current diagnostic string from the destroyed owner without aborting or modifying it. | IMPLEMENTED |
+| GSP-120 | `game_world_registry::register_region` | region in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-121 | `game_world_registry::register_region` | region in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-122 | `game_world_registry::register_world` | world in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-123 | `game_world_registry::register_world` | world in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-124 | `game_world_registry::set_regions` | regions map in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-125 | `game_world_registry::set_regions` | regions map in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-126 | `game_world_registry::set_world_regions` | world regions map in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-127 | `game_world_registry::set_world_regions` | world regions map in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-128 | `game_world_region::initialize(configured)` | region IDs vector in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-129 | `game_world_region::initialize(configured)` | region IDs vector in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-130 | `game_world_region::set_region_ids` | region IDs vector in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-131 | `game_world_region::set_region_ids` | region IDs vector in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-132 | `game_region_definition::initialize(configured)` | name in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-133 | `game_region_definition::initialize(configured)` | name in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-134 | `game_region_definition::initialize(configured)` | description in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-135 | `game_region_definition::initialize(configured)` | description in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-136 | `game_region_definition::set_name` | name in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-137 | `game_region_definition::set_name` | name in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-138 | `game_region_definition::set_description` | description in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-139 | `game_region_definition::set_description` | description in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-140 | `game_map3d::toggle_obstacle` | non-null listener in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-141 | `game_map3d::toggle_obstacle` | non-null listener in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-142 | `game_pathfinding::astar_grid` | grid in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-143 | `game_pathfinding::astar_grid` | grid in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-144 | `game_pathfinding::astar_grid` | output path in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-145 | `game_pathfinding::astar_grid` | output path in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-146 | `game_pathfinding::dijkstra_graph` | graph in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-147 | `game_pathfinding::dijkstra_graph` | graph in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-148 | `game_pathfinding::dijkstra_graph` | output path in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-149 | `game_pathfinding::dijkstra_graph` | output path in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-150 | `game_pathfinding::recalculate_path` | grid in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-151 | `game_pathfinding::recalculate_path` | grid in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-152 | `game_pathfinding::recalculate_path` | output path in U | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-153 | `game_pathfinding::recalculate_path` | output path in D | Require abort before allocation, lock, output clearing or other mutation. Keep the receiver and other operands valid. | IMPLEMENTED |
+| GSP-154 | `game_world_registry::fetch_region` | output in D | With an existing record, verify a destroyed definition destination receives a live copy via explicit initialization. | IMPLEMENTED |
+| GSP-155 | `game_world_registry::fetch_world` | output in D | With an existing record, verify a destroyed world region destination receives a live copy via explicit initialization. | IMPLEMENTED |
 
 ## Deterministic ordinary behavior already present
 

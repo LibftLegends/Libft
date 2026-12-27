@@ -1,5 +1,7 @@
 # Template string view lifecycle and subview boundaries
 
+[Template string view draft registrations](template_string_view_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows verification on 2026-12-19 covered 28 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_string_view-28) lists their IDs and registrations and supersedes their original missing labels below.
 
 Source evidence comes from [string_view.hpp](../../Modules/Template/string_view.hpp) and the [Template README](../../Modules/Template/README.md). The Test tree has a single direct file, [test_string_view.cpp](../../Test/Test/test_string_view.cpp). It asserts basic construction, nonempty substring and out-of-range results, signed comparison after binary prefixes, moving a synchronized source into a fresh receiver, replacing an initialized receiver, and explicitly reinitializing moved-from source views. Same-thread compare bodies and two threads comparing the same argument order do not establish lock ordering for reversed pairs.

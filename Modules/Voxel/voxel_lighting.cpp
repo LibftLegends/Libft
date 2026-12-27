@@ -9,11 +9,21 @@
 #include <new>
 #include <vector>
 
+#ifdef LIBFT_TEST_BUILD
+thread_local voxel_light_failure_point g_voxel_light_failure = VOXEL_FAIL_NONE;
+
+static ft_bool voxel_light_consume_failure(voxel_light_failure_point point) noexcept
+{
+    if (g_voxel_light_failure != point)
+        return (FT_FALSE);
+    g_voxel_light_failure = VOXEL_FAIL_NONE;
+    return (FT_TRUE);
+}
+#endif
+
 static const uint16_t VOXEL_LIGHT_SECTION_BLOCKS = 4096U;
 static const int32_t VOXEL_LIGHT_HALO = 15;
 static const int32_t VOXEL_LIGHT_GRID_EDGE = 16 + VOXEL_LIGHT_HALO * 2;
-static const uint8_t VOXEL_LIGHT_UNINITIALISED = 0U;
-static const uint8_t VOXEL_LIGHT_INITIALISED = 1U;
 static const uint32_t VOXEL_LIGHT_MAX_CONFIG_NODES = 1048576U;
 static const uint64_t VOXEL_LIGHT_MAX_CONFIG_TIME_US = 1000000U;
 
@@ -69,7 +79,7 @@ uint8_t voxel_light_combined(uint8_t packed_light,
 
 voxel_light_section::voxel_light_section() noexcept
     : _uniform_light(0U), _lights(ft_nullptr),
-      _initialised_state(VOXEL_LIGHT_UNINITIALISED)
+      _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
 }
 
@@ -80,25 +90,31 @@ voxel_light_section::~voxel_light_section() noexcept
 
 int32_t voxel_light_section::initialize(uint8_t value) noexcept
 {
-    if (_initialised_state == VOXEL_LIGHT_INITIALISED)
-        return FT_ERR_INVALID_OPERATION;
+    if (_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(_initialised_state, "voxel_light_section::initialize",
+            "called while object is already initialised");
     _uniform_light = value;
     _lights = ft_nullptr;
-    _initialised_state = VOXEL_LIGHT_INITIALISED;
+    _initialised_state = FT_CLASS_STATE_INITIALISED;
     return FT_ERR_SUCCESS;
 }
 
 int32_t voxel_light_section::destroy() noexcept
 {
+    if (_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     delete [] _lights;
     _lights = ft_nullptr;
     _uniform_light = 0U;
-    _initialised_state = VOXEL_LIGHT_UNINITIALISED;
+    _initialised_state = FT_CLASS_STATE_DESTROYED;
     return FT_ERR_SUCCESS;
 }
 
 int32_t voxel_light_section::move(voxel_light_section &other) noexcept
 {
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "voxel_light_section::move",
+            "called with uninitialised source object");
     if (this == &other)
         return FT_ERR_SUCCESS;
     (void)destroy();
@@ -107,12 +123,14 @@ int32_t voxel_light_section::move(voxel_light_section &other) noexcept
     _initialised_state = other._initialised_state;
     other._uniform_light = 0U;
     other._lights = ft_nullptr;
-    other._initialised_state = VOXEL_LIGHT_UNINITIALISED;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return FT_ERR_SUCCESS;
 }
 
 uint8_t voxel_light_section::get(uint16_t index) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_section::get");
     if (_lights != ft_nullptr)
         return _lights[index];
     return _uniform_light;
@@ -120,10 +138,16 @@ uint8_t voxel_light_section::get(uint16_t index) const noexcept
 
 int32_t voxel_light_section::set(uint16_t index, uint8_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_section::set");
     if (_lights == ft_nullptr && value == _uniform_light)
         return FT_ERR_SUCCESS;
     if (_lights == ft_nullptr)
     {
+#ifdef LIBFT_TEST_BUILD
+        if (voxel_light_consume_failure(VOXEL_FAIL_POINT))
+            return (FT_ERR_NO_MEMORY);
+#endif
         _lights = new (std::nothrow) uint8_t[VOXEL_LIGHT_SECTION_BLOCKS];
         if (_lights == ft_nullptr)
             return FT_ERR_NO_MEMORY;
@@ -136,6 +160,8 @@ int32_t voxel_light_section::set(uint16_t index, uint8_t value) noexcept
 
 int32_t voxel_light_section::fill(uint8_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_section::fill");
     delete [] _lights;
     _lights = ft_nullptr;
     _uniform_light = value;
@@ -145,8 +171,14 @@ int32_t voxel_light_section::fill(uint8_t value) noexcept
 int32_t voxel_light_section::assign_dense(
     const uint8_t (&values)[VOXEL_LIGHT_SECTION_BLOCKS]) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_section::assign_dense");
     if (this->_lights == ft_nullptr)
     {
+#ifdef LIBFT_TEST_BUILD
+        if (voxel_light_consume_failure(VOXEL_FAIL_DENSE))
+            return (FT_ERR_NO_MEMORY);
+#endif
         this->_lights = new (std::nothrow) uint8_t[VOXEL_LIGHT_SECTION_BLOCKS];
         if (this->_lights == ft_nullptr)
             return (FT_ERR_NO_MEMORY);
@@ -157,16 +189,20 @@ int32_t voxel_light_section::assign_dense(
 
 ft_bool voxel_light_section::is_uniform() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_section::is_uniform");
     return _lights == ft_nullptr ? FT_TRUE : FT_FALSE;
 }
 
 uint8_t voxel_light_section::get_uniform() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_section::get_uniform");
     return _uniform_light;
 }
 
 voxel_light_chunk::voxel_light_chunk() noexcept
-    : _sections(), _initialised_state(VOXEL_LIGHT_UNINITIALISED)
+    : _sections(), _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
 }
 
@@ -178,8 +214,9 @@ voxel_light_chunk::~voxel_light_chunk() noexcept
 int32_t voxel_light_chunk::initialize(uint8_t value) noexcept
 {
     uint8_t index;
-    if (_initialised_state == VOXEL_LIGHT_INITIALISED)
-        return FT_ERR_INVALID_OPERATION;
+    if (_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(_initialised_state, "voxel_light_chunk::initialize",
+            "called while object is already initialised");
     index = 0U;
     while (index < 16U)
     {
@@ -195,33 +232,44 @@ int32_t voxel_light_chunk::initialize(uint8_t value) noexcept
         }
         ++index;
     }
-    _initialised_state = VOXEL_LIGHT_INITIALISED;
+    _initialised_state = FT_CLASS_STATE_INITIALISED;
     return FT_ERR_SUCCESS;
 }
 
 int32_t voxel_light_chunk::destroy() noexcept
 {
+    if (_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
     for (uint8_t i = 0U; i < 16U; ++i)
         (void)_sections[i].destroy();
-    _initialised_state = VOXEL_LIGHT_UNINITIALISED;
+    _initialised_state = FT_CLASS_STATE_DESTROYED;
     return FT_ERR_SUCCESS;
 }
 
 int32_t voxel_light_chunk::move(voxel_light_chunk &other) noexcept
 {
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "voxel_light_chunk::move",
+            "called with uninitialised source object");
     if (this == &other)
         return FT_ERR_SUCCESS;
     (void)destroy();
     for (uint8_t i = 0U; i < 16U; ++i)
         (void)_sections[i].move(other._sections[i]);
     _initialised_state = other._initialised_state;
-    other._initialised_state = VOXEL_LIGHT_UNINITIALISED;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return FT_ERR_SUCCESS;
 }
 
 uint8_t voxel_light_chunk::get(int32_t local_x, int32_t local_y,
     int32_t local_z) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_chunk::get");
+    if (local_x < 0 || local_x >= GAME_VOXEL_CHUNK_WIDTH
+        || local_y < 0 || local_y >= GAME_VOXEL_CHUNK_HEIGHT
+        || local_z < 0 || local_z >= GAME_VOXEL_CHUNK_DEPTH)
+        return (0U);
     uint16_t index = static_cast<uint16_t>((local_y & 15) * 256
         + (local_z & 15) * 16 + (local_x & 15));
     return _sections[static_cast<uint8_t>(local_y >> 4)].get(index);
@@ -230,6 +278,8 @@ uint8_t voxel_light_chunk::get(int32_t local_x, int32_t local_y,
 int32_t voxel_light_chunk::set(int32_t local_x, int32_t local_y,
     int32_t local_z, uint8_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_chunk::set");
     if (local_x < 0 || local_x >= 16 || local_y < 0 || local_y >= 256
         || local_z < 0 || local_z >= 16)
         return FT_ERR_INVALID_ARGUMENT;
@@ -240,13 +290,17 @@ int32_t voxel_light_chunk::set(int32_t local_x, int32_t local_y,
 
 voxel_light_section &voxel_light_chunk::get_section(uint8_t section_index) noexcept
 {
-    return _sections[section_index & 15U];
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_chunk::get_section");
+    return (_sections[section_index & 15U]);
 }
 
 const voxel_light_section &voxel_light_chunk::get_section(
     uint8_t section_index) const noexcept
 {
-    return _sections[section_index & 15U];
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_chunk::get_section");
+    return (_sections[section_index & 15U]);
 }
 
 namespace
@@ -590,10 +644,18 @@ int32_t voxel_light_build_operation::initialize(
     size_t grid_size;
     int32_t error_code;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+    if (_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(_initialised_state, "voxel_light_build_operation::initialize",
+            "called while object is already initialised");
     if (lookup_block == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    if (voxel_light_consume_failure(VOXEL_FAIL_OWNER))
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_NO_MEMORY);
+    }
+#endif
     operation = new (std::nothrow) implementation();
     if (operation == ft_nullptr)
     {
@@ -622,8 +684,20 @@ int32_t voxel_light_build_operation::initialize(
         * operation->grid_edge;
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        if (voxel_light_consume_failure(VOXEL_FAIL_SKY))
+            throw std::bad_alloc();
+#endif
         operation->sky.assign(grid_size, 0U);
+#ifdef LIBFT_TEST_BUILD
+        if (voxel_light_consume_failure(VOXEL_FAIL_BLOCK))
+            throw std::bad_alloc();
+#endif
         operation->block.assign(grid_size, 0U);
+#ifdef LIBFT_TEST_BUILD
+        if (voxel_light_consume_failure(VOXEL_FAIL_COST))
+            throw std::bad_alloc();
+#endif
         operation->step_costs.assign(grid_size, 15U);
     }
     catch (const std::bad_alloc &)
@@ -660,13 +734,14 @@ int32_t voxel_light_build_operation::destroy() noexcept
 int32_t voxel_light_build_operation::move(
     voxel_light_build_operation &other) noexcept
 {
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "voxel_light_build_operation::move",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
     (void)this->destroy();
     this->_implementation = other._implementation;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     other._implementation = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
@@ -676,6 +751,8 @@ int32_t voxel_light_build_operation::step(
     const voxel_light_update_config &config, voxel_light_build_stats *stats,
     ft_bool *complete) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_build_operation::step");
     implementation *operation;
     uint32_t processed;
     uint32_t minimum_nodes;
@@ -866,6 +943,8 @@ int32_t voxel_light_build_operation::step(
 
 ft_bool voxel_light_build_operation::is_complete() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(_initialised_state,
+        "voxel_light_build_operation::is_complete");
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
         || this->_implementation == ft_nullptr)
         return (FT_FALSE);
@@ -880,6 +959,8 @@ int32_t voxel_light_build_operation::get_packed_light(int32_t world_x,
     int64_t local_z;
     uint32_t index;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_light_build_operation::get_packed_light");
     if (packed_light == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED

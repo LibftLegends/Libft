@@ -1,5 +1,7 @@
 # Parser DOM ownership follow-up
 
+[Parser owner states draft registrations](parser_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static native Windows inventory only. Reviewed `Libft/AGENTS.md`, the Parser entries in `full_libft_manifest.txt`, `parser_module.md`, `parser_followup.md`, `parser_allocation_and_io_cases.md`, `dom.hpp`, `parser_dom_node.cpp`, `parser_dom_document.cpp`, the Parser README, and all `FT_TEST` bodies in `test_parser_dom.cpp`. No builds or tests were run and no source or test files were changed. This note covers only `ft_dom_node` / `ft_dom_document` lifecycle and ownership.
 
 ## Independently runnable candidates

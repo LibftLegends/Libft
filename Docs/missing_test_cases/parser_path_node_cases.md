@@ -1,5 +1,7 @@
 # Parser DOM path and node behavior cases
 
+[Parser DOM operations draft registrations](parser_dom_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 [DOM path traversal](../../Modules/Parser/parser_dom_find_path.cpp), [node methods](../../Modules/Parser/parser_dom_node.cpp) and [root replacement](../../Modules/Parser/parser_dom_document.cpp) establish the outcomes below. Coverage was checked in the [DOM test bodies](../../Test/Test/test_parser_dom.cpp) and [YAML DOM tests](../../Test/Test/test_yaml.cpp). Each row is an independent ordinary test using initialized related objects and singly owned children.
 
 | ID | Case | Evidence and expected outcome |

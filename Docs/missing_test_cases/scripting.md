@@ -1,5 +1,7 @@
 # Scripting missing-test census
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Windows source and registered `FT_TEST` body review, 2026-12-07. One independently runnable lifecycle/ownership gap is retained. No test, code, or build was changed or run. Review covered `scripting_engine` ownership and existing engine tests; no raw object fixtures are proposed.
 
 ## Confirmed missing case

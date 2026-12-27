@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_argument_fixture.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Crypto/crypto_primitives.hpp"
 #include "../../Modules/Errno/errno.hpp"
@@ -132,15 +133,23 @@ FT_TEST(test_crypto_sha256_lifecycle_and_invalid_calls)
     crypto_sha256 context;
     uint8_t digest[32];
 
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, context.update("x", 1U));
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, context.final(digest));
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "crypto_sha256::update",
+        "crypto_sha256::update", [&]() { (void)context.update("x", 1U); },
+        [&]() { return (context.test_state_is_wiped()); }));
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "crypto_sha256::final",
+        "crypto_sha256::final", [&]() { (void)context.final(digest); },
+        [&]() { return (context.test_state_is_wiped()); }));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, context.update(ft_nullptr, 1U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, context.update(ft_nullptr, 0U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, context.final(digest));
     FT_ASSERT_EQ(FT_TRUE, context.test_state_is_wiped());
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, context.final(digest));
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, context.update("x", 1U));
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "crypto_sha256::final",
+        "crypto_sha256::final", [&]() { (void)context.final(digest); },
+        [&]() { return (context.test_state_is_wiped()); }));
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "crypto_sha256::update",
+        "crypto_sha256::update", [&]() { (void)context.update("x", 1U); },
+        [&]() { return (context.test_state_is_wiped()); }));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, context.destroy());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         crypto_sha256_hash(ft_nullptr, 1U, digest));

@@ -9,6 +9,15 @@
 # include "../Basic/class_nullptr.hpp"
 # include "../Errno/errno.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+template <typename t_type>
+struct pt_buffer_test_hooks
+{
+    inline static thread_local void *(*resize)(void *, std::size_t) = ft_nullptr;
+    inline static thread_local void (*release)(void *) = ft_nullptr;
+};
+#endif
+
 template <typename t_type>
 struct pt_buffer
 {
@@ -34,7 +43,12 @@ void pt_buffer_destroy(pt_buffer<t_type> &buffer)
 {
     if (buffer.data != ft_nullptr)
     {
-        std::free(buffer.data);
+#ifdef LIBFT_TEST_BUILD
+        if (pt_buffer_test_hooks<t_type>::release != ft_nullptr)
+            pt_buffer_test_hooks<t_type>::release(buffer.data);
+        else
+#endif
+            std::free(buffer.data);
         buffer.data = ft_nullptr;
     }
     buffer.size = 0;
@@ -56,8 +70,14 @@ int pt_buffer_reserve(pt_buffer<t_type> &buffer, ft_size_t required)
         new_capacity = 4U;
     else if (buffer.capacity <= MAX_CAPACITY / 2U && required < buffer.capacity * 2U)
         new_capacity = buffer.capacity * 2U;
-    void *new_data = std::realloc(buffer.data,
-        ft_platform_cast<std::size_t>(new_capacity * sizeof(t_type)));
+    const std::size_t bytes = ft_platform_cast<std::size_t>(new_capacity * sizeof(t_type));
+    void *new_data;
+#ifdef LIBFT_TEST_BUILD
+    if (pt_buffer_test_hooks<t_type>::resize != ft_nullptr)
+        new_data = pt_buffer_test_hooks<t_type>::resize(buffer.data, bytes);
+    else
+#endif
+        new_data = std::realloc(buffer.data, bytes);
     if (new_data == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     buffer.data = static_cast<t_type *>(new_data);

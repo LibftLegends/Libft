@@ -1,5 +1,7 @@
 # Lifecycle test implementation batch — 2026-12-10
 
+**Time update.** All [228 original Time cases](time_parser_batch.md) are resolved. All 364 Time tests passed on Windows and Linux, including the strengthened FLC-14 self-copy and self-move checks. Earlier findings below describe the audit baseline.
+
 This document records the lifecycle cases implemented in this batch and maps each group back to its design ledger. “Implemented” means a registered test body exists; “verified” additionally means it passed in the full native Windows run. The batch adds **104 net registrations** after accounting for the four grouped registrations replaced by individual cases.
 
 ## Added cases and design-ledger mapping

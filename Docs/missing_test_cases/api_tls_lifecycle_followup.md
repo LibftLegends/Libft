@@ -1,5 +1,9 @@
 # API TLS Lifecycle Follow-up
 
+[Networking web owner lifecycle draft registrations](networking_web_owner_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API TLS owner failures draft registrations](api_owner_failures_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The newer [TLS owner audit](api_tls_owner_failures.md) gives the accepted split for API-03, the exact move failure stages, and the OpenSSL fixture repair. Use that audit and the central census for current dispositions and totals.
 
 Docs-only source/body audit of historical API lifecycle rows `API-01`–`API-04`, plus the cross-module Networking row `NET-17`. No source/test code, count tables, or global rollups were changed; no build, test, socket, or network activity was performed.

@@ -1,5 +1,9 @@
 # HTML broader source and test review
 
+[HTML documents draft registrations](html_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Tree and writer results](html_tree_batch.md) record 74 new verified cases and two strengthened tests. The original audit follows.
+
 The broader review is complete. HTML has 217 independently specified missing cases, including 86 lifecycle and 131 ordinary cases. Three existing bodies need strengthening. Implementation and native Windows verification are pending.
 
 | Slice | Added cases | Lifecycle | Ordinary |

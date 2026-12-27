@@ -1,5 +1,7 @@
 # Time arithmetic and calendar failures
 
+All [18 remaining calendar cases](time_calendar_batch.md) passed on Windows and Linux, plus two extra year boundary tests.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#time_arithmetic_followup-14) lists 14 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 This static audit adds 32 ordinary cases for [fixed-unit and calendar arithmetic](../../Modules/Time/time_relative.cpp). The [existing arithmetic tests](../../Test/Test/test_time_relative.cpp) establish ordinary positive/negative rounding, day addition saturation, minute rounding saturation, and successful month, quarter and leap-day operations. Each row here is one input and one independently runnable case.

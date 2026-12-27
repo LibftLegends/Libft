@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_compression_stream_probe.hpp"
 #include "../../Modules/Compression/compression.hpp"
 #include "../../Modules/Compression/compression_stream_test_hooks.hpp"
 #include "../../Modules/CMA/CMA.hpp"
@@ -75,13 +76,15 @@ FT_TEST(test_compress_stream_options_disable_thread_safety_releases_mutex)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, options.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, options.enable_thread_safety());
-    FT_ASSERT(options.get_mutex_for_validation() != ft_nullptr);
+    FT_ASSERT(options._mutex != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, options.disable_thread_safety());
     FT_ASSERT_EQ(FT_FALSE, options.is_thread_safe());
-    FT_ASSERT_EQ(ft_nullptr, options.get_mutex_for_validation());
+    FT_ASSERT_EQ(ft_nullptr, options._mutex);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, options.enable_thread_safety());
-    FT_ASSERT(options.get_mutex_for_validation() != ft_nullptr);
+    FT_ASSERT(options._mutex != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, options.destroy());
+    FT_ASSERT_EQ(ft_nullptr, options._mutex);
+    FT_ASSERT(!options._thread_safety_enabled.load());
     return (1);
 }
 
@@ -224,11 +227,38 @@ static std::size_t  compression_stream_collect_compressed_size(const char *paylo
     return (total_size);
 }
 
+static ft_bool stream_retry_succeeds(ft_bool decoding)
+{
+    stream_fixture retry;
+    if (!retry.prepare(decoding))
+        return (FT_FALSE);
+    const int32_t source = fileno(retry.source);
+    const int32_t destination = fileno(retry.destination);
+    int32_t status;
+    if (decoding)
+        status = ft_decompress_stream(source, destination);
+    else
+        status = ft_compress_stream(source, destination);
+    if (status != 0 || su_lseek(destination, 0, SEEK_SET) != 0)
+        return (FT_FALSE);
+    const int64_t count = su_read(destination, retry.output, sizeof(retry.output));
+    if (count <= 0)
+        return (FT_FALSE);
+    retry.committed = static_cast<ft_size_t>(count);
+    return (retry.exact());
+}
+
 FT_TEST(test_ft_compress_stream_rejects_invalid_descriptors)
 {
     int result;
 
-    result = ft_compress_stream(-1, -1);
+    FILE *destination = std::tmpfile();
+    FT_ASSERT(destination != ft_nullptr);
+    const int32_t descriptor = fileno(destination);
+    result = ft_compress_stream(-1, descriptor);
+    const int32_t close_status = std::fclose(destination);
+    FT_ASSERT(descriptor >= 0);
+    FT_ASSERT_EQ(0, close_status);
     FT_ASSERT_EQ(1, result);
     return (1);
 }
@@ -408,6 +438,7 @@ FT_TEST(test_ft_compress_stream_reports_deflate_init_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_FALSE));
     return (1);
 }
 
@@ -425,6 +456,7 @@ FT_TEST(test_ft_compress_stream_reports_read_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_FALSE));
     return (1);
 }
 
@@ -449,6 +481,7 @@ FT_TEST(test_ft_compress_stream_reports_deflate_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_FALSE));
     return (1);
 }
 
@@ -473,6 +506,7 @@ FT_TEST(test_ft_compress_stream_reports_buffer_exhaustion)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_FALSE));
     return (1);
 }
 
@@ -495,6 +529,7 @@ FT_TEST(test_ft_compress_stream_reports_write_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_FALSE));
     return (1);
 }
 
@@ -524,7 +559,13 @@ FT_TEST(test_ft_decompress_stream_rejects_invalid_descriptors)
 {
     int result;
 
-    result = ft_decompress_stream(-1, -1);
+    FILE *destination = std::tmpfile();
+    FT_ASSERT(destination != ft_nullptr);
+    const int32_t descriptor = fileno(destination);
+    result = ft_decompress_stream(-1, descriptor);
+    const int32_t close_status = std::fclose(destination);
+    FT_ASSERT(descriptor >= 0);
+    FT_ASSERT_EQ(0, close_status);
     FT_ASSERT_EQ(1, result);
     return (1);
 }
@@ -601,6 +642,7 @@ FT_TEST(test_ft_decompress_stream_reports_inflate_init_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -618,6 +660,7 @@ FT_TEST(test_ft_decompress_stream_reports_read_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -637,6 +680,7 @@ FT_TEST(test_ft_decompress_stream_reports_inflate_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -656,6 +700,7 @@ FT_TEST(test_ft_decompress_stream_reports_buffer_exhaustion)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -691,6 +736,7 @@ FT_TEST(test_ft_decompress_stream_reports_stream_errors)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -724,6 +770,7 @@ FT_TEST(test_ft_decompress_stream_reports_write_failure)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -785,6 +832,7 @@ FT_TEST(test_ft_decompress_stream_rejects_trailing_bytes)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }
 
@@ -1003,5 +1051,6 @@ FT_TEST(test_ft_decompress_stream_reports_truncated_input)
     close(output_pipe[0]);
     close(output_pipe[1]);
     FT_ASSERT_EQ(1, result);
+    FT_ASSERT(stream_retry_succeeds(FT_TRUE));
     return (1);
 }

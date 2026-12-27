@@ -1,5 +1,7 @@
 # HTML selectors and traversal cases
 
+[Tree and writer results](html_tree_batch.md) record 74 new verified cases and two strengthened tests. The original audit follows.
+
 These independently runnable cases target [HTML search](../../Modules/HTML/html_search.cpp) and the [documented free-function API](../../Modules/HTML/README.md). The [existing HTML tests](../../Test/Test/test_html.cpp) already register bracketed presence, quoted values, exact nonmatches and missing closing bracket under an allocation cap. Several old search examples are plain C++ functions. They have no `FT_TEST` registration or call sites in the repository. The direct registered cases below cover the missing behaviors at those public entry points.
 
 Use normally allocated trees with a single owner and bounded depth. Compare pointer identity for each successful search. The tag and attribute APIs use exact string comparison, and traversal visits the current node, descendants and then siblings.

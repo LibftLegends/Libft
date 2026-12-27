@@ -1,5 +1,7 @@
 # `ft_file_watch` ownership and lifecycle test audit
 
+[Verified watcher and copy cases](file_watch_copy_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence
 
 This audit inventories the public methods in `File/file_watch.hpp` against current test bodies and the owner/native lifecycle implementation in `File/file_watch.cpp` and `Compatebility/Compatebility_file_watch.cpp`. It considers only behavior that can be asserted through stable class state or a benign temporary-directory fixture. It does not propose native failure recipes for watcher backends or security testing.

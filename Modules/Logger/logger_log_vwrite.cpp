@@ -91,6 +91,8 @@ int32_t logger_append_quoted_value(ft_string &buffer, const char *value,
 int32_t logger_build_standard_message(t_log_level level, const ft_string &message_text,
     const ft_string &context_fragment, ft_string &formatted_message)
 {
+    const char *message_data = message_text.c_str();
+    const ft_size_t context_size = context_fragment.size();
     char timestamp[21];
     const ft_size_t timestamp_length = time_format_rfc3339_buffer(time_now(), timestamp);
     if (timestamp_length == 0U)
@@ -108,10 +110,10 @@ int32_t logger_build_standard_message(t_log_level level, const ft_string &messag
         || formatted_message.append(" severity=", 10U) != FT_ERR_SUCCESS
         || formatted_message.append(severity, severity_length) != FT_ERR_SUCCESS
         || formatted_message.append(" message=", 9U) != FT_ERR_SUCCESS
-        || logger_append_quoted_value(formatted_message, message_text.c_str(),
+        || logger_append_quoted_value(formatted_message, message_data,
             FT_FALSE) != FT_ERR_SUCCESS)
         return (formatted_message.get_error());
-    if (context_fragment.size() != 0U && (formatted_message.append(' ') != FT_ERR_SUCCESS
+    if (context_size != 0U && (formatted_message.append(' ') != FT_ERR_SUCCESS
         || formatted_message.append(context_fragment) != FT_ERR_SUCCESS))
         return (formatted_message.get_error());
     if (formatted_message.append('\n') != FT_ERR_SUCCESS)

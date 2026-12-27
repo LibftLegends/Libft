@@ -1,5 +1,7 @@
 # Threading scheduler trace registry and span cases
 
+[Threading trace registry draft registrations](threading_trace_registry_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [trace registry](../../Modules/Threading/threading_task_scheduler_tracing.cpp) keeps a sink array and dispatches a snapshot outside its registry mutex. [Registered tracing tests](../../Test/Test/test_pthread_task_scheduler_tracing.cpp) verify the submission and timer event sequences and successful dispatch above the eight-entry inline threshold. [Bridge tests](../../Test/Test/test_observability_task_scheduler_bridge.cpp) assert the Observability consumer's behavior. The entries below cover the registry and span APIs directly. Each ID denotes one test.
 
 Use plain static callbacks and a scoped reset for each case. Record callback counts, status and allocator records before cleanup. For allocation failures, arm the scoped controller after constructing all unrelated fixtures and inspect evidence of the selected allocator request. Use bounded synchronization for any thread handoff.

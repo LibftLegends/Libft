@@ -1,5 +1,7 @@
 # Debug module — focused missing-test ledger
 
+[Verified Debug results and case index](debug_implementation_batch.md) cover the 24 planned Debug cases. Labels below reflect the original review. Compatebility cases are tracked separately.
+
 ## Scope and evidence
 
 Debug is a free-function module; it has no lifecycle class, state machine, or lifecycle `FT_TEST` rows. The public declaration inventory comes from `Libft/Modules/Debug/debug.hpp` and `README.md`. I inspected `debug.cpp`, every body in `Libft/Test/Test/test_debug_symbolization.cpp`, and the called Compatebility symbolizer implementation to distinguish wrapper behavior from helper behavior. Historical lineage was reconciled against `Libft/Docs/missing_test_case_count.md`, `tmp/libft_perf_review/missing-tests-count-runtime.md`, and `tmp/libft_perf_review/missing-tests-atomic-runtime.md`.

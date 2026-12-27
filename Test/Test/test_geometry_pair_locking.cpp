@@ -151,3 +151,59 @@ FT_TEST(test_geometry_pair_same_mutex_lock_error)
     FT_ASSERT_EQ(static_cast<uint32_t>(FT_ERR_INTERNAL), status);
     return (check_released(mutex));
 }
+
+#include "test_isolated_case.hpp"
+#include "../../Modules/PThread/pthread_internal.hpp"
+
+extern thread_local ft_bool geometry_fail_wait_insert;
+
+static int32_t check_tracker_denial(ft_bool native)
+{
+    pt_recursive_mutex locks[2];
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, locks[0].initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, locks[1].initialize());
+    FT_ASSERT(check_released(locks[0]));
+    FT_ASSERT(check_released(locks[1]));
+    const auto prior_native = pt_mutex_fail_native_allocation_for_test;
+    const auto prior_insert = geometry_fail_wait_insert;
+    pt_mutex_fail_native_allocation_for_test = native;
+    geometry_fail_wait_insert = !native;
+    const int32_t result = geometry_lock_tracker_lock_pair(
+        &locks[0], &locks[1], locks[0], locks[1]);
+    const ft_bool consumed = !pt_mutex_fail_native_allocation_for_test && !geometry_fail_wait_insert;
+    pt_mutex_fail_native_allocation_for_test = prior_native;
+    geometry_fail_wait_insert = prior_insert;
+    FT_ASSERT(consumed);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, result);
+    FT_ASSERT(check_released(locks[0]));
+    FT_ASSERT(check_released(locks[1]));
+    if (!native)
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, geometry_lock_tracker_lock_pair(
+            &locks[0], &locks[1], locks[0], locks[1]));
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, locks[1].unlock());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, locks[0].unlock());
+    }
+    return (1);
+}
+
+int32_t geometry_child(int32_t id)
+{
+    if (id == 9 && check_tracker_denial(FT_TRUE) == 1)
+        return (0);
+    return (1);
+}
+
+// GPL-09
+FT_TEST(test_geometry_tracker_initial_mutex_failure)
+{
+    FT_ASSERT_EQ(0, run_isolated_case(9, isolated_geometry));
+    return (1);
+}
+
+// GPL-10
+FT_TEST(test_geometry_tracker_wait_insert_failure)
+{
+    return (check_tracker_denial(FT_FALSE));
+}

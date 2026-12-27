@@ -1,5 +1,7 @@
 # API Lifecycle Surface Audit: Streaming Handler and Retry Policy
 
+[API core owners draft registrations](api_core_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: read-only audit of api_streaming_handler and api_retry_policy, their lifecycle declarations/implementations, targeted FT_TEST bodies, and aliases in the historical count ledger. No tests/builds were run and no code was changed.
 
 ## Accepted count

@@ -1,5 +1,9 @@
 # Application session and login failure cases
 
+[Application login and signal transactions draft registrations](application_transactions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application session and audit queries draft registrations](application_queries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Use a private native Windows fixture, a known valid local account and an instrumented store or scoped I/O hook. Each row is one test. Seed output strings and existing storage separately, arm faults after setup, and observe the named failure before checking which data was published. Use fixture-only signals and tokens. Test logs should contain statuses and counts without credentials or token contents.
 
 ## Session creation

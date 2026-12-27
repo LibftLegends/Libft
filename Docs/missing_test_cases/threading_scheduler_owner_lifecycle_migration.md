@@ -1,5 +1,9 @@
 # Scheduled-task state/handle lifecycle migration inventory
 
+[Threading scheduled handle transfers draft registrations](threading_handle_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading scheduled state and handle lifecycle draft registrations](threading_scheduled_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This supplement audits only `ft_scheduled_task_state` and `ft_scheduled_task_handle` under the authoritative lifecycle scope in [`AGENTS.md`](../../AGENTS.md). Both own a heap-allocated `pt_mutex` when thread safety is enabled; the handle also owns a shared pointer and refers to a scheduler. There is no class-name exemption: neither is named `proxy`, and neither is a `nullptr` stand-in. The current immediate-use/value API therefore needs lifecycle migration before the prior checklist can be treated as final.
 
 No source, test, build, or rollup files were changed. The case totals below are a requirements inventory for the post-migration API; they do not claim those methods or behaviors exist yet.

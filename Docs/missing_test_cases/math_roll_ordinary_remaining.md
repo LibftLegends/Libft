@@ -1,5 +1,7 @@
 # Math roll parser: ordinary cases still missing
 
+[Math roll expressions and helpers draft registrations](math_roll_boundaries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static inventory only. Inspected the Math roll/evaluator sources, the Math README and `Libft/AGENTS.md`, plus every currently registered `FT_TEST` body in `test_math_roll.cpp`, `test_math_eval.cpp`, `test_math_roll_validate.cpp`, `test_math_roll_validate_utils.cpp`, and `test_math_roll_utilities.cpp`. Native Windows source inspection; no builds or tests were run and no source/test files were changed.
 
 ## Existing registered coverage

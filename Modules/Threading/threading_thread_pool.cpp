@@ -43,7 +43,32 @@ void ft_thread_pool::worker_entry(ft_thread_pool *pool)
     if (pool == ft_nullptr)
         return ;
     pool->worker();
+#ifdef LIBFT_TEST_BUILD
+    if (auto observer = thread_probe::pool_worker_exit.load())
+        observer(pool);
+#endif
     return ;
+}
+
+static int32_t pool_epoch_wait(std::atomic<uint32_t> *address, uint32_t epoch)
+{
+#ifdef LIBFT_TEST_BUILD
+    if (auto observer = thread_probe::pool_wait.load())
+    {
+        const int32_t status = observer(address, epoch);
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+    }
+#endif
+    return (pt_thread_wait_uint32(address, epoch));
+}
+
+void ft_thread_pool::record_worker_error(int32_t error) noexcept
+{
+    int32_t expected = FT_ERR_SUCCESS;
+    this->_worker_error.compare_exchange_strong(expected, error);
+    this->_idle_epoch.fetch_add(1U, std::memory_order_release);
+    (void)pt_thread_wake_all_uint32(&this->_idle_epoch);
 }
 
 void ft_thread_pool::worker()
@@ -56,7 +81,10 @@ void ft_thread_pool::worker()
 
         work_lock_error = pt_recursive_mutex_lock_if_not_null(this->_work_mutex);
         if (work_lock_error != FT_ERR_SUCCESS)
+        {
+            this->record_worker_error(work_lock_error);
             return ;
+        }
         if (this->_tasks.empty())
         {
             const uint32_t epoch = this->_work_epoch.load(std::memory_order_acquire);
@@ -64,8 +92,12 @@ void ft_thread_pool::worker()
             (void)pt_recursive_mutex_unlock_if_not_null(this->_work_mutex);
             if (stopping == FT_TRUE)
                 return ;
-            if (pt_thread_wait_uint32(&this->_work_epoch, epoch) != FT_ERR_SUCCESS)
+            const int32_t wait_error = pool_epoch_wait(&this->_work_epoch, epoch);
+            if (wait_error != FT_ERR_SUCCESS)
+            {
+                this->record_worker_error(wait_error);
                 return ;
+            }
             continue ;
         }
         task = this->_tasks.dequeue();
@@ -76,7 +108,11 @@ void ft_thread_pool::worker()
         task = ft_function<void()>();
         work_lock_error = pt_recursive_mutex_lock_if_not_null(this->_work_mutex);
         if (work_lock_error != FT_ERR_SUCCESS)
+        {
+            this->_active -= 1;
+            this->record_worker_error(work_lock_error);
             return ;
+        }
         this->_active -= 1;
         const ft_bool idle = this->_active == 0 && this->_tasks.empty();
         if (idle == FT_TRUE)
@@ -92,6 +128,10 @@ int32_t ft_thread_pool::stop_workers()
 {
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_work_mutex);
     this->_stop.store(FT_TRUE, std::memory_order_release);
+#ifdef LIBFT_TEST_BUILD
+    if (auto observer = thread_probe::pool_stopping.load())
+        observer(this);
+#endif
     this->_work_epoch.fetch_add(1U, std::memory_order_release);
     if (lock_error == FT_ERR_SUCCESS)
         (void)pt_recursive_mutex_unlock_if_not_null(this->_work_mutex);
@@ -136,6 +176,7 @@ int32_t ft_thread_pool::initialize()
     }
     this->_stop = FT_FALSE;
     this->_active = 0;
+    this->_worker_error.store(FT_ERR_SUCCESS);
     this->_work_mutex = new (std::nothrow) pt_recursive_mutex();
     if (this->_work_mutex == ft_nullptr)
     {
@@ -182,7 +223,8 @@ int32_t ft_thread_pool::initialize()
     {
         ft_thread worker(&ft_thread_pool::worker_entry, this);
 
-        if (!worker.joinable())
+        if (worker.get_lifecycle_state() != FT_CLASS_STATE_INITIALISED
+            || !worker.joinable())
         {
             (void)this->destroy();
             return (set_error(FT_ERR_SYSTEM));
@@ -203,6 +245,9 @@ int32_t ft_thread_pool::initialize()
 
 int32_t ft_thread_pool::initialize(ft_size_t thread_count, ft_size_t max_tasks)
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state, "ft_thread_pool::initialize",
+            "called while object is already initialised");
     this->_configured_thread_count = thread_count;
     this->_max_tasks = max_tasks;
     return (this->initialize());
@@ -218,7 +263,10 @@ int32_t ft_thread_pool::destroy()
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (set_error(FT_ERR_SUCCESS));
-    first_error = this->stop_workers();
+    first_error = this->disable_thread_safety();
+    const int32_t stop_error = this->stop_workers();
+    if (first_error == FT_ERR_SUCCESS)
+        first_error = stop_error;
     worker_index = 0;
     worker_count = this->_workers.size();
     while (worker_index < worker_count)
@@ -250,14 +298,9 @@ int32_t ft_thread_pool::move(ft_thread_pool &other) noexcept
     int32_t enable_result;
     int32_t initialize_result;
 
+    errno_abort_if_uninitialised(other._initialised_state, "ft_thread_pool::move");
     if (this == &other)
         return (set_error(FT_ERR_SUCCESS));
-    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-    {
-        errno_abort_lifecycle(other._initialised_state, "ft_thread_pool::move",
-            "source object is uninitialised");
-        return (set_error(FT_ERR_INVALID_STATE));
-    }
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_result = this->destroy();
@@ -320,11 +363,17 @@ void ft_thread_pool::wait()
             return ;
         }
         const ft_bool done = this->_tasks.empty() == FT_TRUE && this->_active == 0;
-        const uint32_t epoch = this->_idle_epoch.load(std::memory_order_relaxed);
+        const uint32_t epoch = this->_idle_epoch.load(std::memory_order_acquire);
+        const int32_t worker_error = this->_worker_error.load();
         (void)pt_recursive_mutex_unlock_if_not_null(this->_work_mutex);
+        if (worker_error != FT_ERR_SUCCESS)
+        {
+            set_error(worker_error);
+            return ;
+        }
         if (done == FT_TRUE)
             break ;
-        const int32_t wait_error = pt_thread_wait_uint32(&this->_idle_epoch, epoch);
+        const int32_t wait_error = pool_epoch_wait(&this->_idle_epoch, epoch);
         if (wait_error != FT_ERR_SUCCESS)
         {
             set_error(wait_error);

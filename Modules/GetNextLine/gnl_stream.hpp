@@ -8,6 +8,11 @@
 #include "../PThread/recursive_mutex.hpp"
 #include "../Basic/class_nullptr.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+inline thread_local auto g_gnl_stream_read = &std::fread;
+inline thread_local auto g_gnl_stream_error = &std::ferror;
+#endif
+
 class gnl_stream
 {
 #ifdef LIBFT_TEST_BUILD
@@ -26,7 +31,7 @@ class gnl_stream
         uint8_t _initialised_state;
         mutable pt_recursive_mutex *_mutex = ft_nullptr;
 
-        void reset_source(FILE *retained_file) noexcept;
+        int32_t reset_source(FILE *retained_file) noexcept;
         void abort_lifecycle_error(const char *method_name,
                     const char *reason) const noexcept;
 

@@ -13,6 +13,8 @@ int main()
     };
     constexpr uint32_t ITERATIONS = 2000U;
     ft_string signature;
+    if (signature.initialize() != FT_ERR_SUCCESS)
+        return (1);
     uint32_t index = 0;
     const auto start = std::chrono::steady_clock::now();
     while (index < ITERATIONS)

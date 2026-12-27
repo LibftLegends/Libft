@@ -1,5 +1,7 @@
 # Filesystem path and glob follow-up
 
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 This static review compares the [public path wrappers](../../Modules/Filesystem/filesystem_path.cpp), [glob implementation](../../Modules/Filesystem/filesystem_glob.cpp), and [path](../../Test/Test/test_filesystem_path_helpers.cpp) and [glob tests](../../Test/Test/test_filesystem_glob.cpp). It adds 20 ordinary cases beyond the existing FPH and FSAPI entries.
 
 ## Path-result allocation

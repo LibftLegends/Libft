@@ -1,5 +1,9 @@
 # Voxel configuration and context lifecycle checklist
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 ## Scope and evidence
 
 This count-only checklist audits `voxel_generation_config` and `voxel_generation_context` down to their public standalone lifecycle methods and every public generation-config setter guard. It excludes Game chunk/region lifecycle and `voxel_world_chunk_coordinate`. The separate [nested lifecycle audit](voxel_nested_config_lifecycle.md) specifies 96 standalone cases. This document retains the original config/context scope.

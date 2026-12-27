@@ -1,5 +1,11 @@
 # Thread owner, barrier and delayed cancellation cases
 
+[Threading scheduler lifecycle draft registrations](threading_scheduler_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading thread start and transfer draft registrations](threading_thread_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading waiter handoff and barrier draft registrations](threading_handoff_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed [thread.hpp](../../Modules/Threading/thread.hpp), [threading_thread.cpp](../../Modules/Threading/threading_thread.cpp), [threading_concurrency.cpp](../../Modules/Threading/threading_concurrency.cpp), [barrier test bodies](../../Test/Test/test_pthread_barrier.cpp), [direct thread bodies](../../Test/Test/test_pthread_thread_thread_safety.cpp), and [scheduler cancellation bodies](../../Test/Test/test_pthread_task_scheduler_cancel.cpp). Each ID names one registration. The thread owner currently exposes constructors and joinability. The [explicit lifecycle migration](threading_thread_lifecycle_migration.md) tracks required API changes and guard cases. Test observable state through that API and use existing test-build fields for exact ownership postconditions.
 
 ## Barrier

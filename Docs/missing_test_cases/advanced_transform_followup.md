@@ -1,5 +1,7 @@
 # Advanced transform and wide-conversion follow-up
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 Static Windows workspace audit of `Modules/Advanced/advanced_text_transform.cpp`, `advanced_wide.cpp`, `advanced_locale_casefold.cpp`, and `advanced_utf8.cpp`, compared with `advanced_core.md`, `advanced_utf8_grapheme.md`, and existing `FT_TEST` bodies. No source, tests, or builds were changed or run. Cross-prefix test bodies count when they directly call the Advanced API.
 
 ## Source-to-doc mapping

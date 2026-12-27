@@ -1,5 +1,7 @@
 # Parser lifecycle-class argument cases
 
+[Parser argument guards draft registrations](parser_argument_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The caller initializes lifecycle-class inputs and ordinary output arguments before passing them to Parser. The tests verify the required abort when a live argument is in U (default uninitialized) or D (explicitly destroyed). The receiving object and every other lifecycle argument remain initialized. A guard may be centralized in a delegated operation if it always runs on the target path before side effects. These cases are separate from the receiver checks in [the broader Parser review](parser_module_review.md).
 
 Use the [native lifecycle child fixture](errno_diagnostic_cases.md) with actual C++ objects and ordinary valid data. Check the state and diagnostic for the guard that handles the argument. Use an initialized sibling fixture to check that the method can succeed. For paths that currently do work before checking the invalid argument, verify the corrected ordering with the scoped operation observer as applicable. Ordinary nullable pointers retain their documented null behavior. Copy/move sources follow the separate destroyed-state propagation contract in [AGENTS.md](../../AGENTS.md). For example, an internal string copy initializer allowing D does not by itself validate a path argument to `add_rule`.

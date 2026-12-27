@@ -251,6 +251,9 @@ class networking_datagram_io
 class networking_udp_datagram_io : public networking_datagram_io
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct transport_state_probe;
+#endif
         uint8_t _initialised_state;
         ft_bool _connected;
         udp_socket _socket;
@@ -282,6 +285,9 @@ class networking_message_transport;
 class networking_message_connection
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct transport_state_probe;
+#endif
         uint8_t _initialised_state;
         networking_message_transport *_transport;
         uint64_t _connection_id;

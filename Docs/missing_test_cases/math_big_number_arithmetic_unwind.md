@@ -1,5 +1,7 @@
 # Math Big Number GCD and LCM arithmetic unwind
 
+[Math big number wrappers draft registrations](math_big_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [GCD and LCM implementation](../../Modules/Math/math_big_number.cpp) invokes Big Number arithmetic and then copies the successful proxy into a retained intermediate or the result. Those are distinct allocation checkpoints. [Existing fixtures](../../Test/Test/test_math_big_number.cpp) and the [wrapper ledger](math_big_number_wrapper_followup.md) own result-object and operand-copy failures. This pass targets later allocations inside the Euclidean or quotient/product computation.
 
 Use the [CMA controller](../../Test/Test/test_cma_failure_injection.cpp) on already initialized operands `12` and `8`, or `-12` and `8` for explicitly signed rows. The result object is ordinary allocation 1. The input digit copies are allocations 2 and 3. Subsequent requests in these fixtures are 16 bytes each because every number uses the minimum buffer capacity. Capture the ordinary allocator trace for a successful invocation under the same controller configuration, then verify the exact denied ordinal and no subsequent allocation. The stage ordering follows the [Big Number operand and proxy paths](../../Modules/CPP_class/cpp_class_big_number.cpp).

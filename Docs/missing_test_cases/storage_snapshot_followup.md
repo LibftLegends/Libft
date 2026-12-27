@@ -1,5 +1,7 @@
 # Storage in-memory snapshot cases
 
+[Storage snapshot boundaries draft registrations](storage_snapshots_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These are separate from file publication, encryption, or adapter I/O. Use initialized stores and ordinary structured records. Verify that each selected fault was consumed and cleanup has occurred before the fixture leaves scope.
 
 | ID | Status | Test case |

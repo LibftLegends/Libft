@@ -1,5 +1,7 @@
 # Regex matching, replacement, and cache behavior
 
+[Verified cases and current lifecycle contract](regex_implementation_batch.md) supersede the original coverage estimates below.
+
 The [implementation](../../Modules/Regex/regex.cpp) delegates to the C++ modified ECMAScript grammar. The [registered bodies](../../Test/Test/test_regex_count_matches.cpp) already prove ordinary full matching, substring search, zero-width counting, a captured replacement, and one optional unmatched group. The [baseline ledger](regex.md) retains the ordinary argument and syntax guards. Each row below specifies one new registration.
 
 ## Anchor and lookaround contract
@@ -35,7 +37,7 @@ These eight cases replace the grouped historical PAR-100. They pin the grammar u
 | REG-B10 | Replace `"z"` with `"Y"` in `"abc"` using a distinct initialized destination and require `"abc"` on success. |
 | REG-B11 | Replace all `"a"` in `"aa"` with an empty replacement. Require a preseeded initialized output to become empty and NUL-terminated. |
 | REG-B12 | Replace `"a"` in `"aba"` with `"$$"` and require `"$b$"`. The existing replacement test only checks numbered captures. |
-| REG-B13 | Replace into an explicitly destroyed `ft_string` and require `FT_ERR_NOT_INITIALISED`. Construct, initialize and destroy the real object, then invoke the wrapper. REG-O14 separately supplies an uninitialized output. |
+| REG-B13 | With a destroyed output, use a malformed pattern. Require `FT_ERR_INVALID_ARGUMENT` and unchanged destroyed state because compilation fails before assignment. REG-L01 covers the valid pattern reaching assignment and aborting. |
 
 Preserve the existing exact-capacity capture assertion. Strengthen its registered body to seed and check every capture slot across the insufficient nonzero capacity call before the later successful call. The same body can assert the unmatched group's start field. Count this as one existing-body correction (REG-BS01).
 

@@ -1,5 +1,7 @@
 # Template utility header audit
 
+[Template utility headers draft registrations](template_utility_headers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This pass adds 33 individual runtime cases, one existing-body correction, and six compile-only checks. The runtime cases are ordinary behavior. TPL-O14 and TPL-O24 were already credited for their covered portions, so neither changes the historical MISSING count.
 
 ## Algorithms

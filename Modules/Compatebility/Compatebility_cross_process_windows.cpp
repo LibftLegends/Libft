@@ -2,6 +2,7 @@
 
 #include "compatebility_cross_process.hpp"
 #include "compatebility_internal.hpp"
+#include "compatebility_cross_process_test_hooks.hpp"
 #include <cerrno>
 #include <limits>
 #include <winsock2.h>
@@ -57,7 +58,7 @@ int32_t cmp_cross_process_send_descriptor(int32_t socket_file_descriptor, const 
     {
         int32_t sent;
 
-        sent = ::send(static_cast<SOCKET>(socket_file_descriptor),
+        sent = CXP_NATIVE(send)(static_cast<SOCKET>(socket_file_descriptor),
             reinterpret_cast<const char *>(wire + offset),
             static_cast<int32_t>(sizeof(wire) - offset), 0);
         if (sent == SOCKET_ERROR)
@@ -87,7 +88,7 @@ int32_t cmp_cross_process_receive_descriptor(int32_t socket_file_descriptor, cro
     {
         int32_t chunk_size;
 
-        chunk_size = recv(static_cast<SOCKET>(socket_file_descriptor),
+        chunk_size = CXP_NATIVE(recv)(static_cast<SOCKET>(socket_file_descriptor),
             reinterpret_cast<char *>(wire + offset),
             static_cast<int32_t>(total_size - offset), 0);
         if (chunk_size == SOCKET_ERROR)
@@ -138,28 +139,28 @@ int32_t cmp_cross_process_open_mapping(const cross_process_message &message, cmp
         return (cmp_map_system_error_to_ft(errno));
     }
 
-    mapping_handle = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, message.shared_memory_name);
+    mapping_handle = CXP_NATIVE(OpenFileMappingA)(FILE_MAP_ALL_ACCESS, FALSE, message.shared_memory_name);
     if (mapping_handle == NULL)
     {
         windows_error = GetLastError();
         errno = static_cast<int32_t>(windows_error);
         return (cmp_map_system_error_to_ft(errno));
     }
-    mapping_pointer = MapViewOfFile(mapping_handle, FILE_MAP_ALL_ACCESS, 0, 0, static_cast<SIZE_T>(message.remote_memory_size));
+    mapping_pointer = CXP_NATIVE(MapViewOfFile)(mapping_handle, FILE_MAP_ALL_ACCESS, 0, 0, static_cast<SIZE_T>(message.remote_memory_size));
     if (mapping_pointer == ft_nullptr)
     {
         windows_error = GetLastError();
-        CloseHandle(mapping_handle);
+        CXP_NATIVE(CloseHandle)(mapping_handle);
         errno = static_cast<int32_t>(windows_error);
         return (cmp_map_system_error_to_ft(errno));
     }
-    CloseHandle(mapping_handle);
-    if (VirtualQuery(mapping_pointer, &memory_information,
+    CXP_NATIVE(CloseHandle)(mapping_handle);
+    if (CXP_NATIVE(VirtualQuery)(mapping_pointer, &memory_information,
         sizeof(memory_information)) != sizeof(memory_information)
         || memory_information.RegionSize < static_cast<SIZE_T>(
             message.remote_memory_size))
     {
-        UnmapViewOfFile(mapping_pointer);
+        CXP_NATIVE(UnmapViewOfFile)(mapping_pointer);
         errno = EINVAL;
         return (cmp_map_system_error_to_ft(errno));
     }
@@ -190,7 +191,7 @@ int32_t cmp_cross_process_close_mapping(cmp_cross_process_mapping *mapping)
 {
     if (mapping->mapping_address == ft_nullptr)
         return (FT_ERR_SUCCESS);
-    if (UnmapViewOfFile(mapping->mapping_address) == 0)
+    if (CXP_NATIVE(UnmapViewOfFile)(mapping->mapping_address) == 0)
     {
         DWORD windows_error;
 
@@ -221,7 +222,7 @@ int32_t cmp_cross_process_lock_mutex(const cross_process_message &message, cmp_c
     }
     constexpr DWORD MUTEX_TIMEOUT_MS = 200;
     mutex_state->owner_recovered = FT_FALSE;
-    const DWORD wait_result = WaitForSingleObject(shared_mutex_handle, MUTEX_TIMEOUT_MS);
+    const DWORD wait_result = CXP_NATIVE(WaitForSingleObject)(shared_mutex_handle, MUTEX_TIMEOUT_MS);
     if (wait_result == WAIT_OBJECT_0 || wait_result == WAIT_ABANDONED)
     {
         mutex_state->owner_recovered = wait_result == WAIT_ABANDONED;
@@ -247,7 +248,7 @@ int32_t cmp_cross_process_unlock_mutex(const cross_process_message &message, cmp
     shared_mutex_handle = reinterpret_cast<HANDLE>(mutex_state->platform_mutex);
     if (shared_mutex_handle == NULL)
         return (FT_ERR_SUCCESS);
-    if (ReleaseMutex(shared_mutex_handle) == 0)
+    if (CXP_NATIVE(ReleaseMutex)(shared_mutex_handle) == 0)
     {
         windows_error = GetLastError();
         errno = static_cast<int32_t>(windows_error);

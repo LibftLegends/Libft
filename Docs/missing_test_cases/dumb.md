@@ -1,5 +1,7 @@
 # DUMB ownership / lifecycle census
 
+[DUMB audio and WAV draft registrations](dumb_audio_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and test-body census, 2026-12-07. Documentation only; no tests/builds run. Reviewed `Libft/AGENTS.md`, the active `foundation_baseline.md`, the historical grouped ledger in `missing_test_case_count.md`, DUMB public API/source, and the complete lifecycle `FT_TEST` bodies.
 
 ## Proposed independent case

@@ -232,6 +232,10 @@ FT_TEST(test_logger_failed_configuration_preserves_existing_runtime)
     FT_ASSERT_NEQ(FT_ERR_SUCCESS, initialize_error);
     FT_ASSERT_NEQ(FT_ERR_SUCCESS, reported_error);
     FT_ASSERT_EQ(1U, count);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, logger._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, logger.initialize(ft_nullptr, 512U, LOG_LEVEL_INFO));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, logger._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, logger.destroy());
     return (1);
 }
 

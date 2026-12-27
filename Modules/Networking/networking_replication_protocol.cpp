@@ -107,8 +107,7 @@ int32_t networking_replication_decode_message(
     networking_replication_envelope &envelope,
     ft_byte_buffer &payload) noexcept
 {
-    if (!message.payload.is_initialised() || !payload.is_initialised())
-        return (FT_ERR_NOT_INITIALISED);
+    (void)payload.size();
     const ft_size_t message_size = message.payload.size();
     if (message_size < NETWORKING_REPLICATION_ENVELOPE_SIZE)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -137,8 +136,6 @@ int32_t networking_replication_hash_payload(const ft_byte_buffer &payload,
 {
     const uint8_t *payload_data;
 
-    if (payload.is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
     if (digest == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     payload_data = payload.data();

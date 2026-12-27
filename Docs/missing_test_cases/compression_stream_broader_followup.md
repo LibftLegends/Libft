@@ -1,5 +1,7 @@
 # Compression stream source and test review
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 Reviewed [stream implementation](../../Modules/Compression/Compression_stream.cpp), [stream tests](../../Test/Test/test_compression_stream.cpp), [stream hooks](../../Modules/Compression/compression_stream_test_hooks.hpp), and the [System_utils write hook](../../Modules/System_utils/System_utils_file_io.cpp). Use small valid inputs, record the exact selected stage, and restore hooks before assertions or unrelated I/O. Run process-global hook cases in isolation. For inflate input, use a small zlib stream without the four-byte Libft buffer header. Verify the stream leaves caller-owned descriptors open. Use allocation tracking around the stream call for owned buffer cleanup.
 
 ## Stream operations

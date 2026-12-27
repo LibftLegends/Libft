@@ -2,6 +2,15 @@
 
 The `Command` module implements an undo/redo stack around caller-provided command callbacks. The stack uses caller-owned arrays for undo and redo storage.
 
+The two writable history ranges must be disjoint. They may be adjacent in
+one allocation. A zero-capacity history can use a null pointer. Rebinding
+with invalid storage leaves the old stack intact.
+
+An operation that would need a zero-capacity destination returns FT_ERR_FULL
+before invoking a callback. A full nonzero history still evicts its oldest
+item. Execute snapshots the descriptor so callers can replay an action
+stored in either history.
+
 ## Types
 
 - `command_callback` - Function pointer used for execute and undo operations. It receives a caller context pointer.

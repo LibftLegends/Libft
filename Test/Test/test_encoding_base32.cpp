@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_encoding_allocation_probe.hpp"
 #include "../../Modules/Encoding/encoding.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Basic/basic.hpp"
@@ -36,11 +37,14 @@ FT_TEST(test_encoding_base32_decode_rejects_invalid_character)
     uint8_t *decoded;
     ft_size_t decoded_size;
 
-    decoded_size = 0;
+    encoding_probe probe;
+    FT_ASSERT(probe.begin());
+    decoded_size = 73U;
     decoded = encoding_base32_decode("MZXW6YTB0I======", 16, &decoded_size);
     FT_ASSERT(decoded == ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, encoding_get_error());
     FT_ASSERT_EQ(0, decoded_size);
+    FT_ASSERT(probe.released(1U, 11U));
     return (1);
 }
 

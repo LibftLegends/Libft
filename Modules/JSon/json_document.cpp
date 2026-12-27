@@ -252,6 +252,13 @@ int32_t json_document::initialize(const json_document &other) noexcept
     }
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+    {
+        const int32_t error = this->destroy();
+        if (error != FT_ERR_SUCCESS)
+            return (error);
+    }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     json_group *copy = ft_nullptr;
     ft_bool enable_mutex = FT_FALSE;
     const ft_bool source_destroyed = other._initialised_state == FT_CLASS_STATE_DESTROYED;
@@ -267,15 +274,6 @@ int32_t json_document::initialize(const json_document &other) noexcept
         {
             json_free_groups(copy);
             return (copy_error);
-        }
-    }
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        const int32_t operation_error = this->destroy();
-        if (operation_error != FT_ERR_SUCCESS)
-        {
-            json_free_groups(copy);
-            return (operation_error);
         }
     }
     if (source_destroyed)
@@ -373,10 +371,9 @@ int32_t json_document::destroy() noexcept
     return (disable_error);
 }
 
-uint32_t json_document::move(json_document &other) noexcept
+int32_t json_document::move(json_document &other) noexcept
 {
-    return (static_cast<uint32_t>(this->initialize(
-            static_cast<json_document &&>(other))));
+    return (this->initialize(static_cast<json_document &&>(other)));
 }
 
 int32_t json_document::enable_thread_safety() noexcept
@@ -391,6 +388,13 @@ int32_t json_document::enable_thread_safety() noexcept
     mutex_pointer = new (std::nothrow) pt_recursive_mutex();
     if (mutex_pointer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
+#ifdef LIBFT_TEST_BUILD
+    if (fail_native_mutex_for_test == this)
+    {
+        fail_native_mutex_for_test = ft_nullptr;
+        pt_recursive_mutex_fail_native_allocation_for_test = FT_TRUE;
+    }
+#endif
     initialize_error = mutex_pointer->initialize();
     if (initialize_error != FT_ERR_SUCCESS)
     {
@@ -631,8 +635,7 @@ void json_document::add_item(json_group *group, json_item *item) noexcept
         json_document_finalize_guard();
         return ;
     }
-    json_add_item_to_group(group, item);
-    this->set_error_unlocked(FT_ERR_SUCCESS);
+    this->set_error_unlocked(json_add_item_to_group_checked(group, item));
     json_document_finalize_guard();
     return ;
 }
@@ -658,8 +661,7 @@ void json_document::append_group(json_group *group) noexcept
         json_document_finalize_guard();
         return ;
     }
-    json_append_group(&this->_groups, group);
-    this->set_error_unlocked(FT_ERR_SUCCESS);
+    this->set_error_unlocked(json_append_group_checked(&this->_groups, group));
     json_document_finalize_guard();
     return ;
 }
@@ -763,9 +765,7 @@ int32_t json_document::read_from_file(const char *file_path) noexcept
     groups = json_read_from_file(file_path);
     if (!groups)
     {
-        current_error = json_document_last_error();
-        if (current_error == FT_ERR_SUCCESS)
-            current_error = FT_ERR_INVALID_ARGUMENT;
+        current_error = json_reader_get_error();
         this->set_error_unlocked(current_error);
         json_document_finalize_guard();
         return (current_error);
@@ -797,9 +797,7 @@ int32_t json_document::read_from_backend(ft_document_source &source) noexcept
     groups = json_read_from_backend(source);
     if (!groups)
     {
-        error_code = json_document_last_error();
-        if (error_code == FT_ERR_SUCCESS)
-            error_code = FT_ERR_INVALID_ARGUMENT;
+        error_code = json_reader_get_error();
         this->set_error_unlocked(error_code);
         json_document_finalize_guard();
         return (error_code);
@@ -848,9 +846,7 @@ int32_t json_document::read_from_file_streaming(const char *file_path, ft_size_t
     fclose(file);
     if (!groups)
     {
-        current_error = json_document_last_error();
-        if (current_error == FT_ERR_SUCCESS)
-            current_error = FT_ERR_INVALID_ARGUMENT;
+        current_error = json_stream_last_error();
         this->set_error_unlocked(current_error);
         json_document_finalize_guard();
         return (current_error);
@@ -889,9 +885,7 @@ int32_t json_document::read_from_string(const char *content) noexcept
     groups = json_read_from_string(content);
     if (!groups)
     {
-        current_error = json_document_last_error();
-        if (current_error == FT_ERR_SUCCESS)
-            current_error = FT_ERR_INVALID_ARGUMENT;
+        current_error = json_reader_get_error();
         this->set_error_unlocked(current_error);
         json_document_finalize_guard();
         return (current_error);
@@ -1216,14 +1210,13 @@ int32_t json_document::get_error() const noexcept
     int32_t lock_error;
     int32_t error_value;
 
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "json_document::get_error");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error == FT_ERR_SUCCESS)
         g_json_document_locked_mutex = this->_mutex;
     if (lock_error != FT_ERR_SUCCESS)
     {
-        this->set_error(lock_error);
         json_document_finalize_guard();
         return (lock_error);
     }
@@ -1237,14 +1230,13 @@ const char *json_document::get_error_str() const noexcept
     int32_t lock_error;
     const char *error_string;
 
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "json_document::get_error_str");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error == FT_ERR_SUCCESS)
         g_json_document_locked_mutex = this->_mutex;
     if (lock_error != FT_ERR_SUCCESS)
     {
-        this->set_error(lock_error);
         json_document_finalize_guard();
         return (ft_strerror(lock_error));
     }

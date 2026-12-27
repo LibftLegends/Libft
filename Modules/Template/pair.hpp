@@ -59,15 +59,6 @@ pair_assign_copy(Type &destination, const Type &source)
     return ;
 }
 
-template <typename ManagedType>
-void pair_assign_copy(ft_sharedptr<ManagedType> &destination,
-    const ft_sharedptr<ManagedType> &source)
-{
-    destroy_at(&destination);
-    construct_at(&destination, source);
-    return ;
-}
-
 template <typename Type>
 typename std::enable_if<pair_has_move_method<Type>::value, void>::type
 pair_assign_move(Type &destination, Type &source)
@@ -91,15 +82,6 @@ typename std::enable_if<!pair_has_move_method<Type>::value
 pair_assign_move(Type &destination, Type &source)
 {
     destination = ft_move(source);
-    return ;
-}
-
-template <typename ManagedType>
-void pair_assign_move(ft_sharedptr<ManagedType> &destination,
-    ft_sharedptr<ManagedType> &source)
-{
-    destroy_at(&destination);
-    construct_at(&destination, ft_move(source));
     return ;
 }
 
@@ -362,6 +344,20 @@ struct ft_is_function<ReturnType(Arguments..., ...)>
         : ft_true_type
 {
 };
+
+#if defined(__cpp_noexcept_function_type)
+template <typename ReturnType, typename... Arguments>
+struct ft_is_function<ReturnType(Arguments...) noexcept>
+        : ft_true_type
+{
+};
+
+template <typename ReturnType, typename... Arguments>
+struct ft_is_function<ReturnType(Arguments..., ...) noexcept>
+        : ft_true_type
+{
+};
+#endif
 
 template <typename Type, ft_bool IsArray, ft_bool IsFunction>
 struct ft_decay_selector

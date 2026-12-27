@@ -1,5 +1,7 @@
 # Encoding module missing-test ledger
 
+[Windows verification and case index](encoding_implementation_batch.md) covers all 105 planned cases and five earlier test corrections. The inventory below records the original review.
+
 Count-only, native-Windows source-to-test audit of the public `Encoding` functions and the three internal caller-buffer helpers declared by `encoding_internal.hpp`. Scope is ordinary invalid arguments, representable size boundaries, output/error state, and deterministic CMA allocation failures. It excludes exploit-oriented huge-memory conditions and does not infer a failure merely because a different codec has a similar test.
 
 | Scope category | Functions counted |

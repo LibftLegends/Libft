@@ -37,28 +37,77 @@ static const char *json_writer_text(const char *value, const char *null_text)
 }
 
 template <typename Append>
+static int32_t json_writer_quoted(const char *text, Append &append)
+{
+    static constexpr char hex[] = "0123456789abcdef";
+    const char *start = text;
+    int32_t error = append({"\""});
+    while (error == FT_ERR_SUCCESS && *text)
+    {
+        const unsigned char character_code = static_cast<unsigned char>(*text);
+        if (character_code < 32U || *text == '"' || *text == '\\')
+        {
+            if (start != text)
+                error = append({std::string_view(start, static_cast<ft_size_t>(text - start))});
+            if (error != FT_ERR_SUCCESS)
+                return (error);
+            if (*text == '\n')
+                error = append({"\\n"});
+            else if (*text == '\r')
+                error = append({"\\r"});
+            else if (*text == '\t')
+                error = append({"\\t"});
+            else if (*text == '"' || *text == '\\')
+                error = append({"\\", std::string_view(text, 1U)});
+            else
+            {
+                const char escape[] = {'\\', 'u', '0', '0', hex[character_code >> 4U], hex[character_code & 15U]};
+                error = append({std::string_view(escape, sizeof(escape))});
+            }
+            start = text + 1;
+        }
+        ++text;
+    }
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    return (append({start, "\""}));
+}
+
+template <typename Append>
 static int32_t json_writer_emit_groups(const json_group *group, const char *null_text,
     Append append)
 {
     int32_t error = append({"{\n"});
     while (error == FT_ERR_SUCCESS && group != ft_nullptr)
     {
-        error = append({"  \"", json_writer_text(group->name, null_text), "\": {\n"});
+        error = append({"  "});
+        if (error == FT_ERR_SUCCESS)
+            error = json_writer_quoted(json_writer_text(group->name, null_text), append);
+        if (error == FT_ERR_SUCCESS)
+            error = append({": {\n"});
         const json_item *item = group->items;
         while (error == FT_ERR_SUCCESS && item != ft_nullptr)
         {
-            const char *value_text = item->value;
-            std::string_view quote = "\"";
-            if (item->is_big_number == FT_TRUE && item->big_number != ft_nullptr)
+            error = append({"    "});
+            if (error == FT_ERR_SUCCESS)
+                error = json_writer_quoted(json_writer_text(item->key, null_text), append);
+            if (error == FT_ERR_SUCCESS)
+                error = append({": "});
+            if (error != FT_ERR_SUCCESS)
+                return (error);
+            if (item->is_big_number && item->big_number)
             {
-                value_text = item->big_number->c_str();
-                quote = "";
+                if (item->big_number->is_negative())
+                    error = append({"-"});
+                if (error == FT_ERR_SUCCESS)
+                    error = append({item->big_number->c_str()});
             }
-            std::string_view line_end = "\n";
-            if (item->next != ft_nullptr)
-                line_end = ",\n";
-            error = append({"    \"", json_writer_text(item->key, null_text), "\": ",
-                quote, json_writer_text(value_text, null_text), quote, line_end});
+            else
+                error = json_writer_quoted(json_writer_text(item->value, null_text), append);
+            if (error == FT_ERR_SUCCESS && item->next)
+                error = append({","});
+            if (error == FT_ERR_SUCCESS)
+                error = append({"\n"});
             item = item->next;
         }
         if (error == FT_ERR_SUCCESS)

@@ -104,6 +104,7 @@ FT_TEST(test_game_crafting_snapshot_query_validates_unsorted_slots_and_instance_
     game_crafting crafting;
     game_inventory_snapshot snapshot = {};
     ft_vector<game_crafting_missing_ingredient> missing;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, missing.initialize());
     game_crafting_query_result query = {};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, crafting.initialize());
     snapshot.next_slot = 12;

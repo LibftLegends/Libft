@@ -13,6 +13,7 @@
 #include "../PThread/pthread_internal.hpp"
 #include "../Printf/printf.hpp"
 #include <cstddef>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <new>
@@ -716,8 +717,15 @@ ElementType ft_matrix<ElementType>::determinant() const
         ft_size_t pivot_index;
 
         pivot_index = pivot_row;
+        const auto is_zero = [](const ElementType &value)
+        {
+            if constexpr (std::is_floating_point_v<ElementType>)
+                return (std::fpclassify(value) == FP_ZERO);
+            else
+                return (value == ElementType());
+        };
         while (pivot_index < dimension
-            && temp[pivot_index * dimension + pivot_row] == ElementType())
+            && is_zero(temp[pivot_index * dimension + pivot_row]))
         {
             pivot_index = pivot_index + 1;
         }

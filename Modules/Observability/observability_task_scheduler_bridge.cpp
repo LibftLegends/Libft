@@ -53,9 +53,14 @@ static void observability_task_scheduler_bridge_initialize_once(void)
     }
     initialize_error = g_observability_span_states.initialize();
     if (initialize_error == FT_ERR_SUCCESS)
+    {
         initialize_error = g_observability_span_states.disable_thread_safety();
+        if (initialize_error != FT_ERR_SUCCESS)
+            (void)g_observability_span_states.destroy();
+    }
     if (initialize_error != FT_ERR_SUCCESS)
     {
+        (void)g_observability_bridge_mutex.destroy();
         g_observability_bridge_once_error = initialize_error;
         return ;
     }
@@ -216,6 +221,21 @@ int32_t observability_task_scheduler_bridge_shutdown(void)
 }
 
 #ifdef LIBFT_TEST_BUILD
+pt_mutex *observability_bridge_mutex_for_tests(void)
+{
+    return (&g_observability_bridge_mutex);
+}
+
+ft_size_t observability_bridge_entry_size_for_tests(void)
+{
+    return (sizeof(ft_pair<uint64_t, ft_otel_span_state>));
+}
+
+ft_bool observability_bridge_published_for_tests(void)
+{
+    return (g_observability_bridge_initialised || g_observability_bridge_exporter != ft_nullptr);
+}
+
 void observability_task_scheduler_bridge_destroy_for_tests(void)
 {
     (void)g_observability_span_states.destroy();

@@ -1,5 +1,7 @@
 # Logger remote sink setup and dispatch cases
 
+[Logger remote sinks draft registrations](logger_remote_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [remote sink source](../../Modules/Logger/logger_network.cpp) distinguishes wrapper allocation, host storage, mutex setup, native adapter calls and callback registration. The [registered network tests](../../Test/Test/test_logger_network.cpp) already cover successful UDP, partial writes and several send results. The [worker cases](logger_workers_followup.md) own health timing and queue transitions.
 
 Use narrow test-build stand-ins at the Logger adapter boundary and ordinary local fixture objects. Tests need no remote host or live connect attempt. Observe acquisition and close with the same fixture socket handle. For allocator denial, count the exact request and release before cleanup. For native-mutex initialization, arm the plain mutex native allocation override only after other required fixture setup.

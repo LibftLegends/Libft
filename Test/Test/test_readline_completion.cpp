@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_readline_registry.hpp"
 #include <cstring>
 #include "../../Modules/ReadLine/readline.hpp"
 #include "../../Modules/ReadLine/readline_internal.hpp"
@@ -154,49 +155,23 @@ FT_TEST(test_readline_tab_completion_supports_fuzzy_matches)
     readline_state_t state;
     int initialize_result;
     int completion_result;
-    char *suggestions_backup[MAX_SUGGESTIONS];
-    int32_t suggestion_count_backup;
-    int32_t backup_index;
+    isolated_suggestions registry;
 
-    backup_index = 0;
-    suggestion_count_backup = suggestion_count;
-    while (backup_index < MAX_SUGGESTIONS)
-    {
-        suggestions_backup[backup_index] = suggestions[backup_index];
-        backup_index += 1;
-    }
-    rl_clear_suggestions();
     rl_add_suggestion("hello");
-    ft_bzero(&state, sizeof(state));
     initialize_result = rl_initialize_state(&state);
     if (initialize_result != FT_ERR_SUCCESS)
-    {
-        backup_index = 0;
-        while (backup_index < MAX_SUGGESTIONS)
-        {
-            suggestions[backup_index] = suggestions_backup[backup_index];
-            backup_index += 1;
-        }
-        suggestion_count = suggestion_count_backup;
         return (0);
-    }
     ft_strlcpy(state.buffer, "hlo", static_cast<size_t>(state.buffer_size));
     state.position = 3;
     state.in_completion_mode = 0;
     completion_result = rl_handle_tab_completion(&state, "> ");
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, completion_result);
-    FT_ASSERT_EQ(0, std::strcmp(state.buffer, "hello"));
-    FT_ASSERT_EQ(1, state.in_completion_mode);
-    rl_clear_suggestions();
-    backup_index = 0;
-    while (backup_index < MAX_SUGGESTIONS)
-    {
-        suggestions[backup_index] = suggestions_backup[backup_index];
-        backup_index += 1;
-    }
-    suggestion_count = suggestion_count_backup;
+    const auto comparison = std::strcmp(state.buffer, "hello");
+    const auto completing = state.in_completion_mode;
     rl_disable_raw_mode();
     test_readline_cleanup_state(&state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, completion_result);
+    FT_ASSERT_EQ(0, comparison);
+    FT_ASSERT_EQ(1, completing);
     return (1);
 }
 

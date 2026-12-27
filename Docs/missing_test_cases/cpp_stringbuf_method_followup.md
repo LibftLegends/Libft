@@ -1,5 +1,7 @@
 # ft_stringbuf method and mutex follow-up
 
+[CPP_class string buffers draft registrations](cpp_class_string_buffers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source](../../Modules/CPP_class/cpp_class_stringbuf.cpp) and [direct method bodies](../../Test/Test/test_stringbuf.cpp) were compared with the [existing direct I/O cases](cpp_stringbuf_io.md) and [lifecycle matrix](cpp_stream_lifecycle_followup.md). This adds one test per call or failure with existing aliases excluded.
 
 | ID | Single lifecycle fixture | Required observation |

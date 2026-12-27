@@ -1,6 +1,8 @@
 # Time Timer/FPS lifecycle and state-guard audit
 
-**Implementation update (2026-12-10):** The atomic transition outcomes FLC-01–FLC-13 (15 individual outcomes), guards FGS-01–FGS-08, and FPS guards FGU-01–FGU-05 are registered in [`test_time_lifecycle_followup.cpp`](../../Test/Test/test_time_lifecycle_followup.cpp) and passed the native Windows full suite (**7,918/7,918**). The former FLC-15–17 safe-state expectations were retired because those calls must abort on uninitialized/destroyed receivers. FLC-14 remains a strengthen-existing item; the batch log has the exact test mapping.
+**Time update.** All [228 original Time cases](time_parser_batch.md) are resolved. All 364 Time tests passed on Windows and Linux, including the strengthened FLC-14 self-copy and self-move checks. Earlier findings below describe the audit baseline.
+
+**Implementation update (2026-12-10):** The atomic transition outcomes FLC-01–FLC-13 (15 individual outcomes), guards FGS-01–FGS-08, and FPS guards FGU-01–FGU-05 are registered in [`test_time_lifecycle_followup.cpp`](../../Test/Test/test_time_lifecycle_followup.cpp) and passed the native Windows full suite (**7,918/7,918**). The former FLC-15–17 safe-state expectations were retired because those calls must abort on uninitialized/destroyed receivers. FLC-14 passed in the parser batch; the batch log has the exact test mapping.
 
 Static reconciliation of the public `time_timer` and `time_fps` declarations, implementations, and current `FT_TEST` bodies. This continues [`time_owners.md`](time_owners.md), but does not recount or edit TIME-OWN-01–44. In particular TIME-OWN-30–36 and 41–44 remain the owner-sheet entries for Timer copy/self/destructor and both mutex allocation failure sites. This sheet focuses overload/state transition completeness and each method's UNINITIALISED/DESTROYED guard. No source, tests, builds, or shared tracker files were changed.
 
@@ -69,13 +71,13 @@ These are not second entries for TIME-OWN-30–36/41–44. They identify other s
 | FLC-12a | FPS move destroyed source -> fresh destination propagates DESTROYED. | IMPLEMENTED and verified by `test_time_fps_move_from_destroyed_source_destroys_fresh_destination`. |
 | FLC-12b | FPS move destroyed source -> initialized destination transitions destination to DESTROYED. | IMPLEMENTED and verified by `test_time_fps_move_from_destroyed_source_destroys_live_destination`. |
 | FLC-13 | FPS rvalue `initialize(std::move(source))` initialized source -> uninitialized destination succeeds. | IMPLEMENTED and verified by `test_time_fps_rvalue_initialize_transfers_live_source`. |
-| FLC-14 | FPS self-copy and self-move preserve a populated value. | STRENGTHEN existing self-path registration; still open. |
+| FLC-14 | FPS self-copy and self-move preserve a populated value. | Verified in the existing FPS destroy and reinitialization test. |
 | FLC-15–17 | Former FPS safe-state behavior expectations for disable/query. | RETIRED; these methods abort on U/D receivers under the lifecycle contract. Their required guard tests are FGS-01–04. |
 
 FLC-03/06/09 and FLC-10a/b/12a/b retain distinct source/destination setups; do not merge fresh and initialized receivers when converting this sheet into an atomic registration list.
 
 ## Guard and count boundary
 
-Unique missing cases in this sheet after this batch: **0**. FLC-01–13's 15 transition outcomes and FGU-01–05 are implemented and passed; FLC-15–17 and FGU-06–08 are retired aliases under the lifecycle contract. FLC-14 remains one strengthen-existing item. TIME-OWN-30–36/41–44 remain owned by `time_owners.md`; do not count them twice. See the [implementation batch log](lifecycle_implementation_batch_2026-12.md) for the batch-level mapping and run result.
+Unique missing cases in this sheet after this batch: **0**. FLC-01–13's 15 transition outcomes and FGU-01–05 are implemented and passed; FLC-15–17 and FGU-06–08 are retired aliases under the lifecycle contract. FLC-14 was strengthened without adding a registration. TIME-OWN-30–36/41–44 remain owned by `time_owners.md`; do not count them twice. See the [implementation batch log](lifecycle_implementation_batch_2026-12.md) for the batch-level mapping and run result.
 
 No raw member inspection alone is treated as proof of public behavioral coverage. For deterministic Timer copy/move fixtures, set explicit non-running duration/start fields before invocation and assert public return/state or exact copied fields in test builds; do not wait or compare elapsed thresholds. Existing grouped abort tests are valid evidence because they assert each helper's signal independently, so splitting them into separate FT_TEST registrations would be an existing-body refactor, not coverage expansion.

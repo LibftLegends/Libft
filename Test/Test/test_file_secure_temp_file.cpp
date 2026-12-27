@@ -112,9 +112,13 @@ FT_TEST(test_file_secure_temp_file_preserves_missing_directory_error)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path(
             "libft_missing_secure_directory", "dir", &missing_directory));
     (void)file_delete(missing_directory.c_str());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.assign("preserved", 9U));
     error_code = file_secure_temp_file(missing_directory.c_str(), "secure_test",
             &path, &descriptor);
+    FT_ASSERT_NE(FT_ERR_SUCCESS, error_code);
     FT_ASSERT_NE(FT_ERR_ALREADY_EXISTS, error_code);
+    FT_ASSERT_EQ(-1, descriptor);
+    FT_ASSERT_EQ(0, ft_strcmp("preserved", path.c_str()));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, path.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, missing_directory.destroy());
     return (1);

@@ -1,5 +1,7 @@
 # Thread owner start and synchronized transfer follow-up
 
+[Threading thread start and transfer draft registrations](threading_thread_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [owner's constructor](../../Modules/Threading/thread.hpp) publishes a worker only after allocating its payload, ownership control block, callable and handoff capsule. The [owner implementation](../../Modules/Threading/threading_thread.cpp) maps native join and detach results and optionally transfers a dynamically allocated state mutex. [Current thread owner tests](../../Test/Test/test_pthread_thread_thread_safety.cpp) cover ordinary lock and join. [Existing cases](thread_owner_barrier_cancel.md) already cover initial payload denial, unsynchronized moves and rejected lock acquisitions. Each row below specifies one further registration.
 
 Use the scoped CMA controller with an allocation-free callable probe and verify the denied call index and requested allocation. For a known nonzero native return, use a test-build seam at the thread owner's actual `pt_thread_*` delegation, record the operation and selected handle, and restore the seam before real cleanup. Worker gates and capture probes outlive all wrappers. The full fixture must provide bounded cleanup when a guard lock is unexpectedly retained.

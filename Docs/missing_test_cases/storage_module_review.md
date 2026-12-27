@@ -1,5 +1,35 @@
 # Storage broader review
 
+**Writing progress**  All 275 cases have registrations. The [earlier lifecycle batch](lifecycle_implementation_batch_2000.md) covers 87. The remaining 188 and seven existing-body corrections (L17, I3, EF27, W22, X13, X14, S11) await compilation and execution. The isolated A24 case replaces the previous destroyed-value assertion in S11.
+
+[Storage disk failures draft registrations](storage_disk_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage worker transitions draft registrations](storage_workers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage mutex setup draft registrations](storage_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage transaction staging draft registrations](storage_staging_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage transfer faults draft registrations](storage_transfer_faults_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage replication and counter transactions draft registrations](storage_listeners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage persistence boundaries draft registrations](storage_persistence_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage snapshot boundaries draft registrations](storage_snapshots_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage local operations draft registrations](storage_local_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage transaction inputs draft registrations](storage_transaction_inputs_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage store transitions draft registrations](storage_store_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage entry transitions draft registrations](storage_entry_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage records and entry arguments draft registrations](storage_records_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage argument states draft registrations](storage_arguments_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The checklists cover the store, its entries, transfer and transaction boundaries, background compaction, and snapshot and backend persistence. Each missing case is a separate registration. Exact failure selectors listed in the checklists are fixture requirements for implementation.
 
 | Checklist | Additional missing cases | Existing-body corrections |

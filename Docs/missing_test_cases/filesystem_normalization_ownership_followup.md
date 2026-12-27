@@ -1,5 +1,7 @@
 # Filesystem normalization and ownership follow-up
 
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 This static audit adds 19 ordinary cases for [safe joining](../../Modules/Filesystem/filesystem_safe_join_path.cpp), [relative-path classification](../../Modules/Filesystem/filesystem_is_safe_relative_path.cpp), [lexical validation](../../Modules/Filesystem/filesystem_validate_inside_root.cpp), and [canonical path ownership](../../Modules/Filesystem/filesystem_canonical_path.cpp). Existing FPH and FPATH IDs retain their counts.
 
 ## Early inputs and safe join allocation

@@ -115,9 +115,11 @@ FT_TEST(test_storage_kv_store_mapped_flush_preserves_snapshot_on_sync_failure)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("key", "old", INT64_C(4000000000)));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_flush());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("key", "new"));
+    const int32_t failures_before = cmp_test_file_sync_failures_seen;
     cmp_test_set_file_sync_failure(FT_ERR_IO);
     const int32_t flush_result = store.kv_flush();
     cmp_test_clear_sync_failures();
+    FT_ASSERT_EQ(failures_before + 1, cmp_test_file_sync_failures_seen);
     FT_ASSERT_EQ(FT_ERR_IO, flush_result);
     kv_store reader;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, reader.initialize(initial));

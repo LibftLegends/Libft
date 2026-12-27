@@ -932,16 +932,14 @@ static int32_t pf_engine_format_standard_sequential(const pf_engine_format_spec 
     return (FT_ERR_SUCCESS);
 }
 
-static int32_t pf_engine_process_sequential(const std::vector<pf_engine_token> &tokens,
-    va_list argument_list, t_pf_engine_write_callback writer, t_pf_engine_flush_callback flush,
+static int32_t pf_engine_process_sequential_args(const std::vector<pf_engine_token> &tokens,
+    va_list *current_args, t_pf_engine_write_callback writer, t_pf_engine_flush_callback flush,
     void *context, ft_size_t *written_count)
 {
     ft_size_t index;
     index = 0;
     ft_size_t character_count;
     character_count = *written_count;
-    va_list current_args;
-    va_copy(current_args, argument_list);
     int32_t status;
     status = FT_ERR_SUCCESS;
     ft_bool mark_overflow;
@@ -970,7 +968,7 @@ static int32_t pf_engine_process_sequential(const std::vector<pf_engine_token> &
                 ft_bool handled;
 
                 handled = FT_FALSE;
-                status = pf_try_format_custom_specifier(token.format_spec.conversion_specifier, &current_args, custom_output, &handled);
+                status = pf_try_format_custom_specifier(token.format_spec.conversion_specifier, current_args, custom_output, &handled);
                 if (status != FT_ERR_SUCCESS)
                 {
                     mark_overflow = FT_TRUE;
@@ -996,14 +994,13 @@ static int32_t pf_engine_process_sequential(const std::vector<pf_engine_token> &
                 index += 1;
                 continue ;
             }
-            status = pf_engine_format_standard_sequential(token.format_spec, &current_args,
+            status = pf_engine_format_standard_sequential(token.format_spec, current_args,
                 writer, flush, context, written_count, &character_count);
             if (status != FT_ERR_SUCCESS)
                 break ;
         }
         index += 1;
     }
-    va_end(current_args);
     if (status != FT_ERR_SUCCESS)
     {
         if (mark_overflow == FT_TRUE)
@@ -1012,6 +1009,27 @@ static int32_t pf_engine_process_sequential(const std::vector<pf_engine_token> &
     }
     *written_count = character_count;
     return (FT_ERR_SUCCESS);
+}
+
+static int32_t pf_engine_process_sequential(const std::vector<pf_engine_token> &tokens,
+    va_list argument_list, t_pf_engine_write_callback writer, t_pf_engine_flush_callback flush,
+    void *context, ft_size_t *written_count)
+{
+    va_list current_args;
+    va_copy(current_args, argument_list);
+    int32_t status;
+    try
+    {
+        status = pf_engine_process_sequential_args(tokens, &current_args, writer,
+            flush, context, written_count);
+    }
+    catch (...)
+    {
+        va_end(current_args);
+        throw;
+    }
+    va_end(current_args);
+    return (status);
 }
 
 static int32_t pf_engine_register_argument_kind(std::vector<pf_engine_argument_kind> &kinds,

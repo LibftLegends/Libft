@@ -30,6 +30,8 @@ FT_TEST(test_inventory_weight_limit_blocks_heavy_stack)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.get_error());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.initialize(5, 5));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.get_error());
+    FT_ASSERT(heavy.get() != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heavy->initialize());
     heavy->set_item_id(1);
     heavy->set_max_stack(10);
     heavy->set_stack_size(6);

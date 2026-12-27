@@ -29,6 +29,9 @@ class json_document
         void update_item_checked(json_group *group, const char *key, const Value &value) noexcept;
 
     public:
+#ifdef LIBFT_TEST_BUILD
+        inline static thread_local const json_document *fail_native_mutex_for_test = ft_nullptr;
+#endif
         json_document() noexcept;
         json_document(const json_document &other) noexcept = delete;
         json_document(json_document &&other) noexcept = delete;
@@ -41,7 +44,7 @@ class json_document
         int32_t          initialize(const json_document &other) noexcept;
         int32_t          initialize(json_document &&other) noexcept;
         int32_t          destroy() noexcept;
-        uint32_t         move(json_document &other) noexcept;
+        int32_t          move(json_document &other) noexcept;
         int32_t          enable_thread_safety() noexcept;
         int32_t          disable_thread_safety() noexcept;
         ft_bool         is_thread_safe() const noexcept;

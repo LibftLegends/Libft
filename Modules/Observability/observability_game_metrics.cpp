@@ -55,6 +55,8 @@ void observability_game_metrics_record(const ft_game_observability_sample &sampl
         || sample.unit == ft_nullptr)
         return ;
     ft_game_observability_sample exported_sample = sample;
+    if (exported_sample.success == FT_FALSE && exported_sample.error_code == FT_ERR_SUCCESS)
+        exported_sample.error_code = FT_ERR_INTERNAL;
     if (exported_sample.error_tag == ft_nullptr)
     {
         if (exported_sample.error_code == FT_ERR_SUCCESS)
@@ -62,8 +64,6 @@ void observability_game_metrics_record(const ft_game_observability_sample &sampl
         else
             exported_sample.error_tag = ft_strerror(exported_sample.error_code);
     }
-    if (exported_sample.success == FT_FALSE && exported_sample.error_code == FT_ERR_SUCCESS)
-        exported_sample.error_code = FT_ERR_INTERNAL;
     exporter(exported_sample);
     return ;
 }

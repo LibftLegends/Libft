@@ -138,6 +138,7 @@ class game_inventory
         game_inventory(const game_inventory &other) noexcept = delete;
         game_inventory(game_inventory &&other) noexcept = delete;
         virtual ~game_inventory() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         game_inventory &operator=(const game_inventory &other) noexcept = delete;
         game_inventory &operator=(game_inventory &&other) noexcept = delete;
 

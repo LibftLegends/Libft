@@ -1,5 +1,7 @@
 # Config parser and entry follow-up
 
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
 Static reconciliation of `config_parse.cpp`, `config_entries_internal.hpp`,
 `config_entry_thread_safety.cpp`, Config declarations, existing Config case
 ledgers, and every registered `FT_TEST` in `Test/Test/test_config.cpp`. No

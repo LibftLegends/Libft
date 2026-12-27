@@ -1,5 +1,7 @@
 # Scheduler submission staging and rollback
 
+[Threading scheduler submission draft registrations](threading_scheduler_submission_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [scheduler templates](../../Modules/Threading/task_scheduler.hpp) prepare the promise, shared ownership, worker capture, callable wrapper, and queue or timer entry in stages. The [scheduler guard ledger](task_scheduler_lifecycle_guards.md) already specifies denial of the first allocation for each public submission mode. The [runtime operation cases](threading_scheduler_operations_followup.md) separately target native locks and later execution transitions.
 
 Use the existing CMA controller and prepare the idle scheduler outside the failure scope. Arm only the named allocation or scoped operation, capture its identity and recorded ordinal, then check caller outputs, live objects and whether any task was published. Use a separate deterministic admission indicator and a bounded observer. A rejected asynchronous operation must not leave the caller with a future that can never become ready or a handle that claims to own an unscheduled task.

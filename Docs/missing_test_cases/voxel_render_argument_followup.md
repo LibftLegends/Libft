@@ -1,5 +1,9 @@
 # Voxel mesh and lighting argument lifecycle
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 Supplement to [mesh, lighting and shadow follow-up](voxel_render_pipeline_followup.md). The mesh functions accept an active source chunk. The optional light pointer may be null; when nonnull it refers to an active light chunk. The one-shot lighting solvers publish into initialized sections. The resumable operation initializer explicitly destroys and initializes the destination light chunk, so U and D are valid for that input/output. Its callback adapter requires an initialized operation. Tests use an active callback and valid output to separate argument guards from receiver guards.
 
 | ID | Operation | Setup and assertion |
@@ -34,10 +38,10 @@ Supplement to [mesh, lighting and shadow follow-up](voxel_render_pipeline_follow
 | VML-L28 | `chunk_mesh_generate_from_chunk_with_neighbors_and_light_lookup_in_bounds` | Provide a D light chunk through a nonnull pointer. All other required objects are active. Require the light argument abort before mesh mutation and use geometry that would otherwise read an interior light sample. |
 | VML-L29 | `chunk_mesh_apply_light` | Provide a U light chunk by reference. All other required objects are active. Require the light argument abort before mesh mutation and use geometry that would otherwise read an interior light sample. |
 | VML-L30 | `chunk_mesh_apply_light` | Provide a D light chunk by reference. All other required objects are active. Require the light argument abort before mesh mutation and use geometry that would otherwise read an interior light sample. |
-| VML-L31 | `voxel_light_build_chunk` | Use U light chunk and valid lookup. Require initialized output storage before managed workspaces or lookup callbacks are accessed. |
-| VML-L32 | `voxel_light_build_chunk` | Use D light chunk and valid lookup. Require initialized output storage before managed workspaces or lookup callbacks are accessed. |
-| VML-L33 | `voxel_light_build_chunk_local` | Use U light chunk and valid lookup. Require initialized output storage before managed workspaces or lookup callbacks are accessed. |
-| VML-L34 | `voxel_light_build_chunk_local` | Use D light chunk and valid lookup. Require initialized output storage before managed workspaces or lookup callbacks are accessed. |
+| VML-L31 | `voxel_light_build_chunk` | Use U light chunk and valid lookup. Verify the one-shot builder initializes the output, scans the input and publishes the expected sky light. |
+| VML-L32 | `voxel_light_build_chunk` | Use D light chunk and valid lookup. Verify the one-shot builder initializes the output, scans the input and publishes the expected sky light. |
+| VML-L33 | `voxel_light_build_chunk_local` | Use U light chunk and valid lookup. Verify the one-shot builder initializes the output, scans the input and publishes the expected sky light. |
+| VML-L34 | `voxel_light_build_chunk_local` | Use D light chunk and valid lookup. Verify the one-shot builder initializes the output, scans the input and publishes the expected sky light. |
 | VML-L35 | `voxel_light_build_operation::initialize` | A U output light chunk is explicitly prepared by this initializer. Verify it becomes active and is usable as the selected build destination. |
 | VML-L36 | `voxel_light_build_operation_lookup` | Use U operation as the callback's `user_data` and valid sample coordinates/output. Verify operation argument abort. |
 | VML-L37 | `voxel_light_build_operation::initialize` | A D output light chunk is explicitly prepared by this initializer. Verify it becomes active and is usable as the selected build destination. |

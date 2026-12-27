@@ -1,5 +1,7 @@
 # Parser module static test coverage audit
 
+[Parser owner states draft registrations](parser_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## Scope and status rules
 
 This audit maps public declarations in `Libft/Modules/Parser/document_backend.hpp` and `dom.hpp` to lifecycle owners, implementation state, and actual FT_TEST bodies across `Libft/Test/Test`. Statuses are COVERED, STRENGTHEN, MISSING, or PROVISIONAL. No code/tests/builds were changed. Each MISSING row below is one independently runnable, normal supported scenario. Rows use ordinary errors and deterministic test-only allocation hooks; no exploit or vulnerability reproduction fixtures are proposed.

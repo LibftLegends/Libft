@@ -851,7 +851,6 @@ template <typename Identifier>
 void game_hooks::invoke_hook_by_key(const Identifier &hook_identifier,
     ft_game_hook_context &context) const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_hooks::invoke_hook");
     ft_bool lock_acquired;
     const int32_t result = this->lock_internal(&lock_acquired);
     if (result != FT_ERR_SUCCESS)
@@ -860,12 +859,14 @@ void game_hooks::invoke_hook_by_key(const Identifier &hook_identifier,
         return ;
     }
     const auto *listeners_pair = this->_listener_catalog.find_as(hook_identifier);
+    const int32_t lookup_error = this->_listener_catalog.get_error();
     if (listeners_pair != this->_listener_catalog.end())
     {
         this->invoke_listeners(listeners_pair->value, lock_acquired, context);
         return ;
     }
     (void)this->unlock_internal(lock_acquired);
+    this->set_error(lookup_error);
     return ;
 }
 
@@ -920,6 +921,11 @@ void game_hooks::invoke_listeners(const ft_vector<listener_record> &listeners,
 void game_hooks::invoke_hook(const ft_string &hook_identifier,
     ft_game_hook_context &context) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_hooks::invoke_hook");
+    if (!hook_identifier.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::invoke_hook",
+            "hook_identifier is not initialised");
     this->invoke_hook_by_key(hook_identifier, context);
     return ;
 }
@@ -927,6 +933,12 @@ void game_hooks::invoke_hook(const ft_string &hook_identifier,
 void game_hooks::invoke_on_item_crafted(game_character &character,
     game_item &item) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_hooks::invoke_on_item_crafted");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_hooks::invoke_on_item_crafted");
+    errno_abort_if_uninitialised_or_destroyed(item.get_lifecycle_state(),
+        "game_hooks::invoke_on_item_crafted");
     ft_game_hook_context context;
 
     context.world = ft_nullptr;
@@ -942,6 +954,10 @@ void game_hooks::invoke_on_item_crafted(game_character &character,
 void game_hooks::invoke_on_character_damaged(game_character &character,
     int32_t damage, uint8_t type) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_hooks::invoke_on_character_damaged");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_hooks::invoke_on_character_damaged");
     ft_game_hook_context context;
 
     context.world = ft_nullptr;
@@ -957,6 +973,12 @@ void game_hooks::invoke_on_character_damaged(game_character &character,
 void game_hooks::invoke_on_event_triggered(game_world &world,
     game_event &event) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_hooks::invoke_on_event_triggered");
+    errno_abort_if_uninitialised_or_destroyed(world.get_lifecycle_state(),
+        "game_hooks::invoke_on_event_triggered");
+    errno_abort_if_uninitialised_or_destroyed(event.get_lifecycle_state(),
+        "game_hooks::invoke_on_event_triggered");
     ft_game_hook_context context;
 
     context.world = &world;
@@ -977,6 +999,18 @@ void game_hooks::register_listener(const ft_game_hook_metadata &metadata,
     int32_t metadata_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_hooks::register_listener");
+    if (!metadata.hook_identifier.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::register_listener",
+            "metadata.hook_identifier is not initialised");
+    if (!metadata.listener_name.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::register_listener",
+            "metadata.listener_name is not initialised");
+    if (!metadata.description.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::register_listener",
+            "metadata.description is not initialised");
+    if (!metadata.argument_contract.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::register_listener",
+            "metadata.argument_contract is not initialised");
     if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return ;
     metadata_error = entry.metadata.initialize(metadata);
@@ -1005,6 +1039,12 @@ void game_hooks::unregister_listener(const ft_string &hook_identifier,
     ft_bool lock_acquired;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_hooks::unregister_listener");
+    if (!hook_identifier.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::unregister_listener",
+            "hook_identifier is not initialised");
+    if (!listener_name.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::unregister_listener",
+            "listener_name is not initialised");
     if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return ;
     this->remove_listener_unlocked(hook_identifier, listener_name);
@@ -1060,6 +1100,9 @@ ft_vector<ft_game_hook_metadata> *game_hooks::get_catalog_metadata_for(
     const ft_string &hook_identifier) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_hooks::get_catalog_metadata_for");
+    if (!hook_identifier.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_hooks::get_catalog_metadata_for",
+            "hook_identifier is not initialised");
     auto *result = new (std::nothrow) ft_vector<ft_game_hook_metadata>();
     if (result == ft_nullptr)
     {
@@ -1128,4 +1171,9 @@ void game_hooks::reset() noexcept
     this->_catalog_metadata.clear();
     (void)this->unlock_internal(lock_acquired);
     return ;
+}
+
+uint8_t game_hooks::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

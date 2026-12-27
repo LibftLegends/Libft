@@ -2,6 +2,7 @@
 #include "../../Modules/Math/math_fft.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include <cmath>
 
 FT_TEST(test_math_fft_matches_shifted_impulse_spectrum)
@@ -106,14 +107,24 @@ FT_TEST(test_math_fft_allocation_failure_keeps_output_samples)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, output_real.push_back(11.0));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, output_imaginary.push_back(12.0));
 
-    cma_set_alloc_limit(1U);
-    const int32_t error = math_fft(real, imaginary, output_real, output_imaginary);
-    cma_set_alloc_limit(0U);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error);
+    {
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, math_fft(real, imaginary, output_real, output_imaginary));
+        FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+        FT_ASSERT_EQ(64U * sizeof(double), heap.control.denied_size);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
     FT_ASSERT_EQ(static_cast<ft_size_t>(1), output_real.size());
     FT_ASSERT_EQ(static_cast<ft_size_t>(1), output_imaginary.size());
     FT_ASSERT_EQ(11.0, output_real[0]);
     FT_ASSERT_EQ(12.0, output_imaginary[0]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, math_fft(real, imaginary, output_real, output_imaginary));
+    FT_ASSERT_EQ(64U, output_real.size());
+    FT_ASSERT_EQ(64U, output_imaginary.size());
+    FT_ASSERT_DOUBLE_EQ(64.0, output_real[0]);
+    FT_ASSERT_DOUBLE_EQ(0.0, output_imaginary[0]);
     return (1);
 }
 
@@ -153,11 +164,19 @@ FT_TEST(test_math_convolution_allocation_failure_keeps_result)
     second.resize(32U, 2.0);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result.push_back(17.0));
 
-    cma_set_alloc_limit(1U);
-    const int32_t error = math_convolution(first, second, result);
-    cma_set_alloc_limit(0U);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error);
+    {
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, math_convolution(first, second, result));
+        FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+        FT_ASSERT_EQ(256U * sizeof(double), heap.control.denied_size);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
     FT_ASSERT_EQ(static_cast<ft_size_t>(1), result.size());
     FT_ASSERT_EQ(17.0, result[0]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, math_convolution(first, second, result));
+    FT_ASSERT_EQ(63U, result.size());
+    FT_ASSERT_DOUBLE_EQ(64.0, result[31]);
     return (1);
 }

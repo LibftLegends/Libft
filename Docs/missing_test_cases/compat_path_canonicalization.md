@@ -1,5 +1,7 @@
 # Compatebility path canonicalization and helpers
 
+See [implementation and verification results](compat_paths_batch.md) for the current status of this original plan.
+
 Scope: low-level `cmp_path_canonical`, path translation/normalization/equality helpers, and `cmp_get_temp_directory`, including Windows/POSIX selection and cleanup branches. This is source-only native-platform discovery; no Windows or POSIX test suite was run. One row is one method/state/fault site. **MISSING** means the body/path assertion is absent and current source makes the expected result concrete; **STRENGTHEN** means an existing body reaches the branch but does not assert the selected path; **PROVISIONAL** means a native Windows branch or contract cannot be driven or settled deterministically. Test-name/status evidence was checked against actual bodies.
 
 Source checked: `Modules/Compatebility/Compatebility_path_canonical.cpp`, `Compatebility_file_path.cpp`, `compatebility_internal.hpp`, `Compatebility_file_ops.cpp` (`cmp_file_error_to_errno`), `Modules/Filesystem/filesystem_canonical_path.cpp`, `filesystem_temp.cpp`, and File path helpers. Applicable rules: `Libft/AGENTS.md` Compatebility platform exemptions and test-file organization. This manifest does not duplicate higher-level rows already counted in [`filesystem_canonicalization_ownership.md`](filesystem_canonicalization_ownership.md) or [`file_stdio_path_helpers.md`](file_stdio_path_helpers.md).

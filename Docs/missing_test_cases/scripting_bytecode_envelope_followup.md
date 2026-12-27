@@ -1,5 +1,7 @@
 # Scripting bytecode serialization and publication
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 These inventory cases use a benign compiler-produced program and a separate valid destination program. The fixture checks public argument validation, compatibility metadata and transactional publication. Each row is one test. For a rejected load, compare every preexisting destination field and verify the prior program still runs. For a rejected write, observe the output span and the size sentinel.
 
 | ID | Status | Test case |

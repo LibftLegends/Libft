@@ -1,5 +1,7 @@
 # Scripting broader review
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The public engine lifecycle, source compiler, verifier, bytecode I/O, native registry, and callback results were compared with the registered test bodies. Each missing case is an independent registration.
 
 | Checklist | Additional missing cases | Existing registrations to correct |

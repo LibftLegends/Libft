@@ -72,6 +72,7 @@ class game_world
         game_world(const game_world &other) noexcept = delete;
         game_world(game_world &&other) noexcept = delete;
         virtual ~game_world() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         game_world &operator=(const game_world &other) noexcept = delete;
         game_world &operator=(game_world &&other) noexcept = delete;
 

@@ -1,5 +1,7 @@
 # CLI regression implementation
 
+[CLI completion draft registrations](cli_completion_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The Windows MinGW build ran 202 CLI cases and four existing file-read cases together. All 206 passed. The original inventory is retained for comparison. The following 170 new FT_TEST bodies overlap some inventory items, so their count is not a reduction to subtract directly from the ledger.
 
 | New file in Test/Test | Cases | Scope |

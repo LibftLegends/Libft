@@ -283,6 +283,12 @@ ft_vector<ft_sharedptr<game_character> > &game_state::get_characters() noexcept
 void game_state::set_variable(const ft_string &key, const ft_string &value) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::set_variable");
+    if (!key.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_state::set_variable",
+            "key is not initialised");
+    if (!value.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_state::set_variable",
+            "value is not initialised");
     ft_bool lock_acquired;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
@@ -310,6 +316,9 @@ void game_state::set_variable(const ft_string &key, const ft_string &value) noex
 const ft_string *game_state::get_variable(const ft_string &key) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::get_variable");
+    if (!key.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_state::get_variable",
+            "key is not initialised");
     const ft_string *value = ft_nullptr;
     ft_bool lock_acquired;
     int32_t result = this->lock_internal(&lock_acquired);
@@ -329,6 +338,9 @@ const ft_string *game_state::get_variable(const ft_string &key) const noexcept
 void game_state::remove_variable(const ft_string &key) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::remove_variable");
+    if (!key.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_state::remove_variable",
+            "key is not initialised");
     ft_bool lock_acquired;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
@@ -377,6 +389,11 @@ void game_state::clear_variables() noexcept
 int32_t game_state::add_character(const ft_sharedptr<game_character> &character) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::add_character");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_state::add_character");
+    if (character)
+        errno_abort_if_uninitialised_or_destroyed(character->get_lifecycle_state(),
+            "game_state::add_character");
     ft_bool lock_acquired;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
@@ -413,6 +430,11 @@ void game_state::set_hooks(const ft_sharedptr<game_hooks> &hooks) noexcept
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::set_hooks");
+    errno_abort_if_uninitialised_or_destroyed(hooks.get_lifecycle_state(),
+        "game_state::set_hooks");
+    if (hooks)
+        errno_abort_if_uninitialised_or_destroyed(hooks->get_lifecycle_state(),
+            "game_state::set_hooks");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -521,6 +543,10 @@ void game_state::reset_hooks() noexcept
 void game_state::dispatch_item_crafted(game_character &character, game_item &item) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::dispatch_item_crafted");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_state::dispatch_item_crafted");
+    errno_abort_if_uninitialised_or_destroyed(item.get_lifecycle_state(),
+        "game_state::dispatch_item_crafted");
     this->visit_hooks(*this, [&character, &item](const game_hooks &hooks) noexcept
     {
         hooks.invoke_on_item_crafted(character, item);
@@ -532,6 +558,8 @@ void game_state::dispatch_item_crafted(game_character &character, game_item &ite
 void game_state::dispatch_character_damaged(game_character &character, int32_t damage, uint8_t type) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::dispatch_character_damaged");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_state::dispatch_character_damaged");
     this->visit_hooks(*this, [&character, damage, type](const game_hooks &hooks) noexcept
     {
         hooks.invoke_on_character_damaged(character, damage, type);
@@ -543,6 +571,10 @@ void game_state::dispatch_character_damaged(game_character &character, int32_t d
 void game_state::dispatch_event_triggered(game_world &world, game_event &event) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_state::dispatch_event_triggered");
+    errno_abort_if_uninitialised_or_destroyed(world.get_lifecycle_state(),
+        "game_state::dispatch_event_triggered");
+    errno_abort_if_uninitialised_or_destroyed(event.get_lifecycle_state(),
+        "game_state::dispatch_event_triggered");
     this->visit_hooks(*this, [&world, &event](const game_hooks &hooks) noexcept
     {
         hooks.invoke_on_event_triggered(world, event);
@@ -618,4 +650,9 @@ int32_t game_state::set_error(int32_t error_code) noexcept
 {
     game_state::_last_error = error_code;
     return (error_code);
+}
+
+uint8_t game_state::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

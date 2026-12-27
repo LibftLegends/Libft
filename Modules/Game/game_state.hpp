@@ -42,6 +42,7 @@ class game_state
     public:
         game_state() noexcept;
         ~game_state() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         game_state(const game_state &other) noexcept = delete;
         game_state &operator=(const game_state &other) noexcept = delete;
         game_state(game_state &&other) noexcept = delete;

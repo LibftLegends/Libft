@@ -1,5 +1,7 @@
 # Standalone iterator test inventory
 
+[Template iterator draft registrations](template_iterator_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows verification on 2026-12-19 covered 18 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_iterator-18) lists their IDs and registrations and supersedes their original missing labels below.
 
 Reviewed `Modules/Template/iterator.hpp`, its compile fixture and both registered direct test files. This is the standalone forward pointer wrapper `Iterator<T>`. Nested container iterators have separate contracts. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.

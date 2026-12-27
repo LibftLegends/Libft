@@ -1,5 +1,7 @@
 # PThread mutex lifecycle follow-up
 
+[PThread mutex utilities draft registrations](pthread_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 **Implementation update (2026-12-10):** PML-01–PML-12 and the destroyed recursive `unlock_state(false)` case PML-13 have individual registrations in [`test_pthread_mutex_lifecycle_followup.cpp`](../../Test/Test/test_pthread_mutex_lifecycle_followup.cpp), and all passed the native Windows full suite (**7,918/7,918**). Other cases in this follow-up remain open; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
 
 This review adds **20 MISSING cases** (14 lifecycle, 6 ordinary), **three existing-body corrections**, and a split of an existing grouped registration with no missing-case delta. No historical MISSING rows are retired.

@@ -39,6 +39,7 @@ static void logger_append_json_string(ft_string &buffer, const char *value,
 int32_t logger_append_json_field(ft_string &output, const char *key,
     const char *value, ft_bool &first_field, const s_log_redaction_snapshot *snapshot)
 {
+    (void)output.size();
     if (key == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (first_field == FT_FALSE && output.append(',') != FT_ERR_SUCCESS)

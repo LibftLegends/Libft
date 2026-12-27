@@ -166,24 +166,24 @@ int32_t html_document::initialize(const html_document &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "html_document::initialize(copy)", "source is uninitialised");
     if (this == &other)
-        return (FT_ERR_SUCCESS);
+        return (html_document::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_error = this->destroy();
         if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
+            return (html_document::set_error(destroy_error));
     }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_root = ft_nullptr;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        return (html_document::set_error(FT_ERR_SUCCESS));
     }
     lock_error = html_document_lock_two(this->_mutex, other._mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (lock_error);
+        return (html_document::set_error(lock_error));
     }
     cloned_root = ft_nullptr;
     const int32_t clone_error = html_clone_node_list(other._root, &cloned_root);
@@ -192,11 +192,11 @@ int32_t html_document::initialize(const html_document &other) noexcept
     {
         html_free_nodes(cloned_root);
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (clone_error);
+        return (html_document::set_error(clone_error));
     }
     this->_root = cloned_root;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    return (FT_ERR_SUCCESS);
+    return (html_document::set_error(FT_ERR_SUCCESS));
 }
 
 int32_t html_document::initialize(html_document &&other) noexcept
@@ -204,7 +204,7 @@ int32_t html_document::initialize(html_document &&other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "html_document::initialize(move)", "source is uninitialised");
     if (this == &other)
-        return (FT_ERR_SUCCESS);
+        return (html_document::set_error(FT_ERR_SUCCESS));
     return (this->move(other));
 }
 
@@ -213,31 +213,33 @@ int32_t html_document::move(html_document &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "html_document::move", "source is uninitialised");
     if (this == &other)
-        return (FT_ERR_SUCCESS);
+        return (html_document::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         const int32_t destroy_error = this->destroy();
         if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
+            return (html_document::set_error(destroy_error));
     }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_root = ft_nullptr;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        return (html_document::set_error(FT_ERR_SUCCESS));
     }
     const int32_t lock_error = html_document_lock_two(this->_mutex, other._mutex);
     if (lock_error != FT_ERR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_INTERNAL);
+        return (html_document::set_error(lock_error));
     }
     this->_root = other._root;
     other._root = ft_nullptr;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
     html_document_unlock_two(this->_mutex, other._mutex);
-    return (FT_ERR_SUCCESS);
+    this->_mutex = other._mutex;
+    other._mutex = ft_nullptr;
+    return (html_document::set_error(FT_ERR_SUCCESS));
 }
 
 int32_t html_document::destroy() noexcept
@@ -306,14 +308,22 @@ html_node *html_document::create_node(const char *tag_name,
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::create_node");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     if (tag_name == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (ft_nullptr);
     }
     node = html_create_node(tag_name, text_content);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    if (node == ft_nullptr)
+        (void)html_document::set_error(FT_ERR_NO_MEMORY);
+    else
+        (void)html_document::set_error(FT_ERR_SUCCESS);
     return (node);
 }
 
@@ -325,14 +335,22 @@ html_attr *html_document::create_attr(const char *key, const char *value) noexce
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::create_attr");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     if (key == ft_nullptr || value == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (ft_nullptr);
     }
     attribute = html_create_attr(key, value);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    if (attribute == ft_nullptr)
+        (void)html_document::set_error(FT_ERR_NO_MEMORY);
+    else
+        (void)html_document::set_error(FT_ERR_SUCCESS);
     return (attribute);
 }
 
@@ -343,14 +361,19 @@ void html_document::add_attr(html_node *target_node, html_attr *new_attribute) n
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::add_attr");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (target_node == ft_nullptr || new_attribute == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_add_attr(target_node, new_attribute);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -361,14 +384,19 @@ void html_document::remove_attr(html_node *target_node, const char *key) noexcep
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::remove_attr");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (target_node == ft_nullptr || key == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_remove_attr(target_node, key);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -379,14 +407,19 @@ void html_document::add_child(html_node *parent_node, html_node *child_node) noe
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::add_child");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (parent_node == ft_nullptr || child_node == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_add_child(parent_node, child_node);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -397,14 +430,19 @@ void html_document::append_node(html_node *new_node) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::append_node");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (new_node == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_append_node(&this->_root, new_node);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -416,15 +454,19 @@ int32_t html_document::write_to_file(const char *file_path) const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::write_to_file");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (lock_error);
+    }
     if (file_path == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (FT_ERR_INVALID_ARGUMENT);
     }
     write_error = html_write_to_file(file_path, this->_root);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    return (write_error);
+    return (html_document::set_error(write_error));
 }
 
 char *html_document::write_to_string() const noexcept
@@ -435,9 +477,16 @@ char *html_document::write_to_string() const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::write_to_string");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     result = html_write_to_string(this->_root);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    if (result == ft_nullptr)
+        (void)html_document::set_error(FT_ERR_NO_MEMORY);
+    else
+        (void)html_document::set_error(FT_ERR_SUCCESS);
     return (result);
 }
 
@@ -448,14 +497,19 @@ void html_document::remove_nodes_by_tag(const char *tag_name) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::remove_nodes_by_tag");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (tag_name == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_remove_nodes_by_tag(&this->_root, tag_name);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -466,14 +520,19 @@ void html_document::remove_nodes_by_attr(const char *key, const char *value) noe
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::remove_nodes_by_attr");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (key == ft_nullptr || value == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_remove_nodes_by_attr(&this->_root, key, value);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -484,14 +543,19 @@ void html_document::remove_nodes_by_text(const char *text_content) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::remove_nodes_by_text");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     if (text_content == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return ;
     }
     html_remove_nodes_by_text(&this->_root, text_content);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -503,14 +567,19 @@ html_node *html_document::find_by_tag(const char *tag_name) const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::find_by_tag");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     if (tag_name == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (ft_nullptr);
     }
     node = html_find_by_tag(this->_root, tag_name);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return (node);
 }
 
@@ -522,14 +591,19 @@ html_node *html_document::find_by_attr(const char *key, const char *value) const
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::find_by_attr");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     if (key == ft_nullptr || value == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (ft_nullptr);
     }
     node = html_find_by_attr(this->_root, key, value);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return (node);
 }
 
@@ -541,14 +615,19 @@ html_node *html_document::find_by_text(const char *text_content) const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::find_by_text");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     if (text_content == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (ft_nullptr);
     }
     node = html_find_by_text(this->_root, text_content);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return (node);
 }
 
@@ -560,14 +639,19 @@ html_node *html_document::find_by_selector(const char *selector) const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::find_by_selector");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     if (selector == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (ft_nullptr);
     }
     node = html_find_by_selector(this->_root, selector);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return (node);
 }
 
@@ -579,14 +663,19 @@ ft_size_t html_document::count_nodes_by_tag(const char *tag_name) const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::count_nodes_by_tag");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (static_cast<ft_size_t>(0U));
+    }
     if (tag_name == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)html_document::set_error(FT_ERR_INVALID_ARGUMENT);
         return (static_cast<ft_size_t>(0U));
     }
     node_count = html_count_nodes_by_tag(this->_root, tag_name);
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return (node_count);
 }
 
@@ -598,9 +687,13 @@ html_node *html_document::get_root() const noexcept
     errno_abort_if_uninitialised(this->_initialised_state, "html_document::get_root");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return (ft_nullptr);
+    }
     root_node = this->_root;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     return (root_node);
 }
 
@@ -630,10 +723,14 @@ void html_document::clear() noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "html_document::clear");
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        (void)html_document::set_error(lock_error);
         return ;
+    }
     html_node *root = this->_root;
     this->_root = ft_nullptr;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+    (void)html_document::set_error(FT_ERR_SUCCESS);
     html_free_nodes(root);
     return ;
 }

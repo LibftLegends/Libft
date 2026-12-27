@@ -31,7 +31,7 @@ FT_TEST(test_file_copy_preserves_source_when_destination_is_an_alias)
     const int32_t direct_copy = file_copy(SOURCE, SOURCE);
     std::error_code link_error;
     std::filesystem::create_hard_link(SOURCE, ALIAS, link_error);
-    int32_t alias_copy = FT_ERR_IO;
+    int32_t alias_copy = FT_ERR_SUCCESS;
     if (!link_error)
         alias_copy = file_copy(SOURCE, ALIAS);
     ft_string saved;
@@ -41,6 +41,7 @@ FT_TEST(test_file_copy_preserves_source_when_destination_is_an_alias)
     (void)file_delete(SOURCE);
 
     FT_ASSERT_EQ(FT_ERR_IO, direct_copy);
+    FT_ASSERT(!link_error);
     FT_ASSERT_EQ(FT_ERR_IO, alias_copy);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, loaded);
     FT_ASSERT(saved == "original");

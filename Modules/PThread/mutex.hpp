@@ -64,6 +64,8 @@ static_assert(!std::is_copy_assignable<pt_mutex>::value,
 
 #ifdef LIBFT_TEST_BUILD
 extern std::atomic<int> pt_mutex_lock_override_error_code;
+extern thread_local const pt_mutex *pt_mutex_fail_lock_for_test;
+inline thread_local const pt_mutex *pt_mutex_fail_unlock_for_test = ft_nullptr;
 #endif
 
 

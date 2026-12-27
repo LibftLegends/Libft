@@ -355,7 +355,7 @@ int32_t deserialize_inventory(game_inventory &inventory, json_group *group)
             if (build_item_from_group(item_temp, group, item_prefix) != FT_ERR_SUCCESS)
                 return (FT_ERR_GAME_GENERAL_ERROR);
         }
-        ft_sharedptr<game_item> item(new game_item());
+        ft_sharedptr<game_item> item(new (std::nothrow) game_item());
         if (!item || item->initialize(item_temp) != FT_ERR_SUCCESS)
         {
             return (FT_ERR_NO_MEMORY);
@@ -628,7 +628,10 @@ int32_t deserialize_quest(game_quest &quest, json_group *group)
             sizeof(HEADER) / sizeof(HEADER[0]));
         int32_t reward_count = ft_atoi(count_item->value);
         int32_t reward_index = 0;
-        quest.get_reward_items().clear();
+        ft_vector<ft_sharedptr<game_item> > rewards;
+        int32_t result = rewards.initialize();
+        if (result != FT_ERR_SUCCESS)
+            return (result);
         while (reward_index < reward_count)
         {
             game_item reward_temp;
@@ -647,14 +650,17 @@ int32_t deserialize_quest(game_quest &quest, json_group *group)
                 if (build_item_from_group(reward_temp, group, prefix) != FT_ERR_SUCCESS)
                     return (FT_ERR_GAME_GENERAL_ERROR);
             }
-            ft_sharedptr<game_item> reward(new game_item());
+            ft_sharedptr<game_item> reward(new (std::nothrow) game_item());
             if (!reward || reward->initialize(reward_temp) != FT_ERR_SUCCESS)
             {
                 return (FT_ERR_NO_MEMORY);
             }
-            quest.get_reward_items().push_back(reward);
+            result = rewards.push_back(reward);
+            if (result != FT_ERR_SUCCESS)
+                return (result);
             reward_index++;
         }
+        return (quest.get_reward_items().replace_from(rewards));
     }
     return (FT_ERR_SUCCESS);
 }

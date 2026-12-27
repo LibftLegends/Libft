@@ -1,5 +1,7 @@
 # System_utils service setup and signal follow-up
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md#process-and-service-regressions) are recorded separately from this original audit.
+
 This review adds **17 ordinary MISSING cases** and **one existing-body correction**, with no historical MISSING retirements. The [public service adapter](../../Modules/System_utils/System_utils_service.cpp), [assertion adapter](../../Modules/System_utils/System_utils_assert.cpp), and [platform service operations](../../Modules/Compatebility/Compatebility_service.cpp) were matched to the [service test bodies](../../Test/Test/test_system_utils_service.cpp), [original process inventory](system_utils_process_env.md), and [platform service inventory](compat_time_and_service.md). Direct software-signal wrappers and the basic abort cases remain assigned to SU-PE-04 through SU-PE-12.
 
 Use narrowly scoped recording functions for detach, file writes, and standard-stream redirection. Run any fixture that changes process-wide signal dispositions or stream state in an isolated child. Do not fork a background service, release the test runner's console, or change the runner's standard streams. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

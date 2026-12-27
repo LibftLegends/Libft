@@ -46,6 +46,7 @@ FT_TEST(test_readline_insert_text_rebases_borrowed_text_after_growing)
     FT_ASSERT_EQ(4, state.position);
     state.position = 12;
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, rl_state_insert_text(&state, "x"));
+    FT_ASSERT_EQ(12, state.position);
     FT_ASSERT_EQ(0, ft_strcmp(state.buffer, "adefbcdef"));
     cma_free(state.buffer);
     return (1);

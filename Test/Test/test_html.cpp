@@ -238,6 +238,9 @@ FT_TEST(test_html_remove_nodes_preserves_surviving_siblings)
 FT_TEST(test_html_free_nodes_deep_tree)
 {
     constexpr ft_size_t NODE_COUNT = 100000;
+    ft_size_t allocations_before = 0;
+    ft_size_t frees_before = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocations_before, &frees_before));
     html_node *root = html_create_node("root", ft_nullptr);
     FT_ASSERT(root != ft_nullptr);
     html_node *parent = root;
@@ -263,7 +266,18 @@ FT_TEST(test_html_free_nodes_deep_tree)
         parent = child;
         ++index;
     }
+    ft_size_t allocations_live = 0;
+    ft_size_t frees_live = 0;
+    const auto built = cma_get_stats(&allocations_live, &frees_live);
     html_free_nodes(root);
+    ft_size_t allocations_after = 0;
+    ft_size_t frees_after = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, built);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocations_after, &frees_after));
+    constexpr ft_size_t siblings = (NODE_COUNT + 1023U) / 1024U;
+    FT_ASSERT_EQ(NODE_COUNT + siblings + 2U,
+        (allocations_live - allocations_before) - (frees_live - frees_before));
+    FT_ASSERT_EQ(allocations_after - allocations_before, frees_after - frees_before);
     return (1);
 }
 
@@ -294,10 +308,17 @@ FT_TEST(test_html_add_child_appends_chain_and_remove_attr_unlinks_first_match)
         html_free_nodes(root);
         FT_ASSERT(complete);
     }
+    ft_size_t before = 0;
+    ft_size_t after = 0;
+    const auto measured = cma_get_stats(ft_nullptr, &before);
     html_remove_attr(root, "id");
+    const auto released = cma_get_stats(ft_nullptr, &after);
     const ft_bool structure_preserved = root->children == first && first->next == second
         && second->next == third && root->attributes == leading && leading->next == retained;
     html_free_nodes(root);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, measured);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, released);
+    FT_ASSERT_EQ(3U, after - before);
     FT_ASSERT_EQ(FT_TRUE, structure_preserved);
     return (1);
 }

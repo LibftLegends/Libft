@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_math_mutex_count.hpp"
 #include "../../Modules/Math/math.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -76,7 +77,10 @@ FT_TEST(test_math_vector2_synchronized_self_add)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.enable_thread_safety());
     FT_ASSERT(value._mutex != ft_nullptr);
+    math_mutex_count events(value._mutex);
     const vector2 result = value.add(value);
+    FT_ASSERT_EQ(1U, events.acquired);
+    FT_ASSERT_EQ(1U, events.released);
     FT_ASSERT_DOUBLE_EQ(2, result.get_x());
     FT_ASSERT_DOUBLE_EQ(-4, result.get_y());
     FT_ASSERT_EQ(0U, value._mutex->_lock_depth.load());
@@ -89,7 +93,10 @@ FT_TEST(test_math_vector2_synchronized_self_subtract)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.enable_thread_safety());
     FT_ASSERT(value._mutex != ft_nullptr);
+    math_mutex_count events(value._mutex);
     const vector2 result = value.subtract(value);
+    FT_ASSERT_EQ(1U, events.acquired);
+    FT_ASSERT_EQ(1U, events.released);
     FT_ASSERT_DOUBLE_EQ(0, result.get_x());
     FT_ASSERT_DOUBLE_EQ(0, result.get_y());
     FT_ASSERT_EQ(0U, value._mutex->_lock_depth.load());
@@ -102,7 +109,10 @@ FT_TEST(test_math_vector2_synchronized_self_dot)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.enable_thread_safety());
     FT_ASSERT(value._mutex != ft_nullptr);
+    math_mutex_count events(value._mutex);
     FT_ASSERT_DOUBLE_EQ(5, value.dot(value));
+    FT_ASSERT_EQ(1U, events.acquired);
+    FT_ASSERT_EQ(1U, events.released);
     FT_ASSERT_EQ(0U, value._mutex->_lock_depth.load());
     return (1);
 }

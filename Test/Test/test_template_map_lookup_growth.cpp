@@ -273,6 +273,7 @@ FT_TEST(test_ft_map_copy_reports_entry_failure_and_keeps_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.copy_from(source));
     FT_ASSERT_EQ(2U, destination.size());
     FT_ASSERT_EQ(20U, destination.at(2U).value);
+    FT_ASSERT(destination.find(3U) == destination.end());
     return (1);
 }
 FT_TEST(test_template_map_visit_value_reports_absent_and_callback_errors)

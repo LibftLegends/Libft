@@ -1,5 +1,7 @@
 # PThread lifecycle-class arguments
 
+[PThread async submission draft registrations](pthread_async_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 **Implementation update (2026-12-10):** PTH-ARG-01U/D through PTH-ARG-08U/D have individual registrations in [`test_pthread_lifecycle_argument_guards.cpp`](../../Test/Test/test_pthread_lifecycle_argument_guards.cpp), and all passed the native Windows full suite (**7,918/7,918**). PTH-ARG-09D remains missing; see the [implementation batch log](lifecycle_implementation_batch_2026-12.md).
 
 The [PThread public declarations](../../Modules/PThread/pthread.hpp), [condition declarations](../../Modules/PThread/condition.hpp), and [mutex helper declarations](../../Modules/PThread/pthread_internal.hpp) establish the named entry points. The existing condition ownership test uses a correctly initialized mutex held by another thread. That is a distinct ordinary return-code case. The plain and recursive mutex guard tests invoke the class methods directly.

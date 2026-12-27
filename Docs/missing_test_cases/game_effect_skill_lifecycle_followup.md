@@ -1,5 +1,7 @@
 # Game Buff, Debuff, Skill, and Resistance Lifecycle Follow-up
 
+[Game resistance draft registrations](game_resistance_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 **Implemented 112/116**  GES-01–81, 84 and 87–116. GES-82, 83, 85 and 86 refer to public lock and unlock methods absent from game_resistance. Reconcile those four rows before scheduling them. GES-108 and 109 exercise owners that had a mutex before teardown. [Batch evidence](game_cardgame_1000_implementation_batch.md)
 
 Source-to-registered-body inventory for `game_buff`, `game_debuff`, `game_skill`, and `game_resistance` only. Read `Libft/AGENTS.md`, their declarations/implementations, and every matching `test_game_{buff,debuff,skill,resistance}*.cpp` body. No tests/builds/code were changed or run. Each row below is one independent missing FT_TEST behavior; do not merge rows that differ by method, receiver state, or lifecycle argument state.

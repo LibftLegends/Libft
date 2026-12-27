@@ -65,7 +65,7 @@ FT_TEST(test_map_thread_safety_toggles_mutex)
     return (1);
 }
 
-FT_TEST(test_map_move_transfers_thread_safety)
+FT_TEST(test_map_move_replaces_destination_entries)
 {
     ft_map<int, int> original;
     ft_map<int, int> moved;
@@ -87,6 +87,7 @@ FT_TEST(test_map_move_transfers_thread_safety)
     FT_ASSERT(found_entry != ft_nullptr);
     FT_ASSERT_EQ(9, found_entry->value);
 
+    FT_ASSERT(assigned.find(5) == assigned.end());
     return (1);
 }
 

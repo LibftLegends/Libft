@@ -13,6 +13,21 @@
 #include <string_view>
 #include <vector>
 
+#ifdef LIBFT_TEST_BUILD
+thread_local game_checkpoint_allocation game_checkpoint_fail_allocation = CHECKPOINT_NO_FAILURE;
+
+// Standard library allocations can bypass the CMA backend on Windows.
+static void check_checkpoint_allocation(game_checkpoint_allocation site)
+{
+    if (game_checkpoint_fail_allocation == site)
+    {
+        game_checkpoint_fail_allocation = CHECKPOINT_NO_FAILURE;
+        throw std::bad_alloc();
+    }
+    return ;
+}
+#endif
+
 namespace
 {
     struct equipment_slot_field
@@ -176,6 +191,9 @@ int32_t game_character::append_checkpoint_character(std::string &output) const
             return (capture_error);
         try
         {
+#ifdef LIBFT_TEST_BUILD
+            check_checkpoint_allocation(CHECKPOINT_SKILL_RECORD);
+#endif
             skills.push_back(fields);
         }
         catch (const std::bad_alloc &)
@@ -195,7 +213,12 @@ int32_t game_character::append_checkpoint_character(std::string &output) const
         return (FT_ERR_OUT_OF_RANGE);
     constexpr std::size_t SKILL_RESERVE_BYTES = 200U;
     if (!skills.empty() && skills.size() <= (output.max_size() - output.capacity()) / SKILL_RESERVE_BYTES)
+    {
+#ifdef LIBFT_TEST_BUILD
+        check_checkpoint_allocation(CHECKPOINT_SKILL_RESERVE);
+#endif
         output.reserve(output.capacity() + skills.size() * SKILL_RESERVE_BYTES);
+    }
 
     const numeric_field attributes[] = {
         {"hit_points", this->get_hit_points()},
@@ -259,6 +282,12 @@ int32_t game_character::capture_checkpoint_item(int32_t slot,
 int32_t game_character_save_snapshot(ft_string &output,
     const game_character &character, const game_inventory &inventory) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(output.get_lifecycle_state(),
+        "game_character_save_snapshot output");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_character_save_snapshot character");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_character_save_snapshot inventory");
     game_inventory_snapshot inventory_snapshot;
     int32_t result = inventory.get_snapshot(inventory_snapshot);
     if (result != FT_ERR_SUCCESS)
@@ -266,6 +295,9 @@ int32_t game_character_save_snapshot(ft_string &output,
     try
     {
         std::string encoded;
+#ifdef LIBFT_TEST_BUILD
+        check_checkpoint_allocation(CHECKPOINT_INITIAL_RESERVE);
+#endif
         encoded.reserve(1024U);
         encoded.append("{\n  \"world\": {\n    \"event_count\": \"0\"\n  },\n");
         result = character.append_checkpoint_character(encoded);

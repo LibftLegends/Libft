@@ -1,5 +1,7 @@
 # Buffer lifecycle follow-up
 
+[Verified Buffer results and case index](buffer_implementation_batch.md) cover the 219 planned cases and BUF-OP-22a/b. The review labels below record the original audit.
+
 Native Windows source and test-body review, 2026-12-07. This follow-up compares the lifecycle and thread-safety checklist in [buffer.md](buffer.md) with the current `ft_byte_buffer` lifecycle bodies and both focused Buffer test files. It records only verified lifecycle findings; existing IDs remain owned by the earlier checklist or the [foundation baseline](foundation_baseline.md).
 
 ## Incremental inventory

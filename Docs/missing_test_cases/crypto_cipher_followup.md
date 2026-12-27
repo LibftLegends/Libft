@@ -1,5 +1,7 @@
 # Stateless cipher and public-key follow-up
 
+[Crypto cipher draft registrations](crypto_cipher_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This inventory is limited to the public stateless ChaCha20, Poly1305, ChaCha20-Poly1305 AEAD, and X25519 functions declared under `Modules/Crypto`. Counts below refer to independently asserted public behaviors, not individual vector iterations or bytes. The existing FT_TEST bodies were inspected directly; a name alone is not treated as evidence. No external provider, exploit workflow, new code, or test execution is in scope.
 
 ## Existing coverage and remaining cases

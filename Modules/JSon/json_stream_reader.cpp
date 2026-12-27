@@ -51,7 +51,7 @@ struct json_stream_reader_error_guard
     }
 };
 
-static int32_t json_stream_last_error(void)
+int32_t json_stream_last_error(void)
 {
     return (g_json_stream_last_error);
 }
@@ -1295,6 +1295,7 @@ int32_t json_stream_reader_init_callback(json_stream_reader *reader, json_stream
 
     if (!reader || !callback || buffer_capacity == FT_ERR_SUCCESS)
         JSON_STREAM_ERROR_RETURN(FT_ERR_INVALID_ARGUMENT, FT_ERR_INVALID_STATE);
+    const ft_bool created_mutex = reader->_mutex == ft_nullptr;
     if (json_stream_reader_enable_thread_safety(reader) != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_STATE);
     if (reader->_mutex == ft_nullptr)
@@ -1312,6 +1313,9 @@ int32_t json_stream_reader_init_callback(json_stream_reader *reader, json_stream
         json_stream_reader_set_error_unlocked(reader, FT_ERR_NO_MEMORY);
         json_stream_set_error(FT_ERR_NO_MEMORY);
         (void)pt_recursive_mutex_unlock_if_not_null(reader->_mutex);
+        if (created_mutex)
+            (void)json_stream_reader_disable_thread_safety(reader);
+        json_stream_set_error(FT_ERR_NO_MEMORY);
         return (FT_ERR_INVALID_STATE);
     }
     if (reader->buffer)
@@ -1393,8 +1397,6 @@ json_group *json_read_from_file_stream(FILE *file, ft_size_t buffer_capacity)
             result_errno = error_code;
             if (result_errno == FT_ERR_SUCCESS)
                 result_errno = parse_errno;
-            if (result_errno == FT_ERR_SUCCESS)
-                result_errno = FT_ERR_INVALID_ARGUMENT;
         }
         json_stream_reader_destroy(&reader);
     }
@@ -1428,8 +1430,6 @@ json_group *json_read_from_stream(json_stream_read_callback callback, void *user
             result_errno = error_code;
             if (result_errno == FT_ERR_SUCCESS)
                 result_errno = parse_errno;
-            if (result_errno == FT_ERR_SUCCESS)
-                result_errno = FT_ERR_INVALID_ARGUMENT;
         }
         json_stream_reader_destroy(&reader);
     }

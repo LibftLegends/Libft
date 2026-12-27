@@ -1,6 +1,6 @@
 # `game_item` and `game_item_modifier` Lifecycle Follow-up
 
-**Implemented 17/81**  GILF-01–17. GILF-18 was already covered. GILA-01–64 and the earlier fixture corrections remain separate. [Batch evidence](game_cardgame_1000_implementation_batch.md)
+**Implemented 81/81**  The [first batch](game_cardgame_1000_implementation_batch.md) covered GILF-01 through GILF-17. GILF-18 was already covered. The [item batch](game_spatial_inventory_regression_batch.md) covers GILA-01 through GILA-64 and corrects 44 fixtures.
 
 Bounded lifecycle audit of `Modules/Game/game_item.{hpp,cpp}` and the directly relevant lifecycle FT_TEST bodies. The two receivers are audited independently: `game_item` and `game_item_modifier`. Serialization, inventory behavior, character snapshots, and ordinary item-value coverage are outside this note. Read `Libft/AGENTS.md` and the complete neighboring lifecycle test bodies. No source or tests were changed or run.
 
@@ -59,70 +59,70 @@ All cases use one native child operation with valid supporting values. Modifier 
 
 | ID | Owner and operation | Fixture | Required result | Progress |
 |---|---|---|---|---|
-| GILA-01 | `game_item::get_max_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-02 | `game_item::set_max_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-03 | `game_item::get_stack_size` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-04 | `game_item::set_stack_size` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-05 | `game_item::add_to_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-06 | `game_item::sub_from_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-07 | `game_item::get_item_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-08 | `game_item::set_item_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-09 | `game_item::get_instance_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-10 | `game_item::set_instance_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-11 | `game_item::get_width` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-12 | `game_item::set_width` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-13 | `game_item::get_height` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-14 | `game_item::set_height` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-15 | `game_item::get_rarity` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-16 | `game_item::set_rarity` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-17 | `game_item::enable_thread_safety` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-18 | `game_item_modifier::get_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-19 | `game_item_modifier::set_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-20 | `game_item_modifier::get_value` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-21 | `game_item_modifier::set_value` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-22 | `game_item_modifier::enable_thread_safety` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | OPEN |
-| GILA-23 | `game_item::get_modifier1` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-24 | `game_item::set_modifier1` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-25 | `game_item::get_modifier1_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-26 | `game_item::set_modifier1_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-27 | `game_item::get_modifier1_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-28 | `game_item::set_modifier1_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-29 | `game_item::set_modifier1` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-30 | `game_item::set_modifier1` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-31 | `game_item::get_modifier1` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | OPEN |
-| GILA-32 | `game_item::get_modifier2` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-33 | `game_item::set_modifier2` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-34 | `game_item::get_modifier2_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-35 | `game_item::set_modifier2_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-36 | `game_item::get_modifier2_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-37 | `game_item::set_modifier2_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-38 | `game_item::set_modifier2` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-39 | `game_item::set_modifier2` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-40 | `game_item::get_modifier2` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | OPEN |
-| GILA-41 | `game_item::get_modifier3` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-42 | `game_item::set_modifier3` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-43 | `game_item::get_modifier3_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-44 | `game_item::set_modifier3_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-45 | `game_item::get_modifier3_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-46 | `game_item::set_modifier3_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-47 | `game_item::set_modifier3` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-48 | `game_item::set_modifier3` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-49 | `game_item::get_modifier3` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | OPEN |
-| GILA-50 | `game_item::get_modifier4` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-51 | `game_item::set_modifier4` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-52 | `game_item::get_modifier4_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-53 | `game_item::set_modifier4_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-54 | `game_item::get_modifier4_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-55 | `game_item::set_modifier4_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | OPEN |
-| GILA-56 | `game_item::set_modifier4` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-57 | `game_item::set_modifier4` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | OPEN |
-| GILA-58 | `game_item::get_modifier4` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | OPEN |
-| GILA-59 | `game_item::get_instance_id` | receiver U | Require abort on the fresh item. | OPEN |
-| GILA-60 | `game_item::set_instance_id` | receiver U | Require abort on the fresh item. | OPEN |
-| GILA-61 | `game_item::enable_thread_safety` | mutex allocation fails | Deny the exact outer mutex allocation. Require no publication and successful retry. | OPEN |
-| GILA-62 | `game_item::enable_thread_safety` | native mutex creation fails | Allow wrapper allocation, consume native failure hook, verify cleanup and retry. | OPEN |
-| GILA-63 | `game_item_modifier::enable_thread_safety` | mutex allocation fails | Deny the exact outer mutex allocation. Require no publication and successful retry. | OPEN |
-| GILA-64 | `game_item_modifier::enable_thread_safety` | native mutex creation fails | Allow wrapper allocation, consume native failure hook, verify cleanup and retry. | OPEN |
+| GILA-01 | `game_item::get_max_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-02 | `game_item::set_max_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-03 | `game_item::get_stack_size` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-04 | `game_item::set_stack_size` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-05 | `game_item::add_to_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-06 | `game_item::sub_from_stack` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-07 | `game_item::get_item_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-08 | `game_item::set_item_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-09 | `game_item::get_instance_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-10 | `game_item::set_instance_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-11 | `game_item::get_width` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-12 | `game_item::set_width` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-13 | `game_item::get_height` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-14 | `game_item::set_height` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-15 | `game_item::get_rarity` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-16 | `game_item::set_rarity` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-17 | `game_item::enable_thread_safety` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-18 | `game_item_modifier::get_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-19 | `game_item_modifier::set_id` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-20 | `game_item_modifier::get_value` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-21 | `game_item_modifier::set_value` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-22 | `game_item_modifier::enable_thread_safety` | receiver D | Require lifecycle abort before accessing state or acquiring resources. | IMPLEMENTED |
+| GILA-23 | `game_item::get_modifier1` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-24 | `game_item::set_modifier1` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-25 | `game_item::get_modifier1_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-26 | `game_item::set_modifier1_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-27 | `game_item::get_modifier1_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-28 | `game_item::set_modifier1_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-29 | `game_item::set_modifier1` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-30 | `game_item::set_modifier1` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-31 | `game_item::get_modifier1` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | IMPLEMENTED |
+| GILA-32 | `game_item::get_modifier2` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-33 | `game_item::set_modifier2` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-34 | `game_item::get_modifier2_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-35 | `game_item::set_modifier2_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-36 | `game_item::get_modifier2_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-37 | `game_item::set_modifier2_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-38 | `game_item::set_modifier2` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-39 | `game_item::set_modifier2` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-40 | `game_item::get_modifier2` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | IMPLEMENTED |
+| GILA-41 | `game_item::get_modifier3` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-42 | `game_item::set_modifier3` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-43 | `game_item::get_modifier3_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-44 | `game_item::set_modifier3_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-45 | `game_item::get_modifier3_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-46 | `game_item::set_modifier3_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-47 | `game_item::set_modifier3` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-48 | `game_item::set_modifier3` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-49 | `game_item::get_modifier3` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | IMPLEMENTED |
+| GILA-50 | `game_item::get_modifier4` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-51 | `game_item::set_modifier4` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-52 | `game_item::get_modifier4_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-53 | `game_item::set_modifier4_id` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-54 | `game_item::get_modifier4_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-55 | `game_item::set_modifier4_value` | receiver D | Use an initialized input or output for the object overload. Require abort at the owner guard. | IMPLEMENTED |
+| GILA-56 | `game_item::set_modifier4` | input U | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-57 | `game_item::set_modifier4` | input D | Use a populated live item. Require abort before locking or modifying its nested modifier. | IMPLEMENTED |
+| GILA-58 | `game_item::get_modifier4` | destination D | Verify an initialized copy is produced, with exact ID and value and unchanged source. | IMPLEMENTED |
+| GILA-59 | `game_item::get_instance_id` | receiver U | Require abort on the fresh item. | IMPLEMENTED |
+| GILA-60 | `game_item::set_instance_id` | receiver U | Require abort on the fresh item. | IMPLEMENTED |
+| GILA-61 | `game_item::enable_thread_safety` | mutex allocation fails | Deny the exact outer mutex allocation. Require no publication and successful retry. | IMPLEMENTED |
+| GILA-62 | `game_item::enable_thread_safety` | native mutex creation fails | Allow wrapper allocation, consume native failure hook, verify cleanup and retry. | IMPLEMENTED |
+| GILA-63 | `game_item_modifier::enable_thread_safety` | mutex allocation fails | Deny the exact outer mutex allocation. Require no publication and successful retry. | IMPLEMENTED |
+| GILA-64 | `game_item_modifier::enable_thread_safety` | native mutex creation fails | Allow wrapper allocation, consume native failure hook, verify cleanup and retry. | IMPLEMENTED |
 
 ## Native Windows and fixture notes
 

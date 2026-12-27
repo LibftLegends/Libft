@@ -1,6 +1,6 @@
 # Buffer
 
-The `Buffer` module provides `ft_byte_buffer`, a lifecycle-managed byte buffer with append/read cursors, endian-aware integer helpers, variable-length integer helpers, search/slice helpers, fixed-capacity mode, optional thread safety, and object-local error reporting.
+The `Buffer` module provides `ft_byte_buffer`, a lifecycle-managed byte buffer with append/read cursors, endian-aware integer helpers, variable-length integer helpers, search/slice helpers, fixed-capacity mode, optional thread safety, and thread-local error reporting shared by buffers on the same thread.
 
 ## `ft_byte_buffer`
 
@@ -63,5 +63,5 @@ The `Buffer` module provides `ft_byte_buffer`, a lifecycle-managed byte buffer w
 - `enable_thread_safety()` - Allocates and enables the optional recursive mutex.
 - `disable_thread_safety()` - Releases the optional mutex.
 - `is_thread_safe()` - Reports whether the optional mutex is enabled.
-- `get_error()` - Returns the buffer's last error code.
-- `get_error_str()` - Returns readable text for the buffer's last error.
+- `get_error()` - Returns the last Buffer error code on this thread.
+- `get_error_str()` - Returns text for the last Buffer error on this thread.

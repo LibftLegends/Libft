@@ -132,6 +132,8 @@ void ft_dom_document::set_root(ft_dom_node *root) noexcept
 int32_t ft_dom_document::replace_root(ft_dom_node *root) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_document::replace_root");
+    if (root != ft_nullptr)
+        (void)root->get_children();
     ft_bool lock_acquired = FT_FALSE;
     const int32_t lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

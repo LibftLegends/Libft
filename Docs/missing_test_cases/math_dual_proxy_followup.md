@@ -1,5 +1,7 @@
 # Math dual-number proxy follow-up
 
+[Math dual number proxy draft registrations](math_proxy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows source and registered-body inventory for `ft_dual_number_proxy` in `ft_dual_number.hpp`, `math_autodiff.cpp`, `test_math_autodiff.cpp`, and `test_math_dual_number_lifecycle.cpp`. No source/tests/builds were changed or run.
 
 The ordinary ledger covers the four arithmetic formulas on `ft_dual_number`, arithmetic failure behavior, and scalar conversion failure checkpoints. This follow-up inventories the public proxy-specific constructors, member arithmetic, and successful conversion route. Each row is an independent outcome.

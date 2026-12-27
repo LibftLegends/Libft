@@ -397,6 +397,7 @@ int32_t logger_context_format_flat(ft_string &output, const s_log_redaction_snap
 int32_t logger_context_append_json(ft_string &output, ft_bool &first_field,
     const s_log_redaction_snapshot *snapshot)
 {
+    (void)output.size();
     auto *context = logger_context_entries();
     if (context == ft_nullptr)
         return (FT_ERR_SUCCESS);

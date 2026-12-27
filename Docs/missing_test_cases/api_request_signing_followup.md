@@ -1,5 +1,7 @@
 # API request-signing output and failure cases
 
+[API signing contracts draft registrations](api_signing_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The three signing helpers take ordinary caller-prepared `ft_string` outputs. The HMAC helper assigns a signature and the two header helpers append. The public declarations and module README identify no output-initialization exception. Current code initializes inactive outputs implicitly. Record that behavior as a lifecycle mismatch and migrate positive callers to initialize before invoking the helpers. Input records contain raw parameters and have no lifecycle state. Use fixed local signing inputs. No request transport is needed.
 
 | ID | Status | Entry point or site | Required assertion |

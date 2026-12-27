@@ -1,5 +1,7 @@
 # Parser and Regex follow-up census
 
+[Parser owner states draft registrations](parser_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The newer [allocation and partial I/O audit](parser_allocation_and_io_cases.md) supersedes this note's PF-88 and PF-89 fixture proposals and counting. It uses exact controller callbacks, adds missing overload and allocation stages, and records the still-open allocation and read scope. The getter and Regex findings below retain their original scope.
 
 Source-and-test review only. No source, test, or build files were changed or executed. This note records source-supported Parser owner/state gaps, nested child scope for PAR-88..89, and the remaining Regex PAR-98 fixture limits. The broad Parser parents remain open where child coverage is incomplete. Do not reproduce vulnerabilities, path escapes, or resource exhaustion.

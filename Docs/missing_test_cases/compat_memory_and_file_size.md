@@ -1,5 +1,7 @@
 # Compatebility memory protection and file-size fixtures
 
+See [implementation and verification results](compat_io_batch.md) for the current status of this original plan.
+
 This pass adds 20 ordinary runtime cases and two corrections to existing bodies. No historical MISSING parent is retired. Earlier descriptor I/O cases remain in the [file I/O ledger](compat_file_io.md).
 
 ## Platform memory mapping and protection

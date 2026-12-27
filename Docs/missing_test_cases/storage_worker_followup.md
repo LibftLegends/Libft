@@ -1,5 +1,9 @@
 # Storage worker and mutex failure cases
 
+[Storage worker transitions draft registrations](storage_workers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage mutex setup draft registrations](storage_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These cases exercise Storage's public contract with an initialized store and a private fixture. Receiver states are tracked separately. Each MISSING row is one test registration. For failure rows, record the selected operation, keep prior stages successful, and clear the fault before checking recovery. Compare resource ownership before the fixture leaves scope.
 
 ## Thread-safety setup

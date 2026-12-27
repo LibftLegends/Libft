@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_game_allocation_fixture.hpp"
 #include "../../Modules/Game/game_reputation.hpp"
 #include "../../Modules/Template/map.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -149,13 +150,12 @@ FT_TEST(test_game_reputation_move_preserves_source_on_map_lock_failure)
     return (1);
 }
 
-FT_TEST(test_game_reputation_copy_reports_partial_allocation_failure)
+static int32_t check_reputation_reps_allocation(ft_bool copy_owner)
 {
     game_reputation source;
     game_reputation destination;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
-    const ft_size_t capacity = destination.get_reps().capacity();
+    const ft_size_t capacity = source.get_reps().capacity();
     const int32_t last_id = static_cast<int32_t>(capacity);
     int32_t id = 0;
     while (id <= last_id)
@@ -165,24 +165,46 @@ FT_TEST(test_game_reputation_copy_reports_partial_allocation_failure)
         ++id;
     }
     source.set_milestone(1, 12);
-    destination.set_rep(99, 5);
-
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(capacity * sizeof(Pair<int32_t, int32_t>)));
-    destination.set_reps(source.get_reps());
-    const int32_t bulk_result = destination.get_error();
-    const int32_t old_value = destination.get_rep(99);
-    const int32_t copy_result = destination.initialize(source);
-    const int32_t destroyed_error = destination.get_error();
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, bulk_result);
-    FT_ASSERT_EQ(5, old_value);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_result);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, destroyed_error);
-    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
+    const ft_size_t bytes = (capacity + 1U) * sizeof(Pair<int32_t, int32_t>);
+    if (copy_owner)
+    {
+        FT_ASSERT_EQ(1, check_game_allocation_failure(3U, [&]()
+        {
+            return (destination.initialize(source));
+        }, bytes));
+        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, destination.get_error());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(source));
+        FT_ASSERT_EQ(12, destination.get_milestone(1));
+    }
+    else
+    {
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
+        destination.set_rep(99, 5);
+        FT_ASSERT_EQ(1, check_game_allocation_failure(1U, [&]()
+        {
+            destination.set_reps(source.get_reps());
+            return (destination.get_error());
+        }, bytes));
+        FT_ASSERT_EQ(5, destination.get_rep(99));
+        destination.set_reps(source.get_reps());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.get_error());
+    }
     FT_ASSERT_EQ(12, source.get_milestone(1));
     FT_ASSERT_EQ(last_id + 1, source.get_rep(last_id));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(source));
     FT_ASSERT_EQ(last_id + 1, destination.get_rep(last_id));
+    return (1);
+}
+
+FT_TEST(test_game_reputation_copy_reports_partial_allocation_failure)
+{
+    FT_ASSERT_EQ(1, check_reputation_reps_allocation(FT_TRUE));
+    return (1);
+}
+
+FT_TEST(test_game_reputation_set_reps_preserves_previous_on_allocation_failure)
+{
+    FT_ASSERT_EQ(1, check_reputation_reps_allocation(FT_FALSE));
     return (1);
 }
 

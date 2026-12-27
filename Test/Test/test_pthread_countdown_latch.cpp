@@ -1,6 +1,7 @@
 #include "../test_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Threading/concurrency.hpp"
+#include "test_wait_acknowledgement.hpp"
 #include "../../Modules/Threading/cancellation.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -16,14 +17,21 @@ FT_TEST(test_pthread_countdown_latch_releases_after_countdown)
 
     wait_result = FT_ERR_INTERNAL;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, latch.initialize(1));
-    worker = ft_thread([&latch, &wait_result]()
+    wait_acknowledgement boundary;
+    worker = ft_thread([&boundary, &latch, &wait_result]()
     {
+        boundary.watch();
         wait_result = latch.wait();
+        boundary.stop();
         return ;
     });
-    pt_thread_sleep(20);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, latch.count_down());
+    const auto parked = boundary.arrived();
+    const auto status = latch.count_down();
+    if (status != FT_ERR_SUCCESS)
+        (void)latch.destroy();
     worker.join();
+    FT_ASSERT(parked);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, wait_result);
     FT_ASSERT_EQ(static_cast<uint32_t>(0), latch.get_count());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, latch.destroy());

@@ -1,5 +1,7 @@
 # JSON free parser and writer case list
 
+[JSON tree helpers and free I/O draft registrations](json_tree_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source and test review](json_free_io_followup.md) maps current free reader and writer bodies. The [writer](../../Modules/JSon/json_writer.cpp) emits group names, item keys, and ordinary text values between quotes. Each of those fields needs JSON escaping. The regression fixtures below exercise normal data serialization through the shared emitter and retain the existing formatted output convention.
 
 | ID | Independent test |

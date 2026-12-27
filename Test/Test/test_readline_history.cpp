@@ -175,7 +175,6 @@ FT_TEST(test_readline_reverse_history_search_dispatches_ctrl_r_binding)
     if (history[0] == ft_nullptr || history[1] == ft_nullptr)
         return (0);
     history_count = 2;
-    ft_bzero(&state, sizeof(state));
     initialize_result = rl_initialize_state(&state);
     if (initialize_result != FT_ERR_SUCCESS)
         return (0);

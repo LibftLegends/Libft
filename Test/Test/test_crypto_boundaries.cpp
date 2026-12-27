@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_argument_fixture.hpp"
 #include "../../Modules/Crypto/crypto_primitives.hpp"
 #include "../../Modules/Crypto/crypto_chacha20.hpp"
 #include "../../Modules/Crypto/crypto_aead.hpp"
@@ -40,7 +41,9 @@ FT_TEST(test_crypto_sha256_length_boundaries_and_lifecycle)
         message[index] = static_cast<uint8_t>(index * 13U + 7U);
         index += 1U;
     }
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, context.update(message, 1U));
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "crypto_sha256::update",
+        "crypto_sha256::update", [&]() { (void)context.update(message, 1U); },
+        [&]() { return (context.test_state_is_wiped()); }));
     while (length_index < 9U)
     {
         ft_size_t length = lengths[length_index];
@@ -56,7 +59,9 @@ FT_TEST(test_crypto_sha256_length_boundaries_and_lifecycle)
         }
         FT_ASSERT_EQ(FT_ERR_SUCCESS, context.final(incremental));
         FT_ASSERT(crypto_boundary_equal(one_shot, incremental, 32U));
-        FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, context.final(incremental));
+        FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "crypto_sha256::final",
+            "crypto_sha256::final", [&]() { (void)context.final(incremental); },
+            [&]() { return (context.test_state_is_wiped()); }));
         length_index += 1U;
     }
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
@@ -361,8 +366,13 @@ FT_TEST(test_crypto_session_key_update_epochs_are_distinct)
         second_key, second_iv));
     FT_ASSERT(!crypto_boundary_equal(first_key, second_key, 32U));
     FT_ASSERT(!crypto_boundary_equal(first_iv, second_iv, 12U));
+    const uint8_t zero[32]{};
+    ft_memset(first_key, 0xff, sizeof(first_key));
+    ft_memset(first_iv, 0xff, sizeof(first_iv));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, crypto_derive_key_update(
         ft_nullptr, 1U, first_key, first_iv));
+    FT_ASSERT(crypto_boundary_equal(first_key, zero, 32U));
+    FT_ASSERT(crypto_boundary_equal(first_iv, zero, 12U));
     return (1);
 }
 

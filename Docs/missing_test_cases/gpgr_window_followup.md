@@ -1,5 +1,7 @@
 # GPGR window lifecycle follow-up
 
+**All 39 cases passed on Windows.** See the [window test report](gpgr_window_batch.md) for individual registrations and fixes. The original findings below describe the pre-fix baseline.
+
 Native Windows source and registered-body inventory for `ft_gpu_window` and its factory-created Win32 implementation. `ft_gpu_window` is abstract; tests must obtain a concrete owner through `ft_gpu_window::create()`. Use a private desktop / isolated hidden-window fixture for cases that need a live window and OpenGL context. Do not write implementation state directly.
 
 ## Existing coverage reconciliation

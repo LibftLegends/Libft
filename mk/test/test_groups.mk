@@ -57,7 +57,40 @@ BASIC_TEST_FILES := \
 	Test/test_basic_utf8_validate.cpp
 
 TIME_TEST_FILES := \
-	Test/test_time_active_clock.cpp
+	Test/test_cma_failure_injection.cpp \
+	Test/test_time_active_clock.cpp \
+	Test/test_time_async_boundaries.cpp \
+	Test/test_time_async_sleep.cpp \
+	Test/test_time_benchmark.cpp \
+	Test/test_time_benchmark_boundaries.cpp \
+	Test/test_time_calendar.cpp \
+	Test/test_time_core.cpp \
+	Test/test_time_display_boundaries.cpp \
+	Test/test_time_fixed_unit_boundaries.cpp \
+	Test/test_time_format_relative.cpp \
+	Test/test_time_fps.cpp \
+	Test/test_time_fps_timer.cpp \
+	Test/test_time_high_resolution.cpp \
+	Test/test_time_interval.cpp \
+	Test/test_time_lifecycle_followup.cpp \
+	Test/test_time_monotonic_point.cpp \
+	Test/test_time_owner_inputs.cpp \
+	Test/test_time_owner_lifecycle.cpp \
+	Test/test_time_owner_locks.cpp \
+	Test/test_time_pacing.cpp \
+	Test/test_time_parse.cpp \
+	Test/test_time_parse_offsets.cpp \
+	Test/test_time_parser_boundaries.cpp \
+	Test/test_time_relative.cpp \
+	Test/test_time_rfc3339_duration.cpp \
+	Test/test_time_strftime.cpp \
+	Test/test_time_thread_safety.cpp \
+	Test/test_time_timer.cpp \
+	Test/test_time_timezone.cpp \
+	Test/test_time_timezone_offsets.cpp \
+	Test/test_time_trace.cpp \
+	Test/test_time_trace_failures.cpp \
+	Test/test_time_wall_clock.cpp
 
 CMA_TEST_FILES := \
 	Test/test_cma_failure_injection.cpp \
@@ -88,7 +121,18 @@ CMA_TEST_FILES := \
 	Test/test_scma_resize.cpp
 
 GET_NEXT_LINE_TEST_FILES := \
+	Test/test_get_next_line_wrappers.cpp \
+	Test/test_get_next_line_read_failures.cpp \
+	Test/test_get_next_line_cache.cpp \
+	Test/test_get_next_line_stream_files.cpp \
+	Test/test_get_next_line_stream_guards.cpp \
+	Test/test_cma_failure_injection.cpp \
 	Test/test_get_next_line.cpp \
+	Test/test_get_next_line_stream_boundaries.cpp \
+	Test/test_get_next_line_stream_lifecycle.cpp \
+	Test/test_get_next_line_stream_lock_failure.cpp \
+	Test/test_get_next_line_stream_mutex.cpp \
+	Test/test_get_next_line_stream_uninitialized_abort.cpp \
 	Test/test_get_next_line_strjoin.cpp
 
 BUFFER_TEST_FILES := \
@@ -133,8 +177,14 @@ VOXEL_TEST_FILES := \
 	Test/test_terrain_runtime_blocks.cpp
 
 SCRIPTING_TEST_FILES := \
+	Test/test_cma_failure_injection.cpp \
+	Test/test_scripting_bytecode.cpp \
 	Test/test_scripting_engine.cpp \
-	Test/test_scripting_native_manifest.cpp
+	Test/test_scripting_engine_lifecycle.cpp \
+	Test/test_scripting_execution.cpp \
+	Test/test_scripting_native_manifest.cpp \
+	Test/test_scripting_native_values.cpp \
+	Test/test_scripting_source.cpp
 
 CLI_TEST_FILES := \
 	Test/test_cli.cpp \
@@ -180,6 +230,8 @@ SINK_TEST_FILES := \
 	Test/test_sink.cpp
 
 GPGR_TEST_FILES := \
+	Test/test_cma_failure_injection.cpp \
+	Test/test_gpgr_window_win32.cpp \
 	Test/test_gpgr_loader.cpp \
 	Test/test_gpgr_platform.cpp \
 	Test/test_gpgr_shader.cpp \

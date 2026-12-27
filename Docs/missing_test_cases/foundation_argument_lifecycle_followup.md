@@ -1,5 +1,7 @@
 # Foundational module lifecycle-class arguments
 
+[SCMA direct proxies draft registrations](scma_direct_proxies_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This pass checks typed public operands against the [lifecycle contract](lifecycle_contract_cross_reference.md). Existing native diagnostics and boundary cases remain in their original ledgers.
 
 | Module | Declarations and related source | Argument-state coverage decision |

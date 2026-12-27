@@ -15,7 +15,6 @@ game_experience_table::game_experience_table() noexcept
     : _levels(ft_nullptr), _count(0), _invalid_pairs(0), _mutex(ft_nullptr),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 

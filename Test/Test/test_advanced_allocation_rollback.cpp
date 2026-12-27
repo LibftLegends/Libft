@@ -343,17 +343,19 @@ FT_TEST(test_advanced_casefold_short_output_denied)
     return (check_casefold_failure(5, 2));
 }
 
+// ADV-R04
+FT_TEST(test_advanced_casefold_long_temporary_denied)
+{
+    FT_ASSERT(check_casefold_failure(129U, 2U));
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, g_cma_malloc_failure_for_test.error);
+    FT_ASSERT_EQ(130U, g_cma_malloc_failure_for_test.size);
+    FT_ASSERT_STR_EQ("allocation backend", g_cma_malloc_failure_for_test.phase);
+    return (1);
+}
+
 FT_TEST(test_advanced_casefold_long_output_denied)
 {
-    // Some standard libraries allocate the temporary std::string outside CMA.
-    // Only a failed operator new leaves a malloc marker. Output growth uses realloc.
-    FT_ASSERT(check_casefold_failure(129, 2));
-    if (g_cma_malloc_failure_for_test.phase != ft_nullptr)
-    {
-        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, g_cma_malloc_failure_for_test.error);
-        FT_ASSERT(g_cma_malloc_failure_for_test.size >= 130);
-        FT_ASSERT(check_casefold_failure(129, 3));
-    }
+    FT_ASSERT(check_casefold_failure(129U, 3U));
     FT_ASSERT(g_cma_malloc_failure_for_test.phase == ft_nullptr);
     return (1);
 }

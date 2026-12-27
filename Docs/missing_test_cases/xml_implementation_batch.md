@@ -1,5 +1,7 @@
 # XML regression implementation
 
+[Reconciled 95 earlier checklist registrations](xml_reconciliation.md). The 27 earlier lifecycle cases remain separate.
+
 Added 115 FT_TEST registrations and corrected the existing child-allocation case. The 27 existing lifecycle guards remain separate. The original review remains a historical inventory. Do not subtract these counts directly because several cases overlap or extend the ledger.
 
 | New file in Test/Test | Cases | Coverage |

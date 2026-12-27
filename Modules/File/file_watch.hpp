@@ -28,6 +28,7 @@ class ft_file_watch
         ft_thread _thread;
         std::atomic<ft_bool> _running;
         std::atomic<ft_bool> _stopped;
+        std::atomic<ft_bool> _cleanup_pending;
         std::atomic<uint32_t> _debounce_milliseconds;
         mutable pt_recursive_mutex *_mutex;
         void event_loop();

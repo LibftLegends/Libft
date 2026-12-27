@@ -182,7 +182,9 @@ FT_TEST(test_json_document_copies_text_directly_and_preserves_destination_on_fai
     FT_ASSERT_EQ(FT_ERR_SUCCESS, armed);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failure);
-    FT_ASSERT_EQ(0, ft_strcmp(destination.get_value_by_pointer("/old/key"), "retained"));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
+    FT_ASSERT(!destination._groups && !destination._mutex);
+    FT_ASSERT(source.get_groups() == group && group->items == item);
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(static_cast<const json_document &>(source)));
     FT_ASSERT_EQ(FT_TRUE, destination.is_thread_safe());

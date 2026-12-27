@@ -1,5 +1,11 @@
 # `ft_blocking_queue` method and lifecycle coverage
 
+[Threading blocking queue parked consumers draft registrations](threading_blocking_waiters_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading blocking queue failure recovery draft registrations](threading_blocking_faults_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading blocking queue lifecycle and dispatch draft registrations](threading_blocking_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Count-only audit of `ft_blocking_queue<ElementType>` in `Modules/Threading/task_scheduler.hpp`. Direct coverage exists in `Test/Test/test_pthread_blocking_queue_thread_safety.cpp`; earlier drafts incorrectly stated that no direct queue fixture exists. This sheet counts independently assertable queue behaviors, with shared native PThread fault sites deduplicated.
 
 ## Source contract and existing evidence

@@ -1,5 +1,7 @@
 # Config merge, environment and watcher cases
 
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
 Reviewed [merge implementation](../../Modules/Config/config_merge.cpp), [environment import](../../Modules/Config/config_parse.cpp), [array reserve helper](../../Modules/Config/config_entries_internal.hpp), [watcher factory](../../Modules/Config/config_runtime.cpp), and the actual bodies in [Config tests](../../Test/Test/test_config.cpp). Each ID denotes one test registration. The existing merge cases exercise ordinary override, the indexed path with duplicate entries and null versus empty section, and fallback when an optional index allocation is rejected. The watcher body exercises the successful directory path under current test linkage. The Test tree has no direct environment import body.
 
 ## Merge behavior and lock errors
@@ -74,11 +76,11 @@ Reviewed [merge implementation](../../Modules/Config/config_merge.cpp), [environ
 - Merge fixtures should use ordinary small counts and real initialized owners. For lock failure, rely on the same-thread already-held check of the actual plain mutex. Do not leave a global override active during result cleanup. Verify the caller still owns the original acquisition and release it before destroying input fixtures.
 - Allocation failures require a cleared CMA failure record and a fresh snapshot after the call. For array growth, use a per-request observer or the CMA reallocation attempt counter to distinguish the preferred and exact-capacity retry. A single last-failure record is evidence only for the last denial. Verify live slots before controller teardown.
 - Give environment parser cases a test-only source fixture returning a bounded static null-terminated vector of synthetic entries in a known order. Do not inspect or log host environment contents. The native integration fixture should read only the dedicated synthetic value and use an isolated child, or restore its variable and serialize the test with other environment mutators. Windows environment setters may remove a variable when given an empty value, so the portable empty-value case uses a synthetic entry.
-- Confirm that watcher cases bind to the production runtime symbol before counting runtime results. CFP-S01 already tracks the duplicate test shim. Native watcher tests need a real supported directory and complete shutdown. Watcher allocation sites require observation or exact ordinal tracing, especially where directory-string helpers allocate earlier. Use known short fixture paths and verify which stage was reached.
+- CFP-S01 verified that the watcher tests bind to the production runtime. Native watcher tests need a real supported directory and complete shutdown. Watcher allocation sites require observation or exact ordinal tracing, especially where directory-string helpers allocate earlier. Use known short fixture paths and verify which stage was reached.
 
 ## Existing test to strengthen
 
-**CFM-S01.** The optional-index fallback test checks the final merged result after setting a cap but does not check the actual allocation failure record. In the existing 17-plus-17 fixture, the index grows to 128 slots. Assert that the recorded denial is 128 times sizeof(ft_size_t), verify the mandatory entry array was allowed and retain the current fallback assertions.
+**CFM-S01. Verified.** The 17-plus-17 fallback test now checks the exact 128-slot index denial, allocation limit, error, phase, mandatory entry storage and the merged result.
 
 ## Remaining contract or fixture work
 

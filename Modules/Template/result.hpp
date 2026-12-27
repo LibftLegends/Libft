@@ -101,7 +101,7 @@ void ft_result<ValueType>::destroy_value() noexcept
 {
     if (this->_has_value == FT_FALSE)
         return ;
-    destroy_at(this->value_pointer());
+    ::destroy_at(this->value_pointer());
     this->_has_value = FT_FALSE;
     return ;
 }

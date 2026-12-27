@@ -60,6 +60,7 @@ FT_TEST(test_vendor_profile_catalog_fetch_retains_destination_mutex)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(7, 1.25, 0.8, 0.05));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.register_vendor_profile(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.fetch_vendor_profile(7, destination));
     FT_ASSERT_EQ(7, destination.get_vendor_id());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.enable_thread_safety());
@@ -84,6 +85,7 @@ FT_TEST(test_vendor_profile_catalog_fetch_retains_destination_mutex)
     FT_ASSERT_DOUBLE_EQ(0.8, destination.get_sell_multiplier());
     FT_ASSERT_DOUBLE_EQ(0.05, destination.get_tax_rate());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.fetch_vendor_profile(7, destination));
     FT_ASSERT_EQ(7, destination.get_vendor_id());
     return (1);

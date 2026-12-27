@@ -1,5 +1,9 @@
 # System_utils health registry and locale helpers
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md) are recorded separately from this original audit.
+
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 This review adds **18 MISSING cases** (three health-registry lifecycle, 15 ordinary) and **two existing-body corrections**, with no historical MISSING retirements. The [health registry](../../Modules/System_utils/System_utils_health.cpp) and [locale helpers](../../Modules/System_utils/System_utils_locale.cpp) were matched to the [health tests](../../Test/Test/test_system_utils_health.cpp), [locale tests](../../Test/Test/test_system_utils_locale.cpp), and [additional direct guards](../../Test/Test/test_system_utils_additional_coverage_2.cpp).
 
 ## Health registry

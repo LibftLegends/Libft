@@ -1,5 +1,7 @@
 # Time wall-clock and legacy display follow-up
 
+All [27 timer, FPS and wall clock cases](time_pacing_batch.md) passed on Windows and Linux.
+
 This static review adds six ordinary cases for [wall seconds](../../Modules/Time/time_now.cpp), [local calendar conversion](../../Modules/Time/time_local.cpp), and [legacy formatting](../../Modules/Time/time_basic.cpp). The existing [wall millisecond tests](../../Test/Test/test_time_core.cpp) already exercise `time_now_ms` and `ft_time_ms` through the same clock hook. TIME-PRF-23/24 retain the two buffer-argument cases.
 
 | ID | Independent fixture and required outcome |

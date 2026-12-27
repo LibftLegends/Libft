@@ -1,5 +1,7 @@
 # Compression zlib memory API broader follow-up
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 Source-to-test review of `Compression_zlib.cpp` public memory entry points against exact `FT_TEST` bodies in `test_compression.cpp` and `test_compression_memory.cpp`, with the existing compression ledger used to avoid double-counting. This is a case inventory only; no source changes, builds, or tests were made.
 
 ## Direct buffer API cases

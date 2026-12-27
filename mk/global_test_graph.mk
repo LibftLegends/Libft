@@ -6,8 +6,7 @@ LIBFT_GLOBAL_TEST_DISCOVERED_SOURCE_FILES := \
 	Test/main.cpp $(wildcard Test/Test/*.cpp) $(wildcard Test/API/*.cpp)
 LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES := $(sort $(patsubst %/,%,$(patsubst Test/%,%,\
 	$(dir $(filter-out Test/main.cpp,$(LIBFT_GLOBAL_TEST_DISCOVERED_SOURCE_FILES))))))
-LIBFT_GLOBAL_TEST_SOURCE_FILES := $(filter-out Test/Test/test_template.cpp,\
-	$(LIBFT_GLOBAL_TEST_DISCOVERED_SOURCE_FILES))
+LIBFT_GLOBAL_TEST_SOURCE_FILES := $(LIBFT_GLOBAL_TEST_DISCOVERED_SOURCE_FILES)
 LIBFT_GLOBAL_TEST_CONFIG_INPUTS := mk/test/dependencies.mk mk/global_test_graph.mk
 LIBFT_GLOBAL_TEST_OBJECT_ROOT := $(LIBFT_GLOBAL_TEST_ROOT)
 LIBFT_GLOBAL_TEST_OBJECTS := $(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/%.o,$(LIBFT_GLOBAL_TEST_SOURCE_FILES))

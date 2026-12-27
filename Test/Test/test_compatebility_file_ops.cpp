@@ -18,6 +18,7 @@
 # include <io.h>
 # include <windows.h>
 # include <direct.h>
+# include <sys/stat.h>
 #else
 # include <sys/stat.h>
 # include <unistd.h>
@@ -390,12 +391,13 @@ FT_TEST(test_cmp_file_get_permissions_invalid_argument_sets_errno)
 FT_TEST(test_cmp_file_get_permissions_missing_path_sets_errno)
 {
     const char *missing_path = "cmp_file_get_permissions_missing.txt";
-    mode_t mode_value = 0;
+    mode_t mode_value = 0712;
     int error_code = FT_ERR_SUCCESS;
 
     remove_file_if_present(missing_path);
     FT_ASSERT_EQ(FT_ERR_IO, cmp_file_get_permissions(missing_path,
         &mode_value, &error_code));
+    FT_ASSERT_EQ(0712, mode_value);
     FT_ASSERT_EQ(FT_ERR_IO, error_code);
     return (1);
 }
@@ -410,7 +412,17 @@ FT_TEST(test_cmp_file_get_permissions_success_clears_errno)
     write_test_file(path);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_file_get_permissions(path, &mode_value,
         &error_code));
-    FT_ASSERT_NE(static_cast<mode_t>(0), mode_value);
+#if defined(_WIN32)
+    struct _stat native{};
+    FT_ASSERT_EQ(0, ::_stat(path, &native));
+    FT_ASSERT_EQ(_S_IFREG, mode_value & _S_IFMT);
+    FT_ASSERT_EQ(native.st_mode & 0600, mode_value & 0600);
+#else
+    struct stat native{};
+    FT_ASSERT_EQ(0, ::stat(path, &native));
+    FT_ASSERT(S_ISREG(mode_value));
+    FT_ASSERT_EQ(native.st_mode & 0777U, mode_value & 0777U);
+#endif
     FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
     cmp_file_delete(path, &error_code);
     return (1);

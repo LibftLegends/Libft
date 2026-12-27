@@ -1,5 +1,7 @@
 # Filesystem walk, temporary path, and atomic wrapper follow-up
 
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and ownership
 
 The [precise failure follow-up](filesystem_walk_temp_failure_cases.md) resolves the earlier provisional FSAPI-P02 and FSAPI-M08 and adds public cleanup and output-adoption cases.

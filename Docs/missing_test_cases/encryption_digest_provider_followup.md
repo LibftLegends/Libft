@@ -1,5 +1,7 @@
 # Digest provider selection, errors and cleanup
 
+[Encryption digest provider draft registrations](encryption_digest_provider_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [SHA-3](../../Modules/Encryption/Encryption_sha3.cpp) and [BLAKE2](../../Modules/Encryption/Encryption_blake2.cpp) implementations use separate stack-to-provider paths, each allocating and freeing a provider digest context. Their existing [registered vectors](../../Test/Test/test_encryption_hash_algorithms.cpp) use successful provider operations. The two variant wrappers in each family share their provider pipeline. These cases cover each stage once per pipeline rather than repeating identical failure code across variants. Use concrete independently scoped test-build selectors and bounded known inputs. Keep the existing provider and dependency configuration.
 
 | ID | Independent case and expected result |

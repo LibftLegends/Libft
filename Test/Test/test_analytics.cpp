@@ -1,7 +1,5 @@
 #include "../test_internal.hpp"
-#define private public
 #include "../../Modules/Analytics/analytics.hpp"
-#undef private
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "test_cma_failure_injection.hpp"

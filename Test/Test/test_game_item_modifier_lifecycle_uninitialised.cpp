@@ -56,37 +56,37 @@ static void game_item_modifier_get_error_str(game_item_modifier &value)
     return ;
 }
 
-FT_TEST(test_game_item_modifier_get_id_uninitialised_is_safe)
+FT_TEST(test_game_item_modifier_get_id_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_item_modifier>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_item_modifier>(
                         game_item_modifier_get_id));
     return (1);
 }
 
-FT_TEST(test_game_item_modifier_set_id_uninitialised_is_safe)
+FT_TEST(test_game_item_modifier_set_id_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_item_modifier>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_item_modifier>(
                         game_item_modifier_set_id));
     return (1);
 }
 
-FT_TEST(test_game_item_modifier_get_value_uninitialised_is_safe)
+FT_TEST(test_game_item_modifier_get_value_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_item_modifier>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_item_modifier>(
                         game_item_modifier_get_value));
     return (1);
 }
 
-FT_TEST(test_game_item_modifier_set_value_uninitialised_is_safe)
+FT_TEST(test_game_item_modifier_set_value_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_item_modifier>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_item_modifier>(
                         game_item_modifier_set_value));
     return (1);
 }
 
-FT_TEST(test_game_item_modifier_enable_thread_safety_uninitialised_is_safe)
+FT_TEST(test_game_item_modifier_enable_thread_safety_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_item_modifier>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_item_modifier>(
                         game_item_modifier_enable_thread_safety));
     return (1);
 }

@@ -1,5 +1,7 @@
 # CSV regression batch
 
+[Reconciled 124 earlier checklist registrations](csv_reconciliation.md). The 42 earlier lifecycle cases remain separate.
+
 130 new registrations. Some strengthen cases already counted in the [module review](csv_module_review.md). The [previous 42 lifecycle checks](lifecycle_implementation_batch_2000.md#csv_document-42) remain in the runner.
 
 | File | Count | Coverage |

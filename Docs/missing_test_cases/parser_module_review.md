@@ -1,6 +1,22 @@
 # Parser broader source and test review
 
-The broader review is complete. Parser has 414 independent missing cases, including 291 lifecycle and 123 ordinary cases. Four existing test bodies need strengthening. Implementation and native Windows verification are pending.
+[Parser argument guards draft registrations](parser_argument_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser allocation and partial writes draft registrations](parser_allocation_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser owner states draft registrations](parser_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser I/O and assignment draft registrations](parser_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser HTTP backends draft registrations](parser_http_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser local backends draft registrations](parser_local_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser schemas and reports draft registrations](parser_schema_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Parser DOM operations draft registrations](parser_dom_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+The broader review is complete. Parser has 414 independent missing cases, including 291 lifecycle and 123 ordinary cases. All 414 cases now have registrations. The [earlier lifecycle batch](lifecycle_implementation_batch_2000.md) covers 70. The other 344 and four existing-body corrections (PR-L03 through PR-L05 and PF-88-S01) await compilation and execution.
 
 | Slice | New cases | Lifecycle | Ordinary |
 |---|---:|---:|---:|

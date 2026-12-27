@@ -1,5 +1,7 @@
 # Atomic `ft_string` copy and move checklist
 
+[CPP_class string transfers draft registrations](cpp_class_string_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: explicit copy/move initialization, `move(ft_string&)`, and the enabled copy/move assignment operators, with their source/destination lifecycle states and failure sites. Constructor-based copy/move is deleted and therefore has no runtime scenario. One row is one independently runnable outcome. Older FT_TEST bodies count as coverage when their assertions establish that outcome, even if the body contains other assertions.
 
 Production reviewed: `Libft/Modules/CPP_class/class_string.hpp`, `cpp_class_string_constructors.cpp`, and `cpp_class_string_methods.cpp`. Contract reviewed: `Libft/AGENTS.md` lifecycle sections “Copy/move style initialization” and “Copy/move safety rules,” plus its ft_string assignment exception. Test bodies reviewed: `test_cpp_class_string_constructors_and_operators.cpp`, `test_cpp_class_string_lifecycle_abort.cpp`, `test_cpp_class_string_assignment.cpp`, `test_cpp_class_string_operator_edges.cpp`, `test_cpp_class_string_allocation_failure_paths.cpp`, and `test_cpp_class_string_mutex_failure_paths.cpp`. Mutex hook reachability checked against `PThread/recursive_mutex.hpp` and `pthread_recursive_lock_mutex.cpp`.

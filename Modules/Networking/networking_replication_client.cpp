@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "networking_replication_client.hpp"
 
 networking_replication_client::networking_replication_client() noexcept
@@ -21,11 +22,12 @@ int32_t networking_replication_client::initialize(uint64_t server_instance_id,
     uint64_t session_id, uint32_t maximum_messages,
     uint32_t maximum_payload_bytes, uint32_t maximum_operations) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_replication_client::initialize", "already initialised");
     int32_t error_code;
     int32_t cleanup_error;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     if (server_instance_id == 0U || session_id == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     error_code = this->_revision_tracker.initialize();
@@ -75,8 +77,8 @@ int32_t networking_replication_client::set_callbacks(
     networking_replication_apply_callback light_delta,
     void *user_data) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::set_callbacks");
     if (snapshot == ft_nullptr || block_delta == ft_nullptr
         || light_delta == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
@@ -89,8 +91,8 @@ int32_t networking_replication_client::set_callbacks(
 
 int32_t networking_replication_client::reset_budget() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::reset_budget");
     return (networking_replication_apply_budget_reset(this->_apply_budget));
 }
 
@@ -102,7 +104,7 @@ int32_t networking_replication_client::apply_payload(
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_NOT_INITIALISED);
-    if (payload.is_initialised() == FT_FALSE || operations == 0U)
+    if (operations == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (callback == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
@@ -125,6 +127,9 @@ int32_t networking_replication_client::apply_snapshot(
     uint64_t snapshot_generation, const ft_byte_buffer &payload,
     uint32_t operations) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::apply_snapshot");
+    (void)payload.size();
     int32_t error_code;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
@@ -144,6 +149,9 @@ int32_t networking_replication_client::apply_block_delta(
     uint64_t base_revision, uint64_t final_revision,
     const ft_byte_buffer &payload, uint32_t operations) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::apply_block_delta");
+    (void)payload.size();
     int32_t error_code;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
@@ -164,6 +172,9 @@ int32_t networking_replication_client::apply_light_delta(
     uint64_t source_block_revision, const ft_byte_buffer &payload,
     uint32_t operations) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::apply_light_delta");
+    (void)payload.size();
     int32_t error_code;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
@@ -181,20 +192,28 @@ int32_t networking_replication_client::apply_light_delta(
 
 uint64_t networking_replication_client::get_block_revision() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::get_block_revision");
     return (this->_revision_tracker.get_block_revision());
 }
 
 uint64_t networking_replication_client::get_light_revision() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::get_light_revision");
     return (this->_revision_tracker.get_light_revision());
 }
 
 uint64_t networking_replication_client::get_snapshot_generation() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::get_snapshot_generation");
     return (this->_revision_tracker.get_snapshot_generation());
 }
 
 ft_bool networking_replication_client::is_snapshot_ready() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_client::is_snapshot_ready");
     return (this->_revision_tracker.is_snapshot_ready());
 }

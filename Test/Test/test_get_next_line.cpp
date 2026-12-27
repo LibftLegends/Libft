@@ -1,3 +1,5 @@
+#include "test_gnl_operations.hpp"
+#include "../../Modules/Template/unordered_map.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/GetNextLine/get_next_line.hpp"
 #include "../../Modules/GetNextLine/gnl_stream.hpp"
@@ -134,51 +136,83 @@ static void    *failing_leftover_allocator(ft_size_t size)
     return (ft_nullptr);
 }
 
-static void    *leftover_allocator_that_limits_map(ft_size_t size)
+namespace
 {
-    void    *result;
+struct growth_trace
+{
+    ft_size_t threshold;
+    ft_size_t requests[12]{};
+    uintptr_t addresses[12]{};
+    int32_t count = 0;
+};
 
-    result = cma_malloc(size);
-    if (result)
-        cma_set_alloc_limit(1);
-    return (result);
+thread_local growth_trace growth{};
+thread_local ft_size_t leftover_sizes[3]{};
+thread_local int32_t leftover_calls = 0;
+thread_local int32_t deny_copy = 0;
+
+void *record_growth(void *pointer, ft_size_t size, void *data)
+{
+    auto *control = static_cast<test_cma_failure_controller *>(data);
+    if (growth.count < 12)
+    {
+        growth.requests[growth.count] = size;
+        growth.addresses[growth.count] = reinterpret_cast<uintptr_t>(pointer);
+        ++growth.count;
+    }
+    if (size >= growth.threshold)
+        (void)test_cma_failure_controller_fail_next(*control, TEST_CMA_FAILURE_REALLOCATE);
+    return (control->hooks.reallocate(pointer, size, data));
 }
 
-static int g_leftover_allocation_count = 0;
-
-static void    *leftover_allocator_fail_after_one_success(ft_size_t size)
+void *record_copy(ft_size_t size)
 {
-    g_leftover_allocation_count += 1;
-    if (g_leftover_allocation_count >= 2)
+    if (leftover_calls < 3)
+        leftover_sizes[leftover_calls] = size;
+    ++leftover_calls;
+    if (leftover_calls == deny_copy)
         return (ft_nullptr);
     return (cma_malloc(size));
 }
 
-static void    *leftover_allocator_fail_after_two_successes(ft_size_t size)
+int32_t copy_failure(const char *text, int32_t fail_on)
 {
-    g_leftover_allocation_count += 1;
-    if (g_leftover_allocation_count >= 3)
-        return (ft_nullptr);
-    return (cma_malloc(size));
+    cache_file file;
+    FT_ASSERT_EQ(1, file.prepare(text));
+    line_operations ops;
+    FT_ASSERT_EQ(1, ops.begin());
+    const auto baseline = ops.control.allocation_slots;
+    leftover_calls = 0;
+    deny_copy = fail_on;
+    gnl_set_leftover_alloc_hook(record_copy);
+    char *first = get_next_line(file.fd, 8);
+    char *second = get_next_line(file.fd, 8);
+    char *third = ft_nullptr;
+    if (fail_on == 3)
+        third = get_next_line(file.fd, 8);
+    gnl_reset_leftover_alloc_hook();
+    FT_ASSERT_EQ(fail_on, leftover_calls);
+    FT_ASSERT_EQ(9U, leftover_sizes[0]);
+    FT_ASSERT_EQ(8U, leftover_sizes[1]);
+    FT_ASSERT(first != ft_nullptr);
+    FT_ASSERT_EQ(0, std::strcmp(first, "line one\n"));
+    cma_free(first);
+    if (fail_on == 3)
+    {
+        FT_ASSERT_EQ(5U, leftover_sizes[2]);
+        FT_ASSERT(second != ft_nullptr);
+        FT_ASSERT_EQ(0, std::strcmp(second, "line two\n"));
+        cma_free(second);
+        FT_ASSERT(third == ft_nullptr);
+    }
+    else
+        FT_ASSERT(second == ft_nullptr);
+    FT_ASSERT_EQ(baseline + 1U, ops.control.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file.fd));
+    FT_ASSERT_EQ(baseline, ops.control.allocation_slots);
+    FT_ASSERT_EQ(1, ops.finish());
+    return (1);
 }
-
-static ft_size_t gnl_current_allocated_bytes(void)
-{
-    ft_size_t allocation_count;
-    ft_size_t free_count;
-    ft_size_t current_bytes;
-    ft_size_t peak_bytes;
-    int32_t stats_error;
-
-    allocation_count = 0;
-    free_count = 0;
-    current_bytes = 0;
-    peak_bytes = 0;
-    stats_error = cma_get_extended_stats(&allocation_count, &free_count,
-            &current_bytes, &peak_bytes);
-    if (stats_error != FT_ERR_SUCCESS)
-        return (0);
-    return (current_bytes);
 }
 
 int test_get_next_line_basic(void)
@@ -273,16 +307,23 @@ FT_TEST(test_get_next_line_closed_fd_returns_null)
 
 FT_TEST(test_get_next_line_allocator_failure_sets_errno)
 {
-    int     file_descriptor;
-    char    *line;
-
-    file_descriptor = create_temp_fd_with_content("data\n");
-    FT_ASSERT(file_descriptor >= 0);
-    cma_set_alloc_limit(4);
-    line = get_next_line(file_descriptor, 4);
-    cma_set_alloc_limit(0);
+    cache_file file;
+    FT_ASSERT_EQ(1, file.prepare("data\n"));
+    line_operations ops;
+    FT_ASSERT_EQ(1, ops.begin());
+    const auto live = ops.control.allocation_slots;
+    const auto attempts = ops.control.allocation_attempts;
+    ops.target = "stream";
+    char *line = get_next_line(file.fd, 4);
     FT_ASSERT(line == ft_nullptr);
-    close_temp_fd(file_descriptor);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ops.armed);
+    FT_ASSERT_EQ(attempts + 1U, ops.control.allocation_attempts);
+    FT_ASSERT_EQ(sizeof(gnl_stream), ops.control.denied_size);
+    FT_ASSERT_EQ(0, ops.reads);
+    FT_ASSERT_EQ(0, ops.count("insert stream"));
+    FT_ASSERT_EQ(live, ops.control.allocation_slots);
+    FT_ASSERT_EQ(1, file.expect("data\n"));
+    FT_ASSERT_EQ(1, ops.finish());
     return (1);
 }
 
@@ -304,235 +345,159 @@ FT_TEST(test_get_next_line_leftover_allocation_failure_is_safe)
 
 FT_TEST(test_get_next_line_hash_map_allocation_failure_is_reported)
 {
-    int     file_descriptor;
-    char    *line;
-    int     filler_descriptors[6];
-    int     filler_count;
-    int     cleanup_index;
-    char    *filler_line;
-
-    gnl_reset_all_streams();
-    filler_count = 0;
-    while (filler_count < 5)
+    cache_file files[6];
+    int32_t index = 0;
+    while (index < 6)
     {
-        filler_descriptors[filler_count] = create_temp_fd_with_content("alpha\nbeta\n");
-        FT_ASSERT(filler_descriptors[filler_count] >= 0);
-        filler_line = get_next_line(filler_descriptors[filler_count], 8);
-        FT_ASSERT(filler_line != ft_nullptr);
-        cma_free(filler_line);
-        filler_count++;
+        FT_ASSERT_EQ(1, files[index].prepare("alpha\nbeta\n"));
+        ++index;
     }
-    file_descriptor = create_temp_fd_with_content("line one\nline two\n");
-    FT_ASSERT(file_descriptor >= 0);
-    cma_set_alloc_limit(0);
-    gnl_set_leftover_alloc_hook(leftover_allocator_that_limits_map);
-    line = get_next_line(file_descriptor, 8);
-    gnl_reset_leftover_alloc_hook();
-    cma_set_alloc_limit(0);
-    FT_ASSERT(line == ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file_descriptor));
-    close(file_descriptor);
-    cleanup_index = 0;
-    while (cleanup_index < filler_count)
+    line_operations ops;
+    FT_ASSERT_EQ(1, ops.begin());
+    index = 0;
+    while (index < 5)
     {
-        close_temp_fd(filler_descriptors[cleanup_index]);
-        cleanup_index++;
+        char *line = get_next_line(files[index].fd, 8);
+        FT_ASSERT(line != ft_nullptr);
+        FT_ASSERT_EQ(0, std::strcmp(line, "alpha\n"));
+        cma_free(line);
+        ++index;
     }
-    gnl_reset_all_streams();
-    cma_set_alloc_limit(0);
+    const auto live = ops.control.allocation_slots;
+    ops.target = "insert leftover";
+    char *failed = get_next_line(files[5].fd, 8);
+    FT_ASSERT(failed == ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ops.armed);
+    FT_ASSERT_EQ(10U, ops.request("insert leftover", 6));
+    FT_ASSERT_EQ(4U, ops.request("leftover", 6));
+    const ft_size_t expected = 20U * sizeof(ft_pair<int32_t, char *>);
+    FT_ASSERT_EQ(expected, ops.control.denied_size);
+    FT_ASSERT_EQ(live + 1U, ops.control.allocation_slots);
+    index = 0;
+    while (index < 5)
+    {
+        FT_ASSERT_EQ(1, files[index].expect("beta\n"));
+        ++index;
+    }
+    FT_ASSERT_EQ(1, ops.finish());
     return (1);
 }
 
 FT_TEST(test_get_next_line_late_allocation_failure_releases_memory_after_cleanup)
 {
-    int         warmup_file_descriptor;
-    int         file_descriptor;
-    char        *line;
-    ft_size_t   baseline_bytes;
-    ft_size_t   bytes_after_failure;
-    ft_size_t   bytes_after_cleanup;
-
-    gnl_reset_all_streams();
-    cma_set_alloc_limit(0);
-    warmup_file_descriptor = create_temp_fd_with_content("warmup line\n");
-    FT_ASSERT(warmup_file_descriptor >= 0);
-    line = get_next_line(warmup_file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(warmup_file_descriptor));
-    close(warmup_file_descriptor);
-    baseline_bytes = gnl_current_allocated_bytes();
-    file_descriptor = create_temp_fd_with_content(
-            "abcdefghijklmnopq\nabcdefghijklmnopq\n");
-    FT_ASSERT(file_descriptor >= 0);
-    cma_set_alloc_limit(16);
-    line = get_next_line(file_descriptor, 8);
-    cma_set_alloc_limit(0);
-    FT_ASSERT(line == ft_nullptr);
-    bytes_after_failure = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_failure >= baseline_bytes);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file_descriptor));
-    close(file_descriptor);
-    bytes_after_cleanup = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_cleanup >= baseline_bytes);
-    FT_ASSERT(bytes_after_cleanup <= bytes_after_failure);
-    gnl_reset_all_streams();
-    return (1);
-}
-
-FT_TEST(test_get_next_line_late_leftover_hook_failure_releases_memory_after_cleanup)
-{
-    int         warmup_file_descriptor;
-    int         file_descriptor;
-    char        *line;
-    ft_size_t   baseline_bytes;
-    ft_size_t   bytes_after_failure;
-    ft_size_t   bytes_after_cleanup;
-
-    gnl_reset_all_streams();
-    cma_set_alloc_limit(0);
-    warmup_file_descriptor = create_temp_fd_with_content("warmup line\n");
-    FT_ASSERT(warmup_file_descriptor >= 0);
-    line = get_next_line(warmup_file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(warmup_file_descriptor));
-    close(warmup_file_descriptor);
-    baseline_bytes = gnl_current_allocated_bytes();
-    file_descriptor = create_temp_fd_with_content("line one\nline two\nline three\n");
-    FT_ASSERT(file_descriptor >= 0);
-    g_leftover_allocation_count = 0;
-    gnl_set_leftover_alloc_hook(leftover_allocator_fail_after_one_success);
-    line = get_next_line(file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    line = get_next_line(file_descriptor, 8);
-    gnl_reset_leftover_alloc_hook();
-    FT_ASSERT(line == ft_nullptr);
-    bytes_after_failure = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_failure >= baseline_bytes);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file_descriptor));
-    close(file_descriptor);
-    bytes_after_cleanup = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_cleanup >= baseline_bytes);
-    FT_ASSERT(bytes_after_cleanup <= bytes_after_failure);
-    gnl_reset_all_streams();
+    cache_file file;
+    FT_ASSERT_EQ(1, file.prepare("abcdefghijklmnopq\nabcdefghijklmnopq\n"));
+    line_operations ops;
+    FT_ASSERT_EQ(1, ops.begin());
+    const auto baseline = ops.control.allocation_slots;
+    const auto attempts = ops.control.reallocation_attempts;
+    const auto outputs = ops.count("output");
+    growth = growth_trace{17U};
+    auto hooks = ops.control.hooks;
+    hooks.reallocate = record_growth;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&hooks));
+    char *failed = get_next_line(file.fd, 8);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&ops.control.hooks));
+    FT_ASSERT(failed == ft_nullptr);
+    FT_ASSERT_EQ(16, lseek(file.fd, 0, SEEK_CUR));
+    FT_ASSERT_EQ(2, growth.count);
+    FT_ASSERT_EQ(attempts + 2U, ops.control.reallocation_attempts);
+    FT_ASSERT_EQ(18U, growth.requests[0]);
+    FT_ASSERT_EQ(17U, growth.requests[1]);
+    FT_ASSERT(growth.addresses[1] != 0U);
+    FT_ASSERT_EQ(growth.addresses[0], growth.addresses[1]);
+    FT_ASSERT_EQ(17U, ops.control.denied_size);
+    FT_ASSERT_EQ(outputs, ops.count("output"));
+    FT_ASSERT_EQ(baseline + 1U, ops.control.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file.fd));
+    FT_ASSERT_EQ(baseline, ops.control.allocation_slots);
+    FT_ASSERT_EQ(1, ops.finish());
     return (1);
 }
 
 FT_TEST(test_get_next_line_very_late_growth_failure_releases_memory_after_cleanup)
 {
-    int         warmup_file_descriptor;
-    int         file_descriptor;
-    char        *line;
-    ft_size_t   baseline_bytes;
-    ft_size_t   bytes_after_failure;
-    ft_size_t   bytes_after_cleanup;
-
-    gnl_reset_all_streams();
-    cma_set_alloc_limit(0);
-    warmup_file_descriptor = create_temp_fd_with_content("warmup line\n");
-    FT_ASSERT(warmup_file_descriptor >= 0);
-    line = get_next_line(warmup_file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(warmup_file_descriptor));
-    close(warmup_file_descriptor);
-    baseline_bytes = gnl_current_allocated_bytes();
-    file_descriptor = create_temp_fd_with_content(
-            "01234567890123456789012345678901234567890123456789\n");
-    FT_ASSERT(file_descriptor >= 0);
-    cma_set_alloc_limit(40);
-    line = get_next_line(file_descriptor, 4);
-    cma_set_alloc_limit(0);
-    FT_ASSERT(line == ft_nullptr);
-    bytes_after_failure = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_failure >= baseline_bytes);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file_descriptor));
-    close(file_descriptor);
-    bytes_after_cleanup = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_cleanup >= baseline_bytes);
-    FT_ASSERT(bytes_after_cleanup <= bytes_after_failure);
+    cache_file file;
+    FT_ASSERT_EQ(1, file.prepare("01234567890123456789012345678901234567890123456789\n"));
+    line_operations ops;
+    FT_ASSERT_EQ(1, ops.begin());
+    const auto baseline = ops.control.allocation_slots;
+    const auto attempts = ops.control.reallocation_attempts;
+    const auto outputs = ops.count("output");
+    growth = growth_trace{41U};
+    auto hooks = ops.control.hooks;
+    hooks.reallocate = record_growth;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&hooks));
+    char *failed = get_next_line(file.fd, 4);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&ops.control.hooks));
+    FT_ASSERT(failed == ft_nullptr);
+    FT_ASSERT_EQ(40, lseek(file.fd, 0, SEEK_CUR));
+    FT_ASSERT_EQ(5, growth.count);
+    FT_ASSERT_EQ(attempts + 5U, ops.control.reallocation_attempts);
+    FT_ASSERT_EQ(10U, growth.requests[0]);
+    FT_ASSERT_EQ(20U, growth.requests[1]);
+    FT_ASSERT_EQ(40U, growth.requests[2]);
+    FT_ASSERT_EQ(80U, growth.requests[3]);
+    FT_ASSERT_EQ(41U, growth.requests[4]);
+    FT_ASSERT(growth.addresses[4] != 0U);
+    FT_ASSERT_EQ(growth.addresses[3], growth.addresses[4]);
+    FT_ASSERT_EQ(41U, ops.control.denied_size);
+    FT_ASSERT_EQ(outputs, ops.count("output"));
+    FT_ASSERT_EQ(baseline + 1U, ops.control.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file.fd));
+    FT_ASSERT_EQ(baseline, ops.control.allocation_slots);
+    FT_ASSERT_EQ(1, ops.finish());
     return (1);
 }
 
 FT_TEST(test_get_next_line_second_call_late_failure_releases_memory_after_cleanup)
 {
-    int         warmup_file_descriptor;
-    int         file_descriptor;
-    char        *line;
-    ft_size_t   baseline_bytes;
-    ft_size_t   bytes_after_failure;
-    ft_size_t   bytes_after_cleanup;
-
-    gnl_reset_all_streams();
-    cma_set_alloc_limit(0);
-    warmup_file_descriptor = create_temp_fd_with_content("warmup line\n");
-    FT_ASSERT(warmup_file_descriptor >= 0);
-    line = get_next_line(warmup_file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(warmup_file_descriptor));
-    close(warmup_file_descriptor);
-    baseline_bytes = gnl_current_allocated_bytes();
-    file_descriptor = create_temp_fd_with_content(
-            "first line\nabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\n");
-    FT_ASSERT(file_descriptor >= 0);
-    line = get_next_line(file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    cma_set_alloc_limit(24);
-    line = get_next_line(file_descriptor, 8);
-    cma_set_alloc_limit(0);
-    FT_ASSERT(line == ft_nullptr);
-    bytes_after_failure = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_failure >= baseline_bytes);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file_descriptor));
-    close(file_descriptor);
-    bytes_after_cleanup = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_cleanup >= baseline_bytes);
-    FT_ASSERT(bytes_after_cleanup <= bytes_after_failure);
+    cache_file file;
+    FT_ASSERT_EQ(1, file.prepare("first line\nabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\n"));
+    line_operations ops;
+    FT_ASSERT_EQ(1, ops.begin());
+    const auto baseline = ops.control.allocation_slots;
+    char *first = get_next_line(file.fd, 8);
+    FT_ASSERT(first != ft_nullptr);
+    FT_ASSERT_EQ(0, std::strcmp(first, "first line\n"));
+    cma_free(first);
+    FT_ASSERT_EQ(16, lseek(file.fd, 0, SEEK_CUR));
+    FT_ASSERT_EQ(7U, ops.request("leftover"));
+    FT_ASSERT_EQ(baseline + 2U, ops.control.allocation_slots);
+    const auto attempts = ops.control.reallocation_attempts;
+    const auto outputs = ops.count("output");
+    growth = growth_trace{28U};
+    auto hooks = ops.control.hooks;
+    hooks.reallocate = record_growth;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&hooks));
+    char *failed = get_next_line(file.fd, 8);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&ops.control.hooks));
+    FT_ASSERT(failed == ft_nullptr);
+    FT_ASSERT_EQ(40, lseek(file.fd, 0, SEEK_CUR));
+    FT_ASSERT_EQ(5, growth.count);
+    FT_ASSERT_EQ(attempts + 5U, ops.control.reallocation_attempts);
+    FT_ASSERT_EQ(14U, growth.requests[0]);
+    FT_ASSERT_EQ(28U, growth.requests[1]);
+    FT_ASSERT_EQ(22U, growth.requests[2]);
+    FT_ASSERT_EQ(44U, growth.requests[3]);
+    FT_ASSERT_EQ(30U, growth.requests[4]);
+    FT_ASSERT(growth.addresses[4] != 0U);
+    FT_ASSERT_EQ(growth.addresses[3], growth.addresses[4]);
+    FT_ASSERT_EQ(30U, ops.control.denied_size);
+    FT_ASSERT_EQ(outputs, ops.count("output"));
+    FT_ASSERT_EQ(baseline + 1U, ops.control.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file.fd));
+    FT_ASSERT_EQ(baseline, ops.control.allocation_slots);
+    FT_ASSERT_EQ(1, ops.finish());
     return (1);
+}
+
+FT_TEST(test_get_next_line_late_leftover_hook_failure_releases_memory_after_cleanup)
+{
+    return (copy_failure("line one\nline two\nline three\n", 2));
 }
 
 FT_TEST(test_get_next_line_late_leftover_failure_after_multiple_successes_is_cleaned)
 {
-    int         warmup_file_descriptor;
-    int         file_descriptor;
-    char        *line;
-    ft_size_t   baseline_bytes;
-    ft_size_t   bytes_after_failure;
-    ft_size_t   bytes_after_cleanup;
-
-    gnl_reset_all_streams();
-    cma_set_alloc_limit(0);
-    warmup_file_descriptor = create_temp_fd_with_content("warmup line\n");
-    FT_ASSERT(warmup_file_descriptor >= 0);
-    line = get_next_line(warmup_file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(warmup_file_descriptor));
-    close(warmup_file_descriptor);
-    baseline_bytes = gnl_current_allocated_bytes();
-    file_descriptor = create_temp_fd_with_content("line one\nline two\nline three\nline four\n");
-    FT_ASSERT(file_descriptor >= 0);
-    g_leftover_allocation_count = 0;
-    gnl_set_leftover_alloc_hook(leftover_allocator_fail_after_two_successes);
-    line = get_next_line(file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    line = get_next_line(file_descriptor, 8);
-    FT_ASSERT(line != ft_nullptr);
-    cma_free(line);
-    line = get_next_line(file_descriptor, 8);
-    gnl_reset_leftover_alloc_hook();
-    FT_ASSERT(line == ft_nullptr);
-    bytes_after_failure = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_failure >= baseline_bytes);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, gnl_clear_stream(file_descriptor));
-    close(file_descriptor);
-    bytes_after_cleanup = gnl_current_allocated_bytes();
-    FT_ASSERT(bytes_after_cleanup >= baseline_bytes);
-    FT_ASSERT(bytes_after_cleanup <= bytes_after_failure);
-    return (1);
+    return (copy_failure("line one\nline two\nline three\nline four\n", 3));
 }

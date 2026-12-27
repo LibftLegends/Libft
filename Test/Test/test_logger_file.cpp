@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_logger_file_fixture.hpp"
 #include "../../Modules/Logger/logger.hpp"
 #include "../../Modules/Logger/logger_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -221,15 +222,20 @@ FT_TEST(test_logger_set_file_missing_directory)
 
 FT_TEST(test_logger_rotate_fstat_failure_sets_errno)
 {
-    s_file_sink sink;
-
-    sink.file_descriptor = -1;
-    ft_string invalid_path;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, invalid_path.initialize("/tmp/libft_logger_invalid_fd"));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, sink.path.initialize(invalid_path));
-    sink.max_size = 1;
+    file_probe f;
+    FT_ASSERT_EQ(1, f.prepare());
+    FT_ASSERT_EQ(1, f.configure(1U));
+    const auto fd = f.sink->file_descriptor;
+    f.trace.reject_query = 1;
     errno = 0;
-    ft_log_rotate(&sink);
+    ft_log_rotate(f.sink);
+    const auto reported = errno;
+    FT_ASSERT_EQ(EIO, reported);
+    FT_ASSERT_EQ(1, f.trace.queries);
+    FT_ASSERT_EQ(fd, f.sink->file_descriptor);
+    FT_ASSERT_EQ(0, f.trace.closes);
+    FT_ASSERT(f.contents(f.path) == "seed");
+    FT_ASSERT(f.contents(f.archive.c_str()) == "<missing>");
     return (1);
 }
 

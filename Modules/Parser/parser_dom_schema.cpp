@@ -81,7 +81,7 @@ int32_t ft_dom_schema::enable_thread_safety() noexcept
     pt_recursive_mutex *mutex_pointer;
     int32_t initialize_error;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_schema::enable_thread_safety");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_schema::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
         return (set_error(FT_ERR_SUCCESS));
     mutex_pointer = new (std::nothrow) pt_recursive_mutex();
@@ -145,7 +145,7 @@ int32_t ft_dom_schema::lock(ft_bool *lock_acquired) const noexcept
 
 void ft_dom_schema::unlock(ft_bool lock_acquired) const noexcept
 {
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_schema::unlock");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_schema::unlock");
     (void)this->unlock_internal(lock_acquired);
     set_error(FT_ERR_SUCCESS);
     return ;
@@ -171,7 +171,8 @@ int32_t ft_dom_schema::add_rule(const ft_string &path, ft_dom_node_type type, ft
     ft_bool lock_acquired;
     int32_t lock_error;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_schema::add_rule");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_schema::add_rule");
+    (void)path.size();
     lock_error = rule.path.initialize(path);
     if (lock_error != FT_ERR_SUCCESS)
         return (set_error(lock_error));
@@ -220,11 +221,11 @@ int32_t ft_dom_schema::validate_rule(const ft_dom_schema_rule &rule, const ft_do
 
 int32_t ft_dom_schema::validate(const ft_dom_document &document, ft_dom_validation_report &report) const noexcept
 {
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_dom_schema::validate");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_schema::validate");
+    const ft_dom_node *root = document.get_root();
     int32_t status = report.reset();
     if (status != FT_ERR_SUCCESS)
         return (set_error(status));
-    const ft_dom_node *root = document.get_root();
     if (!root)
     {
         report.mark_invalid();

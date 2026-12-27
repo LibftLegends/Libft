@@ -1,5 +1,9 @@
 # `ft_istream` method coverage follow-up
 
+[CPP_class stream mutexes draft registrations](cpp_class_stream_mutexes_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class base input streams draft registrations](cpp_class_input_streams_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Focused audit of [`ft_istream`](../../Modules/CPP_class/class_istream.hpp) and [`cpp_class_istream.cpp`](../../Modules/CPP_class/cpp_class_istream.cpp), comparing public-method behavior with direct `FT_TEST` assertions. Derived-class assertions count when they invoke inherited methods. Static review only; no source/tests/builds were changed or run.
 
 The existing [base probe tests](../../Test/Test/test_cpp_class_istream_copy_move.cpp) directly cover successful initialized reads, read-lock failure preserving the prior count/validity, invalid null-buffer rejection, and successful recovery. The [fd stream tests](../../Test/Test/test_cpp_class_fd_istream_lifecycle.cpp) and [string stream tests](../../Test/Test/test_cpp_class_istringstream_lifecycle.cpp) also invoke inherited `read`, `gcount`, `is_valid`, error queries, lifecycle methods, and thread-safety methods with assertions. Existing base lifecycle state-pair and move cases are inventoried in [`cpp_stream_lifecycle_followup.md`](cpp_stream_lifecycle_followup.md) (CIS-01..14); do not recount those rows here.

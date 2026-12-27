@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Template/trie.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/CMA/CMA.hpp"
@@ -108,15 +109,19 @@ FT_TEST(test_trie_preserves_values_across_full_byte_fanout_and_replacement)
 
 FT_TEST(test_trie_failed_branch_growth_preserves_existing_keys)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_trie<uint32_t> trie;
     uint32_t value = 17U;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, trie.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, trie.insert("a", &value));
     const auto *existing = trie.search("a");
     FT_ASSERT(existing != ft_nullptr);
-    cma_set_alloc_limit(1U);
+    const auto live = heap.control.allocation_slots;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     const int32_t insert_error = trie.insert("b", &value);
-    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(sizeof(ft_trie<uint32_t>), heap.control.denied_size);
+    FT_ASSERT_EQ(live, heap.control.allocation_slots);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, insert_error);
     FT_ASSERT_EQ(existing, trie.search("a"));
     FT_ASSERT(trie.search("b") == ft_nullptr);

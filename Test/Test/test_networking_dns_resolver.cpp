@@ -205,3 +205,162 @@ FT_TEST(test_networking_dns_can_switch_to_thread_local_cache_and_back)
     FT_ASSERT_EQ(FT_TRUE, networking_dns_is_thread_safe());
     return (1);
 }
+
+#include "test_parser_dom_fixture.hpp"
+#include "test_parser_argument_fixture.hpp"
+#include <cstring>
+
+extern thread_local uint32_t dns_extra_numeric_results_for_test;
+extern thread_local ft_size_t dns_cached_reserve_for_test;
+
+// NED-D01
+FT_TEST(test_networking_dns_empty_clears)
+{
+    ft_vector<networking_resolved_address> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    networking_resolved_address sentinel = {};
+    sentinel.length = 19U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(sentinel));
+    FT_ASSERT_EQ(FT_FALSE, networking_dns_resolve("", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, output));
+    FT_ASSERT(output.empty());
+    return (1);
+}
+
+// NED-D03
+FT_TEST(test_networking_dns_nonnumeric_clears)
+{
+    ft_vector<networking_resolved_address> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    networking_resolved_address sentinel = {};
+    sentinel.length = 19U;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(sentinel));
+    FT_ASSERT_EQ(FT_FALSE, networking_dns_resolve("non-numeric.invalid", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, output));
+    FT_ASSERT(output.empty());
+    return (1);
+}
+
+// NED-D02
+FT_TEST(test_networking_dns_first_preserves_sentinel)
+{
+    networking_resolved_address sentinel = {};
+    sentinel.length = 19U;
+    sentinel.address.ss_family = AF_INET6;
+    const auto before = sentinel;
+    FT_ASSERT_EQ(FT_FALSE, networking_dns_resolve_first("non-numeric.invalid", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, sentinel));
+    FT_ASSERT_EQ(before.length, sentinel.length);
+    FT_ASSERT_EQ(0, std::memcmp(&before.address, &sentinel.address, sizeof(before.address)));
+    return (1);
+}
+
+// NED-D04
+FT_TEST(test_networking_dns_ipv4_text)
+{
+    networking_resolved_address address = {};
+    auto *ipv4 = reinterpret_cast<sockaddr_in *>(&address.address);
+    ipv4->sin_family = AF_INET;
+    ipv4->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.length = sizeof(*ipv4);
+    char text[64] = "seed";
+    FT_ASSERT_EQ(FT_TRUE, networking_resolved_address_to_string(address, text, sizeof(text)));
+    FT_ASSERT_EQ(0, std::strcmp(text, "127.0.0.1"));
+    return (1);
+}
+
+// NED-D05
+FT_TEST(test_networking_dns_ipv6_text)
+{
+    networking_resolved_address address = {};
+    auto *ipv6 = reinterpret_cast<sockaddr_in6 *>(&address.address);
+    ipv6->sin6_family = AF_INET6;
+    ipv6->sin6_addr.s6_addr[15] = 1U;
+    address.length = sizeof(*ipv6);
+    char text[64] = "seed";
+    FT_ASSERT_EQ(FT_TRUE, networking_resolved_address_to_string(address, text, sizeof(text)));
+    FT_ASSERT_EQ(0, std::strcmp(text, "::1"));
+    return (1);
+}
+
+// NED-D06
+FT_TEST(test_networking_dns_null_text)
+{
+    networking_resolved_address address = {};
+    auto *ipv4 = reinterpret_cast<sockaddr_in *>(&address.address);
+    ipv4->sin_family = AF_INET;
+    ipv4->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.length = sizeof(*ipv4);
+    FT_ASSERT_EQ(FT_FALSE, networking_resolved_address_to_string(address, ft_nullptr, 64U));
+    return (1);
+}
+
+// NED-D07
+FT_TEST(test_networking_dns_zero_length_text)
+{
+    networking_resolved_address address = {};
+    auto *ipv4 = reinterpret_cast<sockaddr_in *>(&address.address);
+    ipv4->sin_family = AF_INET;
+    ipv4->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.length = sizeof(*ipv4);
+    char text[64] = "seed";
+    FT_ASSERT_EQ(FT_FALSE, networking_resolved_address_to_string(address, text, 0U));
+    FT_ASSERT_EQ(0, std::strcmp(text, "seed"));
+    return (1);
+}
+
+// NED-D08
+FT_TEST(test_networking_dns_unknown_family)
+{
+    networking_resolved_address address = {};
+    char text[64] = "seed";
+    FT_ASSERT_EQ(FT_FALSE, networking_resolved_address_to_string(address, text, sizeof(text)));
+    FT_ASSERT_EQ(0, std::strcmp(text, ""));
+    return (1);
+}
+
+// NED-D09
+FT_TEST(test_networking_dns_cached_copy_reserve_failure)
+{
+    ft_vector<networking_resolved_address> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    ft_vector<networking_resolved_address> seed;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, seed.initialize());
+    networking_dns_clear_cache();
+    dns_extra_numeric_results_for_test = 63U;
+    const auto primed = networking_dns_resolve("127.0.0.1", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, seed);
+    dns_extra_numeric_results_for_test = 0U;
+    FT_ASSERT(primed && seed.size() >= 64U);
+    dns_cached_reserve_for_test = 0U;
+    {
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        const auto resolved = networking_dns_resolve("127.0.0.1", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, output);
+        FT_ASSERT_EQ(FT_FALSE, resolved);
+        FT_ASSERT_EQ(seed.size(), dns_cached_reserve_for_test);
+        FT_ASSERT(heap.control.denied_size > 0U);
+        FT_ASSERT(output.empty());
+    }
+    networking_dns_clear_cache();
+    return (1);
+}
+
+// NED-D11
+FT_TEST(test_networking_dns_inactive_uninitialised)
+{
+    ft_vector<networking_resolved_address> output;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "ft_vector::clear",
+        "ft_vector::lock", [&]() { (void)networking_dns_resolve("", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, output); },
+        [&]() { return (FT_TRUE); }));
+    return (1);
+}
+
+// NED-D12
+FT_TEST(test_networking_dns_inactive_destroyed)
+{
+    ft_vector<networking_resolved_address> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.destroy());
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "ft_vector::clear",
+        "ft_vector::lock", [&]() { (void)networking_dns_resolve("", "8123", AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST, output); },
+        [&]() { return (FT_TRUE); }));
+    return (1);
+}

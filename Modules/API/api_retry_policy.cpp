@@ -163,6 +163,7 @@ uint32_t api_retry_policy::move(api_retry_policy &other) noexcept
 
 void api_retry_policy::reset() noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::reset");
     if (this->_mutex == ft_nullptr)
     {
         this->clear_values();
@@ -202,63 +203,74 @@ int32_t api_retry_policy::read_value(const int32_t &field) const noexcept
 
 void api_retry_policy::set_max_attempts(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_max_attempts");
     this->write_value(this->_max_attempts, value);
     return ;
 }
 
 void api_retry_policy::set_initial_delay_ms(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_initial_delay_ms");
     this->write_value(this->_initial_delay_ms, value);
     return ;
 }
 
 void api_retry_policy::set_max_delay_ms(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_max_delay_ms");
     this->write_value(this->_max_delay_ms, value);
     return ;
 }
 
 void api_retry_policy::set_backoff_multiplier(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_backoff_multiplier");
     this->write_value(this->_backoff_multiplier, value);
     return ;
 }
 
 void api_retry_policy::set_circuit_breaker_threshold(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_circuit_breaker_threshold");
     this->write_value(this->_circuit_breaker_threshold, value);
     return ;
 }
 
 void api_retry_policy::set_circuit_breaker_cooldown_ms(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_circuit_breaker_cooldown_ms");
     this->write_value(this->_circuit_breaker_cooldown_ms, value);
     return ;
 }
 
 void api_retry_policy::set_circuit_breaker_half_open_successes(int32_t value) noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::set_circuit_breaker_half_open_successes");
     this->write_value(this->_circuit_breaker_half_open_successes, value);
     return ;
 }
 
 int32_t api_retry_policy::get_max_attempts() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_max_attempts");
     return (this->read_value(this->_max_attempts));
 }
 
 int32_t api_retry_policy::get_initial_delay_ms() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_initial_delay_ms");
     return (this->read_value(this->_initial_delay_ms));
 }
 
 int32_t api_retry_policy::get_max_delay_ms() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_max_delay_ms");
     return (this->read_value(this->_max_delay_ms));
 }
 
 int32_t api_retry_policy::get_backoff_multiplier() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_backoff_multiplier");
     return (this->read_value(this->_backoff_multiplier));
 }
 
@@ -277,6 +289,7 @@ api_retry_attempt_settings api_retry_get_attempt_settings(
     api_retry_attempt_settings settings;
     if (!policy)
         return (settings);
+    policy->require_active();
     pt_recursive_mutex *mutex_pointer = policy->_mutex;
     if (pt_recursive_mutex_lock_if_not_null(mutex_pointer) != FT_ERR_SUCCESS)
         return (settings);
@@ -294,16 +307,19 @@ api_retry_attempt_settings api_retry_get_attempt_settings(
 
 int32_t api_retry_policy::get_circuit_breaker_threshold() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_circuit_breaker_threshold");
     return (this->read_value(this->_circuit_breaker_threshold));
 }
 
 int32_t api_retry_policy::get_circuit_breaker_cooldown_ms() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_circuit_breaker_cooldown_ms");
     return (this->read_value(this->_circuit_breaker_cooldown_ms));
 }
 
 int32_t api_retry_policy::get_circuit_breaker_half_open_successes() const noexcept
 {
+    this->abort_if_not_initialised("api_retry_policy::get_circuit_breaker_half_open_successes");
     return (this->read_value(this->_circuit_breaker_half_open_successes));
 }
 

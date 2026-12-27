@@ -1,6 +1,8 @@
 # Compatebility temporary path and comparison follow-up
 
-This follow-up adds **10 ordinary MISSING cases** and no historical MISSING retirements. It supplies test designs for the Windows fallback previously grouped under CPATH-22. No native test seam is currently implemented.
+See [implementation and verification results](compat_directory_batch.md) for the current status of this original plan.
+
+This follow-up adds **10 ordinary MISSING cases** and no historical MISSING retirements. It supplies test designs for the Windows fallback previously grouped under CPATH-22. The native test hooks are now available in test builds.
 
 The [path adapter](../../Modules/Compatebility/Compatebility_file_path.cpp) was matched to the [direct translation tests](../../Test/Test/test_compatebility_path_translation.cpp), [direct slash tests](../../Test/Test/test_compatebility_file_path.cpp), [File path comparison tests](../../Test/Test/test_file_path_equal.cpp), and [existing canonicalization inventory](compat_path_canonicalization.md).
 

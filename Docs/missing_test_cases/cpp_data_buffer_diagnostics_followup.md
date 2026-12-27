@@ -1,5 +1,9 @@
 # DataBuffer teardown, transfer and diagnostics
 
+[CPP_class data buffer diagnostics draft registrations](cpp_class_data_diagnostics_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data buffer ownership draft registrations](cpp_class_data_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These are fourteen lifecycle and four ordinary cases, one registration per row. Review evidence is the [owner implementation](../../Modules/CPP_class/cpp_class_data_buffer.cpp), [nested vector](../../Modules/Template/vector.hpp), [lifecycle contract](../../AGENTS.md), and [earlier coverage and ownership inventory](cpp_data_buffer_ownership_recovery.md). U, I and D denote uninitialised, initialised and destroyed.
 
 ## Lifecycle

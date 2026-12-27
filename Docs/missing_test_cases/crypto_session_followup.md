@@ -1,5 +1,7 @@
 # Crypto session follow-up test specs
 
+[Crypto session draft registrations](crypto_session_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Inventory-only review of `crypto_session.cpp` / `crypto_session.hpp`, current `FT_TEST` bodies, and `Docs/missing_test_cases/crypto_lifecycle_backend.md`. These rows cover deterministic correctness and ordinary argument-failure behavior only. Each missing row describes one independent test. Two rows add assertions to existing bodies.
 
 | ID | Status | One test to add | Why it remains useful |

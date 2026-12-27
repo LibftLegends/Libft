@@ -9,6 +9,9 @@
 class networking_secure_channel
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct transport_state_probe;
+#endif
         uint8_t _initialised_state;
         uint8_t _send_initialization_vector[12];
         uint8_t _receive_initialization_vector[12];

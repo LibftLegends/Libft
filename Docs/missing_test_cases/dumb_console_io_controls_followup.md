@@ -1,5 +1,7 @@
 # DUMB console, file I/O, and controls follow-up
 
+[DUMB console, controls and files draft registrations](dumb_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and actual FT_TEST body inventory for the DUMB public console, file I/O, and controls functions. Reconciled with `dumb.md`, `dumb_cardgame_followup.md`, and the Compatibility terminal/file-I/O/controls ledgers. Existing test files are discovered through the global `Test/Test/*.cpp` graph; `test_dumb_console_read_line.cpp`, `test_dumb_io_file.cpp`, and `test_dumb_controls_mouse_delta.cpp` are the relevant direct bodies. Compatibility ledgers cover native platform adapters and are not counted as coverage for these DUMB wrapper functions. No source, tests, builds, or rollups were changed or run.
 
 ## Missing ordinary cases

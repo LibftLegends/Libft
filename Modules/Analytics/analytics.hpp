@@ -159,7 +159,12 @@ struct analytics_thread_state;
 
 class analytics_session
 {
+    friend class analytics_session_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         struct analytics_region
         {
             char name[FT_ANALYTICS_REGION_NAME_CAPACITY];
@@ -263,6 +268,9 @@ class analytics_session
         template <typename ReadSample>
         int32_t record_scope_samples(uint32_t count, ReadSample read_sample) noexcept;
         int32_t record_thread_scopes(const analytics_thread_state &thread_state) noexcept;
+        int32_t register_region_locked(const char *name, const char *category,
+            uint32_t *region_id) noexcept;
+        friend int32_t analytics_runtime_register_regions(analytics_session *session) noexcept;
         friend int32_t analytics_end_frame(analytics_session *session) noexcept;
         friend int32_t analytics_end_thread_frame(analytics_session *session) noexcept;
         int32_t find_free_buffer_locked(uint32_t *buffer_index) const noexcept;

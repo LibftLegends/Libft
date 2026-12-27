@@ -1,5 +1,11 @@
 # Once, latch, barrier and deque-backed queue contract follow-up
 
+[Threading waiter handoff and barrier draft registrations](threading_handoff_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading queue allocation and transfer draft registrations](threading_queue_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading concurrency lifecycle draft registrations](threading_concurrency_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These cases extend the [once, latch and queue](threading_once_latch_queue.md) and [barrier](thread_owner_barrier_cancel.md) inventories. Current bodies were inspected in the registered [once](../../Test/Test/test_pthread_once.cpp), [latch](../../Test/Test/test_pthread_countdown_latch.cpp), [barrier](../../Test/Test/test_pthread_barrier.cpp), and [queue](../../Test/Test/test_pthread_thread_safe_queue.cpp) suites. The relevant implementations are [threading_concurrency.cpp](../../Modules/Threading/threading_concurrency.cpp) and [concurrency.hpp](../../Modules/Threading/concurrency.hpp).
 
 Use the [native lifecycle fixture](errno_diagnostic_cases.md) for guarded receiver calls. For delayed waits, use a test-build acknowledgement at the wait transition and keep the class object and output alive until every waiter has completed. For destroy/reinitialize cases, hold the old waiter before it reacquires or rechecks state, complete the two lifecycle operations on the other thread, then release it. Record the observed generation, last wake status and postconditions before resetting the fixture.

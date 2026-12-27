@@ -1,5 +1,7 @@
 # Observability metric exporters and scheduler bridge behavior
 
+**All cases on this page passed.** See the [Observability results](observability_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The [game implementation](../../Modules/Observability/observability_game_metrics.cpp), [networking implementation](../../Modules/Observability/observability_networking_metrics.cpp) and [scheduler bridge](../../Modules/Observability/observability_task_scheduler_bridge.cpp) establish the behavior below. Existing metric bodies cover valid defaults, supplied error details, callback reentrancy and stress reconfiguration. Existing scheduler bodies cover null exporter, terminal-without-start, concurrent initialization, completed spans and cancellation. The counter, trace, histogram and bridge fault cases have separate ledgers.
 
 Use bounded synthetic samples and local callbacks. No networking case contacts a remote system. Keep callback storage alive and release/join coordinated threads even if an assertion fails. For bridge timing, use explicit synthetic monotonic timestamps and valid generated trace IDs; assert the exact exported fields. All public sample, label and output structs are plain records. Export functions take pointers or callbacks with their own lifetime contracts.

@@ -1,5 +1,7 @@
 # AEAD context operations and argument boundaries
 
+[Encryption aead operations draft registrations](encryption_aead_operations_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [implementation](../../Modules/Encryption/Encryption_aead.cpp) tracks object lifetime separately from cipher configuration. The [registered direct tests](../../Test/Test/test_encryption_aead_copy_move.cpp) cover ordinary round trips, default-IV AES-128, nondefault IV configuration, oversized input and a null encrypt tag at finalization. Each row below targets a different operation or state. Use valid fixed local inputs apart from the one varied argument.
 
 | ID | Independent case | Exact expected outcome |

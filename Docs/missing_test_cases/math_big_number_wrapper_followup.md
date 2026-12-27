@@ -1,5 +1,7 @@
 # Math Big Number GCD and LCM wrapper tests
 
+[Math big number wrappers draft registrations](math_big_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source](../../Modules/Math/math_big_number.cpp) exposes two overloads each for GCD and LCM. [Existing tests](../../Test/Test/test_math_big_number.cpp) directly cover result-object and second-operand digit allocation failure for both overloads with `error_out`. The no-output overloads occur only in successful calls or retries. The earlier [helper inventory](math_integer_classification_followup.md) owns the both-zero GCD case.
 
 ## Operand guards

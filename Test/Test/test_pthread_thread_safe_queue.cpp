@@ -1,6 +1,7 @@
 #include "../test_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Threading/concurrency.hpp"
+#include "test_wait_acknowledgement.hpp"
 #include "../../Modules/Threading/cancellation.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -36,14 +37,21 @@ FT_TEST(test_pthread_thread_safe_queue_blocking_pop_waits_for_value)
     result = FT_ERR_INTERNAL;
     value = 0;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.initialize());
-    worker = ft_thread([&queue, &result, &value]()
+    wait_acknowledgement boundary;
+    worker = ft_thread([&boundary, &queue, &result, &value]()
     {
+        boundary.watch();
         result = queue.blocking_pop(&value);
+        boundary.stop();
         return ;
     });
-    pt_thread_sleep(20);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.push(77));
+    const auto parked = boundary.arrived();
+    const auto status = queue.push(77);
+    if (status != FT_ERR_SUCCESS)
+        (void)queue.destroy();
     worker.join();
+    FT_ASSERT(parked);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
     FT_ASSERT_EQ(77, value);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.destroy());

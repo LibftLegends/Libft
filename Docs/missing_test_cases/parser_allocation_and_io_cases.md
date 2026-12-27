@@ -1,5 +1,7 @@
 # Parser allocation and partial I/O cases
 
+[Parser allocation and partial writes draft registrations](parser_allocation_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This specification replaces the selected allocation and file-sink proposals in [parser_followup.md](parser_followup.md). The original PAR-88 and PAR-89 entries retain only their unresolved scope. The existing [DOM tests](../../Test/Test/test_parser_dom.cpp) assert later attribute-value vector growth failure and temporary diagnostic message allocation failure. The [backend tests](../../Test/Test/test_parser_document_backend.cpp) assert real file round-trip and read-buffer allocation failure. The cases below reach separate operations or failure stages.
 
 ## Allocation selection and cleanup

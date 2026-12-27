@@ -1,5 +1,7 @@
 # Compression stream options lifecycle and lock failures
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#compression_options_lifecycle-6) lists 6 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 Reviewed the [options declarations](../../Modules/Compression/compression.hpp), [implementation](../../Modules/Compression/Compression_stream.cpp), and direct [FT_TEST bodies](../../Test/Test/test_compression_stream.cpp). The existing transition body checks repeated disable/enable under access. The existing release body checks disable releases the optional mutex and reenabling works. These bodies do not assert exact lifecycle state or isolate lock failure for the individual options methods. The prior [Compression audit](compression.md) retains its preset, callback semantics, resource allocation, and nested native mutex allocation cases.

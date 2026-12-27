@@ -1,5 +1,7 @@
 # JSON document ownership cases
 
+[JSON document lifecycle draft registrations](json_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source and test review](json_owner_broader_followup.md) traces detached factories, borrowed queries, and node removal. These are the accepted new cases from that review. Use one or two ordinary nodes and verify cleanup via the CMA backend controller where ownership is the point of the assertion.
 
 | ID | Independent test |

@@ -1,6 +1,6 @@
 #include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/Template/move.hpp"
-#include "../../Modules/Threading/cancellation.hpp"
+#include "test_cancellation_probe.hpp"
 
 FT_TEST(test_threading_cancellation_source_can_sog05_u_get_token)
 {
@@ -147,6 +147,7 @@ FT_TEST(test_threading_cancellation_source_can_ol02_destroy_fresh)
 {
     ft_cancellation_source owner;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, cancellation_probe::state(owner));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
     return (1);
 }

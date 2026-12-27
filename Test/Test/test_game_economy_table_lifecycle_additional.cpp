@@ -126,6 +126,8 @@ static void operation_fetch_vendor(game_economy_table &table)
 {
     game_vendor_profile profile;
 
+    if (profile.initialize() != FT_ERR_SUCCESS)
+        return ;
     (void)table.fetch_vendor_profile(8, profile);
     return ;
 }

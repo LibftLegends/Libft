@@ -139,6 +139,7 @@ class game_voxel_chunk_section
 
 class game_voxel_chunk
 {
+    friend class voxel_lifecycle_guard;
 #ifdef LIBFT_TEST_BUILD
     public:
 #else

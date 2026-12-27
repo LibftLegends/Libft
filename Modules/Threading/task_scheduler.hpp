@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <new>
@@ -47,7 +48,7 @@ class ft_blocking_queue
         mutable pt_mutex *_state_mutex;
         int lock_internal(bool *lock_acquired) const;
         int unlock_internal(bool lock_acquired) const;
-        void teardown_thread_safety();
+        int32_t teardown_thread_safety();
 
     public:
         ft_blocking_queue();
@@ -84,13 +85,15 @@ class ft_scheduled_task_state
     private:
 #endif
         std::atomic<bool> _cancelled;
+        uint8_t _initialised_state = FT_CLASS_STATE_UNINITIALISED;
         mutable pt_mutex *_state_mutex;
         int lock_internal(bool *lock_acquired) const;
         int unlock_internal(bool lock_acquired) const;
-        void teardown_thread_safety();
 
     public:
         ft_scheduled_task_state();
+        int initialize();
+        int destroy();
         ~ft_scheduled_task_state();
 
         void cancel();
@@ -112,10 +115,10 @@ class ft_scheduled_task_handle
 #endif
         ft_sharedptr<ft_scheduled_task_state> _state;
         ft_task_scheduler *_scheduler;
+        uint8_t _initialised_state = FT_CLASS_STATE_UNINITIALISED;
         mutable pt_mutex *_state_mutex;
         int lock_internal(bool *lock_acquired) const;
         int unlock_internal(bool lock_acquired) const;
-        void teardown_thread_safety();
 
     public:
         ft_scheduled_task_handle();
@@ -123,6 +126,13 @@ class ft_scheduled_task_handle
                 const ft_sharedptr<ft_scheduled_task_state> &state);
         ft_scheduled_task_handle(const ft_scheduled_task_handle &other);
         ft_scheduled_task_handle &operator=(const ft_scheduled_task_handle &other);
+        int initialize();
+        int destroy();
+        int initialize(ft_task_scheduler *scheduler,
+                const ft_sharedptr<ft_scheduled_task_state> &state);
+        int initialize(const ft_scheduled_task_handle &other);
+        int initialize(ft_scheduled_task_handle &&other);
+        int move(ft_scheduled_task_handle &other);
         ~ft_scheduled_task_handle();
 
         bool cancel();
@@ -185,6 +195,7 @@ class ft_task_scheduler
         mutable pt_mutex _scheduled_mutex;
         pt_condition_variable _scheduled_condition;
         std::atomic<bool> _running;
+        std::atomic<int32_t> _error{FT_ERR_SUCCESS};
         mutable pt_mutex _queue_metrics_mutex;
         mutable pt_mutex _worker_metrics_mutex;
         long long _queue_size_counter;
@@ -203,6 +214,16 @@ class ft_task_scheduler
         bool scheduled_remove_index(size_t index);
         void worker_loop();
         void timer_loop();
+
+        // The last queued copy may be dropped on cancellation or shutdown.
+        template <typename Promise>
+        static void release_submission(ft_sharedptr<Promise> *owner) noexcept
+        {
+            if (owner && owner->get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+                && owner->get())
+                ft_promise_detail::abandon(owner->get()->_readiness);
+            delete owner;
+        }
         bool scheduled_heap_push(scheduled_task &&task);
         bool scheduled_heap_pop(scheduled_task &task);
         void scheduled_heap_sift_up(size_t index);
@@ -220,6 +241,11 @@ class ft_task_scheduler
 
     public:
         friend class ft_scheduled_task_handle;
+
+        int32_t get_error() const noexcept
+        {
+            return (this->_error.load());
+        }
 
         ft_task_scheduler(size_t thread_count = 0);
         ~ft_task_scheduler();
@@ -288,7 +314,8 @@ int ft_blocking_queue<ElementType>::initialize()
     int condition_enable_error;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+        errno_abort_lifecycle(this->_initialised_state, "ft_blocking_queue::initialize",
+            "already initialised");
     this->_shutdown = false;
     this->_waiting_workers = 0U;
     mutex_initialize_error = this->_mutex.initialize();
@@ -321,21 +348,16 @@ int ft_blocking_queue<ElementType>::destroy()
 {
     int first_error;
     int storage_destroy_error;
-    int condition_disable_error;
     int mutex_destroy_error;
 
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
         return (FT_ERR_SUCCESS);
-    first_error = FT_ERR_SUCCESS;
     this->shutdown();
-    this->teardown_thread_safety();
+    first_error = this->teardown_thread_safety();
     storage_destroy_error = this->_storage.destroy();
     if (first_error == FT_ERR_SUCCESS && storage_destroy_error != FT_ERR_SUCCESS)
         first_error = storage_destroy_error;
-    condition_disable_error = this->_condition.disable_thread_safety();
-    if (first_error == FT_ERR_SUCCESS && condition_disable_error != FT_ERR_SUCCESS)
-        first_error = condition_disable_error;
     mutex_destroy_error = this->_mutex.destroy();
     if (first_error == FT_ERR_SUCCESS && mutex_destroy_error != FT_ERR_SUCCESS)
         first_error = mutex_destroy_error;
@@ -381,24 +403,27 @@ int ft_blocking_queue<ElementType>::unlock_internal(bool lock_acquired) const
 }
 
 template <typename ElementType>
-void ft_blocking_queue<ElementType>::teardown_thread_safety()
+int32_t ft_blocking_queue<ElementType>::teardown_thread_safety()
 {
+    int32_t first_error = FT_ERR_SUCCESS;
+
     if (this->_state_mutex != ft_nullptr)
     {
-        int destroy_error;
-
-        destroy_error = this->_state_mutex->destroy();
-        (void)destroy_error;
+        first_error = this->_state_mutex->destroy();
         delete this->_state_mutex;
         this->_state_mutex = ft_nullptr;
     }
-    this->_condition.disable_thread_safety();
-    return ;
+    const int32_t condition_error = this->_condition.disable_thread_safety();
+    if (first_error != FT_ERR_SUCCESS)
+        return (first_error);
+    return (condition_error);
 }
 
 template <typename ElementType>
 int ft_blocking_queue<ElementType>::enable_thread_safety()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::enable_thread_safety");
     if (this->_state_mutex != ft_nullptr)
     {
         if (this->_condition.enable_thread_safety() != 0)
@@ -456,6 +481,8 @@ int ft_blocking_queue<ElementType>::disable_thread_safety()
 template <typename ElementType>
 bool ft_blocking_queue<ElementType>::is_thread_safe() const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::is_thread_safe");
     bool enabled;
 
     enabled = (this->_state_mutex != ft_nullptr);
@@ -465,6 +492,8 @@ bool ft_blocking_queue<ElementType>::is_thread_safe() const
 template <typename ElementType>
 int ft_blocking_queue<ElementType>::lock(bool *lock_acquired) const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::lock");
     int operation_result = this->lock_internal(lock_acquired);
     if (operation_result != FT_ERR_SUCCESS)
         return (-1);
@@ -474,6 +503,8 @@ int ft_blocking_queue<ElementType>::lock(bool *lock_acquired) const
 template <typename ElementType>
 void ft_blocking_queue<ElementType>::unlock(bool lock_acquired) const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::unlock");
     (void)this->unlock_internal(lock_acquired);
     return ;
 }
@@ -481,11 +512,11 @@ void ft_blocking_queue<ElementType>::unlock(bool lock_acquired) const
 template <typename ElementType>
 int ft_blocking_queue<ElementType>::push(ElementType &&value)
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::push");
     bool state_lock_acquired;
     int state_lock_error;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
     state_lock_acquired = false;
     state_lock_error = this->lock_internal(&state_lock_acquired);
     if (state_lock_error != FT_ERR_SUCCESS)
@@ -496,6 +527,12 @@ int ft_blocking_queue<ElementType>::push(ElementType &&value)
     {
         this->unlock_internal(state_lock_acquired);
         return (mutex_error);
+    }
+    if (this->_shutdown)
+    {
+        (void)this->_mutex.unlock();
+        (void)this->unlock_internal(state_lock_acquired);
+        return (FT_ERR_TERMINATED);
     }
     this->_storage.enqueue(ft_move(value));
     const int storage_error = this->_storage.get_error();
@@ -529,12 +566,12 @@ int ft_blocking_queue<ElementType>::push(ElementType &&value)
 template <typename ElementType>
 bool ft_blocking_queue<ElementType>::pop(ElementType &result)
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::pop");
     bool is_empty;
     ElementType value;
     bool state_lock_acquired;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (false);
     state_lock_acquired = false;
     int state_lock_error = this->lock_internal(&state_lock_acquired);
     if (state_lock_error != FT_ERR_SUCCESS)
@@ -582,12 +619,12 @@ bool ft_blocking_queue<ElementType>::pop(ElementType &result)
 template <typename ElementType>
 bool ft_blocking_queue<ElementType>::wait_pop(ElementType &result, const std::atomic<bool> &running_flag)
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_blocking_queue::wait_pop");
     bool is_empty;
     ElementType value;
     bool state_lock_acquired;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (false);
     state_lock_acquired = false;
     int state_lock_error = this->lock_internal(&state_lock_acquired);
     if (state_lock_error != FT_ERR_SUCCESS)
@@ -626,6 +663,10 @@ bool ft_blocking_queue<ElementType>::wait_pop(ElementType &result, const std::at
             this->_mutex.unlock();
             return (false);
         }
+#ifdef LIBFT_TEST_BUILD
+        if (pt_after_queue_wait_for_test)
+            pt_after_queue_wait_for_test(this);
+#endif
         if (this->_state_mutex != ft_nullptr)
         {
             if (this->_mutex.unlock() != FT_ERR_SUCCESS)
@@ -700,6 +741,7 @@ int32_t ft_task_scheduler::submit(
     FunctionType function, Args... args)
 {
     this->abort_if_not_initialised("ft_task_scheduler::submit");
+    future_value.require_inactive();
     using return_type = typename std::invoke_result<FunctionType, Args...>::type;
     using promise_type = ft_promise<return_type>;
 
@@ -715,15 +757,33 @@ int32_t ft_task_scheduler::submit(
     promise_raw = new (std::nothrow) promise_type();
     if (!promise_raw)
         return (FT_ERR_NO_MEMORY);
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "promise_adoption");
+#endif
     promise_shared.reset(promise_raw, 1, false);
     int promise_error = promise_shared.get_error();
 
     if (promise_error != FT_ERR_SUCCESS)
+    {
+        delete promise_raw;
         return (promise_error);
-    future_initialize_error = future_value.initialize(promise_shared);
+    }
+    ft_future<return_type> pending;
+    future_initialize_error = pending.initialize(promise_shared);
     if (future_initialize_error != FT_ERR_SUCCESS)
         return (future_initialize_error);
-    promise_capture.reset(new (std::nothrow) ft_sharedptr<promise_type>());
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "submit_capture");
+#endif
+    try
+    {
+        promise_capture.reset(new (std::nothrow) ft_sharedptr<promise_type>(),
+            &ft_task_scheduler::release_submission<promise_type>);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return (FT_ERR_NO_MEMORY);
+    }
     if (!promise_capture)
         return (FT_ERR_NO_MEMORY);
     promise_shared_initialize_error = promise_capture->move(promise_shared);
@@ -753,11 +813,15 @@ int32_t ft_task_scheduler::submit(
         }
         return ;
     };
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "submit_callable");
+#endif
     ft_function<void()> wrapper(task_body);
+    if (!wrapper)
+        return (FT_ERR_NO_MEMORY);
     task_queue_entry queue_entry;
     unsigned long long parent_span;
     unsigned long long trace_id;
-    bool metrics_updated;
 
     parent_span = task_scheduler_trace_current_span();
     trace_id = task_scheduler_trace_generate_span_id();
@@ -769,6 +833,9 @@ int32_t ft_task_scheduler::submit(
             g_ft_task_trace_label_async, false);
     this->trace_emit_event(FT_TASK_TRACE_PHASE_ENQUEUED, trace_id, parent_span,
             g_ft_task_trace_label_async, false);
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "submit_node");
+#endif
     int queue_push_error = this->_queue.push(ft_move(queue_entry));
     if (queue_push_error != FT_ERR_SUCCESS)
     {
@@ -776,10 +843,11 @@ int32_t ft_task_scheduler::submit(
                 g_ft_task_trace_label_async, false);
         return (queue_push_error);
     }
-    metrics_updated = this->update_queue_size(1);
-    if (!metrics_updated)
-        return (FT_ERR_INTERNAL);
-    return (FT_ERR_SUCCESS);
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "submit_metric");
+#endif
+    (void)this->update_queue_size(1);
+    return (future_value.move(pending));
 }
 
 template <typename Rep, typename Period, typename FunctionType, typename... Args>
@@ -801,6 +869,15 @@ auto ft_task_scheduler::schedule_after(std::chrono::duration<Rep, Period> delay,
     int state_shared_initialize_error;
     int result_future_initialize_error;
 
+    (void)result_pair.value.initialize();
+    const auto milliseconds = std::chrono::duration<long double, std::milli>(delay).count();
+    if (!std::isfinite(milliseconds) || milliseconds >= 0x1p63L
+        || milliseconds < -0x1p63L)
+    {
+        this->_error.store(FT_ERR_INVALID_ARGUMENT);
+        return (result_pair);
+    }
+
     shared_initialize_error = promise_shared.initialize();
     if (shared_initialize_error != FT_ERR_SUCCESS)
         return (result_pair);
@@ -809,14 +886,19 @@ auto ft_task_scheduler::schedule_after(std::chrono::duration<Rep, Period> delay,
     {
         return (result_pair);
     }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "promise_adoption");
+#endif
     promise_shared.reset(promise_raw, 1, false);
     int promise_error = promise_shared.get_error();
 
     if (promise_error != FT_ERR_SUCCESS)
     {
+        delete promise_raw;
         return (result_pair);
     }
-    result_future_initialize_error = result_pair.key.initialize(promise_shared);
+    ft_future<return_type> pending;
+    result_future_initialize_error = pending.initialize(promise_shared);
     if (result_future_initialize_error != FT_ERR_SUCCESS)
     {
         return (result_pair);
@@ -828,40 +910,61 @@ auto ft_task_scheduler::schedule_after(std::chrono::duration<Rep, Period> delay,
             return (result_pair);
         }
     }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "state_object");
+#endif
     state_raw = new (std::nothrow) ft_scheduled_task_state();
     if (!state_raw)
     {
         return (result_pair);
     }
-    state_shared_initialize_error = state_shared.initialize();
+    state_shared_initialize_error = state_raw->initialize();
+    if (state_shared_initialize_error == FT_ERR_SUCCESS)
+        state_shared_initialize_error = state_shared.initialize();
     if (state_shared_initialize_error != FT_ERR_SUCCESS)
+    {
+        delete state_raw;
         return (result_pair);
+    }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "state_adoption");
+#endif
     state_shared.reset(state_raw, 1, false);
     int state_error = state_shared.get_error();
 
     if (state_error != FT_ERR_SUCCESS)
     {
+        delete state_raw;
         return (result_pair);
     }
-    destroy_at(&result_pair.value);
-    construct_at(&result_pair.value, this, state_shared);
-    if (!result_pair.value.valid())
-    {
+    ft_scheduled_task_handle pending_handle(this, state_shared);
+    if (!pending_handle.valid())
         return (result_pair);
-    }
     scheduled_task task_entry;
-    std::chrono::milliseconds delay_duration;
+    if (task_entry.initialize() != FT_ERR_SUCCESS)
+        return (result_pair);
     long long delay_milliseconds;
     t_monotonic_time_point start_point;
 
-    delay_duration = std::chrono::duration_cast<std::chrono::milliseconds>(delay);
-    delay_milliseconds = delay_duration.count();
+    delay_milliseconds = static_cast<long long>(milliseconds);
     start_point = time_monotonic_point_now();
     task_entry._time = time_monotonic_point_add_ms(start_point, delay_milliseconds);
     task_entry._interval_ms = 0;
     task_entry._state = ft_move(state_shared);
-    std::shared_ptr<ft_sharedptr<ft_promise<return_type> > > promise_capture(
-        new (std::nothrow) ft_sharedptr<ft_promise<return_type> >());
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "after_capture");
+#endif
+    std::shared_ptr<ft_sharedptr<promise_type> > promise_capture;
+    try
+    {
+        promise_capture.reset(new (std::nothrow) ft_sharedptr<promise_type>(),
+            &ft_task_scheduler::release_submission<promise_type>);
+    }
+    catch (const std::bad_alloc &)
+    {
+        this->_error.store(FT_ERR_NO_MEMORY);
+        return (result_pair);
+    }
     if (!promise_capture)
     {
         return (result_pair);
@@ -894,10 +997,13 @@ auto ft_task_scheduler::schedule_after(std::chrono::duration<Rep, Period> delay,
         }
         return ;
     };
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "after_callable");
+#endif
     task_entry._function = ft_function<void()>(task_body);
     if (!task_entry._function)
     {
-        task_body();
+        this->_error.store(FT_ERR_NO_MEMORY);
         return (result_pair);
     }
     unsigned long long parent_span;
@@ -916,11 +1022,14 @@ auto ft_task_scheduler::schedule_after(std::chrono::duration<Rep, Period> delay,
     }
     bool push_success;
 
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "heap_admission");
+#endif
     push_success = this->scheduled_heap_push(ft_move(task_entry));
     if (!push_success)
     {
         scheduled_mutex_error = this->_scheduled_mutex.unlock();
-        task_body();
+        this->_error.store(FT_ERR_NO_MEMORY);
         {
             ft_bool scheduled_lock_acquired;
 
@@ -932,6 +1041,8 @@ auto ft_task_scheduler::schedule_after(std::chrono::duration<Rep, Period> delay,
                 g_ft_task_trace_label_schedule_once, false);
         return (result_pair);
     }
+    (void)result_pair.value.move(pending_handle);
+    (void)result_pair.key.move(pending);
     scheduled_mutex_error = this->_scheduled_mutex.unlock();
     if (scheduled_mutex_error != FT_ERR_SUCCESS)
     {
@@ -951,39 +1062,62 @@ ft_scheduled_task_handle ft_task_scheduler::schedule_every(std::chrono::duration
     this->abort_if_not_initialised("ft_task_scheduler::schedule_every");
     ft_scheduled_task_handle handle_result;
     scheduled_task task_entry;
-    std::chrono::milliseconds interval_duration;
+    if (task_entry.initialize() != FT_ERR_SUCCESS)
+        return (handle_result);
     long long interval_milliseconds;
     t_monotonic_time_point start_point;
     ft_scheduled_task_state *state_raw;
     ft_sharedptr<ft_scheduled_task_state> state_shared;
     int state_shared_initialize_error;
 
-    interval_duration = std::chrono::duration_cast<std::chrono::milliseconds>(interval);
-    interval_milliseconds = interval_duration.count();
+    (void)handle_result.initialize();
+    const auto milliseconds = std::chrono::duration<long double, std::milli>(interval).count();
+    if (!std::isfinite(milliseconds) || milliseconds >= 0x1p63L
+        || milliseconds < 1.0L)
+    {
+        this->_error.store(FT_ERR_INVALID_ARGUMENT);
+        return (handle_result);
+    }
+    interval_milliseconds = static_cast<long long>(milliseconds);
     start_point = time_monotonic_point_now();
     task_entry._time = time_monotonic_point_add_ms(start_point, interval_milliseconds);
     task_entry._interval_ms = interval_milliseconds;
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "state_object");
+#endif
     state_raw = new (std::nothrow) ft_scheduled_task_state();
     if (!state_raw)
     {
         return (handle_result);
     }
-    state_shared_initialize_error = state_shared.initialize();
+    state_shared_initialize_error = state_raw->initialize();
+    if (state_shared_initialize_error == FT_ERR_SUCCESS)
+        state_shared_initialize_error = state_shared.initialize();
     if (state_shared_initialize_error != FT_ERR_SUCCESS)
+    {
+        delete state_raw;
         return (handle_result);
+    }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "state_adoption");
+#endif
     state_shared.reset(state_raw, 1, false);
     int state_error = state_shared.get_error();
 
     if (state_error != FT_ERR_SUCCESS)
     {
+        delete state_raw;
         return (handle_result);
     }
-    handle_result = ft_scheduled_task_handle(this, state_shared);
-    if (!handle_result.valid())
+    ft_scheduled_task_handle pending_handle(this, state_shared);
+    if (!pending_handle.valid())
     {
         return (handle_result);
     }
     task_entry._state = ft_move(state_shared);
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "every_callable");
+#endif
     task_entry._function = ft_function<void()>([function, args...]()
     {
         function(args...);
@@ -1009,6 +1143,9 @@ ft_scheduled_task_handle ft_task_scheduler::schedule_every(std::chrono::duration
     }
     bool push_success;
 
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "heap_admission");
+#endif
     push_success = this->scheduled_heap_push(ft_move(task_entry));
     if (!push_success)
     {
@@ -1024,6 +1161,7 @@ ft_scheduled_task_handle ft_task_scheduler::schedule_every(std::chrono::duration
         }
         return (handle_result);
     }
+    (void)handle_result.move(pending_handle);
     scheduled_mutex_error = this->_scheduled_mutex.unlock();
     if (scheduled_mutex_error != FT_ERR_SUCCESS)
     {

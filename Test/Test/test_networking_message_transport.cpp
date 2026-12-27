@@ -3169,6 +3169,7 @@ class networking_test_relay : public networking_nat_relay_io
 
     public:
         uint32_t opens;
+        uint32_t closes = 0U;
         uint64_t current_time;
 
         networking_test_relay() noexcept : _peer(ft_nullptr), _incoming(),
@@ -3255,6 +3256,7 @@ class networking_test_relay : public networking_nat_relay_io
         int32_t close_relay(const networking_message_endpoint &relay_endpoint) noexcept override
         {
             (void)relay_endpoint;
+            ++this->closes;
             return (FT_ERR_SUCCESS);
         }
 };
@@ -3922,12 +3924,19 @@ FT_TEST(test_networking_nat_relay_datagram_adapter_forwards_lifecycle)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, adapter.send_datagram(endpoint, payload,
         sizeof(payload)));
     FT_ASSERT_EQ(42U, adapter.now_milliseconds());
+    other_endpoint = endpoint;
+    other_endpoint.length = 1U;
+    received_size = 99U;
     FT_ASSERT_EQ(FT_ERR_EMPTY, adapter.receive_datagram(other_endpoint,
         payload, sizeof(payload), &received_size));
+    FT_ASSERT_EQ(0U, received_size);
+    FT_ASSERT_EQ(1U, other_endpoint.length);
+    FT_ASSERT_EQ(0, std::memcmp(&endpoint.address, &other_endpoint.address, endpoint.length));
     other_endpoint.length = 0U;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, adapter.send_datagram(
         other_endpoint, payload, sizeof(payload)));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, adapter.destroy());
+    FT_ASSERT_EQ(1U, relay.closes);
     FT_ASSERT_EQ(1U, relay.opens);
     return (1);
 }

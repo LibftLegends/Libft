@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
 #include "../../Modules/Logger/logger.hpp"
 #include "../../Modules/Logger/logger_internal.hpp"
 #include "../../Modules/CMA/CMA.hpp"
@@ -326,10 +327,13 @@ FT_TEST(test_logger_redaction_masks_structured_fields)
 FT_TEST(test_logger_preserves_redactions_when_updating_the_snapshot_fails)
 {
     const std::string pattern(1024U, 'a');
+    const ft_size_t limit = 2U * pattern.size();
     ft_log_clear_redactions();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_log_add_redaction_with_replacement(pattern.c_str(), "retained"));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(256U));
+    g_cma_malloc_failure_for_test = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(limit));
     const int32_t add_error = ft_log_add_redaction_with_replacement("other", "changed");
+    const auto denied = g_cma_malloc_failure_for_test;
     const int32_t reset_error = cma_set_alloc_limit(0U);
 
     ft_string text;
@@ -338,7 +342,11 @@ FT_TEST(test_logger_preserves_redactions_when_updating_the_snapshot_fails)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, text.initialize(combined.c_str()));
     const int32_t apply_error = logger_prepare_redacted_context(text, context);
     ft_log_clear_redactions();
-    FT_ASSERT_NEQ(FT_ERR_SUCCESS, add_error);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, add_error);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, denied.error);
+    FT_ASSERT_EQ(limit, denied.allocation_limit);
+    FT_ASSERT_EQ(2U * pattern.size() + 1U, denied.size);
+    FT_ASSERT(denied.phase && ft_strcmp(denied.phase, "allocation limit") == 0);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, reset_error);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, apply_error);
     FT_ASSERT_EQ(0, ft_strcmp("retained other", text.c_str()));

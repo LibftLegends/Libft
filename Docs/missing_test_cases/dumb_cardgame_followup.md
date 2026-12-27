@@ -1,5 +1,11 @@
 # DUMB ordinary and CardGame lifecycle follow-up
 
+[DUMB playback draft registrations](dumb_playback_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[DUMB console, controls and files draft registrations](dumb_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[DUMB audio and WAV draft registrations](dumb_audio_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and `FT_TEST` body review, 2026-12-07. Documentation only: no tests, builds, or source changes. This follow-up validates selected children of the historical grouped rows in [`missing_test_case_count.md`](../missing_test_case_count.md). Unresolved grouped parents remain pending full expansion and contract reconciliation.
 
 ## DUMB — selected ordinary cases

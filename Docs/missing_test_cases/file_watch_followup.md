@@ -1,5 +1,7 @@
 # File-watch follow-up audit
 
+[Verified watcher and copy cases](file_watch_copy_batch.md) are recorded separately from this audit.
+
 ## Findings
 
 Reviewed `file_watch_owner.md`, `compat_file_watch.md`, `test_file_watch.cpp`, `file_watch.hpp`, `file_watch.cpp`, the compatibility API header, and the CMA/PThread/thread allocation paths. No tests, builds, production code, or WSL commands were run.

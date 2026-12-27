@@ -1,6 +1,6 @@
 # Game core runtime follow-up
 
-**Implemented 26/44**  The [second batch](game_cardgame_second_1000_implementation_batch.md) covers W01 through W26. W27 and the server, state and character cases remain open. The inventory below describes the original gaps.
+**Implemented 44/44**  The [second batch](game_cardgame_second_1000_implementation_batch.md) covers W01 through W26. The [current batch](game_spatial_inventory_regression_batch.md) covers W27, S01 to S10, T01 to T04 and C01 to C03. The inventory below describes the original gaps.
 
 Source/body inventory limited to the four core owners `game_world`, `game_server`, `game_state`, and `game_character`. Character save/load/snapshot behavior is excluded (owned by the separate persistence review); `game_world_region`, registry/replay, voxel/content/catalog subsystems, Voxel, and CardGame are also outside this pass.
 
@@ -48,7 +48,7 @@ Initialization failure site: `game_world::initialize()` allocates its component 
 
 | ID | Failure site | Required assertion | Status and registration |
 |---|---|---|---|
-| GAME-CORE-W27 | first `game_world` component-owner allocation fails | Exact injected failure; complete partial cleanup; parent D; retry initializes successfully. | OPEN |
+| GAME-CORE-W27 | first `game_world` component-owner allocation fails | Exact injected failure; complete partial cleanup; parent D; retry initializes successfully. | IMPLEMENTED `test_game_world_acquisition_event_scheduler_object` |
 
 Count: **27 missing tests**.
 
@@ -58,16 +58,16 @@ Count: **27 missing tests**.
 
 | ID | Method / receiver state | Required assertion | Status and registration |
 |---|---|---|---|
-| GAME-CORE-S01 | `set_message_callback`, U | Lifecycle abort. | OPEN |
-| GAME-CORE-S02 | `set_message_callback`, D | Lifecycle abort. | OPEN |
-| GAME-CORE-S03 | `set_parsed_message_callback`, U | Lifecycle abort. | OPEN |
-| GAME-CORE-S04 | `set_parsed_message_callback`, D | Lifecycle abort. | OPEN |
-| GAME-CORE-S05 | `send_to_client`, U | Lifecycle abort before transport use. | OPEN |
-| GAME-CORE-S06 | `send_to_client`, D | Lifecycle abort before transport use. | OPEN |
-| GAME-CORE-S07 | `move`, D source → U destination | Success; destination D, source remains D. | OPEN |
-| GAME-CORE-S08 | `move`, D source → D destination | Success; both remain D. | OPEN |
-| GAME-CORE-S09 | `move`, D source → I destination | Destination cleanup honored; result D; source remains D. | OPEN |
-| GAME-CORE-S10 | `move`, I source → D destination | Successful replacement/transfer; source D and destination retains the source world, client map and auth token. | OPEN |
+| GAME-CORE-S01 | `set_message_callback`, U | Lifecycle abort. | IMPLEMENTED `test_game_core_server_set_message_callback_fresh` |
+| GAME-CORE-S02 | `set_message_callback`, D | Lifecycle abort. | IMPLEMENTED `test_game_core_server_set_message_callback_destroyed` |
+| GAME-CORE-S03 | `set_parsed_message_callback`, U | Lifecycle abort. | IMPLEMENTED `test_game_core_server_set_parsed_message_callback_fresh` |
+| GAME-CORE-S04 | `set_parsed_message_callback`, D | Lifecycle abort. | IMPLEMENTED `test_game_core_server_set_parsed_message_callback_destroyed` |
+| GAME-CORE-S05 | `send_to_client`, U | Lifecycle abort before transport use. | IMPLEMENTED `test_game_core_server_send_to_client_fresh` |
+| GAME-CORE-S06 | `send_to_client`, D | Lifecycle abort before transport use. | IMPLEMENTED `test_game_core_server_send_to_client_destroyed` |
+| GAME-CORE-S07 | `move`, D source → U destination | Success; destination D, source remains D. | IMPLEMENTED `test_game_core_server_retired_into_fresh` |
+| GAME-CORE-S08 | `move`, D source → D destination | Success; both remain D. | IMPLEMENTED `test_game_core_server_retired_into_destroyed` |
+| GAME-CORE-S09 | `move`, D source → I destination | Destination cleanup honored; result D; source remains D. | IMPLEMENTED `test_game_core_server_retired_into_active` |
+| GAME-CORE-S10 | `move`, I source → D destination | Successful replacement/transfer; source D and destination retains the source world, client map and auth token. | IMPLEMENTED `test_game_core_server_transfers_client_and_world` |
 
 The move implementation explicitly propagates D sources and allows U/D/I destinations. Current move bodies prove live transfer into U and failure rollback when destination/source locks prevent a transfer; they do not prove D-source propagation or successful live replacement of a D destination.
 
@@ -79,10 +79,10 @@ Count: **10 missing tests**.
 
 | ID | Move source → destination | Required assertion | Status and registration |
 |---|---|---|---|
-| GAME-CORE-T01 | D → U | Success; destination D; source D. | OPEN |
-| GAME-CORE-T02 | D → D | Success; both remain D. | OPEN |
-| GAME-CORE-T03 | D → I | Initialized destination is cleaned; destination D; source D. | OPEN |
-| GAME-CORE-T04 | I → D | Successful transfer of worlds, characters, variables and hooks; source D; destination remains usable. | OPEN |
+| GAME-CORE-T01 | D → U | Success; destination D; source D. | IMPLEMENTED `test_game_core_state_retired_into_fresh` |
+| GAME-CORE-T02 | D → D | Success; both remain D. | IMPLEMENTED `test_game_core_state_retired_into_destroyed` |
+| GAME-CORE-T03 | D → I | Initialized destination is cleaned; destination D; source D. | IMPLEMENTED `test_game_core_state_retired_into_active` |
+| GAME-CORE-T04 | I → D | Successful transfer of worlds, characters, variables and hooks; source D; destination remains usable. | IMPLEMENTED `test_game_core_state_transfers_collections_and_hooks` |
 
 Count: **4 missing tests**.
 
@@ -92,9 +92,9 @@ The lifecycle transition tests cover live movement into U/I destinations, source
 
 | ID | Method / argument state | Required assertion | Status and registration |
 |---|---|---|---|
-| GAME-CORE-C01 | `move`, I source → D destination | Success; destination owns source values/components; source D. | OPEN |
-| GAME-CORE-C02 | `add_skill`, initialized character + U skill | Lifecycle abort at the skill argument guard; character skill map unchanged. | OPEN |
-| GAME-CORE-C03 | `add_skill`, initialized character + D skill | Lifecycle abort at the skill argument guard; character skill map unchanged. | OPEN |
+| GAME-CORE-C01 | `move`, I source → D destination | Success; destination owns source values/components; source D. | IMPLEMENTED `test_game_core_character_transfers_skill_and_stats` |
+| GAME-CORE-C02 | `add_skill`, initialized character + U skill | Lifecycle abort at the skill argument guard; character skill map unchanged. | IMPLEMENTED `test_game_core_character_skill_fresh` |
+| GAME-CORE-C03 | `add_skill`, initialized character + D skill | Lifecycle abort at the skill argument guard; character skill map unchanged. | IMPLEMENTED `test_game_core_character_skill_destroyed` |
 
 Count: **3 missing tests**.
 

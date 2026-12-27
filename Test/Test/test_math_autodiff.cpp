@@ -2,12 +2,14 @@
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Math/ft_dual_number.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include <cmath>
 
 static ft_dual_number *test_autodiff_two_variable_function(
     const ft_vector<ft_dual_number> &input, void *user_data)
 {
-    (void)user_data;
+    if (user_data)
+        ++(*static_cast<ft_size_t *>(user_data));
     const ft_dual_number_proxy square = input[0] * input[0];
     return (square + input[1]);
 }
@@ -80,13 +82,27 @@ FT_TEST(test_math_autodiff_gradient_keeps_outputs_on_callback_and_allocation_err
 
     point.resize(32U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, point.get_error());
-    cma_set_alloc_limit(1U);
-    const int32_t error = math_autodiff_gradient(test_autodiff_two_variable_function,
-        point, gradient, &value, ft_nullptr);
-    cma_set_alloc_limit(0U);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error);
+    ft_size_t calls = 0;
+    {
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, math_autodiff_gradient(test_autodiff_two_variable_function,
+        point, gradient, &value, &calls));
+        FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+        FT_ASSERT_EQ(32U * sizeof(ft_dual_number), heap.control.denied_size);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
+    FT_ASSERT_EQ(0U, calls);
     FT_ASSERT_EQ(20.0, value);
     FT_ASSERT_EQ(static_cast<ft_size_t>(1), gradient.size());
     FT_ASSERT_EQ(11.0, gradient[0]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, math_autodiff_gradient(test_autodiff_two_variable_function,
+        point, gradient, &value, &calls));
+    FT_ASSERT_EQ(32U, calls);
+    FT_ASSERT_DOUBLE_EQ(3.0, value);
+    FT_ASSERT_EQ(32U, gradient.size());
+    FT_ASSERT_DOUBLE_EQ(4.0, gradient[0]);
+    FT_ASSERT_DOUBLE_EQ(1.0, gradient[1]);
     return (1);
 }

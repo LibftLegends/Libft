@@ -129,6 +129,7 @@ FT_TEST(test_game_state_add_null_character_reports_error)
     ft_sharedptr<game_character> character_pointer;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character_pointer.initialize());
     FT_ASSERT_EQ(FT_ERR_GAME_GENERAL_ERROR,
                  value.add_character(character_pointer));
     return (1);

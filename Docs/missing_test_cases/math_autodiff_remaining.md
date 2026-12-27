@@ -1,5 +1,7 @@
 # Math autodiff remaining ordinary cases
 
+[Math automatic differentiation results draft registrations](math_ad_results_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows source and test-body inventory for `math_autodiff.cpp`, `ft_dual_number.hpp`, and Math tests. This is separate from the owner lifecycle inventory in [math_owners.md](math_owners.md) and the Math helper ledger in [math.md](math.md). No source/tests/builds were changed or run.
 
 Each MISSING row is one independently registerable outcome. Fixtures below are suggestions that use live initialized values and assertions on the proxy/result; avoid adding lifecycle variants already inventoried in `math_owners.md`.

@@ -76,6 +76,10 @@ static int32_t file_security_open_temp_candidate(const char *path, int32_t *file
 {
     const int32_t file_descriptor = cmp_open(path, O_RDWR | O_CREAT | O_EXCL
         | FILE_SECURITY_BINARY_FLAG, 0600);
+#ifdef LIBFT_TEST_BUILD
+    if (file_replace_test_hooks::candidate_opened)
+        file_replace_test_hooks::candidate_opened(path, file_descriptor);
+#endif
     if (file_descriptor >= 0)
     {
         *file_descriptor_out = file_descriptor;
@@ -152,7 +156,12 @@ int32_t file_secure_temp_file(const char *directory_path, const char *prefix,
     }
     if (directory_path == ft_nullptr || directory_path[0] == '\0')
     {
-        error_code = cmp_get_temp_directory(&native_directory_path);
+#ifdef LIBFT_TEST_BUILD
+        if (file_replace_test_hooks::temp_directory)
+            error_code = file_replace_test_hooks::temp_directory(&native_directory_path);
+        else
+#endif
+            error_code = cmp_get_temp_directory(&native_directory_path);
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
     }
@@ -438,6 +447,10 @@ int32_t file_replace_stream(const char *path, ft_bool durable,
         return (error_code);
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        if (file_replace_test_hooks::writing_target)
+            file_replace_test_hooks::writing_target(path, file_descriptor);
+#endif
         error_code = write_contents(file_descriptor, context);
     }
     catch (const std::bad_alloc &)
@@ -452,7 +465,14 @@ int32_t file_replace_stream(const char *path, ft_bool durable,
     }
     if (error_code == FT_ERR_SUCCESS && durable == FT_TRUE)
         error_code = cmp_file_sync(file_descriptor, ft_nullptr);
-    const int32_t close_error = cmp_close(file_descriptor);
+    int32_t close_error;
+#ifdef LIBFT_TEST_BUILD
+    if (file_replace_test_hooks::close_stage)
+        close_error = file_replace_test_hooks::close_stage(file_descriptor,
+            temporary_path.c_str(), error_code);
+    else
+#endif
+        close_error = cmp_close(file_descriptor);
     if (error_code == FT_ERR_SUCCESS)
         error_code = close_error;
     if (error_code == FT_ERR_SUCCESS)

@@ -1,5 +1,7 @@
 # Logger public receiver guards and lifecycle setup
 
+[Logger lifetime failures draft registrations](logger_lifetime_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#logger_receiver_lifecycle_followup-87) lists 87 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 The [class declaration](../../Modules/Logger/logger.hpp), [Logger implementation](../../Modules/Logger/logger.cpp) and [context guard](../../Modules/Logger/logger_log_context_guard.cpp) define two owner lifecycles. The tests in the [original review](logger.md) establish valid operations on initialized receivers. The instance configuration and emission methods currently reach the shared runtime without a uniform U/D guard. `set_global()` only aborts for U, and `enable_thread_safety()` returns an error code for U/D. There is no Logger-specific exception to allow ordinary configured-class operations on inactive receivers in [AGENTS.md](../../AGENTS.md).

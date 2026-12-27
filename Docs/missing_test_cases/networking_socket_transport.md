@@ -1,5 +1,9 @@
 # Networking lifecycle atomic count (transport + socket subset)
 
+[Networking transport duplicate initialization draft registrations](networking_transport_duplicate_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking socket ownership draft registrations](networking_socket_contracts_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows-native, count-only review of the six transport duplicate-initialize proposals plus `SocketConfig`, `ft_socket`, `ft_socket_handle`, and `udp_socket` additional lifecycle families. Compared public declarations, production implementations, and current FT_TEST bodies; read `Libft/AGENTS.md`. No source/test/build files changed and no tests/builds run.
 
 ## Contract rule used

@@ -15,6 +15,7 @@
 
 class game_voxel_region
 {
+    friend class voxel_lifecycle_guard;
 #ifdef LIBFT_TEST_BUILD
     public:
 #else

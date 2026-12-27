@@ -1,5 +1,9 @@
 # Math autodiff guard and failure checkpoints
 
+[Math automatic differentiation failures draft registrations](math_ad_faults_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math automatic differentiation guards draft registrations](math_ad_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [implementation](../../Modules/Math/math_autodiff.cpp), [dual-number header](../../Modules/Math/ft_dual_number.hpp), [autodiff bodies](../../Test/Test/test_math_autodiff.cpp), and [dual-number bodies](../../Test/Test/test_math_dual_number_lifecycle.cpp) establish the covered routes. The [owner ledger](math_owners.md) owns lifecycle initialization, copy/move and mutex setup. The [ordinary follow-up](math_autodiff_remaining.md) owns successful formulas and null-argument validation.
 
 ## Gradient staging and callback failures

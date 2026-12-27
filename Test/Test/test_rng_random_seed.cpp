@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_rng_engine_snapshot.hpp"
 #include "../../Modules/RNG/rng.hpp"
 #include "../../Modules/RNG/rng_internal.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -91,11 +92,13 @@ FT_TEST(test_ft_seed_random_engine_with_entropy_sets_flag)
 
 FT_TEST(test_ft_seed_random_engine_with_entropy_skips_when_seeded)
 {
-    g_random_engine_seeded.store(true, std::memory_order_release);
+    engine_snapshot guard;
+    ft_seed_random_engine(9173U);
+    std::mt19937 reference(9173U);
     ft_seed_random_engine_with_entropy();
-    if (g_random_engine_seeded.load(std::memory_order_acquire) != true)
-        return (0);
-    g_random_engine_seeded.store(false, std::memory_order_release);
+    FT_ASSERT(g_random_engine_seeded.load());
+    const auto next = ft_random_int();
+    FT_ASSERT_EQ(expected_integer(reference), next);
     return (1);
 }
 
@@ -151,21 +154,33 @@ FT_TEST(test_ft_random_uint32_success_clears_errno)
 #if !defined(_WIN32) && !defined(_WIN64)
 FT_TEST(test_ft_random_uint32_failure_returns_zero)
 {
+    engine_snapshot guard;
+    ft_seed_random_engine(6397U);
+    std::mt19937 reference(6397U);
+    const auto low = static_cast<uint32_t>(expected_integer(reference)) & 0xFFFFU;
+    const auto high = static_cast<uint32_t>(expected_integer(reference)) & 0xFFFFU;
     cmp_clear_force_rng_failures();
     cmp_force_rng_open_failure(EACCES);
-    uint32_t random_value = ft_random_uint32();
+    const auto result = ft_random_uint32();
     cmp_clear_force_rng_failures();
-    FT_ASSERT(random_value != 0u);
-    return (1);
+    FT_ASSERT_EQ(low | (high << 16U), result);
+    const auto next = ft_random_int();
+    FT_ASSERT_EQ(expected_integer(reference), next);
 }
 
 FT_TEST(test_ft_random_uint32_eof_returns_zero)
 {
+    engine_snapshot guard;
+    ft_seed_random_engine(6397U);
+    std::mt19937 reference(6397U);
+    const auto low = static_cast<uint32_t>(expected_integer(reference)) & 0xFFFFU;
+    const auto high = static_cast<uint32_t>(expected_integer(reference)) & 0xFFFFU;
     cmp_clear_force_rng_failures();
     cmp_force_rng_read_eof();
-    uint32_t random_value = ft_random_uint32();
+    const auto result = ft_random_uint32();
     cmp_clear_force_rng_failures();
-    FT_ASSERT(random_value != 0u);
-    return (1);
+    FT_ASSERT_EQ(low | (high << 16U), result);
+    const auto next = ft_random_int();
+    FT_ASSERT_EQ(expected_integer(reference), next);
 }
 #endif

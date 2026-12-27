@@ -1,5 +1,11 @@
 # Filesystem canonicalization and path ownership audit
 
+See [implementation and verification results](compat_paths_batch.md) for the current status of this original plan.
+
+[Verified resolution cases and File reconciliation](file_resolution_batch.md) are recorded separately from this audit.
+
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope
 
 This audit covers canonical path resolution and canonical root validation beyond the existing lexical/path-helper checklist in [`file_stdio_path_helpers.md`](file_stdio_path_helpers.md), descriptor/`ft_file` cleanup in [`file_owner.md`](file_owner.md), and atomic replacement in [`file_atomic_replace.md`](file_atomic_replace.md). Existing IDs in those sheets remain authoritative aliases; this file does not renumber or add duplicate counts to them.

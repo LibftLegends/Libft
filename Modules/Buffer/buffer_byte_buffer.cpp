@@ -152,9 +152,18 @@ void ft_byte_buffer::reset_fields(void) noexcept
     return ;
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local void (*buffer_lock_observer)(const pt_recursive_mutex *, int32_t) = ft_nullptr;
+#endif
+
 int32_t ft_byte_buffer::lock_internal(void) const noexcept
 {
-    return (pt_recursive_mutex_lock_if_not_null(this->_mutex));
+    const int32_t result = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+#ifdef LIBFT_TEST_BUILD
+    if (buffer_lock_observer != ft_nullptr)
+        buffer_lock_observer(this->_mutex, result);
+#endif
+    return (result);
 }
 
 void ft_byte_buffer::unlock_internal(void) const noexcept
@@ -223,6 +232,10 @@ int32_t ft_byte_buffer::append_internal(const void *data, ft_size_t length) noex
     return (FT_ERR_SUCCESS);
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_size_t buffer_sized_writer_calls = 0U;
+#endif
+
 int32_t ft_byte_buffer_append_sized(ft_byte_buffer &buffer, ft_size_t length,
     int32_t (*writer)(ft_byte_buffer &tail, void *context) noexcept,
     void *context) noexcept
@@ -266,6 +279,9 @@ int32_t ft_byte_buffer_append_sized(ft_byte_buffer &buffer, ft_size_t length,
     tail._capacity = length;
     tail._fixed_capacity = FT_TRUE;
     tail._initialised_state = FT_CLASS_STATE_INITIALISED;
+#ifdef LIBFT_TEST_BUILD
+    buffer_sized_writer_calls++;
+#endif
     int32_t result = writer(tail, context);
     if (result == FT_ERR_SUCCESS && tail._size != length)
         result = FT_ERR_INVALID_STATE;
@@ -395,7 +411,10 @@ int32_t ft_byte_buffer::initialize(const ft_byte_buffer &other) noexcept
     }
     lock_error = other.lock_internal();
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (ft_byte_buffer::set_error(lock_error));
+    }
     initialize_error = this->initialize(other._capacity, other._fixed_capacity);
     if (initialize_error == FT_ERR_SUCCESS && other._size > 0)
         initialize_error = this->append_internal(other._data, other._size);
@@ -420,10 +439,7 @@ int32_t ft_byte_buffer::destroy() noexcept
     int32_t destroy_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (ft_byte_buffer::set_error(FT_ERR_SUCCESS));
-    }
     destroy_error = this->disable_thread_safety();
     cma_free(this->_data);
     this->reset_fields();
@@ -457,7 +473,10 @@ int32_t ft_byte_buffer::move(ft_byte_buffer &other) noexcept
     }
     lock_error = other.lock_internal();
     if (lock_error != FT_ERR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (ft_byte_buffer::set_error(lock_error));
+    }
     this->_data = other._data;
     this->_size = other._size;
     this->_capacity = other._capacity;
@@ -1233,6 +1252,11 @@ ft_bool ft_byte_buffer::is_fixed_capacity() const noexcept
         "ft_byte_buffer::is_fixed_capacity");
     ft_byte_buffer::set_error(FT_ERR_SUCCESS);
     return (this->_fixed_capacity);
+}
+
+uint8_t ft_byte_buffer::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }
 
 ft_bool ft_byte_buffer::is_initialised() const noexcept

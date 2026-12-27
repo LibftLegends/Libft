@@ -15,6 +15,7 @@ FT_TEST(test_game_behavior_table_thread_safe_lifecycle)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.enable_thread_safety());
     FT_ASSERT(table.is_thread_safe() == FT_TRUE);
     FT_ASSERT_EQ(static_cast<ft_size_t>(0), table.get_profiles().size());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, actions.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, profile.initialize(12, 0.75, 0.25, actions));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.register_profile(profile));
     FT_ASSERT_EQ(static_cast<ft_size_t>(1), table.get_profiles().size());

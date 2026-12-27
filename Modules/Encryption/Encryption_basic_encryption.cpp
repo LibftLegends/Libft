@@ -1,3 +1,4 @@
+#include "encryption_file_test.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -80,8 +81,10 @@ static void be_transform(char *destination, const char *source, ft_size_t length
 
 int32_t be_save_game(const char *filename, const char *data, const char *key)
 {
+    if (!filename || !data || !key)
+        return (FT_ERR_INVALID_ARGUMENT);
     const ft_size_t data_length = ft_strlen_size_t(data);
-    char *encrypted_data = static_cast<char *>(cma_malloc(data_length));
+    char *encrypted_data = static_cast<char *>(cma_malloc(data_length + 1U));
     if (encrypted_data == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     be_transform(encrypted_data, data, data_length, key);
@@ -108,17 +111,27 @@ int32_t be_save_game(const char *filename, const char *data, const char *key)
     bytes_written = be_default_write(file_descriptor, encrypted_data,
             data_length);
 #endif
-    cmp_close(file_descriptor);
+    int32_t close_error = cmp_close(file_descriptor);
+#ifdef LIBFT_TEST_BUILD
+    close_error = encryption_file_probe::closed(close_error);
+#endif
     cma_free(encrypted_data);
-    if (bytes_written == static_cast<int64_t>(data_length))
-        return (FT_ERR_SUCCESS);
-    return (FT_ERR_IO);
+    if (close_error != FT_ERR_SUCCESS || bytes_written != static_cast<int64_t>(data_length))
+        return (FT_ERR_IO);
+    return (FT_ERR_SUCCESS);
+}
+
+char **be_decrypt_data(char **data, const char *key, ft_size_t length)
+{
+    if (!data || !*data || !key)
+        return (ft_nullptr);
+    be_transform(*data, *data, length, key);
+    return (data);
 }
 
 char **be_decrypt_data(char **data, const char *key)
 {
-    if (data == ft_nullptr || *data == ft_nullptr)
+    if (!data || !*data || !key)
         return (ft_nullptr);
-    be_transform(*data, *data, ft_strlen_size_t(*data), key);
-    return (data);
+    return (be_decrypt_data(data, key, ft_strlen_size_t(*data)));
 }

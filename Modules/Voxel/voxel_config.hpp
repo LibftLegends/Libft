@@ -8,7 +8,12 @@
 
 class voxel_biome_definition
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:
@@ -57,7 +62,12 @@ class voxel_biome_definition
 
 class voxel_feature_rule
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:
@@ -94,7 +104,12 @@ class voxel_feature_rule
 
 class voxel_ore_rule
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:
@@ -142,7 +157,12 @@ class voxel_ore_rule
 
 class voxel_underground_structure_config
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:
@@ -197,7 +217,12 @@ class voxel_underground_structure_config
 
 class voxel_fluid_config
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:
@@ -246,7 +271,12 @@ class voxel_fluid_config
 
 class voxel_layer_config
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:
@@ -298,7 +328,13 @@ typedef uint32_t (*voxel_biome_selector)(uint64_t seed_value,
 
 class voxel_generation_config
 {
+    friend class voxel_lifecycle_guard;
+    friend class voxel_generation_context;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _initialised_state;
 
     public:

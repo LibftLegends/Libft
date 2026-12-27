@@ -1,5 +1,11 @@
 # Application lifecycle and deterministic failure audit
 
+[Application service transitions draft registrations](application_service_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application settings transitions draft registrations](application_settings_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application settings receiver guards draft registrations](application_settings_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and test-body review, 2026-12-05. This is a focused slice of the Application module: `application_settings` and `application_auth_service` lifecycle declarations, plus direct deterministic initialization and path failures. It does not claim complete Application API coverage or add a module subtotal. Each candidate row below is one independently runnable `FT_TEST` behavior. Existing cases are evidence only where the body checks the stated result.
 
 Sources: [`application_settings.hpp`](../../Modules/Application/application_settings.hpp), [`application_settings.cpp`](../../Modules/Application/application_settings.cpp), [`application_auth_service.hpp`](../../Modules/Application/application_auth_service.hpp), [`application_auth_service.cpp`](../../Modules/Application/application_auth_service.cpp), and [`README.md`](../../Modules/Application/README.md).

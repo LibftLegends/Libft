@@ -1,5 +1,7 @@
 # Atomic replacement and secure temp follow-up
 
+[Verified File cases and current results](file_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence
 
 This inventory cross-checks `file_security.cpp`, `file_read_write.cpp`, `test_file_write_all_atomic.cpp`, and `test_file_secure_temp_file.cpp` against [`file_atomic_replace.md`](file_atomic_replace.md) and [`file_public_api_remaining.md`](file_public_api_remaining.md). `Libft/AGENTS.md` is the applicable repository instruction file. No production or test source was changed, and no build, test, or native attack reproduction was run.

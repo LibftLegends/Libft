@@ -1,5 +1,7 @@
 # JSON stream broader follow-up
 
+[JSON streaming draft registrations](json_stream_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed [reader implementation](../../Modules/JSon/json_stream_reader.cpp), [reader interface](../../Modules/JSon/json_stream_reader.hpp), [writer implementation](../../Modules/JSon/json_stream_writer.cpp), [writer interface](../../Modules/JSon/json_stream_writer.hpp), [reader tests](../../Test/Test/test_json_stream_reader.cpp), and [event/writer tests](../../Test/Test/test_json_streaming.cpp). The current bodies cover small-buffer file parsing, callback failure, a successful CMA allocation budget, escaped strings, one-byte numeric parsing, reader event order and long decoded spans, writer round-trip, partial writes, reuse after a failed document, and callback over-reporting. Keep proposed inputs bounded and valid unless a case explicitly selects an ordinary callback or allocation failure.
 
 ## Reader: lifecycle and ownership

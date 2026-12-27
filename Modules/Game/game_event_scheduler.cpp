@@ -301,11 +301,15 @@ void game_event_scheduler::schedule_event(const ft_sharedptr<game_event> &event)
     ft_sharedptr<game_event> *event_handle;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_event_scheduler::schedule_event");
+    errno_abort_if_uninitialised_or_destroyed(event.get_lifecycle_state(),
+        "game_event_scheduler::schedule_event");
     if (!event)
     {
         this->set_error(FT_ERR_GAME_GENERAL_ERROR);
         return ;
     }
+    errno_abort_if_uninitialised_or_destroyed(event->get_lifecycle_state(),
+        "game_event_scheduler::schedule_event");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

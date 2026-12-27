@@ -1,5 +1,7 @@
 # Networking Replication Follow-up
 
+[Networking replication outcomes draft registrations](networking_rep_outcomes_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: source-to-test inventory for `networking_replication_protocol`, `networking_replication_retention_window`, `networking_replication_revision_tracker`, `networking_replication_client`, and `networking_replication_apply_budget`. Reviewed `Libft/AGENTS.md`, the Networking README, source/header files for these five components, the registered replication test bodies, and the replication acceptance gates in `Docs/rendering_main_thread_optimization_design.md` §11.15. Fixtures below are finite and use cooperative in-process state. No source, tests, build files, or rollups were changed; no tests/builds were run.
 
 ## Existing registered coverage

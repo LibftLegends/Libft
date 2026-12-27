@@ -11,13 +11,6 @@
 
 thread_local int32_t game_item_modifier::_last_error = FT_ERR_SUCCESS;
 thread_local int32_t game_item::_last_error = FT_ERR_SUCCESS;
-static int32_t game_item_reset_modifier(game_item_modifier &modifier)
-{
-    modifier.set_id(0);
-    modifier.set_value(0);
-    return (FT_ERR_SUCCESS);
-}
-
 game_item_modifier::game_item_modifier() noexcept
     : _id(0), _value(0), _initialised_state(FT_CLASS_STATE_UNINITIALISED),
       _mutex(ft_nullptr)
@@ -78,8 +71,12 @@ int32_t game_item_modifier::initialize(const game_item_modifier &other) noexcept
             "source object is uninitialised");
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
+        const int32_t source_error = other.get_error();
+        const int32_t cleanup = this->destroy();
+        if (cleanup != FT_ERR_SUCCESS)
+            return (cleanup);
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        this->set_error(other.get_error());
+        this->set_error(source_error);
         return (FT_ERR_SUCCESS);
     }
     lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
@@ -111,8 +108,12 @@ int32_t game_item_modifier::initialize(game_item_modifier &&other) noexcept
             "source object is uninitialised");
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
+        const int32_t source_error = other.get_error();
+        const int32_t cleanup = this->destroy();
+        if (cleanup != FT_ERR_SUCCESS)
+            return (cleanup);
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        this->set_error(other.get_error());
+        this->set_error(source_error);
         return (FT_ERR_SUCCESS);
     }
     lock_error = pt_recursive_mutex_lock_if_not_null(other._mutex);
@@ -124,12 +125,8 @@ int32_t game_item_modifier::initialize(game_item_modifier &&other) noexcept
     this->_id = other._id;
     this->_value = other._value;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    other._id = 0;
-    other._value = 0;
-    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
-    this->set_error(FT_ERR_SUCCESS);
-    return (FT_ERR_SUCCESS);
+    return (other.destroy());
 }
 
 int32_t game_item_modifier::move(game_item_modifier &other) noexcept
@@ -163,6 +160,8 @@ int32_t game_item_modifier::destroy() noexcept
 
 int32_t game_item_modifier::enable_thread_safety() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item_modifier::enable_thread_safety");
     int32_t initialize_error;
     pt_recursive_mutex *new_mutex;
 
@@ -214,6 +213,8 @@ ft_bool game_item_modifier::is_thread_safe() const noexcept
 
 int32_t game_item_modifier::get_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item_modifier::get_id");
     int32_t modifier_id;
     int32_t lock_error;
 
@@ -231,6 +232,8 @@ int32_t game_item_modifier::get_id() const noexcept
 
 void game_item_modifier::set_id(int32_t id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item_modifier::set_id");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -247,6 +250,8 @@ void game_item_modifier::set_id(int32_t id) noexcept
 
 int32_t game_item_modifier::get_value() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item_modifier::get_value");
     int32_t modifier_value;
     int32_t lock_error;
 
@@ -264,6 +269,8 @@ int32_t game_item_modifier::get_value() const noexcept
 
 void game_item_modifier::set_value(int32_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item_modifier::set_value");
     int32_t lock_error;
 
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
@@ -589,8 +596,12 @@ int32_t game_item::initialize(const game_item &other) noexcept
             "source object is uninitialised");
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
+        const int32_t source_error = other.get_error();
+        const int32_t cleanup = this->destroy();
+        if (cleanup != FT_ERR_SUCCESS)
+            return (cleanup);
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        this->set_error(other.get_error());
+        this->set_error(source_error);
         return (FT_ERR_SUCCESS);
     }
     other_locked = FT_FALSE;
@@ -652,8 +663,12 @@ int32_t game_item::initialize(game_item &&other) noexcept
             "source object is uninitialised");
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
+        const int32_t source_error = other.get_error();
+        const int32_t cleanup = this->destroy();
+        if (cleanup != FT_ERR_SUCCESS)
+            return (cleanup);
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        this->set_error(other.get_error());
+        this->set_error(source_error);
         return (FT_ERR_SUCCESS);
     }
     this_locked = FT_FALSE;
@@ -703,52 +718,11 @@ int32_t game_item::initialize(game_item &&other) noexcept
         other.unlock_internal(other_locked);
         return (modifier_error);
     }
-    this->set_error(other.get_error());
-    other._max_stack = 0;
-    other._stack_size = 0;
-    other._item_id = 0;
-    other._rarity = 0;
-    other._width = 1;
-    other._height = 1;
-    other._instance_id = 0U;
-    modifier_error = game_item_reset_modifier(other._modifier1);
-    if (modifier_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(modifier_error);
-        this->unlock_internal(this_locked);
-        other.unlock_internal(other_locked);
-        return (modifier_error);
-    }
-    modifier_error = game_item_reset_modifier(other._modifier2);
-    if (modifier_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(modifier_error);
-        this->unlock_internal(this_locked);
-        other.unlock_internal(other_locked);
-        return (modifier_error);
-    }
-    modifier_error = game_item_reset_modifier(other._modifier3);
-    if (modifier_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(modifier_error);
-        this->unlock_internal(this_locked);
-        other.unlock_internal(other_locked);
-        return (modifier_error);
-    }
-    modifier_error = game_item_reset_modifier(other._modifier4);
-    if (modifier_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(modifier_error);
-        this->unlock_internal(this_locked);
-        other.unlock_internal(other_locked);
-        return (modifier_error);
-    }
-    other.set_error(FT_ERR_SUCCESS);
-    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     this->unlock_internal(this_locked);
     other.unlock_internal(other_locked);
-    return (FT_ERR_SUCCESS);
+    // Retire nested modifiers and release the source mutex after unlocking.
+    return (other.destroy());
 }
 
 int32_t game_item::move(game_item &other) noexcept
@@ -791,6 +765,8 @@ int32_t game_item::destroy() noexcept
 
 int32_t game_item::enable_thread_safety() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::enable_thread_safety");
     int32_t initialize_error;
     pt_recursive_mutex *new_mutex;
 
@@ -830,6 +806,8 @@ ft_bool game_item::is_thread_safe() const noexcept
 
 int32_t game_item::get_max_stack() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_max_stack");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t max_stack_value;
@@ -849,6 +827,8 @@ int32_t game_item::get_max_stack() const noexcept
 
 void game_item::set_max_stack(int32_t max) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_max_stack");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -867,6 +847,8 @@ void game_item::set_max_stack(int32_t max) noexcept
 
 int32_t game_item::get_stack_size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_stack_size");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t stack_size_value;
@@ -886,6 +868,8 @@ int32_t game_item::get_stack_size() const noexcept
 
 void game_item::set_stack_size(int32_t amount) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_stack_size");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -927,18 +911,24 @@ void game_item::change_stack(int64_t delta, ft_bool cap_at_max) noexcept
 
 void game_item::add_to_stack(int32_t amount) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::add_to_stack");
     this->change_stack(amount, FT_TRUE);
     return ;
 }
 
 void game_item::sub_from_stack(int32_t amount) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::sub_from_stack");
     this->change_stack(-static_cast<int64_t>(amount), FT_FALSE);
     return ;
 }
 
 int32_t game_item::get_item_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_item_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t item_identifier;
@@ -958,6 +948,8 @@ int32_t game_item::get_item_id() const noexcept
 
 void game_item::set_item_id(int32_t id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_item_id");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -976,6 +968,8 @@ void game_item::set_item_id(int32_t id) noexcept
 
 uint64_t game_item::get_instance_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_instance_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     uint64_t instance_identifier;
@@ -995,6 +989,8 @@ uint64_t game_item::get_instance_id() const noexcept
 
 void game_item::set_instance_id(uint64_t instance_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_instance_id");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -1012,6 +1008,8 @@ void game_item::set_instance_id(uint64_t instance_id) noexcept
 
 int32_t game_item::get_width() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_width");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t width_value;
@@ -1031,6 +1029,8 @@ int32_t game_item::get_width() const noexcept
 
 void game_item::set_width(int32_t width) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_width");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -1049,6 +1049,8 @@ void game_item::set_width(int32_t width) noexcept
 
 int32_t game_item::get_height() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_height");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t height_value;
@@ -1068,6 +1070,8 @@ int32_t game_item::get_height() const noexcept
 
 void game_item::set_height(int32_t height) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_height");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -1086,6 +1090,8 @@ void game_item::set_height(int32_t height) noexcept
 
 int32_t game_item::get_rarity() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_rarity");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t rarity_value;
@@ -1105,6 +1111,8 @@ int32_t game_item::get_rarity() const noexcept
 
 void game_item::set_rarity(int32_t rarity) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_rarity");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -1123,6 +1131,8 @@ void game_item::set_rarity(int32_t rarity) noexcept
 
 int32_t game_item::get_modifier1(game_item_modifier &modifier) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier1");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1148,6 +1158,10 @@ int32_t game_item::get_modifier1(game_item_modifier &modifier) const noexcept
 
 void game_item::set_modifier1(const game_item_modifier &mod) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier1");
+    errno_abort_if_uninitialised_or_destroyed(mod._initialised_state,
+        "game_item::set_modifier1");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1180,6 +1194,8 @@ void game_item::set_modifier1(const game_item_modifier &mod) noexcept
 
 int32_t game_item::get_modifier1_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier1_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_identifier;
@@ -1207,6 +1223,8 @@ int32_t game_item::get_modifier1_id() const noexcept
 
 void game_item::set_modifier1_id(int32_t id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier1_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1233,6 +1251,8 @@ void game_item::set_modifier1_id(int32_t id) noexcept
 
 int32_t game_item::get_modifier1_value() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier1_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_value;
@@ -1260,6 +1280,8 @@ int32_t game_item::get_modifier1_value() const noexcept
 
 void game_item::set_modifier1_value(int32_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier1_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1286,6 +1308,8 @@ void game_item::set_modifier1_value(int32_t value) noexcept
 
 int32_t game_item::get_modifier2(game_item_modifier &modifier) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier2");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1311,6 +1335,10 @@ int32_t game_item::get_modifier2(game_item_modifier &modifier) const noexcept
 
 void game_item::set_modifier2(const game_item_modifier &mod) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier2");
+    errno_abort_if_uninitialised_or_destroyed(mod._initialised_state,
+        "game_item::set_modifier2");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1343,6 +1371,8 @@ void game_item::set_modifier2(const game_item_modifier &mod) noexcept
 
 int32_t game_item::get_modifier2_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier2_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_identifier;
@@ -1370,6 +1400,8 @@ int32_t game_item::get_modifier2_id() const noexcept
 
 void game_item::set_modifier2_id(int32_t id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier2_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1396,6 +1428,8 @@ void game_item::set_modifier2_id(int32_t id) noexcept
 
 int32_t game_item::get_modifier2_value() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier2_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_value;
@@ -1423,6 +1457,8 @@ int32_t game_item::get_modifier2_value() const noexcept
 
 void game_item::set_modifier2_value(int32_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier2_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1449,6 +1485,8 @@ void game_item::set_modifier2_value(int32_t value) noexcept
 
 int32_t game_item::get_modifier3(game_item_modifier &modifier) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier3");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1474,6 +1512,10 @@ int32_t game_item::get_modifier3(game_item_modifier &modifier) const noexcept
 
 void game_item::set_modifier3(const game_item_modifier &mod) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier3");
+    errno_abort_if_uninitialised_or_destroyed(mod._initialised_state,
+        "game_item::set_modifier3");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1506,6 +1548,8 @@ void game_item::set_modifier3(const game_item_modifier &mod) noexcept
 
 int32_t game_item::get_modifier3_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier3_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_identifier;
@@ -1533,6 +1577,8 @@ int32_t game_item::get_modifier3_id() const noexcept
 
 void game_item::set_modifier3_id(int32_t id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier3_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1559,6 +1605,8 @@ void game_item::set_modifier3_id(int32_t id) noexcept
 
 int32_t game_item::get_modifier3_value() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier3_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_value;
@@ -1586,6 +1634,8 @@ int32_t game_item::get_modifier3_value() const noexcept
 
 void game_item::set_modifier3_value(int32_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier3_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1612,6 +1662,8 @@ void game_item::set_modifier3_value(int32_t value) noexcept
 
 int32_t game_item::get_modifier4(game_item_modifier &modifier) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier4");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1637,6 +1689,10 @@ int32_t game_item::get_modifier4(game_item_modifier &modifier) const noexcept
 
 void game_item::set_modifier4(const game_item_modifier &mod) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier4");
+    errno_abort_if_uninitialised_or_destroyed(mod._initialised_state,
+        "game_item::set_modifier4");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1669,6 +1725,8 @@ void game_item::set_modifier4(const game_item_modifier &mod) noexcept
 
 int32_t game_item::get_modifier4_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier4_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_identifier;
@@ -1696,6 +1754,8 @@ int32_t game_item::get_modifier4_id() const noexcept
 
 void game_item::set_modifier4_id(int32_t id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier4_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1722,6 +1782,8 @@ void game_item::set_modifier4_id(int32_t id) noexcept
 
 int32_t game_item::get_modifier4_value() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::get_modifier4_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_value;
@@ -1749,6 +1811,8 @@ int32_t game_item::get_modifier4_value() const noexcept
 
 void game_item::set_modifier4_value(int32_t value) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_item::set_modifier4_value");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t modifier_error;
@@ -1793,4 +1857,9 @@ const char *game_item::get_error_str() const noexcept
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
             "game_item::get_error_str");
     return (ft_strerror(this->get_error()));
+}
+
+uint8_t game_item::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

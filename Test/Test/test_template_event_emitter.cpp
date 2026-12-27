@@ -1,3 +1,4 @@
+#include "test_parser_dom_fixture.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/Template/event_emitter.hpp"
 #include "../../Modules/CMA/CMA.hpp"
@@ -154,12 +155,16 @@ FT_TEST(test_ft_event_emitter_emit_missing_sets_error)
 
 FT_TEST(test_ft_event_emitter_allocation_failure_sets_error)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_event_emitter<int, int> emitter_instance;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, emitter_instance.initialize());
 
-    cma_set_alloc_limit(1);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     emitter_instance.on(9, event_listener_add_to_first);
-    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+    FT_ASSERT(heap.control.denied_size);
+    FT_ASSERT_EQ(0U, heap.control.allocation_slots);
 
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, emitter_instance.get_error());
     FT_ASSERT_EQ(0UL, emitter_instance.size());
@@ -191,15 +196,18 @@ FT_TEST(test_ft_event_emitter_growth_preserves_existing_listeners)
     return (1);
 }
 
-FT_TEST(test_ft_event_emitter_capacity_overflow_sets_error)
+FT_TEST(test_ft_event_emitter_retries_first_registration_after_failure)
 {
-    ft_event_emitter<int, int> emitter_instance;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, emitter_instance.initialize());
-    cma_set_alloc_limit(1);
-    emitter_instance.on(1, event_listener_add_to_first);
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, emitter_instance.get_error());
-    FT_ASSERT(emitter_instance.empty());
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    ft_event_emitter<int, int> emitter;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, emitter.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+    emitter.on(1, event_listener_add_to_first);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, emitter.get_error());
+    emitter.on(1, event_listener_add_to_first);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, emitter.get_error());
+    FT_ASSERT_EQ(1U, emitter.size());
     return (1);
 }
 

@@ -17,6 +17,10 @@ template <typename ElementType>
 class ft_queue
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct blocking_storage_probe;
+        friend struct pool_probe;
+#endif
         struct QueueNode
         {
             ElementType _data;

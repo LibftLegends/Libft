@@ -1,5 +1,7 @@
 # Printf descriptor argument helpers
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 The [source](../../Modules/Printf/printf_print_args.cpp) implements the internal descriptor helpers. The [existing helper bodies](../../Test/Test/test_printf_print_args.cpp) assert ordinary text and numeric output, null strings and pointers, no output for null or failed counts on selected calls, and one failed integer write. Use a scoped `su_set_write_syscall_hook` with preallocated capture state. End injection before asserting and compare the actual submitted byte spans with the expected ones. The cases below call the helper directly and do not duplicate descriptor format-engine failures.
 
 | ID | Independent call or failure | Required observation |

@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_vector_probe.hpp"
 #include "../../Modules/Parser/dom.hpp"
 #include "../../Modules/JSon/document.hpp"
 #include "../../Modules/JSon/json_dom_bridge.hpp"
@@ -226,6 +227,7 @@ FT_TEST(test_dom_schema_propagates_diagnostic_allocation_failure)
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, schema.get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, report.get_error());
     FT_ASSERT_EQ(FT_FALSE, report.valid());
     FT_ASSERT(report.errors().empty());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, schema.validate(document, report));
@@ -265,6 +267,12 @@ FT_TEST(test_dom_schema_reports_missing_required_nodes)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, report.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, schema.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, document.destroy());
+    FT_ASSERT(!document._root);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, document._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, report._initialised_state);
+    FT_ASSERT_EQ(0U, parser_vector_probe::count(report._errors));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, schema._initialised_state);
+    FT_ASSERT_EQ(0U, parser_vector_probe::count(schema._rules));
     return (1);
 }
 

@@ -1,5 +1,43 @@
 # Math broader review progress
 
+[Math dual number and spline owners draft registrations](math_owner_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math big number wrappers draft registrations](math_big_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math linear algebra mutex management draft registrations](math_linear_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math polynomial and spline guards draft registrations](math_polynomial_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math transform and interval boundaries draft registrations](math_transforms_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math spline ownership draft registrations](math_spline_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math FFT and convolution draft registrations](math_spectral_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math roll allocation draft registrations](math_roll_allocation_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math roll expressions and helpers draft registrations](math_roll_boundaries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math integer classification draft registrations](math_integer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math statistics draft registrations](math_statistics_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math automatic differentiation failures draft registrations](math_ad_faults_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math automatic differentiation results draft registrations](math_ad_results_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math automatic differentiation guards draft registrations](math_ad_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math dual number proxy draft registrations](math_proxy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math owner locks draft registrations](math_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math single locks and transforms draft registrations](math_unary_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math binary lock errors draft registrations](math_binary_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Reconciled 83 earlier cases](math_reconciliation.md). The additional lock-count assertions await verification.
+
 The broader source and registered-test review is complete for the families listed in the [Math build manifest](../../mk/modules/Math.mk). The inventories record accepted cases, existing-body corrections, and source or contract work before implementation and native Windows verification.
 
 | Family | Evidence and remaining review |

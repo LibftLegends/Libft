@@ -1,5 +1,7 @@
 # Linear algebra owner lock-failure follow-up
 
+[Math owner locks draft registrations](math_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static inventory of copy, explicit-move, and rvalue-initialize failures caused by locking a live source owner. No source, test, or build files were changed; no builds or tests were run.
 
 This supplements [math_owners.md](math_owners.md), [public guards](math_linear_algebra_public_guards.md), and [operation locks](math_linear_algebra_operation_locks.md). Those inventories cover lifecycle and operation behavior broadly; this page narrows to source-lock failure during owner transfer and the diagnostic visible afterward.

@@ -1,5 +1,7 @@
 # Big Number arithmetic and allocation checkpoints
 
+[CPP_class number arithmetic draft registrations](cpp_class_number_arithmetic_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Evidence comes from the [implementation](../../Modules/CPP_class/cpp_class_big_number.cpp), [arithmetic tests](../../Test/Test/test_big_number_arithmetic.cpp), [proxy tests](../../Test/Test/test_cpp_class_big_number_operation_errors.cpp), and [mutex tests](../../Test/Test/test_big_number_mutex.cpp). Each missing ID is one registration.
 
 Construct operands before activating the [CMA failure controller](../../Test/Test/test_cma_failure_injection.cpp). Capture ordinary allocation attempts and sizes at callback entry, including failed requests. Assert proxy and class error before another operation changes class TLS. Check canonical zero and resource ownership after failure. After the failed proxy leaves scope, check its tracked slots are gone before ending the controller. Restore allocation and retry the same entry point with unchanged operands.

@@ -1031,3 +1031,215 @@ FT_TEST(test_networking_event_loop_peer_close_reports_error_or_hangup)
     close_one_socket(descriptors[0]);
     return (1);
 }
+
+#include "../../Modules/PThread/pthread_internal.hpp"
+
+// NED-E01
+FT_TEST(test_networking_loop_initialize_null)
+{
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_initialize(ft_nullptr));
+    return (1);
+}
+
+// NED-E02
+FT_TEST(test_networking_loop_destroy_null)
+{
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_destroy(ft_nullptr));
+    return (1);
+}
+
+// NED-E09
+FT_TEST(test_networking_loop_interrupt_null)
+{
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_interrupt(ft_nullptr));
+    return (1);
+}
+
+// NED-E10
+FT_TEST(test_networking_loop_prepare_thread_safety_null)
+{
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_prepare_thread_safety(ft_nullptr));
+    return (1);
+}
+
+// NED-E11
+FT_TEST(test_networking_loop_lock_null)
+{
+    ft_bool acquired = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_lock(ft_nullptr, &acquired));
+    FT_ASSERT_EQ(FT_FALSE, acquired);
+    return (1);
+}
+
+// NED-E03
+FT_TEST(test_networking_loop_first_mutex_failure)
+{
+    event_loop loop = {};
+    pt_mutex_fail_native_allocation_for_test = true;
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, event_loop_initialize(&loop));
+    FT_ASSERT(loop.mutex == ft_nullptr && loop.wait_mutex == ft_nullptr);
+    FT_ASSERT(loop.registrations == ft_nullptr && loop.backend_events == ft_nullptr);
+    FT_ASSERT_EQ(-1, loop.backend_descriptor);
+    FT_ASSERT_EQ(-1, loop.wakeup_read_descriptor);
+    FT_ASSERT_EQ(-1, loop.wakeup_write_descriptor);
+    return (1);
+}
+
+// NED-E04
+FT_TEST(test_networking_loop_repeat_destroy)
+{
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    FT_ASSERT(loop.mutex == ft_nullptr && loop.wait_mutex == ft_nullptr);
+    FT_ASSERT(loop.registrations == ft_nullptr && loop.backend_events == ft_nullptr);
+    FT_ASSERT_EQ(-1, loop.backend_descriptor);
+    FT_ASSERT_EQ(-1, loop.wakeup_read_descriptor);
+    FT_ASSERT_EQ(-1, loop.wakeup_write_descriptor);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    FT_ASSERT(loop.mutex == ft_nullptr && loop.wait_mutex == ft_nullptr);
+    FT_ASSERT(loop.registrations == ft_nullptr && loop.backend_events == ft_nullptr);
+    FT_ASSERT_EQ(-1, loop.backend_descriptor);
+    FT_ASSERT_EQ(-1, loop.wakeup_read_descriptor);
+    FT_ASSERT_EQ(-1, loop.wakeup_write_descriptor);
+    return (1);
+}
+
+// NED-E05
+FT_TEST(test_networking_loop_empty_interest)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_add_interest(&loop, socket.get_fd(), EVENT_LOOP_INTEREST_READ));
+    const auto before = loop.registrations[0];
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_add_interest(&loop, socket.get_fd(), 0U));
+    FT_ASSERT_EQ(1U, loop.registration_count);
+    FT_ASSERT_EQ(before.interest_mask, loop.registrations[0].interest_mask);
+    FT_ASSERT_EQ(before.file_descriptor, loop.registrations[0].file_descriptor);
+    FT_ASSERT_EQ(before.generation, loop.registrations[0].generation);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}
+
+// NED-E06
+FT_TEST(test_networking_loop_unknown_remove_interest)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_add_interest(&loop, socket.get_fd(), EVENT_LOOP_INTEREST_READ));
+    const auto before = loop.registrations[0];
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_remove_interest(&loop, socket.get_fd(), 0x80000000U));
+    FT_ASSERT_EQ(1U, loop.registration_count);
+    FT_ASSERT_EQ(before.interest_mask, loop.registrations[0].interest_mask);
+    FT_ASSERT_EQ(before.file_descriptor, loop.registrations[0].file_descriptor);
+    FT_ASSERT_EQ(before.generation, loop.registrations[0].generation);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}
+
+// NED-E18
+FT_TEST(test_networking_loop_unknown_add_interest)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_add_interest(&loop, socket.get_fd(), EVENT_LOOP_INTEREST_READ));
+    const auto before = loop.registrations[0];
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_add_interest(&loop, socket.get_fd(), 0x80000000U));
+    FT_ASSERT_EQ(1U, loop.registration_count);
+    FT_ASSERT_EQ(before.interest_mask, loop.registrations[0].interest_mask);
+    FT_ASSERT_EQ(before.file_descriptor, loop.registrations[0].file_descriptor);
+    FT_ASSERT_EQ(before.generation, loop.registrations[0].generation);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}
+
+// NED-E07
+FT_TEST(test_networking_loop_null_count)
+{
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    event_loop_ready_event event = {23, 45U, 67};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_wait(&loop, &event, 1U, ft_nullptr, 0));
+    FT_ASSERT_EQ(23, event.file_descriptor);
+    FT_ASSERT_EQ(45U, event.ready_mask);
+    FT_ASSERT_EQ(67, event.error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}
+
+// NED-E08
+FT_TEST(test_networking_loop_negative_timeout)
+{
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    event_loop_ready_event event = {23, 45U, 67};
+    uint32_t count = 99U;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, event_loop_wait(&loop, &event, 1U, &count, -2));
+    FT_ASSERT_EQ(99U, count);
+    FT_ASSERT_EQ(23, event.file_descriptor);
+    FT_ASSERT_EQ(45U, event.ready_mask);
+    FT_ASSERT_EQ(67, event.error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}
+
+// NED-E12
+FT_TEST(test_networking_loop_udp_null_read)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    FT_ASSERT_EQ(-1, udp_event_loop_wait_read(ft_nullptr, socket, 0));
+    return (1);
+}
+
+// NED-E13
+FT_TEST(test_networking_loop_udp_null_write)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    FT_ASSERT_EQ(-1, udp_event_loop_wait_write(ft_nullptr, socket, 0));
+    return (1);
+}
+
+// NED-E14
+FT_TEST(test_networking_loop_udp_null_buffer_send)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    socklen_t length = sizeof(address);
+    FT_ASSERT_EQ(-1, udp_event_loop_send(&loop, socket, ft_nullptr, 1U, 0,
+        reinterpret_cast<sockaddr *>(&address), length, 0));
+    FT_ASSERT_EQ(sizeof(address), length);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}
+
+// NED-E15
+FT_TEST(test_networking_loop_udp_null_buffer_receive)
+{
+    udp_socket socket;
+    sockaddr_in address = {};
+    FT_ASSERT_EQ(0, bind_udp_loopback(socket, address));
+    event_loop loop = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_initialize(&loop));
+    socklen_t length = sizeof(address);
+    FT_ASSERT_EQ(-1, udp_event_loop_receive(&loop, socket, ft_nullptr, 1U, 0,
+        reinterpret_cast<sockaddr *>(&address), &length, 0));
+    FT_ASSERT_EQ(sizeof(address), length);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event_loop_destroy(&loop));
+    return (1);
+}

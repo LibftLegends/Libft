@@ -37,13 +37,13 @@ class matrix2
         int32_t initialize(double m00, double m01, double m10, double m11) noexcept;
         int32_t initialize(const matrix2 &other) noexcept;
         int32_t initialize(matrix2 &&other) noexcept;
-        uint32_t destroy() noexcept;
+        int32_t destroy() noexcept;
         int32_t move(matrix2 &other) noexcept;
         vector2 transform(const vector2 &vector) const;
         matrix2 multiply(const matrix2 &other) const;
         matrix2 invert() const;
-        uint32_t enable_thread_safety() noexcept;
-        uint32_t disable_thread_safety() noexcept;
+        int32_t enable_thread_safety() noexcept;
+        int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
         int32_t get_error() const noexcept;
         const char *get_error_str() const noexcept;

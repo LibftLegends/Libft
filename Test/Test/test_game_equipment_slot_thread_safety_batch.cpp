@@ -158,6 +158,7 @@ FT_TEST(test_game_equipment_null_head_item_is_rejected)
     ft_sharedptr<game_item> item;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, value.equip(EQUIP_HEAD, item));
     return (1);
 }
@@ -168,6 +169,7 @@ FT_TEST(test_game_equipment_null_chest_item_is_rejected)
     ft_sharedptr<game_item> item;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, value.equip(EQUIP_CHEST, item));
     return (1);
 }
@@ -178,6 +180,7 @@ FT_TEST(test_game_equipment_null_weapon_item_is_rejected)
     ft_sharedptr<game_item> item;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, value.equip(EQUIP_WEAPON, item));
     return (1);
 }

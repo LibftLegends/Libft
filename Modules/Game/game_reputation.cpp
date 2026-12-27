@@ -37,7 +37,6 @@ game_reputation::game_reputation() noexcept
     : _milestones(), _reps(), _total_rep(0), _current_rep(0),
       _mutex(ft_nullptr), _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 

@@ -1,5 +1,7 @@
 # JSON document per-operation lock failures
 
+[JSON document locks and I/O draft registrations](json_document_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [document implementation](../../Modules/JSon/json_document.cpp) takes the optional recursive lock before entering each listed operation. Review of the [registered document bodies](../../Test/Test/test_json_document.cpp) found an allocation failure test with source safety enabled and no scoped per-method lock rejection. Internal serializer and tree-helper cases are handled separately.
 
 Use a populated initialized document with a real enabled mutex. Prepare valid bounded arguments and arm `pt_recursive_mutex_lock_override_error_code` around one exact call. Reset it before assertions that could return early. For status methods, also assert the returned code. For pointer and void methods, capture the document diagnostic immediately after reset and before any successful follow-up operation can replace it. Verify no published mutations or resource transfer and that ordinary retry reaches the intended operation. Failure here precedes body-specific argument, serialization, or I/O work.

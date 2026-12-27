@@ -1,5 +1,7 @@
 # `json_document` lifecycle and guard test cases
 
+[JSON document lifecycle draft registrations](json_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#json_document-66) lists 66 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 ## Scope and counting rule

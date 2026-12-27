@@ -2,7 +2,7 @@
 #include "../../Modules/Networking/networking_test_hooks.hpp"
 #include "../../Modules/Networking/networking_nat_traversal.hpp"
 #include "../../Modules/Networking/networking_simulator.hpp"
-#include "networking_test_support.hpp"
+#include "test_networking_transport_fixture.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
 FT_TEST(test_networking_failure_injection_rejects_invalid_schedule)
@@ -187,6 +187,7 @@ FT_TEST(test_networking_simulator_and_nat_queues_fail_after_ordinal)
     FT_ASSERT_EQ(1U, networking_test_failure_count(
         NETWORKING_TEST_SIMULATOR_QUEUE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, networking_test_failure_end());
+    FT_ASSERT(transport_state_probe::only_drop(simulator));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, simulator.destroy());
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, traversal.initialize(1U, 100U));

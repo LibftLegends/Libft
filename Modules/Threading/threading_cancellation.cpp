@@ -57,17 +57,17 @@ int32_t ft_cancellation_state::initialize() noexcept
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         errno_abort_lifecycle(this->_initialised_state, "ft_cancellation_state::initialize", "called while object is already initialised");
-        return (FT_ERR_INVALID_STATE);
+        return (set_error(FT_ERR_INVALID_STATE));
     }
     this->_cancelled.store(FT_FALSE);
     callbacks_initialize_error = this->_callbacks.initialize();
     if (callbacks_initialize_error != FT_ERR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (callbacks_initialize_error);
+        return (set_error(callbacks_initialize_error));
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    return (FT_ERR_SUCCESS);
+    return (set_error(FT_ERR_SUCCESS));
 }
 
 int32_t ft_cancellation_state::destroy() noexcept
@@ -80,8 +80,7 @@ int32_t ft_cancellation_state::destroy() noexcept
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     }
     disable_error = this->disable_thread_safety();
     callbacks_destroy_error = FT_ERR_SUCCESS;
@@ -95,10 +94,10 @@ int32_t ft_cancellation_state::destroy() noexcept
     (void)this->unlock_internal(lock_acquired);
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (disable_error);
+        return (set_error(disable_error));
     if (lock_error != FT_ERR_SUCCESS)
-        return (lock_error);
-    return (callbacks_destroy_error);
+        return (set_error(lock_error));
+    return (set_error(callbacks_destroy_error));
 }
 
 int32_t ft_cancellation_state::move(ft_cancellation_state &other) noexcept
@@ -106,26 +105,27 @@ int32_t ft_cancellation_state::move(ft_cancellation_state &other) noexcept
     ft_bool lock_acquired;
     int32_t lock_error;
 
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
+    errno_abort_if_uninitialised(other._initialised_state, "ft_cancellation_state::move");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        errno_abort_lifecycle(
-            other._initialised_state,
-            "ft_cancellation_state::move",
-            "called with source object that is not initialised");
-        return (FT_ERR_INVALID_STATE);
+        int32_t result = this->destroy();
+
+        if (result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(result));
     }
     if (this == &other)
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
     if (this->initialize() != FT_ERR_SUCCESS)
-        return (FT_ERR_INVALID_STATE);
+        return (set_error(FT_ERR_INVALID_STATE));
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
     {
         (void)this->destroy();
-        return (lock_error);
+        return (set_error(lock_error));
     }
     ft_size_t index;
     int32_t callback_error;
@@ -136,19 +136,18 @@ int32_t ft_cancellation_state::move(ft_cancellation_state &other) noexcept
     while (index < other._callbacks.size())
     {
         callback_error = this->_callbacks.push_back(other._callbacks[index]);
+        if (callback_error == FT_ERR_SUCCESS && !this->_callbacks[index])
+            callback_error = FT_ERR_NO_MEMORY;
         if (callback_error != FT_ERR_SUCCESS)
         {
             (void)this->unlock_internal(lock_acquired);
             (void)this->destroy();
-            return (callback_error);
+            return (set_error(callback_error));
         }
         index += 1;
     }
     (void)this->unlock_internal(lock_acquired);
-    other._cancelled.store(FT_FALSE);
-    other._callbacks.clear();
-    other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (FT_ERR_SUCCESS);
+    return (set_error(other.destroy()));
 }
 
 int32_t ft_cancellation_state::register_callback(const ft_function<void()> &callback) noexcept
@@ -159,20 +158,24 @@ int32_t ft_cancellation_state::register_callback(const ft_function<void()> &call
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_cancellation_state::register_callback");
     if (!callback)
-        return (FT_ERR_INVALID_ARGUMENT);
+        return (set_error(FT_ERR_INVALID_ARGUMENT));
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
-        return (lock_error);
+        return (set_error(lock_error));
     if (this->_cancelled.load() == FT_TRUE)
     {
         (void)this->unlock_internal(lock_acquired);
         callback();
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     }
-    callback_error = this->_callbacks.push_back(callback);
+    ft_function<void()> pending(callback);
+    if (!pending)
+        callback_error = FT_ERR_NO_MEMORY;
+    else
+        callback_error = this->_callbacks.push_back(ft_move(pending));
     (void)this->unlock_internal(lock_acquired);
-    return (callback_error);
+    return (set_error(callback_error));
 }
 
 int32_t ft_cancellation_state::request_cancel() noexcept
@@ -215,17 +218,17 @@ int32_t ft_cancellation_state::enable_thread_safety() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_cancellation_state::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
-        return (FT_ERR_ALREADY_INITIALISED);
+        return (set_error(FT_ERR_ALREADY_INITIALISED));
     this->_mutex = new (std::nothrow) pt_recursive_mutex();
     if (this->_mutex == ft_nullptr)
-        return (FT_ERR_NO_MEMORY);
+        return (set_error(FT_ERR_NO_MEMORY));
     if (this->_mutex->initialize() != FT_ERR_SUCCESS)
     {
         delete this->_mutex;
         this->_mutex = ft_nullptr;
-        return (FT_ERR_NO_MEMORY);
+        return (set_error(FT_ERR_NO_MEMORY));
     }
-    return (FT_ERR_SUCCESS);
+    return (set_error(FT_ERR_SUCCESS));
 }
 
 int32_t ft_cancellation_state::disable_thread_safety() noexcept
@@ -235,11 +238,11 @@ int32_t ft_cancellation_state::disable_thread_safety() noexcept
 
     mutex_pointer = this->_mutex;
     if (mutex_pointer == ft_nullptr)
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     this->_mutex = ft_nullptr;
     destroy_error = mutex_pointer->destroy();
     delete mutex_pointer;
-    return (destroy_error);
+    return (set_error(destroy_error));
 }
 
 int32_t ft_cancellation_state::get_error() const noexcept
@@ -322,23 +325,23 @@ int32_t ft_cancellation_source::initialize() noexcept
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         errno_abort_lifecycle(this->_initialised_state, "ft_cancellation_source::initialize", "called while object is already initialised");
-        return (FT_ERR_INVALID_STATE);
+        return (set_error(FT_ERR_INVALID_STATE));
     }
     this->_state = new (std::nothrow) ft_cancellation_state();
     if (this->_state == ft_nullptr)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_NO_MEMORY);
+        return (set_error(FT_ERR_NO_MEMORY));
     }
     if (this->_state->initialize() != FT_ERR_SUCCESS)
     {
         delete this->_state;
         this->_state = ft_nullptr;
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_INVALID_STATE);
+        return (set_error(FT_ERR_INVALID_STATE));
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    return (FT_ERR_SUCCESS);
+    return (set_error(FT_ERR_SUCCESS));
 }
 
 int32_t ft_cancellation_source::destroy() noexcept
@@ -346,8 +349,7 @@ int32_t ft_cancellation_source::destroy() noexcept
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     }
     if (this->_state != ft_nullptr)
     {
@@ -356,28 +358,29 @@ int32_t ft_cancellation_source::destroy() noexcept
         this->_state = ft_nullptr;
     }
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (FT_ERR_SUCCESS);
+    return (set_error(FT_ERR_SUCCESS));
 }
 
 int32_t ft_cancellation_source::move(ft_cancellation_source &other) noexcept
 {
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
+    errno_abort_if_uninitialised(other._initialised_state, "ft_cancellation_source::move");
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
-        errno_abort_lifecycle(
-            other._initialised_state,
-            "ft_cancellation_source::move",
-            "called with source object that is not initialised");
-        return (FT_ERR_INVALID_STATE);
+        int32_t result = this->destroy();
+
+        if (result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (set_error(result));
     }
     if (this == &other)
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
     this->_state = other._state;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._state = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (FT_ERR_SUCCESS);
+    return (set_error(FT_ERR_SUCCESS));
 }
 
 ft_cancellation_token ft_cancellation_source::get_token() const noexcept
@@ -390,8 +393,8 @@ int32_t ft_cancellation_source::request_cancel() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_cancellation_source::request_cancel");
     if (this->_state == ft_nullptr)
-        return (FT_ERR_INVALID_STATE);
-    return (this->_state->request_cancel());
+        return (set_error(FT_ERR_INVALID_STATE));
+    return (set_error(this->_state->request_cancel()));
 }
 
 ft_bool ft_cancellation_source::is_cancellation_requested() const noexcept

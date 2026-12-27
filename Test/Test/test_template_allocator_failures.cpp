@@ -1,3 +1,4 @@
+#include "test_parser_dom_fixture.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/Template/vector.hpp"
 #include "../../Modules/Template/map.hpp"
@@ -70,7 +71,8 @@ FT_TEST(test_ft_vector_preserves_element_copy_errors_after_unlock)
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, copy_last_error);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, move_error);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, move_last_error);
-    FT_ASSERT_EQ(0U, copied.size());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, copied.is_initialised());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copied.initialize());
     FT_ASSERT_EQ(1U, source.size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, copied.copy_from(source));
     FT_ASSERT_EQ(1U, copied.size());
@@ -80,21 +82,21 @@ FT_TEST(test_ft_vector_preserves_element_copy_errors_after_unlock)
 
 FT_TEST(test_ft_map_resize_allocation_failure_sets_errno)
 {
-    ft_map<int, int> map_instance(1);
-
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, map_instance.initialize());
-
-    map_instance.insert(1, 1);
-
-    cma_set_alloc_limit(1);
-    map_instance.insert(2, 2);
-    cma_set_alloc_limit(0);
-
-    size_t expected_map_size;
-
-    expected_map_size = 1;
-    FT_ASSERT_EQ(expected_map_size, map_instance.size());
-
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    ft_map<int32_t, int32_t> owner(1U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    owner.insert(1, 10);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.get_error());
+    int32_t value = 20;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+    owner.insert(2, value);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, owner.get_error());
+    using entry = Pair<int32_t, int32_t>;
+    FT_ASSERT_EQ(2U * sizeof(entry), heap.control.denied_size);
+    FT_ASSERT_EQ(1U, heap.control.allocation_slots);
+    FT_ASSERT_EQ(10, owner.at(1));
+    FT_ASSERT_EQ(1U, owner.size());
     return (1);
 }
 

@@ -192,6 +192,7 @@ FT_TEST(test_live_crafting_query_matches_snapshot_with_large_sparse_slot_ids)
     game_crafting_query_result live = {};
     game_crafting_query_result captured = {};
     ft_vector<game_crafting_missing_ingredient> missing;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, missing.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, crafting.query_recipe(85, inventory, &live, &missing));
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         crafting.query_recipe_at_station_snapshot(85, snapshot, 0, &captured, &missing));
@@ -617,6 +618,7 @@ FT_TEST(test_prepared_craft_requires_registered_station)
     game_crafting_prepared prepared;
     game_crafting_query_result query = {};
     ft_vector<game_crafting_missing_ingredient> missing;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, missing.initialize());
     ft_vector<game_crafting_ingredient> legacy_ingredients;
     ft_sharedptr<game_item> input;
     ft_sharedptr<game_item> legacy_input;
@@ -678,6 +680,7 @@ FT_TEST(test_prepared_craft_alternative_ingredients_share_inventory_units)
     game_crafting_prepared prepared;
     game_crafting_query_result query = {};
     ft_vector<game_crafting_missing_ingredient> missing;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, missing.initialize());
     ft_vector<game_crafting_ingredient> ingredients;
     game_crafting_ingredient alternative;
     game_crafting_ingredient exact;

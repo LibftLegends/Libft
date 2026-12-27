@@ -1,5 +1,7 @@
 # Result and status test inventory
 
+[Template result draft registrations](template_result_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed `Modules/Template/result.hpp`, its compile fixture, Libft's lifecycle rules, and the direct registered tests. The wrapper currently distinguishes empty success, a stored value, and an error. It uses inline value storage and allocates only when a caller invokes a heap factory. The operations below use the observed value/ownership contract. The source decisions record where that contract needs reconciliation with the repository's general lifecycle rules.
 
 ## Value lifetime and state transitions

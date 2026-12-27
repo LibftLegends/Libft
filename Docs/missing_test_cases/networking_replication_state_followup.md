@@ -1,5 +1,11 @@
 # Networking replication lifecycle boundaries
 
+[Networking replication arguments draft registrations](networking_rep_arguments_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking replication owners draft registrations](networking_rep_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking replication receivers draft registrations](networking_rep_receivers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [replication operation checklist](networking_replication_followup.md) owns ordinary revision and budget outcomes. This companion covers lifecycle receiver and argument states separately. Use cooperative in-memory fixtures and the [native lifecycle child fixture](errno_diagnostic_cases.md). U is default uninitialized. D is explicitly destroyed. All other owners and arguments must be valid.
 
 ## Receiver aborts

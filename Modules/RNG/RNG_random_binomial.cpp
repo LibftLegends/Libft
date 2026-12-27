@@ -1,3 +1,4 @@
+#include <cmath>
 #include <limits>
 
 #include "rng.hpp"
@@ -9,7 +10,7 @@ int32_t ft_random_binomial(int32_t trial_count, double success_probability)
     ft_init_random_engine();
     if (trial_count < 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (success_probability < 0.0)
+    if (!std::isfinite(success_probability) || success_probability < 0.0)
         return (FT_ERR_INVALID_ARGUMENT);
     if (trial_count == 0)
         return (0);

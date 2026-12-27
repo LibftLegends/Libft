@@ -16,18 +16,18 @@ int32_t ft_fd_istream::enable_thread_safety(void) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_fd_istream::enable_thread_safety");
     if (this->_mutex != ft_nullptr)
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     mutex_pointer = new (std::nothrow) pt_recursive_mutex();
     if (mutex_pointer == ft_nullptr)
-        return (FT_ERR_NO_MEMORY);
+        return (set_error(FT_ERR_NO_MEMORY));
     initialize_error = mutex_pointer->initialize();
     if (initialize_error != FT_ERR_SUCCESS)
     {
         delete mutex_pointer;
-        return (initialize_error);
+        return (set_error(initialize_error));
     }
     this->_mutex = mutex_pointer;
-    return (FT_ERR_SUCCESS);
+    return (set_error(FT_ERR_SUCCESS));
 }
 
 int32_t ft_fd_istream::disable_thread_safety(void) noexcept
@@ -35,11 +35,11 @@ int32_t ft_fd_istream::disable_thread_safety(void) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_fd_istream::disable_thread_safety");
     if (this->_mutex == ft_nullptr)
-        return (FT_ERR_SUCCESS);
+        return (set_error(FT_ERR_SUCCESS));
     int32_t destroy_error = this->_mutex->destroy();
     delete this->_mutex;
     this->_mutex = ft_nullptr;
-    return (destroy_error);
+    return (set_error(destroy_error));
 }
 
 ft_bool ft_fd_istream::is_thread_safe(void) const noexcept

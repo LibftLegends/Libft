@@ -128,10 +128,17 @@ FT_TEST(test_kv_store_entry_failed_replacement_preserves_existing_value)
     kv_store_entry entry;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, entry.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, entry.set_value("original"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entry.configure_expiration(FT_TRUE, 371));
     cma_set_alloc_limit(1);
     const int32_t error_code = entry.set_value("a larger replacement");
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error_code);
+    ft_bool active = FT_FALSE;
+    int64_t timestamp = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entry.has_expiration(active));
+    FT_ASSERT_EQ(FT_TRUE, active);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entry.get_expiration(timestamp));
+    FT_ASSERT_EQ(371, timestamp);
     const char *value = ft_nullptr;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, entry.get_value_pointer(&value));
     FT_ASSERT_EQ(0, ft_strcmp(value, "original"));

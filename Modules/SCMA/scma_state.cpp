@@ -31,9 +31,18 @@ static int32_t g_scma_initialised = 0;
 static thread_local scma_allocation_site g_scma_failing_site =
     scma_allocation_site::none;
 static thread_local ft_size_t g_scma_failed_attempts = 0;
+static thread_local ft_bool g_scma_first_only = FT_FALSE;
+thread_local void (*scma_release_for_test)(const void *, ft_size_t) = ft_nullptr;
+
+void scma_fail_first_growth_for_test(void)
+{
+    scma_test_fail_allocations_at(scma_allocation_site::grow_block_table);
+    g_scma_first_only = FT_TRUE;
+}
 
 void scma_test_fail_allocations_at(scma_allocation_site site)
 {
+    g_scma_first_only = FT_FALSE;
     g_scma_failing_site = site;
     g_scma_failed_attempts = 0;
     return ;
@@ -49,6 +58,8 @@ ft_size_t scma_test_stop_failing_allocations(void)
 ft_bool scma_should_fail_allocation(scma_allocation_site site)
 {
     if (site != g_scma_failing_site)
+        return (FT_FALSE);
+    if (g_scma_first_only && g_scma_failed_attempts)
         return (FT_FALSE);
     ++g_scma_failed_attempts;
     return (FT_TRUE);

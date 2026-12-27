@@ -1,5 +1,7 @@
 # RNG owner lifecycle hold reconciliation
 
+[RNG deck and loot draft registrations](rng_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: reconcile the 24 U/D cells in `rng_deck_loot_lifecycle.md` (RLO-X01–X12) against the current owner implementations and the vector lifecycle policy. U means default/uninitialized; D means explicitly destroyed. This is an inventory and disposition document; it does not change production or test code.
 
 ## Evidence

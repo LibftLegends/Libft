@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "networking_secure_channel.hpp"
 
 #ifdef LIBFT_TEST_BUILD
@@ -31,6 +32,9 @@ networking_secure_channel::~networking_secure_channel() noexcept
 int32_t networking_secure_channel::initialize(const uint8_t *key, ft_size_t key_length,
     const uint8_t *initialization_vector, ft_size_t initialization_vector_length) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_secure_channel::initialize", "already initialised");
     if (key == ft_nullptr || initialization_vector == ft_nullptr
         || key_length != 32U
         || initialization_vector_length != sizeof(this->_send_initialization_vector))
@@ -44,10 +48,11 @@ int32_t networking_secure_channel::initialize_directional(
     const uint8_t send_initialization_vector[12],
     const uint8_t receive_initialization_vector[12]) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_secure_channel::initialize_directional", "already initialised");
     int32_t result;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     if (send_key == ft_nullptr || receive_key == ft_nullptr
         || send_initialization_vector == ft_nullptr
         || receive_initialization_vector == ft_nullptr)
@@ -158,6 +163,8 @@ ft_bool networking_secure_channel::test_secret_state_is_wiped() const noexcept
 
 int32_t networking_secure_channel::update_key_epoch(uint64_t next_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::update_key_epoch");
     uint8_t next_send_key[32];
     uint8_t next_receive_key[32];
     uint8_t next_send_initialization_vector[12];
@@ -215,7 +222,7 @@ int32_t networking_secure_channel::update_key_epoch(uint64_t next_epoch) noexcep
             != FT_FALSE)
             result = FT_ERR_NO_MEMORY;
         else
-            result = this->_send_backend.swap(next_send_backend);
+            result = this->_send_backend.exchange_state(next_send_backend);
         if (result == FT_ERR_SUCCESS)
             send_backend_swapped = FT_TRUE;
         if (result == FT_ERR_SUCCESS)
@@ -224,7 +231,7 @@ int32_t networking_secure_channel::update_key_epoch(uint64_t next_epoch) noexcep
                     NETWORKING_TEST_SECURE_SWAP_RECEIVE) != FT_FALSE)
                 result = FT_ERR_NO_MEMORY;
             else
-                result = this->_receive_backend.swap(next_receive_backend);
+                result = this->_receive_backend.exchange_state(next_receive_backend);
             if (result == FT_ERR_SUCCESS)
                 receive_backend_swapped = FT_TRUE;
         }
@@ -235,7 +242,7 @@ int32_t networking_secure_channel::update_key_epoch(uint64_t next_epoch) noexcep
                 result = FT_ERR_NO_MEMORY;
             else
                 // The temporary now owns the old current receive backend.
-                result = this->_previous_receive_backend.swap(
+                result = this->_previous_receive_backend.exchange_state(
                     next_receive_backend);
         }
     }
@@ -245,11 +252,11 @@ int32_t networking_secure_channel::update_key_epoch(uint64_t next_epoch) noexcep
 
         rollback_result = FT_ERR_SUCCESS;
         if (receive_backend_swapped != FT_FALSE)
-            rollback_result = this->_receive_backend.swap(
+            rollback_result = this->_receive_backend.exchange_state(
                 next_receive_backend);
         if (rollback_result == FT_ERR_SUCCESS
             && send_backend_swapped != FT_FALSE)
-            rollback_result = this->_send_backend.swap(next_send_backend);
+            rollback_result = this->_send_backend.exchange_state(next_send_backend);
         if (rollback_result != FT_ERR_SUCCESS)
             result = rollback_result;
     }
@@ -297,6 +304,8 @@ int32_t networking_secure_channel::update_key_epoch(uint64_t next_epoch) noexcep
 int32_t networking_secure_channel::update_send_key_epoch(
     uint64_t next_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::update_send_key_epoch");
     uint8_t next_key[32];
     uint8_t next_initialization_vector[12];
     networking_crypto_backend next_backend;
@@ -329,7 +338,7 @@ int32_t networking_secure_channel::update_send_key_epoch(
             != FT_FALSE)
             result = FT_ERR_NO_MEMORY;
         else
-            result = this->_send_backend.swap(next_backend);
+            result = this->_send_backend.exchange_state(next_backend);
     }
     if (result == FT_ERR_SUCCESS)
     {
@@ -351,6 +360,8 @@ int32_t networking_secure_channel::update_send_key_epoch(
 int32_t networking_secure_channel::update_receive_key_epoch(
     uint64_t next_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::update_receive_key_epoch");
     uint8_t next_key[32];
     uint8_t next_initialization_vector[12];
     networking_crypto_backend next_backend;
@@ -389,7 +400,7 @@ int32_t networking_secure_channel::update_receive_key_epoch(
                 NETWORKING_TEST_SECURE_SWAP_RECEIVE) != FT_FALSE)
             result = FT_ERR_NO_MEMORY;
         else
-            result = this->_receive_backend.swap(next_backend);
+            result = this->_receive_backend.exchange_state(next_backend);
         if (result == FT_ERR_SUCCESS)
             receive_backend_swapped = FT_TRUE;
         if (result == FT_ERR_SUCCESS)
@@ -398,7 +409,7 @@ int32_t networking_secure_channel::update_receive_key_epoch(
                     NETWORKING_TEST_SECURE_SWAP_PREVIOUS) != FT_FALSE)
                 result = FT_ERR_NO_MEMORY;
             else
-                result = this->_previous_receive_backend.swap(
+                result = this->_previous_receive_backend.exchange_state(
                     next_backend);
         }
     }
@@ -408,7 +419,7 @@ int32_t networking_secure_channel::update_receive_key_epoch(
 
         rollback_result = FT_ERR_SUCCESS;
         if (receive_backend_swapped != FT_FALSE)
-            rollback_result = this->_receive_backend.swap(next_backend);
+            rollback_result = this->_receive_backend.exchange_state(next_backend);
         if (rollback_result != FT_ERR_SUCCESS)
             result = rollback_result;
     }
@@ -446,8 +457,8 @@ int32_t networking_secure_channel::update_receive_key_epoch(
 
 int32_t networking_secure_channel::clear_previous_receive_key() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::clear_previous_receive_key");
     if (this->_has_previous_receive_key == FT_FALSE)
         return (FT_ERR_SUCCESS);
     (void)this->_previous_receive_backend.destroy();
@@ -482,10 +493,18 @@ uint64_t networking_secure_channel::get_receive_key_epoch() const noexcept
 
 int32_t networking_secure_channel::move(networking_secure_channel &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_secure_channel::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     if (NETWORKING_TEST_SHOULD_FAIL(NETWORKING_TEST_SECURE_MOVE_INIT_SEND)
             != FT_FALSE
         || NETWORKING_TEST_SHOULD_FAIL(NETWORKING_TEST_SECURE_MOVE_INIT_RECEIVE)
@@ -500,17 +519,17 @@ int32_t networking_secure_channel::move(networking_secure_channel &other) noexce
     if (NETWORKING_TEST_SHOULD_FAIL(NETWORKING_TEST_SECURE_MOVE_SWAP_SEND)
         != FT_FALSE)
         return (FT_ERR_NO_MEMORY);
-    int32_t result = this->_send_backend.swap(other._send_backend);
+    int32_t result = this->_send_backend.exchange_state(other._send_backend);
     if (result != FT_ERR_SUCCESS)
         return (result);
     if (NETWORKING_TEST_SHOULD_FAIL(NETWORKING_TEST_SECURE_MOVE_SWAP_RECEIVE)
         != FT_FALSE)
         result = FT_ERR_NO_MEMORY;
     else
-        result = this->_receive_backend.swap(other._receive_backend);
+        result = this->_receive_backend.exchange_state(other._receive_backend);
     if (result != FT_ERR_SUCCESS)
     {
-        const int32_t rollback_result = this->_send_backend.swap(other._send_backend);
+        const int32_t rollback_result = this->_send_backend.exchange_state(other._send_backend);
         if (rollback_result != FT_ERR_SUCCESS)
             return (rollback_result);
         return (result);
@@ -519,12 +538,12 @@ int32_t networking_secure_channel::move(networking_secure_channel &other) noexce
         != FT_FALSE)
         result = FT_ERR_NO_MEMORY;
     else
-        result = this->_previous_receive_backend.swap(other._previous_receive_backend);
+        result = this->_previous_receive_backend.exchange_state(other._previous_receive_backend);
     if (result != FT_ERR_SUCCESS)
     {
-        int32_t rollback_result = this->_receive_backend.swap(other._receive_backend);
+        int32_t rollback_result = this->_receive_backend.exchange_state(other._receive_backend);
         if (rollback_result == FT_ERR_SUCCESS)
-            rollback_result = this->_send_backend.swap(other._send_backend);
+            rollback_result = this->_send_backend.exchange_state(other._send_backend);
         if (rollback_result != FT_ERR_SUCCESS)
             return (rollback_result);
         return (result);
@@ -677,6 +696,8 @@ ft_bool networking_secure_channel::seal(uint64_t packet_number,
     const uint8_t *plaintext, ft_size_t plaintext_length,
     ft_vector<uint8_t> &ciphertext, uint8_t authentication_tag[16]) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::seal");
     uint8_t nonce[12];
 
     if (ciphertext.is_initialised() == FT_CLASS_STATE_INITIALISED)
@@ -710,6 +731,8 @@ ft_bool networking_secure_channel::open(uint64_t packet_number,
     const uint8_t *ciphertext, ft_size_t ciphertext_length,
     const uint8_t authentication_tag[16], ft_vector<uint8_t> &plaintext) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::open");
     return (this->open_at_epoch(packet_number, this->_receive_key_epoch,
         associated_data, associated_data_length, ciphertext, ciphertext_length,
         authentication_tag, plaintext));
@@ -721,6 +744,8 @@ ft_bool networking_secure_channel::open_at_epoch(uint64_t packet_number,
     ft_size_t ciphertext_length, const uint8_t authentication_tag[16],
     ft_vector<uint8_t> &plaintext, ft_bool record_packet) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::open_at_epoch");
     uint8_t nonce[12];
     const uint8_t *initialization_vector;
     networking_crypto_backend *backend;
@@ -772,8 +797,8 @@ ft_bool networking_secure_channel::open_at_epoch(uint64_t packet_number,
 int32_t networking_secure_channel::commit_received_packet(
     uint64_t packet_number, uint64_t key_epoch) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::commit_received_packet");
     if (this->has_receive_epoch(key_epoch) == FT_FALSE)
         return (FT_ERR_PERMISSION_DENIED);
     if (key_epoch == this->_receive_key_epoch)
@@ -794,8 +819,8 @@ int32_t networking_secure_channel::commit_received_packet(
 ft_bool networking_secure_channel::has_receive_epoch(
     uint64_t key_epoch) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_FALSE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::has_receive_epoch");
     if (key_epoch == this->_receive_key_epoch)
         return (FT_TRUE);
     if (this->_has_previous_receive_key != FT_FALSE
@@ -806,6 +831,8 @@ ft_bool networking_secure_channel::has_receive_epoch(
 
 ft_bool networking_secure_channel::is_replay(uint64_t packet_number) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::is_replay");
     if (this->accepts_packet_number(packet_number) == FT_FALSE)
         return (FT_TRUE);
     return (FT_FALSE);
@@ -814,6 +841,8 @@ ft_bool networking_secure_channel::is_replay(uint64_t packet_number) const noexc
 ft_bool networking_secure_channel::is_replay_at_epoch(
     uint64_t packet_number, uint64_t key_epoch) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_secure_channel::is_replay_at_epoch");
     if (key_epoch == this->_receive_key_epoch)
     {
         if (this->accepts_packet_number(packet_number) == FT_FALSE)

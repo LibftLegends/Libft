@@ -136,19 +136,17 @@ FT_TEST(test_observability_bridge_async_span)
     ft_task_trace_event finish_event;
     unsigned long long root_span;
     unsigned long long trace_id;
-    t_monotonic_time_point now_point;
 
     observability_test_clear_spans();
     FT_ASSERT_EQ(0, observability_task_scheduler_bridge_initialize(&observability_test_exporter));
     root_span = task_scheduler_trace_generate_span_id();
     trace_id = task_scheduler_trace_generate_span_id();
-    now_point = time_monotonic_point_now();
 
     submit_event.phase = FT_TASK_TRACE_PHASE_SUBMITTED;
     submit_event.trace_id = trace_id;
     submit_event.parent_id = root_span;
     submit_event.label = g_ft_task_trace_label_async;
-    submit_event.timestamp = now_point;
+    submit_event.timestamp.milliseconds = 100;
     submit_event.thread_id = 0;
     submit_event.queue_depth = 1;
     submit_event.scheduled_depth = 0;
@@ -156,34 +154,38 @@ FT_TEST(test_observability_bridge_async_span)
     submit_event.worker_idle_count = 1;
     submit_event.timer_thread = false;
     task_scheduler_trace_emit(submit_event);
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
 
     start_event = submit_event;
     start_event.phase = FT_TASK_TRACE_PHASE_STARTED;
-    start_event.timestamp = time_monotonic_point_now();
+    start_event.timestamp.milliseconds = 107;
     start_event.thread_id = 42;
     start_event.queue_depth = 0;
     start_event.worker_active_count = 1;
     start_event.worker_idle_count = 0;
     task_scheduler_trace_emit(start_event);
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
 
     finish_event = start_event;
     finish_event.phase = FT_TASK_TRACE_PHASE_FINISHED;
-    finish_event.timestamp = time_monotonic_point_now();
+    finish_event.timestamp.milliseconds = 130;
+    finish_event.queue_depth = 3;
+    finish_event.scheduled_depth = 4;
+    finish_event.worker_active_count = 5;
+    finish_event.worker_idle_count = 6;
     task_scheduler_trace_emit(finish_event);
 
-    observability_test_wait_for_count(1);
     std::vector<ft_otel_span_metrics> spans = observability_test_snapshot();
     FT_ASSERT_EQ(static_cast<size_t>(1), spans.size());
     const ft_otel_span_metrics &span = spans[0];
     FT_ASSERT(span.span_id != 0);
     FT_ASSERT_EQ(root_span, span.parent_span_id);
     FT_ASSERT(span.label == g_ft_task_trace_label_async);
-    FT_ASSERT(span.queue_duration_ms >= 0);
-    FT_ASSERT(span.execution_duration_ms >= 0);
-    FT_ASSERT(span.total_duration_ms >= span.execution_duration_ms);
-    FT_ASSERT(span.total_duration_ms >= span.queue_duration_ms);
+    FT_ASSERT_EQ(7, span.queue_duration_ms);
+    FT_ASSERT_EQ(23, span.execution_duration_ms);
+    FT_ASSERT_EQ(30, span.total_duration_ms);
+    FT_ASSERT_EQ(3, span.queue_depth);
+    FT_ASSERT_EQ(4, span.scheduled_depth);
+    FT_ASSERT_EQ(5, span.worker_active_count);
+    FT_ASSERT_EQ(6, span.worker_idle_count);
     FT_ASSERT(!span.cancelled);
     FT_ASSERT(!span.timer_thread);
     FT_ASSERT(span.thread_id != 0);

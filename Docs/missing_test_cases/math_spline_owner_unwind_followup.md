@@ -1,5 +1,7 @@
 # Spline staged ownership and teardown
 
+[Math spline ownership draft registrations](math_spline_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [implementation](../../Modules/Math/math_polynomial.cpp), [existing spline owner tests](../../Test/Test/test_math_cubic_spline_lifecycle.cpp), and [vector implementation](../../Modules/Template/vector.hpp) govern this pass. [Existing owner cases](math_owners.md) own the first copy allocation failure, outer-source lock failures and mutex setup. [Spline build cases](math_polynomial_remaining.md) own initial construction and coefficient storage. This pass considers copying and moving an existing spline and destroying its owned resources.
 
 ## Staged allocation and nested lock failures

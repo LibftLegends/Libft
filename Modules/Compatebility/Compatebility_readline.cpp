@@ -5,6 +5,12 @@
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_terminal_test_hooks.hpp"
+# define CMP_TERMINAL_CALL(name) g_cmp_terminal_native.call_##name
+#else
+# define CMP_TERMINAL_CALL(name) ::name
+#endif
 #if defined(_WIN32) || defined(_WIN64)
 # include <windows.h>
 static DWORD g_orig_mode;
@@ -32,7 +38,7 @@ int32_t cmp_readline_enable_raw_mode(ft_bool *activated)
         *activated = FT_FALSE;
     if (g_raw_mode_active == FT_TRUE)
         return (FT_ERR_SUCCESS);
-    handle = GetStdHandle(STD_INPUT_HANDLE);
+    handle = CMP_TERMINAL_CALL(GetStdHandle)(STD_INPUT_HANDLE);
     if (handle == INVALID_HANDLE_VALUE)
     {
         int32_t error_code = cmp_map_last_error_to_ft_error();
@@ -44,7 +50,7 @@ int32_t cmp_readline_enable_raw_mode(ft_bool *activated)
         }
         return (error_code);
     }
-    if (!GetConsoleMode(handle, &mode))
+    if (!CMP_TERMINAL_CALL(GetConsoleMode)(handle, &mode))
     {
         int32_t error_code = cmp_map_last_error_to_ft_error();
 
@@ -56,7 +62,7 @@ int32_t cmp_readline_enable_raw_mode(ft_bool *activated)
         return (error_code);
     }
     const DWORD raw_mode = mode & ~(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT);
-    if (!SetConsoleMode(handle, raw_mode))
+    if (!CMP_TERMINAL_CALL(SetConsoleMode)(handle, raw_mode))
     {
         int32_t error_code = cmp_map_last_error_to_ft_error();
 
@@ -82,12 +88,12 @@ int32_t cmp_readline_disable_raw_mode()
     {
         return (FT_ERR_SUCCESS);
     }
-    handle = GetStdHandle(STD_INPUT_HANDLE);
+    handle = CMP_TERMINAL_CALL(GetStdHandle)(STD_INPUT_HANDLE);
     if (handle == INVALID_HANDLE_VALUE)
     {
         return (cmp_map_last_error_to_ft_error());
     }
-    if (!SetConsoleMode(handle, g_orig_mode))
+    if (!CMP_TERMINAL_CALL(SetConsoleMode)(handle, g_orig_mode))
     {
         return (cmp_map_last_error_to_ft_error());
     }
@@ -103,10 +109,10 @@ int32_t cmp_readline_terminal_width(int32_t *width_out)
     if (width_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *width_out = 0;
-    handle = GetStdHandle(STD_OUTPUT_HANDLE);
+    handle = CMP_TERMINAL_CALL(GetStdHandle)(STD_OUTPUT_HANDLE);
     if (handle == INVALID_HANDLE_VALUE)
         return (cmp_map_last_error_to_ft_error());
-    if (!GetConsoleScreenBufferInfo(handle, &info))
+    if (!CMP_TERMINAL_CALL(GetConsoleScreenBufferInfo)(handle, &info))
         return (cmp_map_last_error_to_ft_error());
     *width_out = info.srWindow.Right - info.srWindow.Left + 1;
     return (FT_ERR_SUCCESS);
@@ -133,18 +139,18 @@ int32_t cmp_readline_enable_raw_mode(ft_bool *activated)
     if (g_raw_mode_active == FT_TRUE)
         return (FT_ERR_SUCCESS);
     struct termios original;
-    if (isatty(STDIN_FILENO) == 0)
+    if (CMP_TERMINAL_CALL(isatty)(STDIN_FILENO) == 0)
     {
         g_raw_mode_active = FT_FALSE;
         return (FT_ERR_SUCCESS);
     }
-    if (tcgetattr(STDIN_FILENO, &original) == -1)
+    if (CMP_TERMINAL_CALL(tcgetattr)(STDIN_FILENO, &original) == -1)
     {
         return (cmp_map_errno_to_ft_error());
     }
     struct termios raw = original;
     raw.c_lflag &= ~(ECHO | ICANON);
-    if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) == -1)
+    if (CMP_TERMINAL_CALL(tcsetattr)(STDIN_FILENO, TCSANOW, &raw) == -1)
     {
         return (cmp_map_errno_to_ft_error());
     }
@@ -159,7 +165,7 @@ int32_t cmp_readline_disable_raw_mode()
 {
     if (g_raw_mode_active == FT_FALSE)
         return (FT_ERR_SUCCESS);
-    if (tcsetattr(STDIN_FILENO, TCSANOW, &g_orig_termios) == -1)
+    if (CMP_TERMINAL_CALL(tcsetattr)(STDIN_FILENO, TCSANOW, &g_orig_termios) == -1)
     {
         return (cmp_map_errno_to_ft_error());
     }
@@ -174,7 +180,7 @@ int32_t cmp_readline_terminal_width(int32_t *width_out)
     if (width_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *width_out = 0;
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &window_size) == -1)
+    if (CMP_TERMINAL_CALL(ioctl)(STDOUT_FILENO, TIOCGWINSZ, &window_size) == -1)
         return (cmp_map_errno_to_ft_error());
     *width_out = static_cast<int32_t>(window_size.ws_col);
     return (FT_ERR_SUCCESS);

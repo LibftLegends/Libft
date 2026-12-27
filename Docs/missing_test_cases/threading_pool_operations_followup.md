@@ -1,5 +1,11 @@
 # Thread pool operation and worker failure follow-up
 
+[Threading pool worker handoffs draft registrations](threading_pool_workers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading pool resource failures draft registrations](threading_pool_failures_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading pool lifecycle and moves draft registrations](threading_pool_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows-workspace audit of ordinary `ft_thread_pool` submit/wait/destroy operations and its private initialization/worker paths. Reconciled `thread_pool.hpp`, `threading_thread_pool.cpp`, the actual registered bodies in `test_thread_pool.cpp` and `test_template_thread_pool_thread_safety.cpp`, and [thread_pool_lifecycle.md](thread_pool_lifecycle.md). Each new row below is one independently runnable `FT_TEST` with a deterministic target. No source, tests, builds, or rollups were changed or run. `ft_thread` lifecycle cases are excluded.
 
 ## Existing coverage reconciliation

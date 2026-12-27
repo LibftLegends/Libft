@@ -1,5 +1,7 @@
 # ft_string initialization and ownership follow-up
 
+[CPP_class string ownership draft registrations](cpp_class_string_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [constructor implementation](../../Modules/CPP_class/cpp_class_string_constructors.cpp) and [ownership helpers](../../Modules/CPP_class/cpp_class_string_methods.cpp) were compared with the [existing lifecycle bodies](../../Test/Test/test_cpp_class_string_lifecycle_abort.cpp), the [copy/move matrix](cpp_string_lifecycle.md), and the [boundary inventory](cpp_string_boundary_failures.md). These rows exclude existing copy/move and C-string allocation-failure IDs.
 
 ## Initialization, teardown and mutex ownership

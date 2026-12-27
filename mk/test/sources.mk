@@ -4,5 +4,4 @@ ifneq ($(strip $(FILES)),)
 SRCS := main.cpp $(FILES)
 else
 SRCS := main.cpp $(wildcard Test/*.cpp) $(wildcard API/*.cpp)
-SRCS := $(filter-out Test/test_template.cpp,$(SRCS))
 endif

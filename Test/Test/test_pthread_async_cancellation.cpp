@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_isolated_case.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Threading/concurrency.hpp"
 #include "../../Modules/Template/promise.hpp"
@@ -26,17 +27,6 @@ FT_TEST(test_pthread_async_returns_terminated_for_precancelled_token)
 
 FT_TEST(test_pthread_async_runs_when_token_is_active)
 {
-    ft_cancellation_source source;
-    ft_promise<int32_t> promise;
-    int32_t value;
-
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_async(promise, source.get_token(), []()
-        { return (99); }));
-    while (promise.is_ready() == FT_FALSE)
-        pt_thread_sleep(1);
-    value = promise.get();
-    FT_ASSERT_EQ(99, value);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(0, run_isolated_case(18, isolated_submission));
     return (1);
 }

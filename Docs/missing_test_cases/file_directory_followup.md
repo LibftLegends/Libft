@@ -1,5 +1,7 @@
 # File directory and tree-operation follow-up
 
+[Verified File public API cases and current results](file_public_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and overlap
 
 This follow-up audits `Modules/File` directory existence/creation, listing, recursive deletion and filtered tree transfer, plus status, metadata and hash entry points against current `FT_TEST` bodies. It is additive to [`file_public_api_remaining.md`](file_public_api_remaining.md), [`file_copy_public_failures.md`](file_copy_public_failures.md), [`compat_directory.md`](compat_directory.md), [`compat_file_metadata.md`](compat_file_metadata.md), [`compat_file_mutations.md`](compat_file_mutations.md), and [`filesystem_api_coverage.md`](filesystem_api_coverage.md). Existing IDs in those documents are not repeated. The last three compatibility/filesystem ledgers own native backend details; cases below concern direct File API observations or additional end-to-end seams.

@@ -1,5 +1,7 @@
 # Parser schema and report lifecycle atomic cases
 
+[Parser schemas and reports draft registrations](parser_schema_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static source/test-body inventory only. Reviewed `Libft/AGENTS.md`, `dom.hpp`, `parser_dom_schema.cpp`, `parser_dom_validation_report.cpp`, `test_parser_dom.cpp`, and existing Parser missing-test ledgers. No source, tests, or rollups changed; no builds/tests run. Cases are bounded supported lifecycle/value-record checks. Lifecycle state shorthand: U = uninitialised, D = destroyed, I = initialised.
 
 ## Missing atomic cases

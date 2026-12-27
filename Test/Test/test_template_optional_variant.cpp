@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Template/optional.hpp"
 #include "../../Modules/Template/variant.hpp"
 #include "../../Modules/Errno/errno.hpp"
@@ -63,6 +64,11 @@ FT_TEST(test_ft_optional_move_constructor_preserves_thread_safety)
     ft_optional<int> moved_optional;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved_optional.move(source_optional));
 
+    {
+        parser_lock_error fault;
+        FT_ASSERT(!moved_optional.has_value());
+        FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, moved_optional.get_error());
+    }
     FT_ASSERT(moved_optional.has_value());
     FT_ASSERT_EQ(123, moved_optional.value());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved_optional.get_error());

@@ -64,9 +64,13 @@ FT_TEST(test_game_hooks_builtin_dispatch_does_not_allocate_lookup_keys)
 {
     game_hooks hooks;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item.initialize());
     game_world world;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, world.initialize());
     game_event event;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, event.initialize());
     uint32_t crafted = 0U;
     int32_t damage_total = 0;
     uint32_t triggered = 0U;
@@ -224,6 +228,7 @@ FT_TEST(test_game_hooks_move_transfers_inline_and_heap_catalogs_without_allocati
         game_hooks source;
         game_hooks destination;
         game_character character;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
         uint32_t damage_callbacks = 0U;
         FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
         FT_ASSERT_EQ(FT_ERR_SUCCESS, source.enable_thread_safety());
@@ -426,6 +431,7 @@ FT_TEST(test_game_hooks_invoke_callbacks)
 {
     game_hooks hooks;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
     game_world world;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, world.initialize());
@@ -587,7 +593,9 @@ FT_TEST(test_game_hooks_register_listener_allocation_failure_rolls_back)
     game_hooks hooks;
     ft_game_hook_metadata metadata;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item.initialize());
     int crafted_invocations;
     int32_t register_result;
     int32_t destroy_result;

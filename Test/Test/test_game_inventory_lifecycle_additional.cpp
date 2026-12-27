@@ -1,63 +1,59 @@
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/Game/game_inventory.hpp"
-#include "../../Modules/System_utils/test_system_utils_runner.hpp"
-#include "test_game_lifecycle_helpers.hpp"
-
-static void inventory_initialize_twice(game_inventory &value)
-{
-    (void)value.initialize();
-    (void)value.initialize();
-    return ;
-}
-
-static void inventory_copy_initialize_uninitialised(game_inventory &value)
-{
-    game_inventory source;
-
-    (void)value.initialize(source);
-    return ;
-}
-
-static void inventory_move_initialize_uninitialised(game_inventory &value)
-{
-    game_inventory source;
-
-    (void)value.initialize(static_cast<game_inventory &&>(source));
-    return ;
-}
-
-static void inventory_move_uninitialised(game_inventory &value)
-{
-    game_inventory source;
-
-    (void)value.move(source);
-    return ;
-}
+#include "../../Modules/Template/move.hpp"
 
 FT_TEST(test_game_inventory_initialize_twice_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        inventory_initialize_twice));
+    game_inventory value;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        value.initialize();
+        return ;
+    }));
     return (1);
 }
 
 FT_TEST(test_game_inventory_copy_initialize_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        inventory_copy_initialize_uninitialised));
+    game_inventory value;
+    game_inventory source;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        value.initialize(source);
+        return ;
+    }));
     return (1);
 }
 
 FT_TEST(test_game_inventory_move_initialize_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        inventory_move_initialize_uninitialised));
+    game_inventory value;
+    game_inventory source;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        value.initialize(ft_move(source));
+        return ;
+    }));
     return (1);
 }
 
 FT_TEST(test_game_inventory_move_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        inventory_move_uninitialised));
+    game_inventory value;
+    game_inventory source;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        value.move(source);
+        return ;
+    }));
     return (1);
 }
 
@@ -85,7 +81,7 @@ FT_TEST(test_game_inventory_initialize_with_values)
     return (1);
 }
 
-FT_TEST(test_game_inventory_resize_updates_capacity)
+FT_TEST(test_game_inventory_resize_from_default_capacity)
 {
     game_inventory value;
 

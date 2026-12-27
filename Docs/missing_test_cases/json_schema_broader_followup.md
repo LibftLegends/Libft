@@ -1,5 +1,7 @@
 # JSON schema broader follow-up
 
+[JSON schema and migrations draft registrations](json_schema_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## Scope and evidence
 
 Static Windows checkout inventory only. Read `Libft/AGENTS.md`, `Modules/JSon/json_schema.cpp`, `json_schema_evolution.cpp` and their headers, all JSON schema test bodies, and the JSON-specific audit notes (`json_document.md` and `json_owner_broader_followup.md`). The registered schema coverage in the checkout is the six `FT_TEST` bodies in `Test/Test/test_json_validate.cpp` (3) and `Test/Test/test_json_schema_evolution.cpp` (3). The test sources are in the test inventory; no build or test run was performed.

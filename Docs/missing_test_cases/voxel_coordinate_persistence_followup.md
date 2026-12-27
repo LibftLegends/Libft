@@ -1,5 +1,9 @@
 # Voxel world coordinates and persistence review
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 Scope covers `voxel_world_coordinate.cpp`, the coordinate argument in `voxel_generate_chunk_at_world_coordinate`, binary configuration I/O in `voxel_save.cpp`, and the JSON entry points in `voxel_json.cpp`. U is never initialized, D is destroyed, I is initialized. Each ID denotes one test registration. Abort fixtures initialize unrelated lifecycle inputs and establish the intended call site before checking child termination.
 
 The binary deserializer treats config as an initializing output, but reads an ordinary lifecycle buffer. JSON serializers stage the entire result and explicitly move into their string output, so its U and D states are legal. Binary stdio cases need a deterministic test-only seam and a hit assertion. The JSON file-mode backend already has targeted file-operation and staging/commit fixtures; do not credit it for binary stdio.

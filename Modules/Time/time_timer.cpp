@@ -1,4 +1,5 @@
 #include "time.hpp"
+#include "time_pacing_test_hooks.hpp"
 #include "time_timer.hpp"
 
 #include "../Basic/class_nullptr.hpp"
@@ -151,7 +152,7 @@ void time_timer::start(int64_t duration_ms) noexcept
     else
     {
         this->_duration_ms = duration_ms;
-        this->_start_time = std::chrono::steady_clock::now();
+        this->_start_time = TIME_PACING_NOW();
         this->_running = FT_TRUE;
     }
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
@@ -173,7 +174,7 @@ int64_t time_timer::update(void) noexcept
         std::chrono::steady_clock::time_point now;
         int64_t elapsed;
 
-        now = std::chrono::steady_clock::now();
+        now = TIME_PACING_NOW();
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - this->_start_time).count();
         if (elapsed >= this->_duration_ms)
         {
@@ -204,7 +205,7 @@ int64_t time_timer::add_time(int64_t amount_ms) noexcept
         int64_t elapsed;
 
         this->_duration_ms += amount_ms;
-        now = std::chrono::steady_clock::now();
+        now = TIME_PACING_NOW();
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - this->_start_time).count();
         if (elapsed >= this->_duration_ms)
         {
@@ -233,7 +234,7 @@ int64_t time_timer::remove_time(int64_t amount_ms) noexcept
         std::chrono::steady_clock::time_point now;
         int64_t elapsed;
 
-        now = std::chrono::steady_clock::now();
+        now = TIME_PACING_NOW();
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - this->_start_time).count();
         if (amount_ms >= this->_duration_ms - elapsed)
         {
@@ -266,7 +267,7 @@ void time_timer::sleep_remaining(void) noexcept
         std::chrono::steady_clock::time_point now;
         int64_t elapsed;
 
-        now = std::chrono::steady_clock::now();
+        now = TIME_PACING_NOW();
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - this->_start_time).count();
         if (elapsed >= this->_duration_ms)
         {
@@ -284,7 +285,7 @@ void time_timer::sleep_remaining(void) noexcept
         uint32_t chunk = MAX_SLEEP_MS;
         if (remaining < MAX_SLEEP_MS)
             chunk = static_cast<uint32_t>(remaining);
-        time_sleep_ms(chunk);
+        TIME_PACING_SLEEP(chunk);
         remaining -= chunk;
     }
     return ;

@@ -1,5 +1,7 @@
 # Threading scheduler runtime-operation follow-up
 
+[Threading scheduler operations draft registrations](threading_scheduler_operations_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows source and registered-body review of scheduler submission, cancellation, timer dispatch, and private worker/timer transitions. Reviewed `Libft/AGENTS.md`, the scheduler declarations and implementation, the current scheduler lifecycle and scheduled-handle inventories, and the 15 focused scheduler registrations. No source, test, build, or rollup files were changed; no tests or builds were run.
 
 ## Accepted incremental cases

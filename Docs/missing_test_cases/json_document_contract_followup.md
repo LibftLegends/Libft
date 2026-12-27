@@ -1,5 +1,7 @@
 # JSON document state and mutex contracts
 
+[JSON document lifecycle draft registrations](json_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [document implementation](../../Modules/JSon/json_document.cpp), [declarations](../../Modules/JSon/document.hpp), and [Libft lifecycle rules](../../AGENTS.md) support these cases. The scope tracker previously counted only the 37 lifecycle rows whose expected behavior was already present in the implementation.
 
 ## Required guards with source changes

@@ -27,11 +27,11 @@ This census counts distinct registered `FT_TEST` identities, not ledger rows or 
 
 | # | Registered identity | Exact body change | Evidence |
 |---:|---|---|---|
-| 1 | `test_encoding_hex_decode_rejects_invalid_input` | Seed nonzero decoded-size output and observe the one allocation plus cleanup. | [encoding_hex_percent_followup.md](encoding_hex_percent_followup.md#L23) |
-| 2 | `test_encoding_percent_decode_rejects_short_escape` | Seed nonzero decoded-size output and assert rollback after result allocation. | [encoding_hex_percent_followup.md](encoding_hex_percent_followup.md#L23) |
-| 3 | `test_encoding_hex_caller_buffer_checks_capacity` | Prove calls perform zero CMA allocation attempts. | [encoding_hex_percent_followup.md](encoding_hex_percent_followup.md#L23) |
-| 4 | `test_encoding_base32_decode_rejects_invalid_character` | Seed output size and capture result-buffer allocation/cleanup after partial decode. | [encoding_base32_followup.md](encoding_base32_followup.md#L49) |
-| 5 | `test_encoding_base64url_caller_buffer_checks_capacity` | After URL-alphabet rejection assert exact return/TLS error, zero decoded size, and unchanged output bytes. | [encoding_remaining.md](encoding_remaining.md#L49) |
+| 1 | `test_encoding_hex_decode_rejects_invalid_input` | [Corrected](encoding_implementation_batch.md) / Seed nonzero decoded-size output and observe the one allocation plus cleanup. | [encoding_hex_percent_followup.md](encoding_hex_percent_followup.md#L23) |
+| 2 | `test_encoding_percent_decode_rejects_short_escape` | [Corrected](encoding_implementation_batch.md) / Seed nonzero decoded-size output and assert rollback after result allocation. | [encoding_hex_percent_followup.md](encoding_hex_percent_followup.md#L23) |
+| 3 | `test_encoding_hex_caller_buffer_checks_capacity` | [Corrected](encoding_implementation_batch.md) / Prove calls perform zero CMA allocation attempts. | [encoding_hex_percent_followup.md](encoding_hex_percent_followup.md#L23) |
+| 4 | `test_encoding_base32_decode_rejects_invalid_character` | [Corrected](encoding_implementation_batch.md) / Seed output size and capture result-buffer allocation/cleanup after partial decode. | [encoding_base32_followup.md](encoding_base32_followup.md#L49) |
+| 5 | `test_encoding_base64url_caller_buffer_checks_capacity` | [Corrected](encoding_implementation_batch.md) / After URL-alphabet rejection assert exact return/TLS error, zero decoded size, and unchanged output bytes. | [encoding_remaining.md](encoding_remaining.md#L49) |
 
 ### Geometry — 3 individually identified registrations
 

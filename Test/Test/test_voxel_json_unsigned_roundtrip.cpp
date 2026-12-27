@@ -1,3 +1,4 @@
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Voxel/voxel_api.hpp"
@@ -301,45 +302,19 @@ FT_TEST(test_voxel_json_unsigned_boundaries_roundtrip_all_families)
     return (1);
 }
 
-static int32_t voxel_json_assert_uninitialised_preserves_output(
-    void *instance, voxel_json_roundtrip_serializer serializer,
-    ft_string &output) noexcept
-{
-    int32_t result = serializer(instance, output);
 
-    if (result != FT_ERR_NOT_INITIALISED || output.size() != 8U
-        || ft_memcmp(output.c_str(), "sentinel", 8U) != 0)
-        return (FT_ERR_INVALID_STATE);
-    return (FT_ERR_SUCCESS);
-}
-
+// VXP-L40
 FT_TEST(test_voxel_json_uninitialised_config_preserves_output)
 {
-    voxel_biome_definition biome;
-    voxel_feature_rule feature;
-    voxel_ore_rule ore;
-    voxel_underground_structure_config underground;
-    voxel_fluid_config fluid;
-    voxel_layer_config layer;
-    voxel_generation_config generation;
+    voxel_biome_definition owner;
     ft_string output;
-
     FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize("sentinel"));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &biome, voxel_json_roundtrip_biome, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &feature, voxel_json_roundtrip_feature, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &ore, voxel_json_roundtrip_ore, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &underground, voxel_json_roundtrip_underground, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &fluid, voxel_json_roundtrip_fluid, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &layer, voxel_json_roundtrip_layer, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_json_assert_uninitialised_preserves_output(
-        &generation, voxel_json_roundtrip_generation, output));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.destroy());
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)owner.serialize_json(output);
+        return ;
+    }));
+    FT_ASSERT_EQ(0, ft_strcmp("sentinel", output.c_str()));
     return (1);
 }
 

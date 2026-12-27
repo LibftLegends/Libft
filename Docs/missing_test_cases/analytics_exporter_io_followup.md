@@ -1,5 +1,7 @@
 # Analytics exporter I/O and worker failure stages
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 The [native Analytics writer and exporter worker](../../Modules/Analytics/analytics.cpp) distinguish in-memory serialization, fwrite progress, explicit drain, thread creation and stream release. The [existing Analytics test bodies](../../Test/Test/test_analytics.cpp) cover successful worker drain/reuse, JSONL routing, periodic export and successful allocation-free trace output. The cases below specify the exact failure stages under the originally provisional AN-O2 proposals.
 
 Use private native Windows regular files and narrow test-build seams at Analytics-owned stdio and worker-start boundaries. Record actual stream identity and requested byte counts. For short writes use real forward progress. To test close/flush status handling, perform real cleanup once and then report the synthetic error. Keep exported callbacks disabled for file-output cases and complete worker cleanup before resetting a fixture. Source and status evidence is checked before any cleanup hook could hide a leaked object.

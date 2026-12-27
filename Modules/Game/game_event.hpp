@@ -41,6 +41,7 @@ class game_event
     public:
         game_event() noexcept;
         virtual ~game_event() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         int32_t initialize() noexcept;
         int32_t move(game_event &other) noexcept;
         int32_t destroy() noexcept;

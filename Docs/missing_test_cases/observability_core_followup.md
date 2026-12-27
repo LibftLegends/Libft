@@ -1,5 +1,7 @@
 # Observability counter, context and trace hook cases
 
+**All cases on this page passed.** See the [Observability results](observability_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The [core implementation](../../Modules/Observability/observability.cpp) and [public contract](../../Modules/Observability/observability.hpp) establish these outcomes. The [error context](../../Test/Test/test_observability_error_context.cpp) and [file trace](../../Test/Test/test_observability_file_counters.cpp) bodies already assert basic set/clear and callback delivery. Other existing counter bodies assert their modules' valid counts. The two existing accepted cases OBS-01 and OBS-L6 remain in [the initial ledger](observability.md).
 
 For trace replacement and clearing, keep function pointers and fixture storage alive until the original emitter joins. Use explicit barrier or condition-variable events for callback entry and setter completion, without sleeps as the assertion. The documented behavior permits an in-flight call to finish after a hook is removed. Counter totals should be asserted after joining producers, consistent with the separate atomic field contract. Seed and restore global state while the fixture owns it exclusively.

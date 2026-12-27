@@ -46,6 +46,11 @@ FT_TEST(test_networking_replication_apply_budget_reset_starts_next_pump)
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         networking_replication_apply_budget_reset(budget));
     FT_ASSERT_EQ(0U, budget.messages_used);
+    FT_ASSERT_EQ(0U, budget.payload_bytes_used);
+    FT_ASSERT_EQ(0U, budget.operations_used);
+    FT_ASSERT_EQ(1U, budget.maximum_messages);
+    FT_ASSERT_EQ(50U, budget.maximum_payload_bytes);
+    FT_ASSERT_EQ(5U, budget.maximum_operations);
     FT_ASSERT_EQ(FT_TRUE,
         networking_replication_apply_budget_has_capacity(budget));
     return (1);

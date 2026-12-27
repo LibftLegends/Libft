@@ -1,5 +1,7 @@
 # Analytics module review
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 The [public API](../../Modules/Analytics/analytics.hpp), [implementation](../../Modules/Analytics/analytics.cpp), and [instrumentation macros](../../Modules/Analytics/analytics_instrumentation.hpp) were compared with the [36 session and exporter cases](../../Test/Test/test_analytics.cpp) and [two accounting cases](../../Test/Test/test_analytics_accounting.cpp). The earlier [session audit](analytics.md) preserves the historical IDs. Each counted row specifies one independent test.
 
 | Area | Checklist | Missing | Lifecycle |

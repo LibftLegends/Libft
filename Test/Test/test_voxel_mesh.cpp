@@ -125,18 +125,35 @@ FT_TEST(test_chunk_mesh_liquid_top_faces_at_section_and_chunk_limits)
                 mesh, chunk, -1, 2, test_mesh_lookup_air, nullptr, nullptr, bounds));
         else
             FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk(mesh, chunk));
-        FT_ASSERT_EQ(12U, mesh.water_indices.size());
+        // Three exposed columns each have four sides. Only two have open tops.
+        uint32_t faces[6] = {};
+        uint32_t lower_top = 0U;
+        uint32_t upper_top = 0U;
         ft_size_t index = 0U;
         while (index < mesh.water_indices.size())
         {
+            FT_ASSERT(mesh.water_indices[index] < mesh.vertices.size());
             const chunk_mesh_vertex &vertex = mesh.vertices[mesh.water_indices[index]];
-            uint16_t height = 17U;
-            if (index >= 6U)
-                height = GAME_VOXEL_CHUNK_HEIGHT;
-            FT_ASSERT_EQ(CHUNK_MESH_FACE_UP, vertex.face);
-            FT_ASSERT_EQ(height, vertex.coordinate_y);
+            FT_ASSERT_EQ(VOXEL_GENERATOR_WATER_BLOCK, vertex.block_id);
+            FT_ASSERT(vertex.face <= CHUNK_MESH_FACE_SOUTH);
+            faces[vertex.face]++;
+            if (vertex.face == CHUNK_MESH_FACE_UP)
+            {
+                if (vertex.coordinate_y == 17U)
+                    lower_top++;
+                else if (vertex.coordinate_y == GAME_VOXEL_CHUNK_HEIGHT)
+                    upper_top++;
+            }
             ++index;
         }
+        FT_ASSERT_EQ(6U, lower_top);
+        FT_ASSERT_EQ(6U, upper_top);
+        FT_ASSERT_EQ(12U, faces[CHUNK_MESH_FACE_UP]);
+        FT_ASSERT_EQ(0U, faces[CHUNK_MESH_FACE_DOWN]);
+        FT_ASSERT_EQ(18U, faces[CHUNK_MESH_FACE_EAST]);
+        FT_ASSERT_EQ(18U, faces[CHUNK_MESH_FACE_WEST]);
+        FT_ASSERT_EQ(18U, faces[CHUNK_MESH_FACE_NORTH]);
+        FT_ASSERT_EQ(18U, faces[CHUNK_MESH_FACE_SOUTH]);
         ++pass;
     }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(mesh));
@@ -163,7 +180,7 @@ FT_TEST(test_chunk_mesh_skips_air_sections_without_losing_high_geometry)
     FT_ASSERT_EQ(201, mesh.occupied_bounds.maximum_y);
     const chunk_mesh_bounds air_bounds = {0, 17, 0, 16, 47, 16};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk_with_neighbors_in_bounds(
-        mesh, chunk, 0, 0, nullptr, nullptr, nullptr, air_bounds));
+        mesh, chunk, 0, 0, test_mesh_lookup_air, nullptr, nullptr, air_bounds));
     FT_ASSERT_EQ(0U, mesh.vertices.size());
     FT_ASSERT_EQ(0U, mesh.indices.size());
     FT_ASSERT_EQ(FT_FALSE, mesh.has_occupied_bounds);
@@ -690,9 +707,9 @@ FT_TEST(test_chunk_mesh_replace_in_bounds_rebuilds_water_partition)
         replacement, chunk, bounds));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_replace_in_bounds(mesh,
         replacement, bounds));
-    FT_ASSERT_EQ(42, mesh.indices.size());
+    FT_ASSERT_EQ(66, mesh.indices.size());
     FT_ASSERT_EQ(36, mesh.solid_indices.size());
-    FT_ASSERT_EQ(6, mesh.water_indices.size());
+    FT_ASSERT_EQ(30, mesh.water_indices.size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(replacement));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(mesh));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());
@@ -763,8 +780,8 @@ FT_TEST(test_chunk_mesh_replace_in_bounds_rejects_bad_late_partition_transaction
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk(mesh, chunk));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.write_block(1, 1, 1, VOXEL_GENERATOR_WATER_BLOCK));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk_in_bounds(replacement, chunk, bounds));
-    FT_ASSERT_EQ(6U, replacement.water_indices.size());
-    replacement.water_indices[5] = UINT32_MAX;
+    FT_ASSERT_EQ(30U, replacement.water_indices.size());
+    replacement.water_indices[29] = UINT32_MAX;
     const chunk_mesh_vertex *original_vertices = mesh.vertices.begin();
     const uint32_t *original_indices = mesh.indices.begin();
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, chunk_mesh_replace_in_bounds(mesh, replacement, bounds));
@@ -774,7 +791,7 @@ FT_TEST(test_chunk_mesh_replace_in_bounds_rejects_bad_late_partition_transaction
     FT_ASSERT_EQ(72U, mesh.solid_indices.size());
     FT_ASSERT_EQ(0U, mesh.water_indices.size());
     FT_ASSERT_EQ(0U, replacement.water_indices[0]);
-    FT_ASSERT_EQ(UINT32_MAX, replacement.water_indices[5]);
+    FT_ASSERT_EQ(UINT32_MAX, replacement.water_indices[29]);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(replacement));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(mesh));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.destroy());

@@ -1,5 +1,19 @@
 # RNG module review
 
+All 397 checklist entries have test registrations. The [earlier lifecycle batch](lifecycle_implementation_batch_2000.md) covers 86. The following drafts cover the remaining 311 and await compilation and execution. Historical review counts below are preserved.
+
+[RNG engine and wrappers draft registrations](rng_provider_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[RNG core draft registrations](rng_core_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[RNG deck and loot draft registrations](rng_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[RNG stream lifecycle draft registrations](rng_stream_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[RNG samplers draft registrations](rng_sampler_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[RNG distributions and split seeds draft registrations](rng_numeric_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The broader review covers all 21 source files and five headers in the [RNG build manifest](../../mk/modules/RNG.mk). The current inventory specifies 397 individual missing registrations, including 213 lifecycle cases and 184 ordinary cases. Regression implementation and native Windows verification remain pending.
 
 | Manifest entries | Files and test evidence reviewed |

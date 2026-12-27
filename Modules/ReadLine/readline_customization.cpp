@@ -7,6 +7,7 @@
 #include "../PThread/mutex.hpp"
 #if SQLITE3_AVAILABLE
 # include <sqlite3.h>
+# include "readline_sqlite_test_hooks.hpp"
 #endif
 #include "../Advanced/advanced.hpp"
 #include "../CMA/CMA.hpp"
@@ -33,6 +34,12 @@ struct rl_key_binding_entry
 };
 
 static pt_recursive_mutex g_customization_mutex;
+#ifdef LIBFT_TEST_BUILD
+const pt_recursive_mutex *rl_customization_mutex_for_test()
+{
+    return (&g_customization_mutex);
+}
+#endif
 static ft_bool g_customization_mutex_initialised = FT_FALSE;
 static rl_key_binding_entry g_key_bindings[RL_MAX_KEY_BINDINGS];
 static int32_t g_key_binding_count = 0;
@@ -375,24 +382,34 @@ static int32_t rl_history_json_save(void *context_pointer)
 }
 
 #if SQLITE3_AVAILABLE
+#ifdef LIBFT_TEST_BUILD
+# define RL_SETUP_OPEN g_rl_sqlite_setup.open
+# define RL_SETUP_EXEC g_rl_sqlite_setup.execute
+# define RL_SETUP_CLOSE g_rl_sqlite_setup.close
+#else
+# define RL_SETUP_OPEN sqlite3_open
+# define RL_SETUP_EXEC sqlite3_exec
+# define RL_SETUP_CLOSE sqlite3_close
+#endif
+
 static int32_t rl_history_sqlite_configure(void **context_pointer, const char *location)
 {
     if (context_pointer == ft_nullptr || location == ft_nullptr)
         return (FT_ERR_INTERNAL);
     sqlite3 *database_handle = ft_nullptr;
-    if (sqlite3_open(location, &database_handle) != SQLITE_OK)
+    if (RL_SETUP_OPEN(location, &database_handle) != SQLITE_OK)
     {
         if (database_handle != ft_nullptr)
-            sqlite3_close(database_handle);
+            RL_SETUP_CLOSE(database_handle);
         return (FT_ERR_INTERNAL);
     }
-    if (sqlite3_exec(database_handle,
+    if (RL_SETUP_EXEC(database_handle,
             "CREATE TABLE IF NOT EXISTS readline_history ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT,"
             "entry TEXT NOT NULL);",
             ft_nullptr, ft_nullptr, ft_nullptr) != SQLITE_OK)
     {
-        sqlite3_close(database_handle);
+        RL_SETUP_CLOSE(database_handle);
         return (FT_ERR_INTERNAL);
     }
     auto *sqlite_context = static_cast<rl_history_sqlite_context *>(*context_pointer);
@@ -401,16 +418,20 @@ static int32_t rl_history_sqlite_configure(void **context_pointer, const char *l
         sqlite_context = static_cast<rl_history_sqlite_context *>(cma_malloc(sizeof(*sqlite_context)));
         if (sqlite_context == ft_nullptr)
         {
-            sqlite3_close(database_handle);
+            RL_SETUP_CLOSE(database_handle);
             return (FT_ERR_INTERNAL);
         }
         *context_pointer = sqlite_context;
     }
     else
-        sqlite3_close(sqlite_context->database);
+        RL_SETUP_CLOSE(sqlite_context->database);
     sqlite_context->database = database_handle;
     return (FT_ERR_SUCCESS);
 }
+
+#undef RL_SETUP_OPEN
+#undef RL_SETUP_EXEC
+#undef RL_SETUP_CLOSE
 
 static void rl_history_sqlite_shutdown(void *context_pointer)
 {
@@ -609,6 +630,9 @@ static int32_t rl_history_configure_backend_locked(const rl_history_backend *bac
         working_context = ft_nullptr;
     if (backend->configure != ft_nullptr)
     {
+#ifdef LIBFT_TEST_BUILD
+        ++g_rl_backend_calls;
+#endif
         if (backend->configure(&working_context, location) != FT_ERR_SUCCESS)
         {
             if (backend != existing_backend && working_context != ft_nullptr
@@ -906,32 +930,13 @@ int32_t rl_state_refresh_display(readline_state_t *state, const char *prompt)
 {
     ft_bool lock_acquired;
     int32_t result;
-    int32_t columns_after_cursor;
 
     if (state == ft_nullptr || prompt == ft_nullptr)
-    {
         return (FT_ERR_INTERNAL);
-    }
     lock_acquired = FT_FALSE;
-    result = FT_ERR_SUCCESS;
     if (rl_state_lock(state, &lock_acquired) != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);
-    if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
-    {
-        result = FT_ERR_INTERNAL;
-        goto cleanup;
-    }
-    if (rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-    {
-        result = FT_ERR_INTERNAL;
-        goto cleanup;
-    }
-    pf_printf("%s%s", prompt, state->buffer);
-    columns_after_cursor = state->prev_display_columns - state->display_pos;
-    if (columns_after_cursor > 0)
-        pf_printf("\033[%dD", columns_after_cursor);
-    fflush(stdout);
-cleanup:
+    result = rl_redraw_locked(state, prompt);
     rl_state_unlock(state, lock_acquired);
     return (result);
 }
@@ -1017,7 +1022,10 @@ int32_t rl_completion_prepare_candidates(const char *buffer, int32_t cursor_posi
     }
     callback_result = callback(buffer, cursor_position, prefix, user_data);
     if (callback_result != FT_ERR_SUCCESS)
+    {
+        rl_completion_reset_dynamic_matches();
         return (FT_ERR_INTERNAL);
+    }
     return (FT_ERR_SUCCESS);
 }
 
@@ -1123,6 +1131,9 @@ static int32_t rl_history_run(ft_bool load, ft_bool automatic)
         result = FT_ERR_SUCCESS;
     else if (backend != ft_nullptr)
     {
+#ifdef LIBFT_TEST_BUILD
+        ++g_rl_backend_calls;
+#endif
         if (load == FT_TRUE)
             result = backend->load(g_history_backend_state.backend_context);
         else

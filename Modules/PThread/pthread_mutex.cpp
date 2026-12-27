@@ -61,6 +61,8 @@ int pt_mutex::initialize()
         this->_native_mutex = ft_nullptr;
     }
 #ifdef LIBFT_TEST_BUILD
+    if (pt_before_mutex_native_for_test)
+        pt_before_mutex_native_for_test(this);
     if (pt_mutex_fail_native_allocation_for_test)
         pt_mutex_fail_native_allocation_for_test = false;
     else
@@ -87,8 +89,15 @@ int pt_mutex::destroy()
     const bool native_mutex_missing = this->_native_mutex == ft_nullptr;
     if (!native_mutex_missing && this->_lock.load(std::memory_order_acquire))
         return (FT_ERR_THREAD_BUSY);
+#ifdef LIBFT_TEST_BUILD
+    const auto address = reinterpret_cast<uintptr_t>(this->_native_mutex);
+#endif
     delete this->_native_mutex;
     this->_native_mutex = ft_nullptr;
+#ifdef LIBFT_TEST_BUILD
+    if (address && pt_mutex_released_for_test)
+        pt_mutex_released_for_test(address);
+#endif
     this->_initialised_state = pt_mutex::_state_destroyed;
     this->_valid_state.store(false, std::memory_order_release);
     this->_lock.store(false, std::memory_order_release);
@@ -96,6 +105,10 @@ int pt_mutex::destroy()
     this->teardown_thread_safety();
     if (native_mutex_missing)
         return (FT_ERR_INVALID_STATE);
+#ifdef LIBFT_TEST_BUILD
+    if (pt_after_mutex_destroy_for_test)
+        return (pt_after_mutex_destroy_for_test(this));
+#endif
     return (FT_ERR_SUCCESS);
 }
 

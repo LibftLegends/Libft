@@ -1,5 +1,7 @@
 # File Watch worker startup and cleanup
 
+[Verified worker checks and fixes](file_watch_worker_batch.md) are recorded separately from this audit.
+
 This static review follows [the watcher owner](../../Modules/File/file_watch.cpp) through [thread construction](../../Modules/Threading/thread.hpp) and [callable allocation](../../Modules/Template/function.hpp). It adds nine ordinary cases and two lifecycle cases. The native backend resource failures remain in the [compatibility watch inventory](compat_file_watch.md).
 
 ## Worker startup failures

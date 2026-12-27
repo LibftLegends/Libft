@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "networking_handshake.hpp"
 #include "../Errno/errno.hpp"
 #ifdef LIBFT_TEST_BUILD
@@ -110,10 +111,11 @@ void networking_handshake::clear_secret_state() noexcept
 int32_t networking_handshake::initialize(networking_handshake_role role,
     uint64_t local_connection_id) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_handshake::initialize", "already initialised");
     int32_t result;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     if (role != networking_handshake_role::CLIENT
         && role != networking_handshake_role::SERVER)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -183,8 +185,8 @@ int32_t networking_handshake::destroy() noexcept
 
 int32_t networking_handshake::clear_traffic_secrets() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::clear_traffic_secrets");
     if (this->_state != networking_handshake_state::FINISHED)
         return (FT_ERR_INVALID_STATE);
     this->clear_secret_state();
@@ -193,8 +195,8 @@ int32_t networking_handshake::clear_traffic_secrets() noexcept
 
 int32_t networking_handshake::become_server_for_simultaneous_open() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::become_server_for_simultaneous_open");
     if (this->_role != networking_handshake_role::CLIENT
         || this->_state != networking_handshake_state::HELLO_READY
         || this->_local_hello.size() != HELLO_SIZE)
@@ -207,8 +209,18 @@ int32_t networking_handshake::become_server_for_simultaneous_open() noexcept
 
 int32_t networking_handshake::move(networking_handshake &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_handshake::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     if (other._initialised_state != FT_CLASS_STATE_INITIALISED
         || other._local_hello.is_initialised() != FT_CLASS_STATE_INITIALISED
         || other._peer_hello.is_initialised() != FT_CLASS_STATE_INITIALISED
@@ -273,6 +285,8 @@ int32_t networking_handshake::build_local_hello() noexcept
 
 int32_t networking_handshake::get_local_hello(ft_vector<uint8_t> &hello) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::get_local_hello");
     ft_vector<uint8_t> staged_hello;
     int32_t result;
 
@@ -298,6 +312,8 @@ int32_t networking_handshake::get_local_hello(ft_vector<uint8_t> &hello) const n
 int32_t networking_handshake::accept_peer_hello(const uint8_t *hello,
     ft_size_t hello_length) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::accept_peer_hello");
     uint64_t peer_connection_id;
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_NOT_INITIALISED);
@@ -364,6 +380,8 @@ int32_t networking_handshake::build_transcript() noexcept
 
 int32_t networking_handshake::derive_keys() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::derive_keys");
     int32_t result;
     networking_crypto_role session_role;
 
@@ -402,8 +420,8 @@ int32_t networking_handshake::derive_keys() noexcept
 
 int32_t networking_handshake::create_finished(uint8_t finished[32]) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::create_finished");
     if (this->_keys_derived == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     if (this->_state == networking_handshake_state::FAILED)
@@ -416,6 +434,8 @@ int32_t networking_handshake::create_finished(uint8_t finished[32]) const noexce
 
 int32_t networking_handshake::verify_finished(const uint8_t finished[32]) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::verify_finished");
     uint8_t expected[32];
     int32_t result;
 
@@ -451,8 +471,8 @@ int32_t networking_handshake::get_traffic_keys(uint8_t send_key[32],
     uint8_t receive_key[32], uint8_t send_initialization_vector[12],
     uint8_t receive_initialization_vector[12]) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::get_traffic_keys");
     if (this->_keys_derived == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     if (send_key == ft_nullptr || receive_key == ft_nullptr
@@ -468,8 +488,8 @@ int32_t networking_handshake::get_traffic_keys(uint8_t send_key[32],
 
 int32_t networking_handshake::set_retry_cookie(const uint8_t cookie[40]) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::set_retry_cookie");
     if (this->_role != networking_handshake_role::CLIENT
         || this->_state != networking_handshake_state::HELLO_READY
         || cookie == ft_nullptr)
@@ -497,8 +517,8 @@ uint64_t networking_handshake::get_peer_connection_id() const noexcept
 int32_t networking_handshake::get_peer_public_key(
     uint8_t public_key[32]) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_handshake::get_peer_public_key");
     if (public_key == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_peer_connection_id == 0U)

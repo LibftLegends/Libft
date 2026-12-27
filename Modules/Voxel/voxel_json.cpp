@@ -355,8 +355,8 @@ int32_t voxel_biome_definition::serialize_json(ft_string &output) const noexcept
     ft_bool first = FT_TRUE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_biome_definition");
     if (error_code == FT_ERR_SUCCESS)
@@ -383,8 +383,8 @@ int32_t voxel_feature_rule::serialize_json(ft_string &output) const noexcept
     ft_bool has_template = FT_FALSE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_feature_rule::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_feature_rule");
     if (this->template_data != ft_nullptr)
@@ -416,8 +416,8 @@ int32_t voxel_ore_rule::serialize_json(ft_string &output) const noexcept
     ft_bool first = FT_TRUE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_ore_rule");
     VOXEL_JSON_U32(staging_output, "block_id", this->block_id);
@@ -464,8 +464,8 @@ int32_t voxel_underground_structure_config::serialize_json(
     ft_bool first = FT_TRUE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_underground_structures");
     VOXEL_JSON_BOOL(staging_output, "enable_ravines", this->enable_ravines);
@@ -496,8 +496,8 @@ int32_t voxel_fluid_config::serialize_json(ft_string &output) const noexcept
     ft_bool first = FT_TRUE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_fluids");
     VOXEL_JSON_BOOL(staging_output, "enable_rivers", this->enable_rivers);
@@ -527,8 +527,8 @@ int32_t voxel_layer_config::serialize_json(ft_string &output) const noexcept
     ft_bool first = FT_TRUE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_layer_config::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_layers");
     VOXEL_JSON_BOOL(staging_output, "enable_beaches", this->enable_beaches);
@@ -552,8 +552,8 @@ int32_t voxel_generation_config::serialize_json(ft_string &output) const noexcep
     ft_bool first = FT_TRUE;
     int32_t error_code;
 
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::serialize_json");
     error_code = voxel_json_prepare(staging_output,
         "voxel_generation_config");
     VOXEL_JSON_I32(staging_output, "sea_level", this->sea_level);

@@ -1,5 +1,7 @@
 # ReadLine state and customization failure paths
 
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
 The [state-lock implementation](../../Modules/ReadLine/readline_thread_safety.cpp), [editing and registry implementation](../../Modules/ReadLine/readline_customization.cpp), and [API baseline](readline.md) establish the covered routes. RDL-M11 retains the cursor-getter lock failure. RDL-M01/M02 retain owner setup allocation checks.
 
 Use a live state with a valid short line, a distinct byte cursor, and preseeded display metrics. For lock-failure cases, construct its mutex before arming the existing recursive mutex override. For registry failures, establish the global mutex and data first in an isolated child. Scope faults to the selected mutex or call and reset before asserting state or retrying. Record any reads/writes through the [native session fixture](readline_native_session_followup.md); dry-run hooks record actual descriptor and request. Avoid calling test assertions while a fault hook is installed.

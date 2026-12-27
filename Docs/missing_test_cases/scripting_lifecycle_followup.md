@@ -1,5 +1,7 @@
 # Scripting engine lifecycle follow-up
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Native Windows source and exact FT_TEST body inventory for public `scripting_engine` lifecycle behavior. Reviewed `Libft/AGENTS.md`, `Modules/Scripting/scripting.hpp`, its README, `missing_test_cases/scripting.md`, and all 14 bodies in `test_scripting_engine.cpp`. The referenced `scripting_runtime_followup.md` does not exist in this workspace. The shared lifecycle contract controls expected results where source differs: user-facing methods on uninitialized/destroyed receivers abort; destroy is an idempotent no-op in those states; initialized self-move is a no-op; destroyed sources propagate destroyed state. Current source returns error codes for several of those lifecycle violations, recorded as mismatches below rather than adopted as test expectations.
 
 ## Public receiver lifecycle cases

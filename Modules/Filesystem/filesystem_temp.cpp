@@ -5,6 +5,9 @@
 #include "../File/file_internal.hpp"
 #include "../Time/time.hpp"
 #include <atomic>
+#ifdef LIBFT_TEST_BUILD
+# include "filesystem_test_hooks.hpp"
+#endif
 #include <cstring>
 
 static char *filesystem_write_temp_number(char *end, uint64_t value) noexcept
@@ -71,13 +74,17 @@ int32_t filesystem_temp_path(const char *prefix, const char *extension,
         return (error_code);
 
     char *native_directory = ft_nullptr;
+#ifdef LIBFT_TEST_BUILD
+    error_code = g_filesystem_hooks.temp(&native_directory);
+#else
     error_code = cmp_get_temp_directory(&native_directory);
+#endif
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     ft_string *path = filesystem_join_temp_name(native_directory, name);
     cma_free(native_directory);
     if (path == ft_nullptr)
-        return (FT_ERR_INVALID_STATE);
+        return (FT_ERR_NO_MEMORY);
     filesystem_normalize_portable_slashes(path);
     error_code = output->move(*path);
     delete path;

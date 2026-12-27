@@ -108,8 +108,9 @@ int32_t game_recipe_book::initialize(
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_INVALID_STATE);
-    if (recipe_ids.is_initialised() != FT_CLASS_STATE_INITIALISED
-        || (initial_unlock_count != 0U && initial_unlocks == ft_nullptr))
+    errno_abort_if_uninitialised_or_destroyed(recipe_ids.is_initialised(),
+        "game_recipe_book::initialize");
+    if (initial_unlock_count != 0U && initial_unlocks == ft_nullptr)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_INVALID_ARGUMENT);
@@ -367,8 +368,8 @@ int32_t game_recipe_book::export_book(ft_byte_buffer &output) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_recipe_book::export_book");
-    if (output.is_initialised() != FT_TRUE)
-        return (FT_ERR_INVALID_ARGUMENT);
+    errno_abort_if_uninitialised_or_destroyed(output.get_lifecycle_state(),
+        "game_recipe_book::export_book");
     const ft_size_t count = this->_unlock_events.size();
     if (count > UINT32_MAX || count > (FT_SYSTEM_SIZE_MAX - GAME_RECIPE_BOOK_HEADER_SIZE
             - GAME_RECIPE_BOOK_CHECKSUM_SIZE) / GAME_RECIPE_BOOK_ENTRY_SIZE)
@@ -422,8 +423,8 @@ int32_t game_recipe_book::import_book(ft_byte_buffer &input) noexcept
     uint32_t index;
     int32_t error_code;
 
-    if (input.is_initialised() != FT_TRUE)
-        return (FT_ERR_INVALID_ARGUMENT);
+    errno_abort_if_uninitialised_or_destroyed(input.get_lifecycle_state(),
+        "game_recipe_book::import_book");
     original_position = input.read_position();
     error_code = input.read_u32_le(&magic);
     if (error_code == FT_ERR_SUCCESS)

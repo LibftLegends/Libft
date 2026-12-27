@@ -1,5 +1,7 @@
 # ReadLine editing and keybinding follow-up
 
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
 Native-Windows defensive inventory of the editing handlers, public cursor/state helpers, and custom keybinding registry. Compared source branches with exact `FT_TEST` bodies and `Libft/Docs/missing_test_cases/readline.md`. No source/tests were changed; no build or test was run.
 
 ## Distinct bounded outcomes to add

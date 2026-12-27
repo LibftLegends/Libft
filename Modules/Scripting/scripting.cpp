@@ -1,4 +1,5 @@
 #include "scripting.hpp"
+#include "../Errno/errno_internal.hpp"
 #include <climits>
 #include <new>
 
@@ -935,7 +936,8 @@ scripting_engine::~scripting_engine() noexcept
 int32_t scripting_engine::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+        errno_abort_lifecycle(this->_initialised_state, "scripting_engine::initialize",
+            "called while object is already initialised");
     this->_native_count = 0U;
     this->_operation_limit = FT_SCRIPTING_MAX_OPERATIONS;
     this->_last_diagnostic.error_code = FT_ERR_SUCCESS;
@@ -962,8 +964,7 @@ int32_t scripting_engine::move(scripting_engine &other) noexcept
 {
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    errno_abort_if_uninitialised(other._initialised_state, "scripting_engine::move");
     (void)this->destroy();
     ft_memcpy(this->_natives, other._natives,
         sizeof(this->_natives[0]) * other._native_count);
@@ -974,7 +975,7 @@ int32_t scripting_engine::move(scripting_engine &other) noexcept
     this->_result_string_capacity = other._result_string_capacity;
     other._result_string = ft_nullptr;
     other._result_string_capacity = 0U;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    this->_initialised_state = other._initialised_state;
     (void)other.destroy();
     return (FT_ERR_SUCCESS);
 }
@@ -982,6 +983,8 @@ int32_t scripting_engine::move(scripting_engine &other) noexcept
 int32_t scripting_engine::find_native(const char *name, uint32_t name_length,
     uint32_t *native_id) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::find_native");
     uint32_t index;
 
     if (name == ft_nullptr || native_id == ft_nullptr || name_length == 0U)
@@ -1004,6 +1007,8 @@ int32_t scripting_engine::find_native(const char *name, uint32_t name_length,
 int32_t scripting_engine::get_native_name(uint32_t native_id,
     const char **name) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::get_native_name");
     if (name == ft_nullptr || native_id >= this->_native_count
         || this->_natives[native_id].registered == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -1013,6 +1018,8 @@ int32_t scripting_engine::get_native_name(uint32_t native_id,
 
 int32_t scripting_engine::get_native_manifest_hash(uint64_t *hash) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::get_native_manifest_hash");
     static const uint8_t manifest_domain[] = {
         'L', 'i', 'b', 'f', 't', '.', 'S', 'c', 'r', 'i', 'p', 't', 'i', 'n',
         'g', '.', 'N', 'a', 't', 'i', 'v', 'e', 'M', 'a', 'n', 'i', 'f', 'e',
@@ -1023,8 +1030,6 @@ int32_t scripting_engine::get_native_manifest_hash(uint64_t *hash) const noexcep
     uint32_t name_length;
     uint32_t byte_index;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (hash == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     value = 14695981039346656037ULL;
@@ -1080,6 +1085,8 @@ int32_t scripting_engine::get_native_manifest_hash(uint64_t *hash) const noexcep
 
 uint32_t scripting_engine::get_operation_limit() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::get_operation_limit");
     return (this->_operation_limit);
 }
 
@@ -1087,11 +1094,11 @@ int32_t scripting_engine::register_native(const char *name,
     scripting_native_callback callback, void *user_data,
     uint32_t *native_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::register_native");
     uint32_t existing_id;
     static_assert(FT_SCRIPTING_MAX_NATIVE_NAME_BYTES - 1U <= UINT8_MAX);
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (name == ft_nullptr || name[0] == '\0' || callback == ft_nullptr
         || native_id == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -1116,8 +1123,8 @@ int32_t scripting_engine::register_native(const char *name,
 
 int32_t scripting_engine::set_operation_limit(uint32_t operation_limit) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::set_operation_limit");
     if (operation_limit == 0U || operation_limit > FT_SCRIPTING_MAX_OPERATIONS)
         return (FT_ERR_OUT_OF_RANGE);
     this->_operation_limit = operation_limit;
@@ -1128,6 +1135,8 @@ int32_t scripting_engine::invoke_native_id(uint32_t native_id,
     const scripting_value *arguments, uint32_t argument_count,
     scripting_value *result, uint32_t operation_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::invoke_native_id");
     scripting_call_context context;
 
     if (arguments == ft_nullptr || result == ft_nullptr
@@ -1138,19 +1147,26 @@ int32_t scripting_engine::invoke_native_id(uint32_t native_id,
     context.engine = this;
     context.native_id = native_id;
     context.operation_count = operation_count;
-    return (this->_natives[native_id].callback(&context, arguments,
-        argument_count, result, this->_natives[native_id].user_data));
+    scripting_value staged{};
+    const int32_t status = this->_natives[native_id].callback(&context, arguments,
+        argument_count, &staged, this->_natives[native_id].user_data);
+    if (status == FT_ERR_SUCCESS)
+        *result = staged;
+    return (status);
 }
 
 int32_t scripting_engine::execute(const char *source,
     scripting_value *result) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::execute");
     scripting_program program;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (source == ft_nullptr || result == ft_nullptr)
+    {
+        this->_last_diagnostic = {FT_ERR_INVALID_ARGUMENT, 0U, 0U};
         return (FT_ERR_INVALID_ARGUMENT);
+    }
     const int32_t compile_error = this->compile_into(source, program);
     if (compile_error != FT_ERR_SUCCESS)
         return (compile_error);
@@ -1162,7 +1178,10 @@ int32_t scripting_engine::execute(const char *source,
     {
         status = this->retain_execution_string(program, execution_result);
         if (status != FT_ERR_SUCCESS)
+        {
+            this->_last_diagnostic = {status, 0U, 0U};
             return (status);
+        }
     }
     *result = execution_result;
     return (FT_ERR_SUCCESS);
@@ -1211,10 +1230,13 @@ static void scripting_publish_program(const scripting_program &source,
 int32_t scripting_engine::compile(const char *source,
     scripting_program *program) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::compile");
     if (source == ft_nullptr || program == ft_nullptr)
+    {
+        this->_last_diagnostic = {FT_ERR_INVALID_ARGUMENT, 0U, 0U};
         return (FT_ERR_INVALID_ARGUMENT);
+    }
     scripting_program staged_program;
     const int32_t result = this->compile_into(source, staged_program);
     if (result == FT_ERR_SUCCESS)
@@ -1237,7 +1259,10 @@ int32_t scripting_engine::compile_into(const char *source, scripting_program &pr
     while (source[parser.source_length] != '\0')
     {
         if (parser.source_length >= FT_SCRIPTING_MAX_SOURCE_BYTES)
+        {
+            this->_last_diagnostic = {FT_ERR_OUT_OF_RANGE, 0U, 0U};
             return (FT_ERR_OUT_OF_RANGE);
+        }
         parser.source_length += 1U;
     }
     parser.offset = 0U;
@@ -1400,6 +1425,8 @@ int32_t scripting_engine::compile_into(const char *source, scripting_program &pr
 int32_t scripting_engine::verify_program(
     const scripting_program &program) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::verify_program");
     uint32_t maximum_stack_depth;
     return (this->verify_program_stack(program, maximum_stack_depth));
 }
@@ -1418,8 +1445,6 @@ int32_t scripting_engine::verify_program_stack(const scripting_program &program,
     uint32_t target_index;
     const scripting_instruction *instruction;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (program.format_version != FT_SCRIPTING_BYTECODE_VERSION
         || program.instruction_count == 0U
         || program.instruction_count > FT_SCRIPTING_MAX_INSTRUCTIONS
@@ -1590,17 +1615,25 @@ int32_t scripting_engine::verify_program_stack(const scripting_program &program,
 int32_t scripting_engine::execute_program(const scripting_program &program,
     scripting_value *result) noexcept
 {
-    if (result == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    uint32_t maximum_stack_depth;
-    const int32_t verification_error = this->verify_program_stack(program, maximum_stack_depth);
-    if (verification_error != FT_ERR_SUCCESS)
-        return (verification_error);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::execute_program");
     constexpr uint32_t INLINE_STACK_VALUES = 32U;
-    if (maximum_stack_depth > INLINE_STACK_VALUES)
-        return (this->execute_deep_program(program, result));
-    scripting_value stack[INLINE_STACK_VALUES];
-    return (this->execute_verified_program(program, result, stack));
+    uint32_t maximum_stack_depth = 0U;
+    int32_t status = FT_ERR_INVALID_ARGUMENT;
+    if (result != ft_nullptr)
+        status = this->verify_program_stack(program, maximum_stack_depth);
+    if (status == FT_ERR_SUCCESS)
+    {
+        if (maximum_stack_depth > INLINE_STACK_VALUES)
+            status = this->execute_deep_program(program, result);
+        else
+        {
+            scripting_value stack[INLINE_STACK_VALUES];
+            status = this->execute_verified_program(program, result, stack);
+        }
+    }
+    this->_last_diagnostic = {status, 0U, 0U};
+    return (status);
 }
 
 int32_t scripting_engine::execute_deep_program(const scripting_program &program,
@@ -1819,14 +1852,14 @@ int32_t scripting_engine::serialize_program(const scripting_program &program,
     uint8_t *output, uint32_t output_capacity,
     uint32_t *output_size) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::serialize_program");
     uint32_t required_size;
     uint32_t offset;
     uint32_t instruction_index;
     uint64_t checksum;
     const scripting_instruction *instruction;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (output == ft_nullptr || output_size == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->verify_program(program) != FT_ERR_SUCCESS)
@@ -1868,6 +1901,8 @@ int32_t scripting_engine::serialize_program(const scripting_program &program,
 int32_t scripting_engine::deserialize_program(const uint8_t *input,
     uint32_t input_size, scripting_program *program) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::deserialize_program");
     scripting_program loaded_program;
     uint32_t instruction_count;
     uint32_t string_data_size;
@@ -1876,8 +1911,6 @@ int32_t scripting_engine::deserialize_program(const uint8_t *input,
     uint32_t instruction_index;
     uint64_t stored_checksum;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
     if (input == ft_nullptr || program == ft_nullptr
         || input_size < FT_SCRIPTING_SERIALIZED_HEADER_BYTES
         || input_size > FT_SCRIPTING_MAX_SERIALIZED_PROGRAM_BYTES)
@@ -1930,8 +1963,9 @@ int32_t scripting_engine::deserialize_program(const uint8_t *input,
 int32_t scripting_engine::get_last_diagnostic(
     scripting_diagnostic *diagnostic) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || diagnostic == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "scripting_engine::get_last_diagnostic");
+    if (diagnostic == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *diagnostic = this->_last_diagnostic;
     return (FT_ERR_SUCCESS);

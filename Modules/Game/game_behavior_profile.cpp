@@ -187,6 +187,8 @@ int32_t game_behavior_profile::initialize(int32_t profile_id, double aggression_
     double caution_weight,
     const ft_vector<game_behavior_action> &actions) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(actions.is_initialised(),
+        "game_behavior_profile::initialize");
     int32_t initialize_error;
     int32_t copy_error;
 
@@ -419,6 +421,8 @@ void game_behavior_profile::set_actions(
     ft_bool lock_acquired;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_behavior_profile::set_actions");
+    errno_abort_if_uninitialised_or_destroyed(actions.is_initialised(),
+        "game_behavior_profile::set_actions");
     int32_t lock_error;
 
     lock_error = this->lock_internal(&lock_acquired);

@@ -138,8 +138,21 @@ int32_t game_resistance::unlock_internal(ft_bool lock_acquired) const noexcept
 
     if (lock_acquired == FT_FALSE)
         return (FT_ERR_SUCCESS);
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    return (FT_ERR_SUCCESS);
+    return (pt_recursive_mutex_unlock_if_not_null(this->_mutex));
+}
+
+int32_t game_resistance::lock(ft_bool *lock_acquired) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_resistance::lock");
+    if (!lock_acquired)
+        return (set_error(FT_ERR_INVALID_ARGUMENT));
+    return (set_error(this->lock_internal(lock_acquired)));
+}
+
+int32_t game_resistance::unlock(ft_bool lock_acquired) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_resistance::unlock");
+    return (set_error(this->unlock_internal(lock_acquired)));
 }
 
 int32_t game_resistance::set_percent(int32_t percent_value) noexcept

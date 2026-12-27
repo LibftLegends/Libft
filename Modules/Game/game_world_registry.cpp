@@ -371,6 +371,8 @@ void game_world_registry::set_regions(
     const ft_map<int32_t, game_region_definition> &regions) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world_registry::set_regions");
+    errno_abort_if_uninitialised_or_destroyed(regions.is_initialised(),
+        "game_world_registry::set_regions");
     ft_bool lock_acquired;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
@@ -401,6 +403,8 @@ void game_world_registry::set_world_regions(
     const ft_map<int32_t, game_world_region> &world_regions) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world_registry::set_world_regions");
+    errno_abort_if_uninitialised_or_destroyed(world_regions.is_initialised(),
+        "game_world_registry::set_world_regions");
     ft_bool lock_acquired;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)

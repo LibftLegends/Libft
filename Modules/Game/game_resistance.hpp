@@ -47,6 +47,8 @@ class game_resistance
         int32_t enable_thread_safety() noexcept;
         int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
+        int32_t lock(ft_bool *lock_acquired) const noexcept;
+        int32_t unlock(ft_bool lock_acquired) const noexcept;
 
         int32_t         get_error() const noexcept;
         const char *get_error_str() const noexcept;

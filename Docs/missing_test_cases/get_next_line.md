@@ -1,5 +1,15 @@
 # GetNextLine verified delta
 
+[All 18 file wrapper cases](get_next_line_wrapper_batch.md) passed on Windows and Linux.
+
+[Seven read failure cases](get_next_line_read_batch.md) passed on Windows and Linux.
+
+[13 cache, read and join cases plus two support tests](get_next_line_cache_batch.md) passed on Windows and Linux. The support tests are separate from the production count.
+
+[29 additional file and descriptor cases](get_next_line_file_batch.md) passed on Windows and Linux. The report includes the fix for GNL-FOWN-P01 and FND-09l5.
+
+[29 stream cases](get_next_line_stream_batch.md) passed on Windows and Linux, including FND-10h1 and FND-10h2. Earlier findings below describe the audit baseline.
+
 Count-only audit of `gnl_stream` and the adjacent GetNextLine read path. No source, test, or build files were changed, and no tests/builds were run. Review covered `gnl_stream.hpp`, `get_next_line_stream.cpp`, `Compatebility_file_io.cpp`, the GetNextLine README, and every repository test file matching `gnl_stream` / `get_next_line_stream` (including cross-prefix references in `test_get_next_line.cpp`).
 
 ## `gnl_stream` public lifecycle/state method census

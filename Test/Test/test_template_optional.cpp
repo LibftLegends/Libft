@@ -94,7 +94,7 @@ const char *no_default_optional_value::get_error_str() const
     return (ft_strerror(this->_error_code));
 }
 
-FT_TEST(test_ft_optional_non_default_constructible)
+FT_TEST(test_ft_optional_empty_and_engaged_class_values)
 {
     ft_optional<no_default_optional_value> empty_optional;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, empty_optional.initialize());

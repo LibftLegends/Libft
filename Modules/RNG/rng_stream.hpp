@@ -52,6 +52,10 @@ class rng_stream
 
 #ifdef LIBFT_TEST_BUILD
         pt_recursive_mutex *get_mutex_for_validation() const;
+        uint8_t state_for_validation() const noexcept
+        {
+            return (this->_initialised_state);
+        }
 #endif
 };
 

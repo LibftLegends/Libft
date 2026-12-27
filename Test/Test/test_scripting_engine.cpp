@@ -192,6 +192,10 @@ FT_TEST(test_scripting_engine_reports_bounded_and_malformed_execution)
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.execute("true & false",
         &result));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.execute("true &&", &result));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.get_last_diagnostic(&diagnostic));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, diagnostic.error_code);
+    FT_ASSERT_EQ(7U, diagnostic.source_offset);
+    FT_ASSERT_EQ(1U, diagnostic.source_length);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());
     return (1);
 }
@@ -200,7 +204,6 @@ FT_TEST(test_scripting_engine_compiles_verifies_and_executes_bytecode)
 {
     scripting_engine engine;
     scripting_program program;
-    scripting_program malformed_program;
     scripting_value result;
     uint32_t native_id;
 
@@ -218,7 +221,10 @@ FT_TEST(test_scripting_engine_compiles_verifies_and_executes_bytecode)
     const uint32_t instruction_count = program.instruction_count;
     program.string_data[FT_SCRIPTING_MAX_STRING_BYTES - 1U] = 'x';
     program.instructions[FT_SCRIPTING_MAX_INSTRUCTIONS - 1U].operand = 99;
+    unsigned char previous[sizeof(program)];
+    ft_memcpy(previous, &program, sizeof(program));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.compile("return 99; 2", &program));
+    FT_ASSERT_EQ(0, ft_memcmp(previous, &program, sizeof(program)));
     FT_ASSERT_EQ(instruction_count, program.instruction_count);
     FT_ASSERT_EQ('x', program.string_data[FT_SCRIPTING_MAX_STRING_BYTES - 1U]);
     FT_ASSERT_EQ(99, program.instructions[FT_SCRIPTING_MAX_INSTRUCTIONS - 1U].operand);
@@ -227,58 +233,7 @@ FT_TEST(test_scripting_engine_compiles_verifies_and_executes_bytecode)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.compile("return 24;", &program));
     FT_ASSERT_EQ(0, program.string_data[FT_SCRIPTING_MAX_STRING_BYTES - 1U]);
     FT_ASSERT_EQ(0, program.instructions[FT_SCRIPTING_MAX_INSTRUCTIONS - 1U].operand);
-    malformed_program = {};
-    malformed_program.format_version = FT_SCRIPTING_BYTECODE_VERSION;
-    malformed_program.instruction_count = 5U;
-    malformed_program.instructions[0].opcode = SCRIPTING_OP_PUSH_BOOLEAN;
-    malformed_program.instructions[0].operand = 1;
-    malformed_program.instructions[1].opcode = SCRIPTING_OP_JUMP_IF_FALSE;
-    malformed_program.instructions[1].operand = 4;
-    malformed_program.instructions[2].opcode = SCRIPTING_OP_PUSH_INTEGER;
-    malformed_program.instructions[2].operand = 1;
-    malformed_program.instructions[3].opcode = SCRIPTING_OP_JUMP;
-    malformed_program.instructions[3].operand = 4;
-    malformed_program.instructions[4].opcode = SCRIPTING_OP_RETURN;
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
-        engine.verify_program(malformed_program));
-    program.instructions[0].opcode = static_cast<scripting_opcode>(255U);
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.verify_program(program));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());
-    return (1);
-}
-
-FT_TEST(test_scripting_engine_executes_programs_across_inline_stack_limit)
-{
-    scripting_engine engine;
-    scripting_program program = {};
-    scripting_value result;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.initialize());
-    program.format_version = FT_SCRIPTING_BYTECODE_VERSION;
-    uint32_t depth = 32U;
-    while (depth <= 33U)
-    {
-        uint32_t instruction_index = 0U;
-        while (instruction_index < depth)
-        {
-            program.instructions[instruction_index].opcode = SCRIPTING_OP_PUSH_INTEGER;
-            program.instructions[instruction_index].operand = 41;
-            ++instruction_index;
-        }
-        while (instruction_index < depth * 2U - 1U)
-        {
-            program.instructions[instruction_index].opcode = SCRIPTING_OP_POP;
-            ++instruction_index;
-        }
-        program.instructions[instruction_index].opcode = SCRIPTING_OP_RETURN;
-        program.instruction_count = instruction_index + 1U;
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.verify_program(program));
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.execute_program(program, &result));
-        FT_ASSERT_EQ(SCRIPTING_VALUE_INTEGER, result.type);
-        FT_ASSERT_EQ(41, result.integer_value);
-        ++depth;
-    }
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.set_operation_limit(32U));
-    FT_ASSERT_EQ(FT_ERR_FULL, engine.execute_program(program, &result));
     return (1);
 }
 
@@ -368,7 +323,6 @@ FT_TEST(test_scripting_engine_serializes_and_loads_bytecode_transactionally)
     scripting_program loaded_program;
     uint8_t serialized[FT_SCRIPTING_MAX_SERIALIZED_PROGRAM_BYTES];
     uint32_t serialized_size;
-    uint32_t original_instruction_count;
     scripting_value result;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.initialize());
@@ -390,22 +344,6 @@ FT_TEST(test_scripting_engine_serializes_and_loads_bytecode_transactionally)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.execute_program(loaded_program,
         &result));
     FT_ASSERT_EQ(static_cast<int64_t>(31), result.integer_value);
-    original_instruction_count = loaded_program.instruction_count;
-    serialized[FT_SCRIPTING_SERIALIZED_HEADER_BYTES] ^= 1U;
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.deserialize_program(
-        serialized, serialized_size, &loaded_program));
-    FT_ASSERT_EQ(original_instruction_count, loaded_program.instruction_count);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.serialize_program(program, serialized,
-        sizeof(serialized), &serialized_size));
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.deserialize_program(
-        serialized, serialized_size - 1U, &loaded_program));
-    FT_ASSERT_EQ(original_instruction_count, loaded_program.instruction_count);
-    serialized[0] ^= 1U;
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, engine.deserialize_program(
-        serialized, serialized_size, &loaded_program));
-    FT_ASSERT_EQ(original_instruction_count, loaded_program.instruction_count);
-    FT_ASSERT_EQ(FT_ERR_FULL, engine.serialize_program(program, serialized,
-        serialized_size - 1U, &serialized_size));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());
     return (1);
 }

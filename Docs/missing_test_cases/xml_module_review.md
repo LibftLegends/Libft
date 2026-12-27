@@ -1,5 +1,7 @@
 # XML broader review
 
+[Reconciled 95 earlier checklist registrations](xml_reconciliation.md). The 27 earlier lifecycle cases remain separate.
+
 The broader source and registered-test review is complete for the four compiled files in the [XML manifest](../../mk/modules/XML.mk). The [document ledger](xml_document.md) and [ownership follow-up](xml_owner_broader_followup.md) account for 51 prior cases.
 
 | Follow-up | Additional cases |

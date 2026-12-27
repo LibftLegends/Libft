@@ -1,5 +1,9 @@
 # Networking HTTP/1 and WebSocket follow-up
 
+[Networking web recovery draft registrations](networking_web_recovery_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking web owner lifecycle draft registrations](networking_web_owner_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source-to-test inventory, 2026-12-08. Documentation only; no tests/builds run. Reviewed `Libft/AGENTS.md`, the WebSocket client/server and HTTP/1 client/server declarations/implementations, registered Networking/API `FT_TEST` bodies, and [`networking_http2.md`](networking_http2.md), [`networking_socket_transport.md`](networking_socket_transport.md), [`api_lifecycle.md`](api_lifecycle.md), [`api_tls_lifecycle_followup.md`](api_tls_lifecycle_followup.md), [`api_tls_owner_failures.md`](api_tls_owner_failures.md), and [`compat_socket_adapters.md`](compat_socket_adapters.md).
 
 This slice concerns service owners and public HTTP client wrappers. It does not duplicate native socket adapter send/timeout tests from Compatibility, HTTP/2 cases, API TLS client lifecycle/failures, malformed protocol-input cases, or hostile wire fixtures. Use ordinary fixture-owned loopback endpoints; for failure rows, use orderly peer close or the existing `NETWORKING_TEST_HTTP_SERVER_SEND` test hook.

@@ -41,6 +41,7 @@ FT_TEST(test_game_hooks_reset_clears_callbacks)
 {
     game_hooks hooks;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
     game_world world;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, world.initialize());

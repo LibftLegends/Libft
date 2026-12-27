@@ -97,6 +97,12 @@ FT_TEST(test_file_watch_debounce_configuration_round_trips)
     FT_ASSERT_EQ(static_cast<uint32_t>(0), file_watch.get_debounce_milliseconds());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_watch.set_debounce_milliseconds(25));
     FT_ASSERT_EQ(static_cast<uint32_t>(25), file_watch.get_debounce_milliseconds());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_watch.enable_thread_safety());
+    FT_ASSERT(file_watch.is_thread_safe());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_watch.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_watch.initialize());
+    FT_ASSERT_EQ(0U, file_watch.get_debounce_milliseconds());
+    FT_ASSERT(!file_watch.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_watch.destroy());
     return (1);
 }
@@ -108,6 +114,9 @@ FT_TEST(test_file_watch_initialize_retries_after_allocation_failure)
     const int32_t initialization_error = watch.initialize();
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, initialization_error);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, watch._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, watch._path.get_lifecycle_state());
+    FT_ASSERT(!watch._state && !watch._mutex);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, watch.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, watch.destroy());
     return (1);
@@ -139,10 +148,11 @@ FT_TEST(test_file_watch_receives_event_stops_from_callback_and_restarts)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directory(directory.c_str(), 0700));
     ft_string *path = file_path_join(directory.c_str(), "event.bin");
     FT_ASSERT(path != ft_nullptr);
+    test_file_watch_callback_state state{ft_nullptr, directory.c_str(), FT_FALSE};
     ft_file_watch watch;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, watch.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, watch.enable_thread_safety());
-    test_file_watch_callback_state state{&watch, directory.c_str(), FT_FALSE};
+    state.watch = &watch;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, watch.watch_directory(directory.c_str(),
         test_file_watch_stop_from_callback, &state));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(path->c_str(), "x", 1));

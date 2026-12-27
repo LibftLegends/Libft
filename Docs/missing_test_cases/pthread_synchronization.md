@@ -1,5 +1,7 @@
 # PThread synchronization method coverage
 
+[PThread synchronization outcomes draft registrations](pthread_synchronization_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## Scope and counting rule
 
 Audit covers `pt_mutex`, `pt_recursive_mutex`, `pt_condition_variable`, and the low-level `s_pt_rwlock` / `pt_buffer<T>` surface, with public methods and observable lifecycle/state transitions compared against actual `FT_TEST` bodies. Stable IDs are local to this document. The unit is a distinct uncovered behavior/failure site, not a count of assertions or registrations. The temporary method ledger `tmp/libft_perf_review/missing-tests-methods-pthread-core.md` was treated as a candidate and verified against current source and bodies.

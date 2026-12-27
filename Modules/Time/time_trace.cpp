@@ -13,10 +13,21 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+// Instantiate string operations locally so the shared C++ runtime cannot
+// bypass the test executable's allocation hooks. Character behavior is unchanged.
+struct time_trace_traits : std::char_traits<char>
+{
+};
+using time_trace_string = std::basic_string<char, time_trace_traits>;
+#else
+using time_trace_string = std::string;
+#endif
+
 typedef struct s_time_trace_frame
 {
-    std::string                                 name;
-    std::string                                 category;
+    time_trace_string                                 name;
+    time_trace_string                                 category;
     std::chrono::steady_clock::time_point       start_time;
 }   t_time_trace_frame;
 
@@ -25,7 +36,7 @@ static ft_bool                                     g_trace_session_active = FT_F
 static ft_bool                                     g_trace_first_event = FT_TRUE;
 static std::chrono::steady_clock::time_point    g_trace_session_start;
 static std::vector<t_time_trace_frame>          g_trace_stack;
-static std::string g_trace_line;
+static time_trace_string g_trace_line;
 
 static ft_bool time_trace_write_raw(const char *buffer, ft_size_t length, ft_bool flush)
 {
@@ -59,7 +70,7 @@ static ft_bool time_trace_write_raw(const char *buffer, ft_size_t length, ft_boo
     return (FT_TRUE);
 }
 
-static void time_trace_append_json(std::string &line, const char *input)
+static void time_trace_append_json(time_trace_string &line, const char *input)
 {
     if (input == ft_nullptr)
         return ;
@@ -97,7 +108,7 @@ static int64_t time_trace_elapsed_microseconds(
             moment - g_trace_session_start).count());
 }
 
-static void time_trace_append_integer(std::string &line, int64_t value)
+static void time_trace_append_integer(time_trace_string &line, int64_t value)
 {
     char digits[20];
     const auto result = std::to_chars(digits, digits + sizeof(digits), value);
@@ -108,7 +119,7 @@ static void time_trace_append_integer(std::string &line, int64_t value)
 static ft_bool time_trace_write_event(const char *name, const char *category,
     int64_t timestamp_us, const int64_t *duration_us)
 {
-    std::string &line = g_trace_line;
+    time_trace_string &line = g_trace_line;
     line.clear();
     try
     {
@@ -184,7 +195,7 @@ ft_bool    time_trace_begin_session(const char *file_path)
     g_trace_session_active = FT_TRUE;
     g_trace_first_event = FT_TRUE;
     std::vector<t_time_trace_frame>().swap(g_trace_stack);
-    std::string().swap(g_trace_line);
+    time_trace_string().swap(g_trace_line);
     (void)(FT_ERR_SUCCESS);
     return (FT_TRUE);
 }
@@ -225,7 +236,7 @@ ft_bool    time_trace_end_session(void)
     g_trace_session_active = FT_FALSE;
     g_trace_first_event = FT_TRUE;
     std::vector<t_time_trace_frame>().swap(g_trace_stack);
-    std::string().swap(g_trace_line);
+    time_trace_string().swap(g_trace_line);
     (void)(FT_ERR_SUCCESS);
     return (FT_TRUE);
 }

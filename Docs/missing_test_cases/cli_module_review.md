@@ -1,5 +1,7 @@
 # CLI module review
 
+[CLI completion draft registrations](cli_completion_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source manifest](../../mk/modules/CLI.mk) defines the built methods. The [public API](../../Modules/CLI/cli.hpp) exposes caller-owned command and option tables, which the config parser can populate with module-owned strings. The [first-intake ledger](cli.md) records the 32 registered CLI bodies and the original 51 missing cases. The root test graph discovers those files through its wildcard.
 
 | Area | Checklist | New cases | Ownership |

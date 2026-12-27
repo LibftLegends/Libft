@@ -1,6 +1,7 @@
 #include "../../Modules/Game/game_voxel_chunk.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "test_game_destroyed_state_helpers.hpp"
+#include "test_lifecycle_guard_fixture.hpp"
 
 static void chunk_destroyed_read_block(game_voxel_chunk &value)
 {
@@ -32,24 +33,6 @@ static void chunk_destroyed_clear_dirty(game_voxel_chunk &value)
 static void chunk_destroyed_get_section(game_voxel_chunk &value)
 {
     (void)value.get_section(0);
-    return ;
-}
-
-static void chunk_destroyed_serialize(game_voxel_chunk &value)
-{
-    ft_byte_buffer buffer;
-
-    (void)buffer.initialize();
-    (void)value.serialize(buffer);
-    return ;
-}
-
-static void chunk_destroyed_deserialize(game_voxel_chunk &value)
-{
-    ft_byte_buffer buffer;
-
-    (void)buffer.initialize();
-    (void)value.deserialize(buffer);
     return ;
 }
 
@@ -90,15 +73,42 @@ FT_TEST(test_game_voxel_chunk_destroyed_get_section_aborts)
 
 FT_TEST(test_game_voxel_chunk_destroyed_serialize_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_voxel_chunk>(
-                        chunk_destroyed_serialize));
+    game_voxel_chunk owner;
+    ft_byte_buffer buffer;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize());
+    FT_ASSERT_EQ(1, test_guard_destroy(owner));
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.serialize(buffer);
+        return ;
+    }));
+    FT_ASSERT_EQ(0U, buffer.size());
     return (1);
 }
 
-FT_TEST(test_game_voxel_chunk_destroyed_deserialize_aborts)
+FT_TEST(test_game_voxel_chunk_destroyed_deserialize_restores_blocks)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_voxel_chunk>(
-                        chunk_destroyed_deserialize));
+    game_voxel_chunk source;
+    game_voxel_chunk owner;
+    ft_byte_buffer buffer;
+    uint32_t block = 0U;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.write_generated_block(2, 101, 4, 17U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.write_block(2, 101, 4, 31U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.serialize(buffer));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.reset_read_position());
+    FT_ASSERT_EQ(1, test_guard_destroy(owner));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.deserialize(buffer));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.read_block(2, 101, 4, &block));
+    FT_ASSERT_EQ(31U, block);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.get_generated_block(2, 101, 4, &block));
+    FT_ASSERT_EQ(17U, block);
+    FT_ASSERT_EQ(FT_TRUE, owner.is_block_player_modified(2, 101, 4));
+    FT_ASSERT_EQ(0U, buffer.remaining());
     return (1);
 }
 

@@ -1,5 +1,7 @@
 # Encryption file, key, and wipe follow-up
 
+[Encryption file and key draft registrations](encryption_file_and_key_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `Encryption_basic_encryption.cpp`, `Encryption_key.cpp`, `Encryption_key_management.cpp`, and `Encryption_secure_wipe.cpp`, matched to actual `FT_TEST` bodies in `test_encryption_basic.cpp`, `test_encryption_key.cpp`, `test_encryption_key_management.cpp`, and `test_encryption_secure_wipe.cpp`. This inventory excludes AES/AEAD, RSA, provider internals, and dependency work. It proposes bounded public behavior tests only; no code or tests were run.
 
 ## Reconciled cases

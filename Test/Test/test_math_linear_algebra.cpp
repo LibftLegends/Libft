@@ -3,6 +3,7 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <atomic>
 #include <cmath>
+#include "test_math_lock_trace.hpp"
 #include <limits>
 
 #include "../../Modules/Basic/limits.hpp"
@@ -186,12 +187,14 @@ FT_TEST(test_matrix4_multiply_preserves_transform_order)
 
 FT_TEST(test_matrix4_transform_propagates_vector_snapshot_failure)
 {
-    const matrix4 translation = matrix4::make_translation(5.0, 7.0, 11.0);
+    matrix4 translation = matrix4::make_translation(5.0, 7.0, 11.0);
     vector4 point(1.0, 2.0, 3.0, 1.0);
     FT_ASSERT_EQ(static_cast<uint32_t>(FT_ERR_SUCCESS), point.enable_thread_safety());
-    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_INTERNAL);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, translation.enable_thread_safety());
+    math_lock_trace trace(point._mutex, translation._mutex, point._mutex);
     const vector4 failed = translation.transform(point);
-    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
+    FT_ASSERT(trace.matches("a"));
+    FT_ASSERT_EQ(FT_ERR_INTERNAL, point.get_error());
     FT_ASSERT_EQ(FT_ERR_INTERNAL, translation.get_error());
     FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, failed._initialised_state);
 
@@ -272,20 +275,46 @@ FT_TEST(test_matrix4_copy_and_move_lock_failure_keep_source)
     matrix4 moved = matrix4::make_scale(6.0, 5.0, 4.0);
     FT_ASSERT_EQ(static_cast<uint32_t>(FT_ERR_SUCCESS), source.enable_thread_safety());
 
-    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_INTERNAL);
-    const int32_t copy_error = copied.initialize(source);
-    const int32_t move_error = moved.move(source);
-    pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
-    FT_ASSERT_EQ(FT_ERR_INTERNAL, copy_error);
-    FT_ASSERT_EQ(FT_ERR_INTERNAL, move_error);
-    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, copied._initialised_state);
-    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, moved._initialised_state);
-
+    const auto *mutex = source._mutex;
+    {
+        math_lock_trace trace(mutex, ft_nullptr, mutex);
+        const auto status = copied.initialize(source);
+        trace.stop();
+        FT_ASSERT_EQ(FT_ERR_INTERNAL, copied.get_error());
+        FT_ASSERT_EQ(0, std::strcmp(ft_strerror(FT_ERR_INTERNAL), copied.get_error_str()));
+        FT_ASSERT_EQ(FT_ERR_INTERNAL, status);
+        FT_ASSERT(trace.matches("a"));
+        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, copied._initialised_state);
+        FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, source._initialised_state);
+        FT_ASSERT(source._mutex == mutex);
+    }
+    {
+        math_lock_trace trace(mutex, ft_nullptr, mutex);
+        const auto status = moved.move(source);
+        trace.stop();
+        FT_ASSERT_EQ(FT_ERR_INTERNAL, moved.get_error());
+        FT_ASSERT_EQ(0, std::strcmp(ft_strerror(FT_ERR_INTERNAL), moved.get_error_str()));
+        FT_ASSERT_EQ(FT_ERR_INTERNAL, status);
+        FT_ASSERT(trace.matches("a"));
+        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, moved._initialised_state);
+        FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, source._initialised_state);
+        FT_ASSERT(source._mutex == mutex);
+    }
     const vector4 point(1.0, 2.0, 3.0, 1.0);
     const vector4 transformed = source.transform(point);
     FT_ASSERT_EQ(3.0, transformed.get_x());
     FT_ASSERT_EQ(5.0, transformed.get_y());
     FT_ASSERT_EQ(7.0, transformed.get_z());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copied.initialize(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.move(source));
+    const vector4 copy_result = copied.transform(point);
+    const vector4 move_result = moved.transform(point);
+    FT_ASSERT_DOUBLE_EQ(3.0, copy_result.get_x());
+    FT_ASSERT_DOUBLE_EQ(5.0, copy_result.get_y());
+    FT_ASSERT_DOUBLE_EQ(7.0, copy_result.get_z());
+    FT_ASSERT_DOUBLE_EQ(3.0, move_result.get_x());
+    FT_ASSERT_DOUBLE_EQ(5.0, move_result.get_y());
+    FT_ASSERT_DOUBLE_EQ(7.0, move_result.get_z());
     return (1);
 }
 
@@ -294,12 +323,14 @@ FT_TEST(test_vector4_value_constructor_preserves_last_error)
     vector4 existing(1.0, 2.0, 3.0, 4.0);
     FT_ASSERT_EQ(static_cast<uint32_t>(FT_ERR_SUCCESS), existing.enable_thread_safety());
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_INTERNAL);
-    (void)existing.get_x();
+    const double failed = existing.get_x();
     pt_recursive_mutex_lock_override_error_code.store(FT_ERR_SUCCESS);
+    FT_ASSERT_DOUBLE_EQ(0.0, failed);
     {
         const vector4 value(3.0, 5.0, 7.0, 11.0);
         FT_ASSERT_EQ(FT_ERR_INTERNAL, value.get_error());
     }
     FT_ASSERT_EQ(FT_ERR_INTERNAL, existing.get_error());
+    FT_ASSERT_DOUBLE_EQ(1.0, existing.get_x());
     return (1);
 }

@@ -1,5 +1,7 @@
 # BMP broader source and test review
 
+[Reconciled 147 earlier checklist registrations](bmp_reconciliation.md). The 43 earlier lifecycle cases remain separate.
+
 The broader review is complete. BMP has 190 independently specified missing cases, including 86 lifecycle and 104 ordinary cases. Five existing test bodies need strengthening. Implementation and native Windows verification are pending.
 
 | Slice | New cases | Lifecycle | Ordinary |

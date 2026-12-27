@@ -1,4 +1,5 @@
 #include "kv_store.hpp"
+#include "storage_mutex_test_hooks.hpp"
 
 #include <cstddef>
 #include <cstring>
@@ -46,6 +47,8 @@ int32_t kv_store::initialize_members() noexcept
 {
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     this->_backend_type = KV_STORE_BACKEND_JSON;
+    if (this->_background_thread.get_lifecycle_state() != FT_CLASS_STATE_INITIALISED)
+        (void)this->_background_thread.initialize();
     int32_t result = this->_file_path.initialize();
     if (result == FT_ERR_SUCCESS)
         result = this->_encryption_key.initialize();
@@ -178,47 +181,95 @@ int32_t kv_store::enable_thread_safety() noexcept
     if (this->_mutex != ft_nullptr && this->_background_mutex != ft_nullptr
         && this->_replication_mutex != ft_nullptr)
         return (FT_ERR_SUCCESS);
+#ifdef LIBFT_TEST_BUILD
+    store_mutex = storage_mutex_test::allocate();
+#else
     store_mutex = new (std::nothrow) pt_recursive_mutex();
+#endif
     if (store_mutex == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     mutex_error = store_mutex->initialize();
     if (mutex_error != FT_ERR_SUCCESS)
     {
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(store_mutex);
+#else
         delete store_mutex;
+#endif
         return (mutex_error);
     }
+#ifdef LIBFT_TEST_BUILD
+    background_mutex = storage_mutex_test::allocate();
+#else
     background_mutex = new (std::nothrow) pt_recursive_mutex();
+#endif
     if (background_mutex == ft_nullptr)
     {
         (void)store_mutex->destroy();
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(store_mutex);
+#else
         delete store_mutex;
+#endif
         return (FT_ERR_NO_MEMORY);
     }
     mutex_error = background_mutex->initialize();
     if (mutex_error != FT_ERR_SUCCESS)
     {
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(background_mutex);
+#else
         delete background_mutex;
+#endif
         (void)store_mutex->destroy();
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(store_mutex);
+#else
         delete store_mutex;
+#endif
         return (mutex_error);
     }
+#ifdef LIBFT_TEST_BUILD
+    replication_mutex = storage_mutex_test::allocate();
+#else
     replication_mutex = new (std::nothrow) pt_recursive_mutex();
+#endif
     if (replication_mutex == ft_nullptr)
     {
         (void)background_mutex->destroy();
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(background_mutex);
+#else
         delete background_mutex;
+#endif
         (void)store_mutex->destroy();
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(store_mutex);
+#else
         delete store_mutex;
+#endif
         return (FT_ERR_NO_MEMORY);
     }
     mutex_error = replication_mutex->initialize();
     if (mutex_error != FT_ERR_SUCCESS)
     {
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(replication_mutex);
+#else
         delete replication_mutex;
+#endif
         (void)background_mutex->destroy();
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(background_mutex);
+#else
         delete background_mutex;
+#endif
         (void)store_mutex->destroy();
+#ifdef LIBFT_TEST_BUILD
+        storage_mutex_test::discard(store_mutex);
+#else
         delete store_mutex;
+#endif
         return (mutex_error);
     }
     this->_mutex = store_mutex;
@@ -237,8 +288,13 @@ int32_t kv_store::disable_thread_safety() noexcept
     if (this->_background_wake != ft_nullptr)
     {
         error_code = this->stop_background_compaction();
-        if (error_code != FT_ERR_SUCCESS)
-            return (error_code);
+        if (error_code != FT_ERR_SUCCESS && this->_background_wake)
+        {
+            // Keep the worker's synchronization objects alive until it has joined.
+            (void)this->stop_background_compaction();
+            if (this->_background_wake)
+                return (error_code);
+        }
     }
     if (this->_replication_mutex != ft_nullptr)
     {
@@ -353,4 +409,9 @@ kv_store::~kv_store() noexcept
 {
     (void)this->destroy();
     return ;
+}
+
+uint8_t kv_store::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

@@ -8,6 +8,14 @@
 extern thread_local int32_t (*file_temp_entropy_for_test)(unsigned char *, ft_size_t);
 extern thread_local ft_size_t (*file_read_all_read_for_test)(char *, ft_size_t, FILE *);
 extern thread_local int32_t (*file_read_all_close_for_test)(FILE *);
+struct file_replace_test_hooks
+{
+    inline static thread_local void (*writing_target)(const char *, int32_t) = ft_nullptr;
+    inline static thread_local int32_t (*write)(int32_t, const char *, ft_size_t, int64_t *) = ft_nullptr;
+    inline static thread_local int32_t (*close_stage)(int32_t, const char *, int32_t) = ft_nullptr;
+    inline static thread_local void (*candidate_opened)(const char *, int32_t) = ft_nullptr;
+    inline static thread_local int32_t (*temp_directory)(char **) = ft_nullptr;
+};
 #endif
 
 int32_t file_replace_contents(const char *path, const char *data, ft_size_t size,

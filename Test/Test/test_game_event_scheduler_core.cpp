@@ -141,7 +141,9 @@ int test_event_scheduler_rejects_null_schedule(void)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, events.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, scheduler.initialize());
 
-    scheduler.schedule_event(ft_sharedptr<game_event>());
+    ft_sharedptr<game_event> empty_event;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, empty_event.initialize());
+    scheduler.schedule_event(empty_event);
     scheduler.dump_events(events);
     if (scheduler.get_error() != FT_ERR_GAME_GENERAL_ERROR)
         return (0);

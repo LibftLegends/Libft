@@ -8,6 +8,16 @@
 #include "../Errno/errno.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "encryption.hpp"
+#ifdef LIBFT_TEST_BUILD
+#include "encryption_digest_test.hpp"
+#define DIGEST_CALL(stage, call) digest_probe::invoke(digest_probe::stage, [&]() { return (call); })
+#define DIGEST_END(call, count) digest_probe::terminal((call), (count))
+#define DIGEST_FREE(stage, call) do { call; (void)digest_probe::visit(digest_probe::stage); } while (0)
+#else
+#define DIGEST_CALL(stage, call) (call)
+#define DIGEST_END(call, count) (call)
+#define DIGEST_FREE(stage, call) call
+#endif
 
 static int32_t sha3_hash_internal(const EVP_MD *algorithm, const void *data,
     ft_size_t length, uint8_t *digest, ft_size_t expected_length)
@@ -27,31 +37,31 @@ static int32_t sha3_hash_internal(const EVP_MD *algorithm, const void *data,
     {
         return (FT_ERR_INVALID_OPERATION);
     }
-    context = EVP_MD_CTX_new();
+    context = DIGEST_CALL(allocate, EVP_MD_CTX_new());
     if (context == ft_nullptr)
     {
         return (FT_ERR_NO_MEMORY);
     }
-    if (EVP_DigestInit_ex(context, algorithm, ft_nullptr) != 1)
+    if (DIGEST_CALL(setup, EVP_DigestInit_ex(context, algorithm, ft_nullptr)) != 1)
     {
-        EVP_MD_CTX_free(context);
+        DIGEST_FREE(free_context, EVP_MD_CTX_free(context));
         return (FT_ERR_INITIALIZATION_FAILED);
     }
     if (length > 0)
     {
-        if (EVP_DigestUpdate(context, data, length) != 1)
+        if (DIGEST_CALL(update, EVP_DigestUpdate(context, data, length)) != 1)
         {
-            EVP_MD_CTX_free(context);
+            DIGEST_FREE(free_context, EVP_MD_CTX_free(context));
             return (FT_ERR_INTERNAL);
         }
     }
     output_length = 0;
-    if (EVP_DigestFinal_ex(context, digest, &output_length) != 1)
+    if (DIGEST_END(EVP_DigestFinal_ex(context, digest, &output_length), &output_length) != 1)
     {
-        EVP_MD_CTX_free(context);
+        DIGEST_FREE(free_context, EVP_MD_CTX_free(context));
         return (FT_ERR_INTERNAL);
     }
-    EVP_MD_CTX_free(context);
+    DIGEST_FREE(free_context, EVP_MD_CTX_free(context));
     if (static_cast<ft_size_t>(output_length) != expected_length)
     {
         return (FT_ERR_INTERNAL);
@@ -61,7 +71,7 @@ static int32_t sha3_hash_internal(const EVP_MD *algorithm, const void *data,
 
 int32_t sha3_256_hash(const void *data, ft_size_t length, uint8_t *digest)
 {
-    return (sha3_hash_internal(EVP_sha3_256(), data, length, digest, 32));
+    return (sha3_hash_internal(DIGEST_CALL(fetch, EVP_sha3_256()), data, length, digest, 32));
 }
 
 int32_t sha3_512_hash(const void *data, ft_size_t length, uint8_t *digest)

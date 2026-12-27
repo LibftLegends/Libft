@@ -469,29 +469,12 @@ FT_TEST(test_file_move_cross_device_fallback)
     create_cross_device_test_file(source_path);
     cmp_set_force_cross_device_move(1);
     move_error = file_move(source_path, destination_path);
-    FT_ASSERT(move_error != FT_ERR_INVALID_ARGUMENT);
     cmp_set_force_cross_device_move(0);
-    if (move_error == FT_ERR_SUCCESS)
-    {
-        FT_ASSERT_EQ(1, file_exists(destination_path));
-        FT_ASSERT_EQ(0, file_exists(source_path));
-    }
-    else
-    {
-        file_delete(source_path);
-        file_delete(destination_path);
-        return (1);
-    }
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, move_error);
+    FT_ASSERT_EQ(1, file_exists(destination_path));
+    FT_ASSERT_EQ(0, file_exists(source_path));
     destination_file = ft_fopen(destination_path, "r");
-    if (move_error != FT_ERR_SUCCESS)
-    {
-        file_delete(source_path);
-        file_delete(destination_path);
-        return (1);
-    }
     FT_ASSERT(destination_file != ft_nullptr);
-    if (destination_file == ft_nullptr)
-        return (0);
     FT_ASSERT(std::fgets(destination_buffer, 64, destination_file) != ft_nullptr);
     FT_ASSERT_EQ(0, ft_strcmp(destination_buffer, "cross-device move payload"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_fclose(destination_file));

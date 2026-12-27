@@ -1,5 +1,7 @@
 # URI missing-test ledger
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 ## Scope and evidence
 
 This ledger compares the public declarations in `Libft/Modules/URI/uri.hpp`, implementation files in `Libft/Modules/URI/`, and actual test assertions across `Libft/Test/`. The public surface has 10 functions: component reset/destroy; parse; normalize; percent encode/decode; query value/has-key; and error/error-string accessors. The tests contain 11 URI-focused `FT_TEST` bodies in six files. Searching the full test source tree for URI API calls found no further URI tests under another prefix. Efficiency benchmark calls are not test assertions.

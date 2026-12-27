@@ -9,6 +9,22 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #if NETWORKING_HAS_OPENSSL
+#include "encryption_aead_test.hpp"
+#ifdef LIBFT_TEST_BUILD
+namespace
+{
+template <typename Call>
+int32_t aead_provider_call(aead_probe::stage point, Call invoke)
+{
+    if (aead_probe::visit(point))
+        return (0);
+    return (invoke());
+}
+}
+#define AEAD_PROVIDER_CALL(site, call) aead_provider_call(aead_probe::site, [&]() { return (call); })
+#else
+#define AEAD_PROVIDER_CALL(site, call) (call)
+#endif
 
 static const EVP_CIPHER *encryption_aead_select_cipher(ft_size_t key_length)
 {
@@ -129,6 +145,10 @@ int32_t encryption_aead_context::disable_thread_safety() noexcept
         return (FT_ERR_SUCCESS);
     destroy_error = this->_mutex->destroy();
     delete this->_mutex;
+#ifdef LIBFT_TEST_BUILD
+    if (aead_probe::visit(aead_probe::release) && destroy_error == FT_ERR_SUCCESS)
+        destroy_error = FT_ERR_IO;
+#endif
     this->_mutex = ft_nullptr;
     return (destroy_error);
 }
@@ -152,7 +172,12 @@ int32_t encryption_aead_context::initialize() noexcept
         return (FT_ERR_INVALID_STATE);
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    this->_context = EVP_CIPHER_CTX_new();
+#ifdef LIBFT_TEST_BUILD
+    if (aead_probe::visit(aead_probe::allocate))
+        this->_context = ft_nullptr;
+    else
+#endif
+        this->_context = EVP_CIPHER_CTX_new();
     if (this->_context == ft_nullptr)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -214,7 +239,7 @@ int32_t encryption_aead_context::initialize(
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_INVALID_STATE);
     }
-    if (EVP_CIPHER_CTX_copy(temporary_context._context, other._context) != 1)
+    if (AEAD_PROVIDER_CALL(copy, EVP_CIPHER_CTX_copy(temporary_context._context, other._context)) != 1)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
         (void)temporary_context.destroy();
@@ -276,6 +301,9 @@ int32_t encryption_aead_context::destroy() noexcept
     if (this->_context != ft_nullptr)
     {
         EVP_CIPHER_CTX_free(this->_context);
+#ifdef LIBFT_TEST_BUILD
+        (void)aead_probe::visit(aead_probe::free_context);
+#endif
         this->_context = ft_nullptr;
     }
     this->_cipher = ft_nullptr;
@@ -317,26 +345,26 @@ int32_t encryption_aead_context::configure_cipher(const uint8_t *key_buffer,
     this->_initialised = FT_FALSE;
     this->_cipher = ft_nullptr;
     this->_initialization_vector_length = 0;
-    if (EVP_CIPHER_CTX_reset(this->_context) != 1)
+    if (AEAD_PROVIDER_CALL(reset, EVP_CIPHER_CTX_reset(this->_context)) != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
 
     const int32_t encrypt_flag = encrypt_mode == FT_TRUE;
     if (initialization_vector_length == static_cast<ft_size_t>(default_iv_length))
     {
-        if (EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, key_buffer,
-                initialization_vector, encrypt_flag) != 1)
+        if (AEAD_PROVIDER_CALL(configure, EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, key_buffer,
+                initialization_vector, encrypt_flag)) != 1)
             return (this->finalize_operation(FT_ERR_INTERNAL));
     }
     else
     {
-        if (EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, ft_nullptr,
-                ft_nullptr, encrypt_flag) != 1)
+        if (AEAD_PROVIDER_CALL(select_mode, EVP_CipherInit_ex(this->_context, cipher, ft_nullptr, ft_nullptr,
+                ft_nullptr, encrypt_flag)) != 1)
             return (this->finalize_operation(FT_ERR_INTERNAL));
-        if (EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_SET_IVLEN,
-                static_cast<int32_t>(initialization_vector_length), ft_nullptr) != 1)
+        if (AEAD_PROVIDER_CALL(iv_size, EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_SET_IVLEN,
+                static_cast<int32_t>(initialization_vector_length), ft_nullptr)) != 1)
             return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
-        if (EVP_CipherInit_ex(this->_context, ft_nullptr, ft_nullptr, key_buffer,
-                initialization_vector, -1) != 1)
+        if (AEAD_PROVIDER_CALL(install, EVP_CipherInit_ex(this->_context, ft_nullptr, ft_nullptr, key_buffer,
+                initialization_vector, -1)) != 1)
             return (this->finalize_operation(FT_ERR_INTERNAL));
     }
     this->_cipher = cipher;
@@ -383,8 +411,8 @@ int32_t encryption_aead_context::update_aad(const uint8_t *additional_authentica
     if (additional_authenticated_data_length > static_cast<ft_size_t>(FT_INT32_MAX))
         return (this->finalize_operation(FT_ERR_OUT_OF_RANGE));
     out_length = 0;
-    update_result = EVP_CipherUpdate(this->_context, ft_nullptr, &out_length,
-            additional_authenticated_data_buffer, static_cast<int32_t>(additional_authenticated_data_length));
+    update_result = AEAD_PROVIDER_CALL(aad, EVP_CipherUpdate(this->_context, ft_nullptr, &out_length,
+            additional_authenticated_data_buffer, static_cast<int32_t>(additional_authenticated_data_length)));
     if (update_result != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
     return (this->finalize_operation(FT_ERR_SUCCESS));
@@ -412,8 +440,20 @@ int32_t encryption_aead_context::update(const uint8_t *input_buffer,
     if (input_length > static_cast<ft_size_t>(FT_INT32_MAX))
         return (this->finalize_operation(FT_ERR_OUT_OF_RANGE));
     local_length = 0;
-    update_result = EVP_CipherUpdate(this->_context, output_buffer,
-            &local_length, input_buffer, static_cast<int32_t>(input_length));
+    update_result = AEAD_PROVIDER_CALL(payload, EVP_CipherUpdate(this->_context, output_buffer,
+            &local_length, input_buffer, static_cast<int32_t>(input_length)));
+#ifdef LIBFT_TEST_BUILD
+    if (update_result == 1 && local_length > 0)
+    {
+        if (aead_probe::visit(aead_probe::partial))
+        {
+            output_buffer[0] = 0x7bU;
+            update_result = 0;
+        }
+        else if (aead_probe::visit(aead_probe::short_count))
+            --local_length;
+    }
+#endif
     if (update_result != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
     if (local_length < 0)
@@ -440,7 +480,7 @@ int32_t encryption_aead_context::finalize(uint8_t *authentication_tag_buffer, ft
             || authentication_tag_length == 0 || authentication_tag_length > 16U))
         return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
     final_length = 0;
-    final_result = EVP_CipherFinal_ex(this->_context, final_block, &final_length);
+    final_result = AEAD_PROVIDER_CALL(finish, EVP_CipherFinal_ex(this->_context, final_block, &final_length));
     this->_initialised = FT_FALSE;
     if (final_result != 1)
     {
@@ -451,8 +491,8 @@ int32_t encryption_aead_context::finalize(uint8_t *authentication_tag_buffer, ft
     if (final_length != 0)
         return (this->finalize_operation(FT_ERR_INTERNAL));
     if (this->_encrypt_mode == FT_TRUE
-        && EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_GET_TAG,
-            static_cast<int32_t>(authentication_tag_length), authentication_tag_buffer) != 1)
+        && AEAD_PROVIDER_CALL(read_tag, EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_GET_TAG,
+            static_cast<int32_t>(authentication_tag_length), authentication_tag_buffer)) != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
     return (this->finalize_operation(FT_ERR_SUCCESS));
 }
@@ -475,8 +515,8 @@ int32_t encryption_aead_context::set_tag(const uint8_t *authentication_tag_buffe
         return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
     if (authentication_tag_length == 0 || authentication_tag_length > 16)
         return (this->finalize_operation(FT_ERR_INVALID_ARGUMENT));
-    if (EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_SET_TAG,
-            static_cast<int32_t>(authentication_tag_length), const_cast<uint8_t *>(authentication_tag_buffer)) != 1)
+    if (AEAD_PROVIDER_CALL(write_tag, EVP_CIPHER_CTX_ctrl(this->_context, EVP_CTRL_GCM_SET_TAG,
+            static_cast<int32_t>(authentication_tag_length), const_cast<uint8_t *>(authentication_tag_buffer))) != 1)
         return (this->finalize_operation(FT_ERR_INTERNAL));
     return (this->finalize_operation(FT_ERR_SUCCESS));
 }
@@ -491,7 +531,7 @@ void encryption_aead_context::reset() noexcept
     if (lock_result != FT_ERR_SUCCESS)
         return ;
     if (this->_context != ft_nullptr)
-        EVP_CIPHER_CTX_reset(this->_context);
+        (void)AEAD_PROVIDER_CALL(reset, EVP_CIPHER_CTX_reset(this->_context));
     this->_cipher = ft_nullptr;
     this->_encrypt_mode = FT_FALSE;
     this->_initialised = FT_FALSE;

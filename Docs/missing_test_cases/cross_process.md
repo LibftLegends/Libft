@@ -1,5 +1,7 @@
 # CrossProcess test census
 
+**All cases on this page passed.** See the [CrossProcess results](cross_process_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The broader public review now has **23 missing cases** after adding 20. The [result follow-up](cross_process_result_followup.md) adds seven cases, the [public cleanup follow-up](cross_process_mapping_cleanup_followup.md) adds seven, and the [Windows integration follow-up](cross_process_windows_followup.md) adds six. Native helper tests remain accounted for in the [Compatibility ledger](compat_cross_process.md).
 
 The reader currently clears its shared payload before publishing two caller output strings. The ownership cases require both strings to become publishable before consumption, so a failed local output step leaves the cooperative fixture record available. The cleanup cases distinguish that pre-consumption result from a failure reported after the record was consumed or written. Native Windows verification is pending.

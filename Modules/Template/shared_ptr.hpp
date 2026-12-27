@@ -68,6 +68,7 @@ class ft_sharedptr
         };
 
         ft_sharedptr() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         ft_sharedptr(ManagedType *pointer, ft_bool array_type = FT_FALSE,
             ft_size_t array_size = 1) noexcept;
         explicit ft_sharedptr(ft_size_t size) noexcept;
@@ -283,6 +284,12 @@ template <typename ManagedType>
 int32_t ft_sharedptr<ManagedType>::const_reference_proxy::get_error() const noexcept
 {
     return (this->_error);
+}
+
+template <typename ManagedType>
+uint8_t ft_sharedptr<ManagedType>::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }
 
 template <typename ManagedType>

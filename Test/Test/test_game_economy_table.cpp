@@ -139,6 +139,7 @@ FT_TEST(test_economy_vendor_and_currency_profiles)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, vendor.initialize(2, 1.25, 0.60, 0.05));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, currency.initialize(1, 0.5, 3));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fetched_vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, fetched_currency.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.register_vendor_profile(vendor));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.register_currency_rate(currency));

@@ -42,6 +42,7 @@ FT_TEST(test_game_crafting_query_reports_state_and_duplicate_group_deficits)
     game_inventory inventory;
     ft_vector<game_crafting_ingredient> ingredients;
     ft_vector<game_crafting_missing_ingredient> missing;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, missing.initialize());
     game_crafting_query_result query;
     ft_sharedptr<game_item> common;
     ft_sharedptr<game_item> rare;
@@ -87,6 +88,7 @@ FT_TEST(test_game_crafting_query_locked_recipe_and_no_inventory_mutation)
     game_inventory inventory;
     ft_vector<game_crafting_ingredient> ingredients;
     ft_vector<game_crafting_missing_ingredient> missing;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, missing.initialize());
     game_crafting_query_result query;
     ft_sharedptr<game_item> input;
 

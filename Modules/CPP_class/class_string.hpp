@@ -27,6 +27,8 @@ class ft_string
 
         int32_t set_error(int32_t error_code) const noexcept;
         friend class ft_string_proxy;
+        friend struct ft_string_pair_stage;
+        int32_t     prepare_move_target() noexcept;
         friend int32_t ft_string_take_owned_buffer(ft_string &output, char *buffer,
             ft_size_t length, char **previous_buffer) noexcept;
 
@@ -93,6 +95,7 @@ class ft_string
         char*       print() noexcept;
         ft_size_t   size() const noexcept;
         ft_bool        empty() const noexcept;
+        uint8_t        get_lifecycle_state() const noexcept;
         ft_bool        is_initialised() const noexcept;
         int32_t     move(ft_string& other) noexcept;
         int32_t     erase(ft_size_t index, ft_size_t count) noexcept;

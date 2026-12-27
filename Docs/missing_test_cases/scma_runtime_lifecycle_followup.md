@@ -1,5 +1,7 @@
 # SCMA runtime lifecycle and allocation-site review
 
+[SCMA runtime draft registrations](scma_runtime_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This pass adds 15 independent runtime cases (11 lifecycle and four ordinary) and five corrections to existing bodies. No historical MISSING parent is retired. The [allocator ledger](allocators.md#scma), [low-level review](scma_low_level_residuals.md) and [batch I/O review](scma_batch_io.md) retain their earlier cases.
 
 ## Runtime lifecycle and synchronization

@@ -1,5 +1,11 @@
 # Atomic file replacement coverage
 
+[Metadata, mutation and rollback results](compat_file_ops_batch.md) are recorded separately from this audit.
+
+[Verified File cases and current results](file_implementation_batch.md) are recorded separately from this audit.
+
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and implementation map
 
 This checklist compares the three public entry points and their shared replacement path:

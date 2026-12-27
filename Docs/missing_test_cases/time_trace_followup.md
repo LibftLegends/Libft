@@ -1,5 +1,7 @@
 # Time trace follow-up audit
 
+All [13 accepted trace cases](time_trace_batch.md) passed on Windows and Linux. The audit below describes the earlier baseline.
+
 Static audit of [time_trace.cpp](../../Modules/Time/time_trace.cpp) against the current assertion-bearing [`test_time_trace.cpp`](../../Test/Test/test_time_trace.cpp), the Time API README, and existing Time missing-test ledgers. Every proposed row is one independent `FT_TEST`. No source or tests were changed or run.
 
 ## Existing evidence and boundaries

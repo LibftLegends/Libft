@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_storage_worker_probe.hpp"
 #include "../../Modules/File/file_utils.hpp"
 #include "../../Modules/PThread/pthread.hpp"
 #include "../../Modules/Storage/kv_store.hpp"
@@ -18,8 +19,9 @@ FT_TEST(test_storage_kv_store_background_stop_wakes_waiting_worker)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("key", "value"));
     kv_store_metrics initial{};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.get_metrics(initial));
+    storage_worker_probe probe(store);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.start_background_compaction(4));
-    pt_thread_sleep(50U);
+    FT_ASSERT(probe.waiting(1));
     const int64_t start = time_monotonic();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.stop_background_compaction());
     FT_ASSERT(time_monotonic() - start < 1500);

@@ -1,5 +1,9 @@
 # File module public API coverage beyond focused ledgers
 
+[Verified resolution cases and File reconciliation](file_resolution_batch.md) are recorded separately from this audit.
+
+[Verified File public API cases and current results](file_public_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence rules
 
 This ledger inventories public declarations in `File/file_utils.hpp` and `File/open_dir.hpp` against current `FT_TEST` bodies. It adds residual low-level File API behaviors beyond the accepted focused ledgers linked below. It does not claim that every File contract or the separate `ft_file_watch` class has a complete audit.

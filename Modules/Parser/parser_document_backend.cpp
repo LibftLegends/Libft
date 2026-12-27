@@ -330,6 +330,7 @@ const char *ft_file_document_source::get_path() const noexcept
 int32_t ft_file_document_source::read_all(ft_string &output)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_file_document_source::read_all");
+    (void)output.size();
     ft_bool lock_acquired = FT_FALSE;
     int32_t status = this->lock_internal(&lock_acquired);
     if (status != FT_ERR_SUCCESS)
@@ -591,6 +592,8 @@ void ft_memory_document_sink::set_storage(ft_string *storage_pointer) noexcept
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_memory_document_sink::set_storage");
+    if (storage_pointer != ft_nullptr)
+        (void)storage_pointer->size();
     lock_acquired = false;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

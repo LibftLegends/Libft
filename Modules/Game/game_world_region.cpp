@@ -145,6 +145,8 @@ int32_t game_world_region::move(game_world_region &other) noexcept
 int32_t game_world_region::initialize(int32_t world_id,
     const ft_vector<int32_t> &region_ids) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(region_ids.is_initialised(),
+        "game_world_region::initialize");
     if (&region_ids == &this->_region_ids
         && this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
@@ -335,6 +337,8 @@ void game_world_region::set_region_ids(const ft_vector<int32_t> &region_ids) noe
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world_region::set_region_ids");
+    errno_abort_if_uninitialised_or_destroyed(region_ids.is_initialised(),
+        "game_world_region::set_region_ids");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

@@ -22,7 +22,16 @@ FT_TEST(test_pt_rwlock_strategy_reader_ownership_spills_beyond_inline_cache)
         lock_index += 1U;
     }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdunlock(&locks[0U]));
+    FT_ASSERT_EQ(FT_ERR_MUTEX_NOT_OWNER, pt_rwlock_strategy_rdunlock(&locks[0U]));
+    lock_index = 1U;
+    while (lock_index <= 64U)
+    {
+        FT_ASSERT_EQ(1U, locks[lock_index].active_readers
+            + locks[lock_index].fast_active_readers.load());
+        ++lock_index;
+    }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdunlock(&locks[64U]));
+    FT_ASSERT_EQ(FT_ERR_MUTEX_NOT_OWNER, pt_rwlock_strategy_rdunlock(&locks[64U]));
     lock_index = 1U;
     while (lock_index < 63U)
     {

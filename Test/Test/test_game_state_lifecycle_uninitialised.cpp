@@ -48,8 +48,9 @@ static void game_state_clear_variables(game_state &value)
 
 static void game_state_add_character(game_state &value)
 {
-    ft_sharedptr<game_character> character;
+    ft_sharedptr<game_character> character(new game_character());
 
+    (void)character->initialize();
     (void)value.add_character(character);
     return ;
 }

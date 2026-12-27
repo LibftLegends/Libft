@@ -8,7 +8,12 @@
 
 class voxel_generation_context
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         voxel_generation_config _config;
         uint32_t _configuration_signature;
         uint32_t _region_configuration_signature;
@@ -39,7 +44,12 @@ class voxel_generation_context
 
 class voxel_world_chunk_coordinate
 {
+    friend class voxel_lifecycle_guard;
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         ft_big_number _chunk_x;
         ft_big_number _chunk_z;
         uint64_t _hash;
@@ -62,7 +72,7 @@ class voxel_world_chunk_coordinate
         uint32_t destroy() noexcept;
         uint32_t move(voxel_world_chunk_coordinate &other) noexcept;
         ft_bool is_initialised() const noexcept;
-        // X is assigned first and remains set if assigning Z fails.
+        // A failed update preserves both axes and the cached hash.
         int32_t set_chunk_coordinates(const char *chunk_x,
             const char *chunk_z) noexcept;
         const ft_big_number &chunk_x() const noexcept;

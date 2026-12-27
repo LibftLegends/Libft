@@ -1,3 +1,4 @@
+#include "test_parser_dom_fixture.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/Template/deque.hpp"
 #include "../../Modules/CMA/CMA.hpp"
@@ -74,12 +75,16 @@ FT_TEST(test_ft_deque_pop_on_empty_sets_error)
 
 FT_TEST(test_ft_deque_allocation_failure_sets_error)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_deque<int> deque_instance;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, deque_instance.initialize());
 
-    cma_set_alloc_limit(1);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     deque_instance.push_back(42);
-    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+    FT_ASSERT(heap.control.denied_size);
+    FT_ASSERT_EQ(0U, heap.control.allocation_slots);
 
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, deque_instance.get_error());
     FT_ASSERT(deque_instance.empty());

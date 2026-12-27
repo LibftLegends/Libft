@@ -11,6 +11,7 @@
 template <typename MutexType>
 class ft_unique_lock
 {
+    template <typename GuardType> friend class pt_errno_guard;
 #ifdef LIBFT_TEST_BUILD
     public:
 #else
@@ -119,9 +120,11 @@ ft_unique_lock<MutexType>::~ft_unique_lock()
 template <typename MutexType>
 ft_unique_lock<MutexType> &ft_unique_lock<MutexType>::operator=(ft_unique_lock &&other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state, "ft_unique_lock::operator=");
     if (this == &other)
         return (*this);
-    (void)this->destroy();
+    if (this->destroy() != FT_ERR_SUCCESS)
+        return (*this);
     this->_mutex = other._mutex;
     this->_owns_lock = other._owns_lock;
     this->_initialised_state = other._initialised_state;
@@ -144,9 +147,9 @@ template <typename MutexType>
 int32_t ft_unique_lock<MutexType>::initialize(MutexType &mutex)
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        return (this->set_error(FT_ERR_INVALID_STATE));
-    }
+        errno_abort_lifecycle(this->_initialised_state,
+            "ft_unique_lock::initialize", "already initialised");
+    (void)mutex.lockState();
     this->_mutex = &mutex;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (this->set_error(FT_ERR_SUCCESS));
@@ -155,24 +158,26 @@ int32_t ft_unique_lock<MutexType>::initialize(MutexType &mutex)
 template <typename MutexType>
 int32_t ft_unique_lock<MutexType>::destroy()
 {
+    int32_t result = FT_ERR_SUCCESS;
+
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (this->set_error(FT_ERR_SUCCESS));
-    }
+        return (FT_ERR_SUCCESS);
     if (this->_owns_lock && this->_mutex != ft_nullptr)
-        (void)this->unlock();
+        result = this->unlock();
+    if (result != FT_ERR_SUCCESS)
+        return (result);
     this->_mutex = ft_nullptr;
     this->_owns_lock = false;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (this->set_error(FT_ERR_SUCCESS));
+    return (result);
 }
 
 template <typename MutexType>
 int32_t ft_unique_lock<MutexType>::lock()
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_mutex == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_unique_lock::lock");
+    if (this->_mutex == ft_nullptr)
     {
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
     }
@@ -189,8 +194,9 @@ int32_t ft_unique_lock<MutexType>::lock()
 template <typename MutexType>
 int32_t ft_unique_lock<MutexType>::unlock()
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_mutex == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_unique_lock::unlock");
+    if (this->_mutex == ft_nullptr)
     {
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
     }
@@ -200,13 +206,16 @@ int32_t ft_unique_lock<MutexType>::unlock()
     }
     int32_t mutex_error = this->unlock_if_not_null(this->_mutex);
 
-    this->_owns_lock = false;
+    if (mutex_error == FT_ERR_SUCCESS)
+        this->_owns_lock = false;
     return (this->set_error(static_cast<uint32_t>(mutex_error)));
 }
 
 template <typename MutexType>
 bool ft_unique_lock<MutexType>::owns_lock() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_unique_lock::owns_lock");
     (void)this->set_error(FT_ERR_SUCCESS);
     return (this->_owns_lock);
 }
@@ -221,6 +230,8 @@ bool ft_unique_lock<MutexType>::is_initialised() const noexcept
 template <typename MutexType>
 MutexType *ft_unique_lock<MutexType>::mutex() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_unique_lock::mutex");
     (void)this->set_error(FT_ERR_SUCCESS);
     return (this->_mutex);
 }
@@ -234,7 +245,7 @@ int32_t ft_unique_lock<MutexType>::last_operation_error() const noexcept
 template <typename MutexType>
 int32_t ft_unique_lock<MutexType>::get_error() const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "ft_unique_lock::get_error");
     return (static_cast<int32_t>(_last_error));
 }
@@ -242,7 +253,7 @@ int32_t ft_unique_lock<MutexType>::get_error() const noexcept
 template <typename MutexType>
 const char *ft_unique_lock<MutexType>::get_error_str() const noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+    errno_abort_if_uninitialised(this->_initialised_state,
         "ft_unique_lock::get_error_str");
     return (ft_strerror(static_cast<int32_t>(_last_error)));
 }

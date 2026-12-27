@@ -37,6 +37,11 @@ class api_streaming_handler
         void abort_if_not_initialised(const char *method_name) const noexcept;
 
     public:
+        void require_active() const noexcept
+        {
+            this->abort_if_not_initialised("api_streaming_handler::require_active");
+        }
+
         api_streaming_handler() noexcept;
         api_streaming_handler(const api_streaming_handler &other) noexcept = delete;
         api_streaming_handler &operator=(const api_streaming_handler &other) noexcept = delete;
@@ -98,6 +103,11 @@ class api_retry_policy
             const api_retry_policy *policy) noexcept;
 
     public:
+        void require_active() const noexcept
+        {
+            this->abort_if_not_initialised("api_retry_policy::require_active");
+        }
+
         api_retry_policy() noexcept;
         api_retry_policy(const api_retry_policy &other) noexcept = delete;
         api_retry_policy &operator=(const api_retry_policy &other) noexcept = delete;

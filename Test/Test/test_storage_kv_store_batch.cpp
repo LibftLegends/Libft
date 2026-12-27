@@ -1,3 +1,4 @@
+#include "test_parser_dom_fixture.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/File/file_utils.hpp"
@@ -298,10 +299,15 @@ FT_TEST(test_storage_kv_store_structural_batch_failure_preserves_original_entrie
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, store.kv_apply(operations));
     FT_ASSERT(store.kv_get("one") == original);
     FT_ASSERT_EQ(FT_FALSE, store.kv_contains("new"));
-    cma_set_alloc_limit(1);
-    const int32_t result = store.kv_apply(operations);
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, result);
+    {
+        parser_heap heap;
+        FT_ASSERT_EQ(1, heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny(1U));
+        FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, store.kv_apply(operations));
+        FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+        FT_ASSERT(heap.control.denied_size > 0U);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
     FT_ASSERT(store.kv_get("one") == original);
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get("two"), "untouched"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete(path));
@@ -314,8 +320,8 @@ FT_TEST(test_storage_kv_store_update_batch_commits_only_after_all_values_are_sta
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(path, EMPTY_STORE, sizeof(EMPTY_STORE) - 1));
     kv_store store;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.initialize(path));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("one", "original"));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("two", "untouched"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("one", "original", 86400));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set("two", "untouched", 172800));
     ft_vector<kv_store_operation> operations;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.initialize());
     kv_store_operation first;
@@ -326,10 +332,28 @@ FT_TEST(test_storage_kv_store_update_batch_commits_only_after_all_values_are_sta
     kv_store_operation second;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, kv_store_init_set_operation(second, "two", large_value.c_str()));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, operations.push_back(second));
-    cma_set_alloc_limit(64);
-    const int32_t result = store.kv_apply(operations);
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, result);
+    ft_vector<kv_store_snapshot_entry> before;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.export_snapshot(before));
+    {
+        parser_heap heap;
+        FT_ASSERT_EQ(1, heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny(2U));
+        FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, store.kv_apply(operations));
+        FT_ASSERT_EQ(2U, heap.control.allocation_attempts);
+        FT_ASSERT(heap.control.denied_size > 256U);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
+    ft_vector<kv_store_snapshot_entry> after;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.export_snapshot(after));
+    FT_ASSERT_EQ(2U, before.size());
+    FT_ASSERT_EQ(2U, after.size());
+    ft_size_t position = 0;
+    while (position < 2)
+    {
+        FT_ASSERT(before[position].has_expiration && after[position].has_expiration);
+        FT_ASSERT_EQ(before[position].expiration_timestamp, after[position].expiration_timestamp);
+        ++position;
+    }
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get("one"), "original"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get("two"), "untouched"));
     kv_store_metrics metrics{};

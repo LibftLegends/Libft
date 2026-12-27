@@ -2,6 +2,7 @@
 #include "../Errno/errno.hpp"
 #include "compatebility_internal.hpp"
 #include <cstdint>
+#include "compatebility_entropy_test_hooks.hpp"
 
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
@@ -66,7 +67,7 @@ static int32_t cmp_rng_windows_legacy(unsigned char *buffer, DWORD length)
         return (cmp_rng_windows_error(forced_error));
     }
 #endif
-    if (CryptAcquireContext(&crypt_provider, ft_nullptr, ft_nullptr,
+    if (CER_NATIVE(CryptAcquireContext)(&crypt_provider, ft_nullptr, ft_nullptr,
             PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) == 0)
     {
         error_code = cmp_rng_windows_error(GetLastError());
@@ -79,17 +80,17 @@ static int32_t cmp_rng_windows_legacy(unsigned char *buffer, DWORD length)
 
         g_cmp_rng_windows_generate_error = 0U;
         error_code = cmp_rng_windows_error(forced_error);
-        CryptReleaseContext(crypt_provider, 0);
+        CER_NATIVE(CryptReleaseContext)(crypt_provider, 0);
         return (error_code);
     }
 #endif
-    if (CryptGenRandom(crypt_provider, length, buffer) == 0)
+    if (CER_NATIVE(CryptGenRandom)(crypt_provider, length, buffer) == 0)
     {
         error_code = cmp_rng_windows_error(GetLastError());
-        CryptReleaseContext(crypt_provider, 0);
+        CER_NATIVE(CryptReleaseContext)(crypt_provider, 0);
         return (error_code);
     }
-    if (CryptReleaseContext(crypt_provider, 0) == 0)
+    if (CER_NATIVE(CryptReleaseContext)(crypt_provider, 0) == 0)
     {
         error_code = cmp_rng_windows_error(GetLastError());
         return (error_code);
@@ -109,14 +110,14 @@ static int32_t cmp_rng_windows_legacy(unsigned char *buffer, DWORD length)
 static decltype(&BCryptGenRandom) cmp_rng_windows_generator()
 {
     // Keep the system DLL loaded while the cached function pointer is in use.
-    const HMODULE module = LoadLibraryExW(L"bcrypt.dll", ft_nullptr,
+    const HMODULE module = CER_NATIVE(LoadLibraryExW)(L"bcrypt.dll", ft_nullptr,
         LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (module == ft_nullptr)
         return (ft_nullptr);
     const auto generator = reinterpret_cast<decltype(&BCryptGenRandom)>(
-        reinterpret_cast<void *>(GetProcAddress(module, "BCryptGenRandom")));
+        reinterpret_cast<void *>(CER_NATIVE(GetProcAddress)(module, "BCryptGenRandom")));
     if (generator == ft_nullptr)
-        FreeLibrary(module);
+        CER_NATIVE(FreeLibrary)(module);
     return (generator);
 }
 
@@ -219,7 +220,11 @@ int32_t cmp_rng_secure_bytes(unsigned char *buffer, ft_size_t length)
         return (error_code);
     }
 #endif
-    file_descriptor = open("/dev/urandom", O_RDONLY);
+    int32_t open_flags = O_RDONLY;
+#ifdef O_CLOEXEC
+    open_flags |= O_CLOEXEC;
+#endif
+    file_descriptor = CER_NATIVE(open)("/dev/urandom", open_flags);
     if (file_descriptor < 0)
     {
         error_code = cmp_map_system_error_to_ft(errno);
@@ -239,7 +244,7 @@ int32_t cmp_rng_secure_bytes(unsigned char *buffer, ft_size_t length)
             error_code = cmp_map_system_error_to_ft(errno);
             int32_t stored_errno = errno;
 
-            close(file_descriptor);
+            CER_NATIVE(close)(file_descriptor);
             errno = stored_errno;
             return (error_code);
         }
@@ -260,7 +265,7 @@ int32_t cmp_rng_secure_bytes(unsigned char *buffer, ft_size_t length)
                 && read_size > maximum_read_size)
                 read_size = maximum_read_size;
 #endif
-            bytes_read = read(file_descriptor, buffer + offset, read_size);
+            bytes_read = CER_NATIVE(read)(file_descriptor, buffer + offset, read_size);
         }
         if (bytes_read < 0)
         {
@@ -269,13 +274,13 @@ int32_t cmp_rng_secure_bytes(unsigned char *buffer, ft_size_t length)
             int32_t stored_errno = errno;
 
             error_code = cmp_map_system_error_to_ft(errno);
-            close(file_descriptor);
+            CER_NATIVE(close)(file_descriptor);
             errno = stored_errno;
             return (error_code);
         }
         if (bytes_read == 0)
         {
-            int32_t close_result = close(file_descriptor);
+            int32_t close_result = CER_NATIVE(close)(file_descriptor);
 
             if (close_result < 0)
             {
@@ -286,7 +291,7 @@ int32_t cmp_rng_secure_bytes(unsigned char *buffer, ft_size_t length)
         }
         offset += static_cast<ft_size_t>(bytes_read);
     }
-    if (close(file_descriptor) < 0)
+    if (CER_NATIVE(close)(file_descriptor) < 0)
     {
         error_code = cmp_map_system_error_to_ft(errno);
         return (error_code);

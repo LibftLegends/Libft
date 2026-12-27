@@ -1,5 +1,7 @@
 # Buffer state and diagnostic accessor audit
 
+[Verified Buffer results and case index](buffer_implementation_batch.md) cover the 219 planned cases and BUF-OP-22a/b. The review labels below record the original audit.
+
 Native Windows static audit of the `ft_byte_buffer` query/accessor slice in `byte_buffer.hpp`: data/size/capacity/cursor/fixed-mode/initialization/thread-safety and error queries. The accepted [Buffer checklist](buffer.md) already contains the lifecycle guards and operation inventory; this supplement maps each accessor to exact assertions and distinguishes constructed objects from raw storage fixtures. No code, tests, or builds changed or run.
 
 ## Public accessor map

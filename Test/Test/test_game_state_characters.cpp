@@ -40,6 +40,7 @@ FT_TEST(test_game_state_adds_valid_character)
     game_state state;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.initialize());
     ft_sharedptr<game_character> hero(new (std::nothrow) game_character());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, hero->initialize());
     ft_vector<ft_sharedptr<game_character> > *characters;
     int result;
 
@@ -61,6 +62,7 @@ FT_TEST(test_game_state_rejects_null_character)
     ft_sharedptr<game_character> empty;
     int result;
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, empty.initialize());
     result = state.add_character(empty);
     FT_ASSERT_EQ(FT_ERR_GAME_GENERAL_ERROR, result);
     FT_ASSERT_EQ(FT_ERR_GAME_GENERAL_ERROR, state.get_error());
@@ -73,6 +75,7 @@ FT_TEST(test_game_state_remove_invalid_index_sets_error)
     game_state state;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.initialize());
     ft_sharedptr<game_character> hero(new (std::nothrow) game_character());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, hero->initialize());
 
     FT_ASSERT(static_cast<bool>(hero));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.add_character(hero));
@@ -88,7 +91,9 @@ FT_TEST(test_game_state_remove_character_shrinks_vector)
     game_state state;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.initialize());
     ft_sharedptr<game_character> first(new (std::nothrow) game_character());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first->initialize());
     ft_sharedptr<game_character> second(new (std::nothrow) game_character());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second->initialize());
 
     FT_ASSERT(static_cast<bool>(first));
     FT_ASSERT(static_cast<bool>(second));
@@ -207,7 +212,9 @@ FT_TEST(test_game_state_character_removal_reports_collection_lock_failure)
 {
     game_state state;
     ft_sharedptr<game_character> first(new game_character());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first->initialize());
     ft_sharedptr<game_character> second(new game_character());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second->initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.add_character(first));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.add_character(second));
@@ -256,6 +263,7 @@ FT_TEST(test_game_state_add_character_allocation_failure_reports_error)
     {
         characters[character_index] = ft_sharedptr<game_character>(new (std::nothrow) game_character());
         FT_ASSERT(characters[character_index].get() != ft_nullptr);
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, characters[character_index]->initialize());
         character_index += 1;
     }
     character_index = 0;

@@ -99,12 +99,20 @@ void    scma_shutdown(void)
     if (heap_data)
     {
         scma_secure_bzero(heap_data, heap_capacity);
+#ifdef LIBFT_TEST_BUILD
+        if (scma_release_for_test)
+            scma_release_for_test(heap_data, heap_capacity);
+#endif
         std::free(heap_data);
         heap_data = ft_nullptr;
     }
     if (blocks_data)
     {
         scma_secure_bzero(blocks_data, block_capacity * sizeof(scma_block));
+#ifdef LIBFT_TEST_BUILD
+        if (scma_release_for_test)
+            scma_release_for_test(blocks_data, block_capacity * sizeof(scma_block));
+#endif
         std::free(blocks_data);
         blocks_data = ft_nullptr;
     }

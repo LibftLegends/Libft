@@ -26,6 +26,13 @@ int pt_mutex::unlock_uninstrumented() const
     owner = this->_owner.load(std::memory_order_relaxed);
     if (!pt_thread_equal(owner, thread_id))
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    if (pt_mutex_fail_unlock_for_test == this)
+    {
+        pt_mutex_fail_unlock_for_test = ft_nullptr;
+        return (FT_ERR_SYS_MUTEX_UNLOCK_FAILED);
+    }
+#endif
     this->_lock.store(false, std::memory_order_release);
     this->_owner.store(0, std::memory_order_release);
     unlock_error = FT_ERR_SUCCESS;

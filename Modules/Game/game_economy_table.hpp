@@ -73,6 +73,7 @@ class game_economy_table
         int32_t register_vendor_profile(const game_vendor_profile &profile) noexcept;
         int32_t register_currency_rate(const game_currency_rate &rate) noexcept;
 
+        // Fetch operations update an initialized output and retain its mutex.
         int32_t fetch_price_definition(int32_t item_id, game_price_definition &definition) const noexcept;
         int32_t fetch_rarity_band(int32_t rarity, game_rarity_band &band) const noexcept;
         int32_t fetch_vendor_profile(int32_t vendor_id, game_vendor_profile &profile) const noexcept;

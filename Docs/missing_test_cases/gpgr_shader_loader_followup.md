@@ -1,5 +1,7 @@
 # GPGR Shader and Loader Follow-up
 
+**Eight shader and loader cases passed. All [39 window cases](gpgr_window_batch.md) also passed.** See the [GPGR shaders and loader results](gpgr_shader_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Source-to-body inventory for `ft_gpu_shader` and the non-Apple GL function loader. Read `Libft/AGENTS.md`, `Modules/GPGR/README.md`, `ft_gpu_shader.hpp`, `gpgr_shader.cpp`, `gpgr_gl_funcs.hpp/.cpp`, `Docs/missing_test_cases/gpgr.md`, and the registered shader/loader test bodies. No tests, builds, or code were changed or run.
 
 ## Existing verified registrations

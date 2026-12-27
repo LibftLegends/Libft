@@ -1,5 +1,7 @@
 # Storage entry and value follow-up
 
+[Storage entry transitions draft registrations](storage_entry_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source-only inventory of kv_store_entry lifecycle, in-memory value/expiration operations, its thread-safety helpers, and the directly relevant assertions in test_storage_kv_store_entry.cpp. I reconciled the entry rows in Docs/missing_test_cases/storage.md and the Storage README; Libft/AGENTS.md lifecycle rules apply to this owning class, and no Storage-specific exception was found. The scope excludes key-value journal/backend data I/O, persistence retries, batch/replication semantics, and database storage setup. No source, test, build, or rollup files were changed; no tests/builds were run.
 
 ## Accepted missing cases

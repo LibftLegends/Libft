@@ -1,4 +1,5 @@
 #include "api_request_signing.hpp"
+#include "api_signing_test_probe.hpp"
 #include "../Compression/compression_base64_internal.hpp"
 #include "../Encryption/encryption.hpp"
 #include "../Errno/errno.hpp"
@@ -136,6 +137,9 @@ namespace
         if (!key || key_length == 0 || !input.method || !input.path)
             return (FT_ERR_INVALID_ARGUMENT);
         hmac_sha256_stream stream;
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::mac);
+#endif
         int32_t status = hmac_sha256_stream_init(stream, key, key_length);
         if (status != FT_ERR_SUCCESS)
             return (status);
@@ -208,6 +212,9 @@ namespace
 
         if (!key)
             return (-1);
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::entry, entries.size());
+#endif
         entry = new (std::nothrow) api_oauth_parameter_entry();
         if (entry == ft_nullptr)
             return (-1);
@@ -220,11 +227,17 @@ namespace
         local_value = value;
         if (!local_value)
             local_value = "";
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::key, entries.size());
+#endif
         if (api_request_signing_percent_encode(key, entry->key) != 0)
         {
             api_request_signing_delete_parameter_entry(entry);
             return (-1);
         }
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::value, entries.size());
+#endif
         if (api_request_signing_percent_encode(local_value, entry->value) != 0)
         {
             api_request_signing_delete_parameter_entry(entry);
@@ -291,6 +304,9 @@ namespace
             return (FT_ERR_OUT_OF_RANGE);
         const ft_size_t length = consumer_length + 1U + token_length;
         ft_string signing_key;
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::secret);
+#endif
         int32_t error_code = signing_key.initialize();
         if (error_code == FT_ERR_SUCCESS)
             error_code = signing_key.resize_length(length);
@@ -302,6 +318,9 @@ namespace
         key_bytes[consumer_length] = '&';
         api_request_signing_write_encoded(key_bytes + consumer_length + 1U,
             parameters.token_secret, FT_FALSE);
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::oauth_mac);
+#endif
         error_code = hmac_sha256_stream_init(stream,
                 reinterpret_cast<const uint8_t *>(key_bytes), length);
         (void)encryption_secure_wipe(key_bytes, length);
@@ -319,7 +338,12 @@ int32_t api_sign_request_hmac_sha256(const api_hmac_signature_input &input,
     if (status == FT_ERR_SUCCESS)
         status = api_request_signing_ensure_string(signature_output);
     if (status == FT_ERR_SUCCESS)
-        status = signature_output.assign(signature, SIGNATURE_LENGTH);
+        {
+#ifdef LIBFT_TEST_BUILD
+            api_signing_test::mark(api_signing_test::step::signature);
+#endif
+            status = signature_output.assign(signature, SIGNATURE_LENGTH);
+        }
     if (status != FT_ERR_SUCCESS)
         return (-1);
     return (0);
@@ -336,10 +360,17 @@ int32_t api_apply_hmac_signature_header(const api_hmac_signature_input &input,
     if (status != FT_ERR_SUCCESS)
         return (-1);
     ft_string header;
+#ifdef LIBFT_TEST_BUILD
+    api_signing_test::mark(api_signing_test::step::scratch);
+#endif
     if (api_request_signing_append(header, header_name) != 0
         || api_request_signing_append(header, ": ") != 0
         || api_request_signing_append(header, signature) != 0
+#ifdef LIBFT_TEST_BUILD
+        || (api_signing_test::mark(api_signing_test::step::commit), api_request_signing_append(header_output, header.c_str()) != 0))
+#else
         || api_request_signing_append(header_output, header.c_str()) != 0)
+#endif
         return (-1);
     return (0);
 }
@@ -369,6 +400,9 @@ int32_t api_build_oauth1_authorization_header(
         return (-1);
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        api_signing_test::mark(api_signing_test::step::reserve);
+#endif
         entries.reserve(parameters.additional_parameter_count + MAX_STANDARD_PARAMETERS);
     }
     catch (const std::bad_alloc &)
@@ -433,6 +467,9 @@ int32_t api_build_oauth1_authorization_header(
         });
     if (api_request_signing_ensure_string(normalized_parameters) != FT_ERR_SUCCESS)
         return (api_request_signing_finish_oauth(-1, entries));
+#ifdef LIBFT_TEST_BUILD
+    api_signing_test::mark(api_signing_test::step::normalize, entries.size());
+#endif
     if (api_request_signing_append_normalized(normalized_parameters,
             entries) != 0)
         return (api_request_signing_finish_oauth(-1, entries));
@@ -441,7 +478,11 @@ int32_t api_build_oauth1_authorization_header(
         || api_request_signing_append_character(base_string, '&') != 0
         || api_request_signing_percent_encode(parameters.url, base_string) != 0
         || api_request_signing_append_character(base_string, '&') != 0
+#ifdef LIBFT_TEST_BUILD
+        || (api_signing_test::mark(api_signing_test::step::base), api_request_signing_percent_encode(normalized_parameters.c_str(), base_string) != 0))
+#else
         || api_request_signing_percent_encode(normalized_parameters.c_str(), base_string) != 0)
+#endif
         return (api_request_signing_finish_oauth(-1, entries));
 
     hmac_sha256_stream stream;
@@ -495,10 +536,16 @@ int32_t api_build_oauth1_authorization_header(
     if (api_request_signing_append(header,
             "oauth_signature=\"") != 0)
         return (api_request_signing_finish_oauth(-1, entries));
+#ifdef LIBFT_TEST_BUILD
+    api_signing_test::mark(api_signing_test::step::encoded);
+#endif
     if (api_request_signing_percent_encode(signature, header) != 0)
         return (api_request_signing_finish_oauth(-1, entries));
     if (api_request_signing_append_character(header, '"') != 0)
         return (api_request_signing_finish_oauth(-1, entries));
+#ifdef LIBFT_TEST_BUILD
+    api_signing_test::mark(api_signing_test::step::output);
+#endif
     if (api_request_signing_ensure_string(header_output) != FT_ERR_SUCCESS
         || header_output.append(header.c_str(), header.size()) != FT_ERR_SUCCESS)
         return (api_request_signing_finish_oauth(-1, entries));

@@ -1,0 +1,74 @@
+# Threading scheduled state and handle lifecycle tests awaiting verification
+
+66 registrations are written. No compilation or execution has been attempted for this batch. The verified totals remain unchanged.
+
+These cases use the explicit state and handle lifecycle in the migration plan. Scope checks observe the shared association before and after handle destruction.
+
+| Checklist | Registration |
+| --- | --- |
+| [TH-SM-HD-01](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_01](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-02](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_02](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-03](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_03](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-04](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_04](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-05](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_05](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-06](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_06](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-07](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_07](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-08](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_08](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-09](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_09](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-11](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_11](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-12](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_12](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-13](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_13](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-14](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_14](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-15](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_15](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-16](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_16](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-17](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_17](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-18](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_18](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-19](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_19](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-33](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_33](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-34](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_34](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-35](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_35](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-36](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_36](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-HD-37](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_hd_37](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-01](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_01](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-02](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_02](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-03](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_03](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-04](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_04](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-05](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_05](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-06](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_06](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-07](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_07](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-08](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_08](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-09](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_09](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-10](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_10](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-11](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_11](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-12](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_12](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-13](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_13](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-14](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_14](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-15](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_15](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-16](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_16](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-17](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_17](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-18](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_18](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-ST-19](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_st_19](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X01](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x01](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X02](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x02](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X03](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x03](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X04](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x04](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X05](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x05](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X06](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x06](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X07](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x07](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X08](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x08](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X09](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x09](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X10](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x10](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X11](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x11](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X12](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x12](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X13](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x13](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X14](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x14](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X15](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x15](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X16](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x16](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X17](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x17](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X18](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x18](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X19](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x19](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X20](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x20](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X21](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x21](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X22](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x22](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X35](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x35](../../Test/Test/test_threading_scheduled_owners.cpp) |
+| [TH-SM-X36](threading_scheduler_owner_lifecycle_migration.md) | [test_threading_th_sm_x36](../../Test/Test/test_threading_scheduled_owners.cpp) |

@@ -1,5 +1,7 @@
 # Advanced module review
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 The six follow-ups and the core inventory map the 20 [compiled sources](../../mk/modules/Advanced.mk) to public behavior and test bodies. This pass specifies 13 more ordinary cases and three existing-body corrections. The audit is static on the native Windows workspace.
 
 ## Result construction and rollback

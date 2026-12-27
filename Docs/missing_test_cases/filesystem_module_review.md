@@ -1,5 +1,7 @@
 # Filesystem module review
 
+[Verified Filesystem cases and current results](filesystem_implementation_batch.md) are recorded separately from this audit.
+
 The [build manifest](../../mk/modules/Filesystem.mk) lists ten compiled sources and the public header. The review also covers the internal header used by the same module. The follow-ups add 58 missing cases, including three output lifecycle cases, to the 21 previously accepted cases.
 
 | Source or header | Reviewed behavior |

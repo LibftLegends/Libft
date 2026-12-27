@@ -31,7 +31,7 @@ static int32_t inspect_failed_login_batch(const ft_vector<kv_store_operation> &o
     return (FT_ERR_SUCCESS);
 }
 
-FT_TEST(test_application_auth_service_failed_login_counters_commit_together)
+FT_TEST(test_application_auth_service_rejects_counter_configuration)
 {
     constexpr char DATABASE[] = "{\"kv_store\":{}}";
     ft_string path;
@@ -51,17 +51,67 @@ FT_TEST(test_application_auth_service_failed_login_counters_commit_together)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(TOTAL_KEY, "17"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(CONSECUTIVE_KEY, "invalid"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(ADDRESS_KEY, "previous"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(TIMESTAMP_KEY, "100"));
     FT_ASSERT_EQ(FT_ERR_CONFIGURATION, service.record_login_failure("fixture-user", "ignored"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(TOTAL_KEY), "17"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(CONSECUTIVE_KEY), "invalid"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(ADDRESS_KEY), "previous"));
+    FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(TIMESTAMP_KEY), "100"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete(path.c_str()));
+    return (1);
+}
+
+FT_TEST(test_application_auth_service_rejects_counter_out_of_range)
+{
+    constexpr char DATABASE[] = "{\"kv_store\":{}}";
+    ft_string path;
+    ft_string root;
+    ft_string name;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, root.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, name.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path("libft_auth_counter", "json", &path));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_split_path(path.c_str(), &root, &name));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(path.c_str(), DATABASE, sizeof(DATABASE) - 1U));
+    application_auth_service service;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.initialize(root.c_str(), name.c_str()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.register_user("fixture-user", "fixture-password"));
+    kv_store &store = service._credential_store;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(TOTAL_KEY, "17"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(CONSECUTIVE_KEY, "9223372036854775807"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(ADDRESS_KEY, "previous"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(TIMESTAMP_KEY, "100"));
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, service.record_login_failure("fixture-user", "ignored"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(TOTAL_KEY), "17"));
+    FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(CONSECUTIVE_KEY), "9223372036854775807"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(ADDRESS_KEY), "previous"));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_delete(TOTAL_KEY));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_delete(CONSECUTIVE_KEY));
+    FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(TIMESTAMP_KEY), "100"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete(path.c_str()));
+    return (1);
+}
 
+FT_TEST(test_application_auth_service_failed_login_counters_commit_together)
+{
+    constexpr char DATABASE[] = "{\"kv_store\":{}}";
+    ft_string path;
+    ft_string root;
+    ft_string name;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, root.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, name.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path("libft_auth_counter", "json", &path));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_split_path(path.c_str(), &root, &name));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(path.c_str(), DATABASE, sizeof(DATABASE) - 1U));
+    application_auth_service service;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.initialize(root.c_str(), name.c_str()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.register_user("fixture-user", "fixture-password"));
+    kv_store &store = service._credential_store;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.enable_thread_safety());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(TOTAL_KEY, "0"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.kv_set(CONSECUTIVE_KEY, "0"));
     std::atomic<ft_bool> start{FT_FALSE};
     const auto record = [&service](const char *address, uint32_t &completed)
     {

@@ -1,5 +1,9 @@
 # DUMB audio lifecycle and clip-argument follow-up
 
+[DUMB playback draft registrations](dumb_playback_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[DUMB audio and WAV draft registrations](dumb_audio_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This inventory covers the public lifecycle contract of `ft_sound_clip` and the `ft_sound_device` base, plus the Win32 playback boundary where a clip is consumed. The platform backend skeleton exemption in [AGENTS.md](../../AGENTS.md) applies to `ft_sound_device_win32` while it remains a thin adapter; it does not exempt the DUMB base classes or authorize bypassing a clip's lifecycle guard before use.
 
 Existing bodies were reconciled in [test_dumb_lifecycle.cpp](../../Test/Test/test_dumb_lifecycle.cpp), [test_dumb_sound_clip_uninitialized_abort.cpp](../../Test/Test/test_dumb_sound_clip_uninitialized_abort.cpp), [test_dumb_sound_device_uninitialized_abort.cpp](../../Test/Test/test_dumb_sound_device_uninitialized_abort.cpp), [test_dumb_sound_clip_move.cpp](../../Test/Test/test_dumb_sound_clip_move.cpp), and [test_dumb_sound_win32_playback.cpp](../../Test/Test/test_dumb_sound_win32_playback.cpp). The two Win32 playback bodies currently cover refill/reuse and prepare-failure cleanup. This inventory does not repeat WAV/stream cases, factory allocation cases, CSD native fault cases, or playback controls already listed in [dumb_playback_followup.md](dumb_playback_followup.md).

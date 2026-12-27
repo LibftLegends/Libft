@@ -247,12 +247,18 @@ int32_t game_dialogue_script::initialize(int32_t script_id, const ft_string &tit
     const ft_string &summary, int32_t start_line_id,
     const ft_vector<game_dialogue_line> &lines) noexcept
 {
+    if (!title.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_script::initialize",
+            "title is not initialised");
+    if (!summary.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_script::initialize",
+            "summary is not initialised");
+    errno_abort_if_uninitialised_or_destroyed(lines.is_initialised(),
+        "game_dialogue_script::initialize");
+    // Metadata arguments can borrow the current script's strings.
     ft_string staged_title;
     ft_string staged_summary;
-    int32_t result = FT_ERR_INVALID_ARGUMENT;
-    // Metadata arguments can borrow the current script's strings.
-    if (title.is_initialised() && summary.is_initialised())
-        result = staged_title.initialize();
+    int32_t result = staged_title.initialize();
     if (result == FT_ERR_SUCCESS)
         result = staged_summary.initialize();
     if (result == FT_ERR_SUCCESS)
@@ -418,13 +424,14 @@ const ft_string &game_dialogue_script::get_title() const noexcept
 void game_dialogue_script::set_title(const ft_string &title) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_script::set_title");
+    if (!title.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_script::set_title",
+            "title is not initialised");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
     {
-        result = FT_ERR_INVALID_ARGUMENT;
-        if (title.is_initialised())
-            result = this->_title.assign(title);
+        result = this->_title.assign(title);
         (void)this->unlock_internal(lock_acquired);
     }
     this->set_error(result);
@@ -440,13 +447,14 @@ const ft_string &game_dialogue_script::get_summary() const noexcept
 void game_dialogue_script::set_summary(const ft_string &summary) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_script::set_summary");
+    if (!summary.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_script::set_summary",
+            "summary is not initialised");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
     {
-        result = FT_ERR_INVALID_ARGUMENT;
-        if (summary.is_initialised())
-            result = this->_summary.assign(summary);
+        result = this->_summary.assign(summary);
         (void)this->unlock_internal(lock_acquired);
     }
     this->set_error(result);
@@ -496,6 +504,8 @@ void game_dialogue_script::set_lines(
     const ft_vector<ft_sharedptr<game_dialogue_line> > &lines) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_script::set_lines");
+    errno_abort_if_uninitialised_or_destroyed(lines.is_initialised(),
+        "game_dialogue_script::set_lines");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)

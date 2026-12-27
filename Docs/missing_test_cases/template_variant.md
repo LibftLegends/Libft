@@ -1,5 +1,7 @@
 # Variant test inventory
 
+[Template variant draft registrations](template_variant_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows verification on 2026-12-19 covered 26 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_variant-26) lists their IDs and registrations and supersedes their original missing labels below.
 
 Reviewed `Modules/Template/variant.hpp`, the Template compile fixtures, the three registered direct test files, and production references. U means default-constructed, I initialized, and D explicitly destroyed. Each ID denotes one registration.

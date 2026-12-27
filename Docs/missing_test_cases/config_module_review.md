@@ -1,6 +1,8 @@
 # Config broader source and test review
 
-The broader review is complete. Config has 119 independently specified missing cases, including 45 ownership/lifecycle and 74 ordinary cases. Two existing-test or linkage repairs are already tracked separately. Implementation and native Windows verification are pending.
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
+The broader review is complete. Config has 119 independently specified missing cases, including 45 ownership/lifecycle and 74 ordinary cases. Two existing-test or linkage repairs are already tracked separately. All 119 additions passed the focused Windows run.
 
 | Slice | Added cases | Ownership/lifecycle | Ordinary |
 |---|---:|---:|---:|
@@ -14,6 +16,6 @@ The earlier [Config inventory](config.md), [persistence review](config_persisten
 
 ## Source and fixture findings
 
-- In the generic table-lock failure branch, `config_data_free` releases the outer record and returns before freeing owned entries. Verify complete cleanup with an exclusive, single-threaded fixture and scoped lock error. [Teardown case](config_parse_entry_followup.md)
-- The existing test shim defines the same save, reload and watcher symbols as the production Config runtime. Verify the actual link target and repair the linkage before using those test bodies as runtime evidence. [CFP-S01](config_persistence_boundaries.md#existing-evidence-that-needs-repair)
+- CPE-L03 reproduced the leak on a generic table-lock failure and verified the cleanup fix under exclusive ownership. [Teardown case](config_parse_entry_followup.md)
+- [CFP-S01](config_persistence_boundaries.md#existing-evidence-that-needs-repair) is verified. The Config tests now link to the production save, reload and watcher functions.
 - Entry mutex failures require an observer at the particular entry allocation. An early native mutex failure can be consumed by the configuration owner. For parser I/O failures use a stream-error fixture with an observable read boundary, so clean EOF cannot satisfy the error assertion. [INI parse failure stages](config_parse_failure_stages.md) and [runtime follow-up](config_runtime_followup.md)

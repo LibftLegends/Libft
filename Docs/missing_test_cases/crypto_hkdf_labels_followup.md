@@ -1,5 +1,7 @@
 # HKDF multi-label expansion and argument boundaries
 
+[Crypto primitives draft registrations](crypto_primitives_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [internal label API](../../Modules/Crypto/crypto_primitives_internal.hpp) expands each label separately using one prepared HMAC prefix. The [session test](../../Test/Test/test_crypto_session.cpp) compares derived keys and IVs with separate expand calls through the higher-level session interface. The direct descriptor validation and later-label failure paths in [crypto_primitives.cpp](../../Modules/Crypto/crypto_primitives.cpp) need their own cases. Use disjoint local buffers, fixed non-secret known-answer inputs and a sentinel outside each requested output.
 
 | ID | Independent case and expected result |

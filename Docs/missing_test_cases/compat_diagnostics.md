@@ -1,5 +1,7 @@
 # Compatebility stack traces and syslog
 
+See the [stack trace and syslog results](compat_diagnostics_batch.md) for current Compatebility test coverage.
+
 This review adds **33 ordinary MISSING cases** and **three existing-body corrections**. The case counts exclude the already tracked Debug wrapper and Logger sink cases. No historical MISSING rows are retired.
 
 The [stack-trace backend](../../Modules/Compatebility/Compatebility_stack_trace.cpp) and [syslog backend](../../Modules/Compatebility/Compatebility_syslog.cpp) were matched to the [symbolization tests](../../Test/Test/test_debug_symbolization.cpp), [Logger syslog tests](../../Test/Test/test_logger_syslog.cpp), and the [Logger syslog adapter](../../Modules/Logger/logger_syslog.cpp). Use scripted native calls or fixture-owned file streams for failure tests. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

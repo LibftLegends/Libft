@@ -53,12 +53,50 @@ FT_TEST(test_dumb_sound_clip_load_wav_rejects_truncated_or_unsupported_reloads)
 
     char invalid[sizeof(PCM_WAVE)];
     (void)ft_memcpy(invalid, PCM_WAVE, sizeof(invalid));
+    const auto *before = clip.get_data();
     invalid[54] = 100;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, test_dumb_load_wave(clip, invalid, sizeof(invalid)));
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, test_dumb_load_wave(clip, PCM_WAVE, sizeof(PCM_WAVE) - 1));
+    FT_ASSERT(clip.get_data() == before);
+    FT_ASSERT_EQ(0, ft_memcmp(before, PCM_WAVE + 58U, 4U));
+    FT_ASSERT_EQ(11025, clip.get_spec()->freq);
+    FT_ASSERT_EQ(1, clip.get_spec()->channels);
+    FT_ASSERT_EQ(4U, clip.get_size());
+    FT_ASSERT_EQ(2U, clip.get_data()[2]);
+    return (1);
+}
+
+FT_TEST(test_dumb_sound_clip_reject_physical_truncation)
+{
+    ft_sound_clip clip;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, clip.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_dumb_load_wave(clip, PCM_WAVE, sizeof(PCM_WAVE)));
+
+    char invalid[sizeof(PCM_WAVE)];
     (void)ft_memcpy(invalid, PCM_WAVE, sizeof(invalid));
+    const auto *before = clip.get_data();
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, test_dumb_load_wave(clip, invalid, sizeof(invalid) - 1U));
+    FT_ASSERT(clip.get_data() == before);
+    FT_ASSERT_EQ(0, ft_memcmp(before, PCM_WAVE + 58U, 4U));
+    FT_ASSERT_EQ(11025, clip.get_spec()->freq);
+    FT_ASSERT_EQ(1, clip.get_spec()->channels);
+    FT_ASSERT_EQ(4U, clip.get_size());
+    FT_ASSERT_EQ(2U, clip.get_data()[2]);
+    return (1);
+}
+
+FT_TEST(test_dumb_sound_clip_reject_bit_depth)
+{
+    ft_sound_clip clip;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, clip.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_dumb_load_wave(clip, PCM_WAVE, sizeof(PCM_WAVE)));
+
+    char invalid[sizeof(PCM_WAVE)];
+    (void)ft_memcpy(invalid, PCM_WAVE, sizeof(invalid));
+    const auto *before = clip.get_data();
     invalid[48] = 8;
     FT_ASSERT_EQ(FT_ERR_UNSUPPORTED_TYPE, test_dumb_load_wave(clip, invalid, sizeof(invalid)));
+    FT_ASSERT(clip.get_data() == before);
+    FT_ASSERT_EQ(0, ft_memcmp(before, PCM_WAVE + 58U, 4U));
     FT_ASSERT_EQ(11025, clip.get_spec()->freq);
     FT_ASSERT_EQ(1, clip.get_spec()->channels);
     FT_ASSERT_EQ(4U, clip.get_size());

@@ -1,5 +1,7 @@
 # Logger file configuration, write and rotation cases
 
+[Logger files draft registrations](logger_file_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [file sink setup and write path](../../Modules/Logger/logger_log_set_file.cpp), [rotation configuration](../../Modules/Logger/logger_log_set_rotation.cpp), [rotation implementation](../../Modules/Logger/logger_log_rotate.cpp) and [actual Logger file tests](../../Test/Test/test_logger_file.cpp) establish the distinct cases. Existing bodies already exercise successful partial writes, one pre-append size rotation threshold, age, retention and rename-failure behavior. The original LOG-O3a remains the initial hard-write failure regression.
 
 Use private regular files. Keep test status checks on the object API where it exposes the exact FT_ERR value. The free setup/rotation wrappers map non-success to -1. Use descriptor-scoped write hooks, an object-scoped allocator controller, the existing plain-mutex overrides and narrow test-build seams for native open, report-only close and metadata. Observe the actual native calls and exact allocations before normal cleanup. Cover the positive control with no injection.

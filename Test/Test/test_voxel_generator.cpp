@@ -1,4 +1,4 @@
-#include "../test_internal.hpp"
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
@@ -1191,7 +1191,7 @@ FT_TEST(test_voxel_world_coordinate_hash_tracks_assign_copy_and_move)
     voxel_world_chunk_coordinate coordinate;
     voxel_world_chunk_coordinate copied;
     voxel_world_chunk_coordinate moved;
-    FT_ASSERT_EQ(0U, coordinate.hash());
+    FT_ASSERT_EQ(FT_FALSE, coordinate.is_initialised());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, coordinate.initialize());
     FT_ASSERT_EQ(UINT64_C(2197017663671160128), coordinate.hash());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, coordinate.set_chunk_coordinates(
@@ -1200,13 +1200,16 @@ FT_TEST(test_voxel_world_coordinate_hash_tracks_assign_copy_and_move)
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, coordinate.set_chunk_coordinates("invalid", "0"));
     FT_ASSERT_EQ(UINT64_C(8268974657026001941), coordinate.hash());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, coordinate.set_chunk_coordinates("42", "-"));
-    FT_ASSERT_EQ(UINT64_C(3549039385781445368), coordinate.hash());
+    FT_ASSERT_EQ(UINT64_C(8268974657026001941), coordinate.hash());
+    FT_ASSERT_EQ(0, ft_strcmp("92233720368547758081234567890", coordinate.chunk_x().c_str()));
+    FT_ASSERT_EQ(0, ft_strcmp("184467440737095516161234567890", coordinate.chunk_z().c_str()));
+    FT_ASSERT_EQ(FT_TRUE, coordinate.chunk_z().is_negative());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, copied.initialize(coordinate));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.move(copied));
-    FT_ASSERT_EQ(UINT64_C(3549039385781445368), moved.hash());
-    FT_ASSERT_EQ(0U, copied.hash());
+    FT_ASSERT_EQ(UINT64_C(8268974657026001941), moved.hash());
+    FT_ASSERT_EQ(FT_FALSE, copied.is_initialised());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.destroy());
-    FT_ASSERT_EQ(0U, moved.hash());
+    FT_ASSERT_EQ(FT_FALSE, moved.is_initialised());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.initialize());
     FT_ASSERT_EQ(UINT64_C(2197017663671160128), moved.hash());
     return (1);
@@ -2105,21 +2108,70 @@ FT_TEST(test_voxel_generation_config_rejects_invalid_ranges)
     return (1);
 }
 
-FT_TEST(test_voxel_generation_config_lifecycle_and_mutator_methods)
+FT_TEST(test_voxel_generation_config_default_state)
 {
     voxel_generation_config config;
-
     FT_ASSERT_EQ(FT_FALSE, config.is_initialised());
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, config.set_sea_level(68));
+    return (1);
+}
+
+FT_TEST(test_voxel_generation_config_default_initialize)
+{
+    voxel_generation_config config;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     FT_ASSERT_EQ(FT_TRUE, config.is_initialised());
+    return (1);
+}
+
+FT_TEST(test_voxel_generation_config_set_sea_level_rejects_uninitialized)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)config.set_sea_level(68);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_FALSE, config.is_initialised());
+    return (1);
+}
+
+FT_TEST(test_voxel_generation_config_set_sea_level_initialized)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_sea_level(68));
     FT_ASSERT_EQ(68, config.sea_level);
+    return (1);
+}
+
+FT_TEST(test_voxel_generation_config_set_water_chance_initialized)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_water_chance_percent(55U));
     FT_ASSERT_EQ(55U, config.water_chance_percent);
+    return (1);
+}
+
+FT_TEST(test_voxel_generation_config_destroy_clears_state_and_values)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.destroy());
     FT_ASSERT_EQ(FT_FALSE, config.is_initialised());
+    FT_ASSERT_EQ(0U, config.tree_template_count);
+    FT_ASSERT_EQ(0U, config.biome_count);
+    FT_ASSERT_EQ(0, config.sea_level);
+    return (1);
+}
+
+FT_TEST(test_voxel_generation_config_destroy_twice)
+{
+    voxel_generation_config config;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.destroy());
+    FT_ASSERT_EQ(FT_FALSE, config.is_initialised());
     return (1);
 }
 
@@ -2305,7 +2357,7 @@ static int32_t test_voxel_unused_region_writer(int32_t, int32_t, int32_t,
     return (FT_ERR_INVALID_OPERATION);
 }
 
-FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
+static int32_t voxel_check_context_signatures(uint32_t policy)
 {
     constexpr uint32_t SAVED_SIGNATURES[] = {1535009481U, 511687453U, 1363379686U, 3587112900U};
     voxel_generation_config config;
@@ -2321,24 +2373,39 @@ FT_TEST(test_voxel_context_signatures_match_direct_hashes_for_each_policy)
         test_voxel_unused_region_writer, ft_nullptr));
     const uint32_t region_signature = voxel_generation_config_signature(config);
     FT_ASSERT_EQ(SAVED_SIGNATURES[3], region_signature);
-    uint32_t policy = 0U;
-    while (policy < 4U)
-    {
-        voxel_cross_chunk_block_writer writer = ft_nullptr;
-        if ((policy & 2U) != 0U)
-            writer = test_voxel_unused_region_writer;
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_cross_chunk_features_enabled(
-            static_cast<ft_bool>(policy & 1U)));
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_cross_chunk_writer(writer, ft_nullptr));
-        const uint32_t direct_signature = voxel_generation_config_signature(config);
-        FT_ASSERT_EQ(SAVED_SIGNATURES[policy], direct_signature);
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize(config));
-        FT_ASSERT_EQ(direct_signature, context.configuration_signature());
-        FT_ASSERT_EQ(region_signature, context.region_configuration_signature());
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, context.destroy());
-        ++policy;
-    }
+    voxel_cross_chunk_block_writer writer = ft_nullptr;
+    if ((policy & 2U) != 0U)
+        writer = test_voxel_unused_region_writer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_cross_chunk_features_enabled(
+        static_cast<ft_bool>(policy & 1U)));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_cross_chunk_writer(writer, ft_nullptr));
+    const uint32_t direct_signature = voxel_generation_config_signature(config);
+    FT_ASSERT_EQ(SAVED_SIGNATURES[policy], direct_signature);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize(config));
+    FT_ASSERT_EQ(direct_signature, context.configuration_signature());
+    FT_ASSERT_EQ(region_signature, context.region_configuration_signature());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, context.destroy());
     return (1);
+}
+
+FT_TEST(test_voxel_context_signatures_local_only)
+{
+    return (voxel_check_context_signatures(0U));
+}
+
+FT_TEST(test_voxel_context_signatures_features_only)
+{
+    return (voxel_check_context_signatures(1U));
+}
+
+FT_TEST(test_voxel_context_signatures_writer_only)
+{
+    return (voxel_check_context_signatures(2U));
+}
+
+FT_TEST(test_voxel_context_signatures_writer_and_features)
+{
+    return (voxel_check_context_signatures(3U));
 }
 
 FT_TEST(test_voxel_region_context_preserves_generated_chunk_signature)
@@ -2369,24 +2436,24 @@ FT_TEST(test_voxel_generation_context_freezes_world_policy)
 {
     game_voxel_chunk chunk;
     voxel_generation_config config;
-    voxel_default_generation_config(config);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
     voxel_generation_context context;
     uint32_t block_id;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_count(1U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_sea_level(0));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_water_chance_percent(0U));
-    config.set_biome_height_profile(0U, 90, 0, 0);
-    config.set_biome_block_palette(0U, VOXEL_GENERATOR_STONE_BLOCK,
-        VOXEL_GENERATOR_STONE_BLOCK, VOXEL_GENERATOR_STONE_BLOCK);
-    config.set_biome_decoration_policy(0U, FT_FALSE, FT_FALSE, 6U, 18U);
-    config.set_biome_snow_caps_enabled(0U, FT_TRUE);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_height_profile(0U, 90, 0, 0));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_block_palette(0U, VOXEL_GENERATOR_STONE_BLOCK,
+        VOXEL_GENERATOR_STONE_BLOCK, VOXEL_GENERATOR_STONE_BLOCK));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_decoration_policy(0U, FT_FALSE, FT_FALSE, 6U, 18U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_snow_caps_enabled(0U, FT_TRUE));
     config.layers.enable_snow_caps = FT_TRUE;
     config.layers.snow_cap_minimum_height = 84;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generation_context_initialize(
         context, config));
-    config.set_biome_height_profile(0U, 20, 0, 0);
-    config.layers.set_enabled(FT_TRUE, FT_FALSE);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.set_biome_height_profile(0U, 20, 0, 0));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, config.layers.set_enabled(FT_TRUE, FT_FALSE));
     FT_ASSERT_EQ(FT_TRUE, voxel_generation_context_is_initialised(context));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_generate_chunk_with_context(chunk,
@@ -2604,7 +2671,13 @@ FT_TEST(test_voxel_generation_config_loads_legacy_ore_records)
     }
 
     constexpr ft_size_t SURFACE_DEPTHS_SIZE = 8U;
+    const ft_size_t previous_capacity = legacy.capacity();
+    const ft_bool previous_fixed = legacy.is_fixed_capacity();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, legacy.clear());
+    FT_ASSERT_EQ(previous_capacity, legacy.capacity());
+    FT_ASSERT_EQ(previous_fixed, legacy.is_fixed_capacity());
+    FT_ASSERT_EQ(0U, legacy.size());
+    FT_ASSERT_EQ(0U, legacy.read_position());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, legacy.append(current.data(), surface_depths_start));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, legacy.overwrite_u32_le(4U, 11U));
     const ft_size_t underground_lakes_start = surface_depths_start + SURFACE_DEPTHS_SIZE;

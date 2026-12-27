@@ -1,5 +1,7 @@
 # `ft_string` accessor, lookup, comparison, and proxy follow-up
 
+[CPP_class string accessors draft registrations](cpp_class_string_accessors_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This inventory covers query/accessor and proxy/operator overloads in `cpp_class_string_methods.cpp`. Each row is one independent `FT_TEST` fixture. It excludes lifecycle construction/destruction, thread-safety setup/teardown, mutations, `operator+=`, and non-proxy assignment. Existing coverage was checked in the focused `test_cpp_class_string*.cpp` files; no tests/builds were run.
 
 | ID | Exact fixture and oracle | Evidence / status |

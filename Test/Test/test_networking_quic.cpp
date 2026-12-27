@@ -237,6 +237,742 @@ static void quic_test_teardown_tls_pair(quic_test_tls_pair &pair)
     return ;
 }
 
+#include "test_parser_argument_fixture.hpp"
+#include "test_parser_dom_fixture.hpp"
+#include "../../Modules/Template/move.hpp"
+
+namespace
+{
+struct scoped_quic_pair
+{
+    quic_test_tls_pair pair;
+    quic_feature_configuration config;
+    ft_bool previous = networking_quic_is_experimental_enabled();
+    quic_provider_step failure = quic_failure_for_test;
+    quic_provider_step observed = quic_observed_for_test;
+    unsigned char sample[3] = {5U, 9U, 13U};
+    quic_datagram_plaintext input;
+
+    int32_t start()
+    {
+        FT_ASSERT(quic_test_setup_tls_pair(pair));
+        FT_ASSERT(networking_quic_enable_experimental());
+        config.enable_datagram_pacing = FT_TRUE;
+        input.payload = sample;
+        input.payload_length = sizeof(sample);
+        quic_failure_for_test = quic_provider_step::idle;
+        quic_observed_for_test = quic_provider_step::idle;
+        return (1);
+    }
+
+    ~scoped_quic_pair()
+    {
+        quic_failure_for_test = failure;
+        quic_observed_for_test = observed;
+        if (!previous)
+            (void)networking_quic_disable_experimental();
+        quic_test_teardown_tls_pair(pair);
+    }
+};
+}
+
+// NET-Q01
+FT_TEST(test_networking_quic_owner_configure_uninitialised)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::configure",
+        "quic_experimental_session::configure", [&]() { (void)owner.configure(env.pair.client_ssl, env.config, FT_TRUE); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle); }));
+    return (1);
+}
+
+// NET-Q02
+FT_TEST(test_networking_quic_owner_configure_destroyed)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "quic_experimental_session::configure",
+        "quic_experimental_session::configure", [&]() { (void)owner.configure(env.pair.client_ssl, env.config, FT_TRUE); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle); }));
+    return (1);
+}
+
+// NET-Q03
+FT_TEST(test_networking_quic_owner_encrypt_datagram_uninitialised)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::encrypt_datagram",
+        "quic_experimental_session::encrypt_datagram", [&]() { (void)owner.encrypt_datagram(env.input, output); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle && output.size() == 1U && output[0] == 81U); }));
+    return (1);
+}
+
+// NET-Q04
+FT_TEST(test_networking_quic_owner_encrypt_datagram_destroyed)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "quic_experimental_session::encrypt_datagram",
+        "quic_experimental_session::encrypt_datagram", [&]() { (void)owner.encrypt_datagram(env.input, output); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle && output.size() == 1U && output[0] == 81U); }));
+    return (1);
+}
+
+// NET-Q05
+FT_TEST(test_networking_quic_owner_decrypt_datagram_uninitialised)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    quic_experimental_session peer;
+    ft_vector<unsigned char> wire;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT(peer.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(peer.encrypt_datagram(env.input, wire));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::decrypt_datagram",
+        "quic_experimental_session::decrypt_datagram", [&]() { (void)owner.decrypt_datagram(wire, ft_nullptr, 0U, output); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle && output.size() == 1U && output[0] == 81U); }));
+    return (1);
+}
+
+// NET-Q06
+FT_TEST(test_networking_quic_owner_decrypt_datagram_destroyed)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    quic_experimental_session peer;
+    ft_vector<unsigned char> wire;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT(peer.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(peer.encrypt_datagram(env.input, wire));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "quic_experimental_session::decrypt_datagram",
+        "quic_experimental_session::decrypt_datagram", [&]() { (void)owner.decrypt_datagram(wire, ft_nullptr, 0U, output); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle && output.size() == 1U && output[0] == 81U); }));
+    return (1);
+}
+
+// NET-Q07
+FT_TEST(test_networking_quic_owner_get_feature_configuration_uninitialised)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::get_feature_configuration",
+        "quic_experimental_session::get_feature_configuration", [&]() { (void)owner.get_feature_configuration(env.config); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle); }));
+    return (1);
+}
+
+// NET-Q08
+FT_TEST(test_networking_quic_owner_get_feature_configuration_destroyed)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "quic_experimental_session::get_feature_configuration",
+        "quic_experimental_session::get_feature_configuration", [&]() { (void)owner.get_feature_configuration(env.config); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle); }));
+    return (1);
+}
+
+// NET-Q09
+FT_TEST(test_networking_quic_owner_decrypt_datagram_argument_uninitialised)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    ft_vector<unsigned char> wire;
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::decrypt_datagram",
+        "ft_vector::", [&]() { (void)owner.decrypt_datagram(wire, ft_nullptr, 0U, output); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle && output.size() == 1U && output[0] == 81U); }));
+    return (1);
+}
+
+// NET-Q10
+FT_TEST(test_networking_quic_owner_decrypt_datagram_argument_destroyed)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    ft_vector<unsigned char> wire;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.destroy());
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "quic_experimental_session::decrypt_datagram",
+        "ft_vector::", [&]() { (void)owner.decrypt_datagram(wire, ft_nullptr, 0U, output); },
+        [&]() { return (quic_observed_for_test == quic_provider_step::idle && output.size() == 1U && output[0] == 81U); }));
+    return (1);
+}
+
+// NET-Q11
+FT_TEST(test_networking_quic_owner_duplicate)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_INITIALISED, "quic_experimental_session::initialize",
+        "quic_experimental_session::initialize", [&]() { (void)owner.initialize(); },
+        [&]() { return (FT_TRUE); }));
+    return (1);
+}
+
+// NET-Q12
+FT_TEST(test_networking_quic_owner_fresh_cleanup)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner._initialised_state);
+    return (1);
+}
+
+// NET-Q13
+FT_TEST(test_networking_quic_owner_twice)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
+    return (1);
+}
+
+// NET-Q14
+FT_TEST(test_networking_quic_owner_configured_reuse)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._receive_iv.is_initialised());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT(owner.encrypt_datagram(env.input, output));
+    return (1);
+}
+
+// NET-Q15
+FT_TEST(test_networking_quic_owner_transfer_15)
+{
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::initialize",
+        "quic_experimental_session::initialize", [&]() { (void)owner.initialize(source); },
+        [&]() { return (FT_TRUE); }));
+    return (1);
+}
+
+// NET-Q16
+FT_TEST(test_networking_quic_owner_transfer_16)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT(!owner._configured && !owner._ssl_session);
+    return (1);
+}
+
+// NET-Q17
+FT_TEST(test_networking_quic_owner_transfer_17)
+{
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::initialize",
+        "quic_experimental_session::initialize", [&]() { (void)owner.initialize(ft_move(source)); },
+        [&]() { return (FT_TRUE); }));
+    return (1);
+}
+
+// NET-Q18
+FT_TEST(test_networking_quic_owner_transfer_18)
+{
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(ft_move(source)));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT(!owner._configured && !owner._ssl_session);
+    return (1);
+}
+
+// NET-Q19
+FT_TEST(test_networking_quic_owner_transfer_19)
+{
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "quic_experimental_session::initialize",
+        "quic_experimental_session::initialize", [&]() { (void)owner.move(source); },
+        [&]() { return (FT_TRUE); }));
+    return (1);
+}
+
+// NET-Q20
+FT_TEST(test_networking_quic_owner_transfer_20)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.move(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT(!owner._configured && !owner._ssl_session);
+    return (1);
+}
+
+// NET-Q21
+FT_TEST(test_networking_quic_owner_transfer_21)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    quic_experimental_session &source = owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(!owner._configured);
+    return (1);
+}
+
+// NET-Q22
+FT_TEST(test_networking_quic_owner_transfer_22)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    quic_experimental_session &source = owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(ft_move(source)));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(!owner._configured);
+    return (1);
+}
+
+// NET-Q23
+FT_TEST(test_networking_quic_owner_transfer_23)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    quic_experimental_session &source = owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.move(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(!owner._configured);
+    return (1);
+}
+
+// NET-Q24
+FT_TEST(test_networking_quic_owner_transfer_24)
+{
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(!owner._configured);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    return (1);
+}
+
+// NET-Q25
+FT_TEST(test_networking_quic_owner_transfer_25)
+{
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(ft_move(source)));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(!owner._configured);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    return (1);
+}
+
+// NET-Q26
+FT_TEST(test_networking_quic_owner_transfer_26)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    quic_experimental_session source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.move(source));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_key.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._send_iv.is_initialised());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, owner._receive_iv.is_initialised());
+    FT_ASSERT(!owner._configured);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    return (1);
+}
+
+// NET-Q27
+FT_TEST(test_networking_quic_owner_configure_failure_27)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(!owner.configure(ft_nullptr, env.config, FT_TRUE));
+    FT_ASSERT(quic_observed_for_test == quic_provider_step::idle);
+    quic_failure_for_test = quic_provider_step::idle;
+    FT_ASSERT(owner._configured && owner._outbound);
+    FT_ASSERT(owner._ssl_session == env.pair.client_ssl);
+    quic_experimental_session receiver;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receiver.initialize());
+    FT_ASSERT(receiver.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    ft_vector<unsigned char> wire;
+    ft_vector<unsigned char> restored;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
+    FT_ASSERT(owner.encrypt_datagram(env.input, wire));
+    FT_ASSERT(receiver.decrypt_datagram(wire, ft_nullptr, 0U, restored));
+    FT_ASSERT_EQ(sizeof(env.sample), restored.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, restored.begin(), sizeof(env.sample)));
+    return (1);
+}
+
+// NET-Q28
+FT_TEST(test_networking_quic_owner_configure_failure_28)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    std::unique_ptr<SSL, decltype(&SSL_free)> unconnected(SSL_new(env.pair.client_context), SSL_free);
+    FT_ASSERT(unconnected.get());
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(!owner.configure(unconnected.get(), env.config, FT_TRUE));
+    FT_ASSERT(quic_observed_for_test == quic_provider_step::idle);
+    quic_failure_for_test = quic_provider_step::idle;
+    FT_ASSERT(owner._configured && owner._outbound);
+    FT_ASSERT(owner._ssl_session == env.pair.client_ssl);
+    quic_experimental_session receiver;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receiver.initialize());
+    FT_ASSERT(receiver.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    ft_vector<unsigned char> wire;
+    ft_vector<unsigned char> restored;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
+    FT_ASSERT(owner.encrypt_datagram(env.input, wire));
+    FT_ASSERT(receiver.decrypt_datagram(wire, ft_nullptr, 0U, restored));
+    FT_ASSERT_EQ(sizeof(env.sample), restored.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, restored.begin(), sizeof(env.sample)));
+    return (1);
+}
+
+// NET-Q30
+FT_TEST(test_networking_quic_owner_configure_failure_30)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    quic_failure_for_test = quic_provider_step::configure;
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(!owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(quic_observed_for_test == quic_provider_step::configure);
+    quic_failure_for_test = quic_provider_step::idle;
+    FT_ASSERT(!owner._configured && !owner._ssl_session);
+    FT_ASSERT_EQ(0U, owner._send_key.size());
+    FT_ASSERT_EQ(0U, owner._receive_key.size());
+    FT_ASSERT_EQ(0U, owner._send_iv.size());
+    FT_ASSERT_EQ(0U, owner._receive_iv.size());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(owner._configured && owner._outbound);
+    FT_ASSERT(owner._ssl_session == env.pair.client_ssl);
+    quic_experimental_session receiver;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receiver.initialize());
+    FT_ASSERT(receiver.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    ft_vector<unsigned char> wire;
+    ft_vector<unsigned char> restored;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
+    FT_ASSERT(owner.encrypt_datagram(env.input, wire));
+    FT_ASSERT(receiver.decrypt_datagram(wire, ft_nullptr, 0U, restored));
+    FT_ASSERT_EQ(sizeof(env.sample), restored.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, restored.begin(), sizeof(env.sample)));
+    return (1);
+}
+
+// NET-Q31
+FT_TEST(test_networking_quic_owner_configure_failure_31)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    quic_failure_for_test = quic_provider_step::configure;
+    quic_observed_for_test = quic_provider_step::idle;
+    FT_ASSERT(!owner.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    FT_ASSERT(quic_observed_for_test == quic_provider_step::configure);
+    quic_failure_for_test = quic_provider_step::idle;
+    FT_ASSERT(owner._configured && owner._outbound);
+    FT_ASSERT(owner._ssl_session == env.pair.client_ssl);
+    quic_experimental_session receiver;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receiver.initialize());
+    FT_ASSERT(receiver.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    ft_vector<unsigned char> wire;
+    ft_vector<unsigned char> restored;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
+    FT_ASSERT(owner.encrypt_datagram(env.input, wire));
+    FT_ASSERT(receiver.decrypt_datagram(wire, ft_nullptr, 0U, restored));
+    FT_ASSERT_EQ(sizeof(env.sample), restored.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, restored.begin(), sizeof(env.sample)));
+    return (1);
+}
+
+// NET-Q29
+FT_TEST(test_networking_quic_owner_query_sentinel)
+{
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    quic_feature_configuration config;
+    config.enable_datagram_pacing = FT_TRUE;
+    config.enable_loss_recovery = FT_TRUE;
+    FT_ASSERT(!owner.get_feature_configuration(config));
+    FT_ASSERT(config.enable_datagram_pacing && config.enable_loss_recovery);
+    return (1);
+}
+
+// NET-Q32
+FT_TEST(test_networking_quic_owner_encrypt_32)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    ft_vector<unsigned char> output;
+    FT_ASSERT(owner.encrypt_datagram(env.input, output));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, output.is_initialised());
+    FT_ASSERT_EQ(1U, owner._send_sequence);
+    FT_ASSERT_EQ(sizeof(env.sample) + 16U, output.size());
+    return (1);
+}
+
+// NET-Q33
+FT_TEST(test_networking_quic_owner_encrypt_33)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.destroy());
+    FT_ASSERT(owner.encrypt_datagram(env.input, output));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, output.is_initialised());
+    FT_ASSERT_EQ(1U, owner._send_sequence);
+    FT_ASSERT_EQ(sizeof(env.sample) + 16U, output.size());
+    return (1);
+}
+
+// NET-Q34
+FT_TEST(test_networking_quic_owner_decrypt_34)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    quic_experimental_session peer;
+    ft_vector<unsigned char> wire;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT(peer.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(peer.encrypt_datagram(env.input, wire));
+    ft_vector<unsigned char> output;
+    FT_ASSERT(owner.decrypt_datagram(wire, ft_nullptr, 0U, output));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, output.is_initialised());
+    FT_ASSERT_EQ(1U, owner._receive_sequence);
+    FT_ASSERT_EQ(sizeof(env.sample), output.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, output.begin(), output.size()));
+    return (1);
+}
+
+// NET-Q35
+FT_TEST(test_networking_quic_owner_decrypt_35)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    quic_experimental_session peer;
+    ft_vector<unsigned char> wire;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT(peer.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(peer.encrypt_datagram(env.input, wire));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.destroy());
+    FT_ASSERT(owner.decrypt_datagram(wire, ft_nullptr, 0U, output));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, output.is_initialised());
+    FT_ASSERT_EQ(1U, owner._receive_sequence);
+    FT_ASSERT_EQ(sizeof(env.sample), output.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, output.begin(), output.size()));
+    return (1);
+}
+
+// NET-Q36
+FT_TEST(test_networking_quic_owner_encrypt_36)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    const auto before = owner._send_sequence;
+    quic_observed_for_test = quic_provider_step::idle;
+    quic_failure_for_test = quic_provider_step::encrypt;
+    FT_ASSERT(!owner.encrypt_datagram(env.input, output));
+    FT_ASSERT(quic_observed_for_test == quic_provider_step::encrypt);
+    quic_failure_for_test = quic_provider_step::idle;
+    FT_ASSERT_EQ(before, owner._send_sequence);
+    FT_ASSERT_EQ(1U, output.size());
+    FT_ASSERT_EQ(81U, output[0]);
+    FT_ASSERT(owner.encrypt_datagram(env.input, output));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, output.is_initialised());
+    FT_ASSERT_EQ(1U, owner._send_sequence);
+    FT_ASSERT_EQ(sizeof(env.sample) + 16U, output.size());
+    return (1);
+}
+
+// NET-Q37
+FT_TEST(test_networking_quic_owner_decrypt_37)
+{
+    scoped_quic_pair env;
+    FT_ASSERT(env.start());
+    quic_experimental_session owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT(owner.configure(env.pair.server_ssl, env.config, FT_FALSE));
+    quic_experimental_session peer;
+    ft_vector<unsigned char> wire;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, peer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, wire.initialize());
+    FT_ASSERT(peer.configure(env.pair.client_ssl, env.config, FT_TRUE));
+    FT_ASSERT(peer.encrypt_datagram(env.input, wire));
+    ft_vector<unsigned char> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.push_back(81U));
+    const auto before = owner._receive_sequence;
+    quic_observed_for_test = quic_provider_step::idle;
+    quic_failure_for_test = quic_provider_step::decrypt;
+    FT_ASSERT(!owner.decrypt_datagram(wire, ft_nullptr, 0U, output));
+    FT_ASSERT(quic_observed_for_test == quic_provider_step::decrypt);
+    quic_failure_for_test = quic_provider_step::idle;
+    FT_ASSERT_EQ(before, owner._receive_sequence);
+    FT_ASSERT_EQ(1U, output.size());
+    FT_ASSERT_EQ(81U, output[0]);
+    FT_ASSERT(owner.decrypt_datagram(wire, ft_nullptr, 0U, output));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, output.is_initialised());
+    FT_ASSERT_EQ(1U, owner._receive_sequence);
+    FT_ASSERT_EQ(sizeof(env.sample), output.size());
+    FT_ASSERT_EQ(0, std::memcmp(env.sample, output.begin(), output.size()));
+    return (1);
+}
+
 FT_TEST(test_networking_quic_feature_toggle)
 {
     FT_ASSERT(networking_quic_disable_experimental());
@@ -316,18 +1052,30 @@ FT_TEST(test_networking_quic_encrypt_roundtrip)
     plaintext.payload_length = sizeof(large_payload);
     ft_vector<unsigned char> allocation_output;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, allocation_output.initialize());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
-    const ft_bool encrypted_with_limit = client_session.encrypt_datagram(
-        plaintext, allocation_output);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
-    FT_ASSERT_EQ(FT_FALSE, encrypted_with_limit);
+    {
+        const auto before = client_session._send_sequence;
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        FT_ASSERT(!client_session.encrypt_datagram(
+        plaintext, allocation_output));
+        FT_ASSERT_EQ(80U, heap.control.denied_size);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+        FT_ASSERT_EQ(before, client_session._send_sequence);
+    }
     FT_ASSERT_EQ(0U, allocation_output.size());
     FT_ASSERT(client_session.encrypt_datagram(plaintext, ciphertext));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
-    const ft_bool decrypted_with_limit = server_session.decrypt_datagram(
-        ciphertext, associated_data, sizeof(associated_data), allocation_output);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
-    FT_ASSERT_EQ(FT_FALSE, decrypted_with_limit);
+    {
+        const auto before = server_session._receive_sequence;
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        FT_ASSERT(!server_session.decrypt_datagram(
+        ciphertext, associated_data, sizeof(associated_data), allocation_output));
+        FT_ASSERT_EQ(64U, heap.control.denied_size);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+        FT_ASSERT_EQ(before, server_session._receive_sequence);
+    }
     FT_ASSERT_EQ(0U, allocation_output.size());
     FT_ASSERT(server_session.decrypt_datagram(ciphertext, associated_data,
         sizeof(associated_data), ciphertext));
@@ -381,4 +1129,584 @@ FT_TEST(test_networking_quic_nonce_xors_sequence_into_trailing_bytes)
     return (1);
 }
 #endif
+#endif
+
+#if NETWORKING_HAS_OPENSSL && defined(LIBFT_TEST_BUILD)
+#include "../../Modules/Networking/ssl_wrapper.hpp"
+#include "../../Modules/Networking/networking_tls_aead.hpp"
+#include "test_parser_dom_fixture.hpp"
+
+extern thread_local uint32_t ssl_write_calls_for_test;
+extern thread_local uint32_t tls_fail_stage_for_test;
+extern thread_local uint32_t tls_seen_stage_for_test;
+
+namespace
+{
+struct tls_wrapper_fixture
+{
+    quic_test_tls_pair pair;
+    uint32_t previous = tls_fail_stage_for_test;
+    uint32_t seen = tls_seen_stage_for_test;
+
+    tls_wrapper_fixture()
+    {
+        tls_fail_stage_for_test = 0U;
+        tls_seen_stage_for_test = 0U;
+    }
+
+    ~tls_wrapper_fixture()
+    {
+        tls_fail_stage_for_test = previous;
+        tls_seen_stage_for_test = seen;
+        quic_test_teardown_tls_pair(pair);
+    }
+};
+}
+
+// NTLS-01
+FT_TEST(test_networking_ssl_wrapper_null_session_read_status)
+{
+    unsigned char byte = 73U;
+    int32_t status = SSL_ERROR_NONE;
+    FT_ASSERT_EQ(-1, networking_ssl_read_with_status(ft_nullptr, &byte, 1U, status));
+    FT_ASSERT_EQ(SSL_ERROR_SSL, status);
+    FT_ASSERT_EQ(73U, byte);
+    return (1);
+}
+
+// NTLS-02
+FT_TEST(test_networking_ssl_wrapper_null_session_write_status)
+{
+    unsigned char byte = 73U;
+    int32_t status = SSL_ERROR_NONE;
+    const auto calls = ssl_write_calls_for_test;
+    FT_ASSERT_EQ(-1, networking_ssl_write_with_status(ft_nullptr, &byte, 1U, status));
+    FT_ASSERT_EQ(SSL_ERROR_SSL, status);
+    FT_ASSERT_EQ(73U, byte);
+    FT_ASSERT_EQ(calls, ssl_write_calls_for_test);
+    return (1);
+}
+
+// NTLS-03
+FT_TEST(test_networking_ssl_wrapper_read_c_facade_reports_retry)
+{
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    unsigned char byte = 59U;
+    FT_ASSERT_EQ(0, SSL_pending(fixture.pair.client_ssl));
+    FT_ASSERT_EQ(0, nw_ssl_read(fixture.pair.client_ssl, &byte, 1U));
+    FT_ASSERT(SSL_want_read(fixture.pair.client_ssl));
+    FT_ASSERT_EQ(59U, byte);
+    return (1);
+}
+
+// NTLS-04
+FT_TEST(test_networking_tls_export_keys_rejects_null_session_transactionally)
+{
+    tls_wrapper_fixture fixture;
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(0U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    return (1);
+}
+
+// NTLS-05
+FT_TEST(test_networking_tls_initialize_contexts_rejects_null_session_without_setup)
+{
+    tls_wrapper_fixture fixture;
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(0U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    return (1);
+}
+
+// NTLS-06
+FT_TEST(test_networking_tls_export_keys_rejects_unnegotiated_session_without_output_change)
+{
+    tls_wrapper_fixture fixture;
+    fixture.pair.client_context = SSL_CTX_new(TLS_client_method());
+    FT_ASSERT(fixture.pair.client_context != ft_nullptr);
+    fixture.pair.client_ssl = SSL_new(fixture.pair.client_context);
+    FT_ASSERT(fixture.pair.client_ssl != ft_nullptr);
+    FT_ASSERT(!SSL_is_init_finished(fixture.pair.client_ssl));
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(0U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    return (1);
+}
+
+// NTLS-07
+FT_TEST(test_networking_tls_initialize_contexts_rejects_unnegotiated_session_without_output_change)
+{
+    tls_wrapper_fixture fixture;
+    fixture.pair.client_context = SSL_CTX_new(TLS_client_method());
+    FT_ASSERT(fixture.pair.client_context != ft_nullptr);
+    fixture.pair.client_ssl = SSL_new(fixture.pair.client_context);
+    FT_ASSERT(fixture.pair.client_ssl != ft_nullptr);
+    FT_ASSERT(!SSL_is_init_finished(fixture.pair.client_ssl));
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(0U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    return (1);
+}
+
+// NTLS-08
+FT_TEST(test_networking_tls_export_keys_propagates_exporter_failure)
+{
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    tls_fail_stage_for_test = 1U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(1U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    return (1);
+}
+
+// NTLS-09
+FT_TEST(test_networking_tls_initialize_contexts_propagates_exporter_failure)
+{
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    tls_fail_stage_for_test = 1U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(1U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    return (1);
+}
+
+// NTLS-10
+FT_TEST(test_networking_tls_export_send_key_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 2U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(2U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT(send_key.size() > 1U);
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_key.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    return (1);
+}
+
+// NTLS-11
+FT_TEST(test_networking_tls_export_send_iv_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 3U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(3U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT(send_key.size() > 1U);
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_key.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    return (1);
+}
+
+// NTLS-12
+FT_TEST(test_networking_tls_export_receive_key_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 4U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(4U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT(send_key.size() > 1U);
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_key.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    return (1);
+}
+
+// NTLS-13
+FT_TEST(test_networking_tls_export_receive_iv_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    ft_vector<unsigned char> send_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_key.push_back(23U));
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(24U));
+    ft_vector<unsigned char> receive_key;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_key.push_back(25U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(26U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 5U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT_EQ(5U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_key.size());
+    FT_ASSERT_EQ(23U, send_key[0]);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(24U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_key.size());
+    FT_ASSERT_EQ(25U, receive_key[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(26U, receive_iv[0]);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_export_aead_keys(fixture.pair.client_ssl, FT_TRUE,
+        send_key, send_iv, receive_key, receive_iv));
+    FT_ASSERT(send_key.size() > 1U);
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_key.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    return (1);
+}
+
+// NTLS-14
+FT_TEST(test_networking_tls_contexts_send_iv_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 2U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(2U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    FT_ASSERT(sender._initialised && receiver._initialised);
+    return (1);
+}
+
+// NTLS-15
+FT_TEST(test_networking_tls_contexts_receive_iv_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 3U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(3U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    FT_ASSERT(sender._initialised && receiver._initialised);
+    return (1);
+}
+
+// NTLS-16
+FT_TEST(test_networking_tls_contexts_send_provider_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 6U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(6U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    FT_ASSERT(sender._initialised && receiver._initialised);
+    return (1);
+}
+
+// NTLS-17
+FT_TEST(test_networking_tls_contexts_receive_provider_failure)
+{
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    tls_wrapper_fixture fixture;
+    FT_ASSERT(quic_test_setup_tls_pair(fixture.pair));
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    ft_vector<unsigned char> send_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, send_iv.push_back(23U));
+    ft_vector<unsigned char> receive_iv;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, receive_iv.push_back(24U));
+    const auto live_slots = heap.control.allocation_slots;
+    tls_fail_stage_for_test = 7U;
+    FT_ASSERT_EQ(FT_FALSE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT_EQ(7U, tls_seen_stage_for_test);
+    FT_ASSERT_EQ(1U, send_iv.size());
+    FT_ASSERT_EQ(23U, send_iv[0]);
+    FT_ASSERT_EQ(1U, receive_iv.size());
+    FT_ASSERT_EQ(24U, receive_iv[0]);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, sender._initialised_state);
+    FT_ASSERT(sender._context == ft_nullptr);
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, receiver._initialised_state);
+    FT_ASSERT(receiver._context == ft_nullptr);
+    FT_ASSERT_EQ(live_slots, heap.control.allocation_slots);
+    tls_fail_stage_for_test = 0U;
+    FT_ASSERT_EQ(FT_TRUE, networking_tls_initialize_aead_contexts(fixture.pair.client_ssl, FT_TRUE,
+        sender, receiver, send_iv, receive_iv));
+    FT_ASSERT(send_iv.size() > 1U);
+    FT_ASSERT(receive_iv.size() > 1U);
+    FT_ASSERT(sender._initialised && receiver._initialised);
+    return (1);
+}
 #endif

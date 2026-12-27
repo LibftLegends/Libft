@@ -32,10 +32,15 @@ FT_TEST(test_ft_generate_uuid_null_out_sets_errno)
 
 FT_TEST(test_ft_generate_uuid_success_sets_errno_success)
 {
-    char output[37];
+    char guarded[39]{};
+    char *output = guarded + 1;
+    guarded[0] = 'L';
+    guarded[38] = 'R';
     size_t index;
 
     ft_generate_uuid(output);
+    FT_ASSERT_EQ('L', guarded[0]);
+    FT_ASSERT_EQ('R', guarded[38]);
     index = 0;
     while (index < 36)
     {

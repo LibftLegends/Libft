@@ -155,6 +155,12 @@ FT_TEST(test_thread_pool_move_constructor_preserves_execution)
 
     ft_thread_pool moved_pool(0, 0);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved_pool.move(source_pool));
+    FT_ASSERT(moved_pool.is_thread_safe());
+    ft_bool acquired = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved_pool.lock(&acquired));
+    moved_pool.unlock(acquired);
+    FT_ASSERT(acquired);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, moved_pool.get_error());
 
     moved_pool.submit([&execution_count]()
     {

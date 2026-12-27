@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "config_test_hooks.hpp"
 #include "config_entries_internal.hpp"
 #include "../Errno/errno.hpp"
 #include "../CMA/CMA.hpp"
@@ -141,21 +142,9 @@ void config_data_free(config_data *config)
     int32_t lock_result;
 
     mutex_locked = FT_FALSE;
-    already_owned = FT_FALSE;
+    // Teardown requires exclusive ownership even when lock acquisition fails.
     lock_result = config_lock_if_enabled(config, &mutex_locked);
-    if (lock_result != FT_ERR_SUCCESS)
-    {
-        if (lock_result == FT_ERR_MUTEX_ALREADY_LOCKED && config->mutex)
-        {
-            already_owned = FT_TRUE;
-        }
-        else
-        {
-            config_data_teardown_thread_safety(config);
-            cma_free(config);
-            return ;
-        }
-    }
+    already_owned = lock_result == FT_ERR_MUTEX_ALREADY_LOCKED && config->mutex;
     entry_index = 0;
     while (entry_index < config->entry_count)
     {
@@ -188,6 +177,10 @@ static int32_t config_parse_line(config_data *config, char *line_string,
 
     if (!config || !line_string || !current_section)
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    if (config_test_hooks::fail_read != 0)
+        config_test_hooks::lines++;
+#endif
     line_string = trim_whitespace(line_string);
     if (*line_string == '\0' || *line_string == ';'
         || *line_string == '#')
@@ -312,8 +305,18 @@ config_data *config_parse(const char *filename)
     error_code = FT_ERR_SUCCESS;
     current_section = ft_nullptr;
     ft_size_t capacity = 0U;
-    while (ft_fgets(buffer, sizeof(buffer), file))
+    while (FT_TRUE)
     {
+#ifdef LIBFT_TEST_BUILD
+        if (config_test_hooks::fail_read != 0
+            && ++config_test_hooks::reads == config_test_hooks::fail_read)
+        {
+            config_test_hooks::read_error = FT_TRUE;
+            break ;
+        }
+#endif
+        if (!ft_fgets(buffer, sizeof(buffer), file))
+            break ;
         chunk_length = ft_strlen_size_t(buffer);
         const ft_bool line_finished = chunk_length != 0U
             && (buffer[chunk_length - 1U] == '\n'
@@ -333,7 +336,12 @@ config_data *config_parse(const char *filename)
         if (error_code != FT_ERR_SUCCESS)
             break ;
     }
-    if (error_code == FT_ERR_SUCCESS && std::ferror(file) != 0)
+    int32_t stream_error = std::ferror(file);
+#ifdef LIBFT_TEST_BUILD
+    if (config_test_hooks::read_error)
+        stream_error = 1;
+#endif
+    if (error_code == FT_ERR_SUCCESS && stream_error != 0)
         error_code = FT_ERR_IO;
     if (error_code == FT_ERR_SUCCESS && line.size() != 0U)
         error_code = config_parse_line(config, line.data(), &current_section, capacity);
@@ -341,6 +349,10 @@ config_data *config_parse(const char *filename)
         error_code = FT_ERR_INTERNAL;
     cma_free(current_section);
     ft_fclose(file);
+#ifdef LIBFT_TEST_BUILD
+    if (config_test_hooks::fail_read != 0)
+        config_test_hooks::closes++;
+#endif
     if (error_code != FT_ERR_SUCCESS)
     {
         config_data_free(config);
@@ -445,7 +457,12 @@ config_data *config_load_env()
         return (ft_nullptr);
     ft_size_t count;
     count = 0;
-    environment_entries = cmp_get_environ_entries();
+#ifdef LIBFT_TEST_BUILD
+    if (config_test_hooks::environment)
+        environment_entries = config_test_hooks::environment();
+    else
+#endif
+        environment_entries = cmp_get_environ_entries();
     if (environment_entries)
     {
         while (environment_entries[count])

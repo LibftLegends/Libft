@@ -10,6 +10,7 @@ FT_TEST(test_game_dialogue_script_thread_safe_lifecycle)
     ft_string summary;
     ft_vector<game_dialogue_line> lines;
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, lines.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, title.initialize("intro"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, summary.initialize("opening scene"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS,

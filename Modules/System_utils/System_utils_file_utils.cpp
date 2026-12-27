@@ -8,6 +8,10 @@
 #include <filesystem>
 #include <utility>
 #include "../Basic/limits.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "system_utils_copy_test_hooks.hpp"
+thread_local su_copy_test_hooks g_su_copy_hooks;
+#endif
 
 static ft_bool su_should_skip_directory_entry(const char *entry_name)
 {
@@ -22,6 +26,10 @@ static ft_bool su_should_skip_directory_entry(const char *entry_name)
 
 static int32_t su_initialize_child_path(const char *parent, char separator, ft_string &path)
 {
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_copy_hooks.before_prefix)
+        g_su_copy_hooks.before_prefix(parent);
+#endif
     const int32_t string_error = path.initialize(parent);
     if (string_error != FT_ERR_SUCCESS)
         return (string_error);
@@ -42,15 +50,21 @@ static int32_t su_set_child_path(ft_string &path, ft_size_t prefix_length, const
 template <ft_size_t BufferSize>
 static int32_t su_copy_file_descriptors(int32_t source, int32_t destination)
 {
+    auto read_source = su_read;
+    auto write_target = su_write;
+#ifdef LIBFT_TEST_BUILD
+    read_source = g_su_copy_hooks.read_source;
+    write_target = g_su_copy_hooks.write_target;
+#endif
     char buffer[BufferSize];
     while (1)
     {
-        const int64_t bytes_read = su_read(source, buffer, sizeof(buffer));
+        const int64_t bytes_read = read_source(source, buffer, sizeof(buffer));
         if (bytes_read == 0)
             return (0);
         if (bytes_read < 0)
             return (-1);
-        if (su_write(destination, buffer, static_cast<ft_size_t>(bytes_read)) != bytes_read)
+        if (write_target(destination, buffer, static_cast<ft_size_t>(bytes_read)) != bytes_read)
             return (-1);
     }
 }
@@ -59,13 +73,21 @@ int32_t su_copy_file(const char *source_path, const char *destination_path)
 {
     if (source_path == ft_nullptr || destination_path == ft_nullptr)
         return (-1);
-    const int32_t source = su_open(source_path, O_RDONLY);
+    int32_t (*open_source)(const char *, int32_t) = su_open;
+    int32_t (*open_target)(const char *, int32_t, mode_t) = su_open;
+    auto close_file = su_close;
+#ifdef LIBFT_TEST_BUILD
+    open_source = g_su_copy_hooks.open_source;
+    open_target = g_su_copy_hooks.open_target;
+    close_file = g_su_copy_hooks.close_file;
+#endif
+    const int32_t source = open_source(source_path, O_RDONLY);
     if (source < 0)
         return (-1);
-    const int32_t destination = su_open(destination_path, O_WRONLY | O_CREAT, 0644);
+    const int32_t destination = open_target(destination_path, O_WRONLY | O_CREAT, 0644);
     if (destination < 0)
     {
-        (void)su_close(source);
+        (void)close_file(source);
         return (-1);
     }
     ft_bool regular_file_pair = FT_FALSE;
@@ -77,9 +99,9 @@ int32_t su_copy_file(const char *source_path, const char *destination_path)
         else
             result = su_copy_file_descriptors<32U * 1024U>(source, destination);
     }
-    if (su_close(source) != 0)
+    if (close_file(source) != 0)
         result = -1;
-    if (su_close(destination) != 0)
+    if (close_file(destination) != 0)
         result = -1;
     return (result);
 }
@@ -119,12 +141,20 @@ static int32_t su_copy_directory_contents(const char *source_path, const char *d
         return (-1);
     const ft_size_t source_prefix = source_child.size();
     const ft_size_t destination_prefix = destination_child.size();
-    file_dir *directory_stream = cmp_dir_open(source_path, &error_code);
+    auto open_directory = cmp_dir_open;
+    auto read_entry = cmp_dir_read;
+    auto close_directory = cmp_dir_close;
+#ifdef LIBFT_TEST_BUILD
+    open_directory = g_su_copy_hooks.open_directory;
+    read_entry = g_su_copy_hooks.read_entry;
+    close_directory = g_su_copy_hooks.close_directory;
+#endif
+    file_dir *directory_stream = open_directory(source_path, &error_code);
     if (directory_stream == ft_nullptr)
         return (-1);
     while (1)
     {
-        directory_entry = cmp_dir_read(directory_stream, &error_code);
+        directory_entry = read_entry(directory_stream, &error_code);
         if (directory_entry == ft_nullptr)
             break ;
         if (su_should_skip_directory_entry(directory_entry->d_name))
@@ -156,11 +186,11 @@ static int32_t su_copy_directory_contents(const char *source_path, const char *d
     }
     if (directory_entry == ft_nullptr && error_code == FT_ERR_SUCCESS)
     {
-        if (cmp_dir_close(directory_stream, &error_code) != 0)
+        if (close_directory(directory_stream, &error_code) != 0)
             return (-1);
         return (0);
     }
-    (void)cmp_dir_close(directory_stream, &error_code);
+    (void)close_directory(directory_stream, &error_code);
     return (-1);
 }
 
@@ -206,7 +236,11 @@ int32_t su_copy_directory_recursive(const char *source_path, const char *destina
         return (-1);
     int32_t source_is_directory = 0;
     int32_t error_code;
-    const int32_t source_status = cmp_directory_exists(source_path, &source_is_directory, &error_code);
+    auto inspect_source = cmp_directory_exists;
+#ifdef LIBFT_TEST_BUILD
+    inspect_source = g_su_copy_hooks.inspect_source;
+#endif
+    const int32_t source_status = inspect_source(source_path, &source_is_directory, &error_code);
     if (source_status != FT_ERR_SUCCESS || source_is_directory != 1)
         return (-1);
     if (su_valid_copy_tree_destination(source_path, destination_path) == FT_FALSE)

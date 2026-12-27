@@ -1,5 +1,12 @@
 # Voxel public headers
 
+## World chunk coordinates
+
+Initialize the coordinate before reading its axes or hash. A call to
+`set_chunk_coordinates` validates and stages both decimal axes before
+replacing the stored pair. Invalid input or an allocation failure leaves
+both previous values and their cached hash unchanged.
+
 ## Configuration JSON persistence
 
 Voxel JSON serializers build a complete document in staging storage and only

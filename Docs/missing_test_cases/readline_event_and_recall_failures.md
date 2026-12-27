@@ -1,5 +1,7 @@
 # ReadLine escape, history recall and completion checkpoints
 
+[Scripted input results](readline_script_batch.md) cover RDU-04 through 11, RDU-21 through 27, RDN-11 through 14, RLEF-01 through 26 and four existing fixture repairs.
+
 The [keypress handlers](../../Modules/ReadLine/readline_handle_keypress.cpp), [completion dispatcher](../../Modules/ReadLine/readline_tab_completion.cpp), [registered history tests](../../Test/Test/test_readline_history.cpp), and [completion tests](../../Test/Test/test_readline_completion.cpp) anchor this inventory. Use the [isolated read fixture](readline_native_session_followup.md) and [write capture](readline_rendering_and_edit_failures.md). Build state and history/candidate entries before injection, clean up only test-owned entries, and inspect live allocation slots before ending the controller.
 
 ## Escape reader and dispatch failure

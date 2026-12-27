@@ -1,10 +1,13 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Template/pool.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
 FT_TEST(test_pool_resize_preserves_live_slots_and_free_indices)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     Pool<uint32_t> pool;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.initialize());
     pool.resize(1U);
@@ -31,7 +34,9 @@ FT_TEST(test_pool_resize_preserves_live_slots_and_free_indices)
         }
         pool.resize(1U);
         FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.get_error());
+        const auto attempts = heap.control.allocation_attempts;
         pool.resize(FT_SYSTEM_SIZE_MAX);
+        FT_ASSERT_EQ(attempts, heap.control.allocation_attempts);
         FT_ASSERT_EQ(FT_ERR_NO_MEMORY, pool.get_error());
         FT_ASSERT_EQ(address, retained.operator->());
         FT_ASSERT_EQ(11U, *address);
@@ -47,16 +52,23 @@ FT_TEST(test_pool_resize_preserves_live_slots_and_free_indices)
 
 FT_TEST(test_pool_failed_growth_and_acquire_leave_free_slot_available)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     Pool<uint32_t> pool;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.initialize());
     pool.resize(1U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pool.get_error());
-    cma_set_alloc_limit(1U);
+    const auto attempts = heap.control.allocation_attempts;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     pool.resize(128U);
     const int32_t growth_error = pool.get_error();
+    FT_ASSERT_EQ(attempts + 1U, heap.control.allocation_attempts);
+    FT_ASSERT_EQ(128U * sizeof(ft_size_t), heap.control.denied_size);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     auto failed = pool.acquire(1U);
     const int32_t acquire_error = pool.get_error();
-    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(attempts + 2U, heap.control.allocation_attempts);
+    FT_ASSERT_EQ(sizeof(uint32_t), heap.control.denied_size);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, growth_error);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, acquire_error);
     FT_ASSERT(!static_cast<ft_bool>(failed));

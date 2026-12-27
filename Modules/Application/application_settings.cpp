@@ -91,6 +91,7 @@ int32_t application_settings::initialize_from_copy(const application_settings &o
         error_code = this->destroy();
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -194,6 +195,7 @@ int32_t application_settings::initialize() noexcept
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         errno_abort_lifecycle(this->_initialised_state, "application_settings::initialize", "initialize called on initialised instance");
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     error_code = this->_database_root_path.initialize();
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -325,8 +327,10 @@ int32_t application_settings::set_encryption_key(const char *encryption_key) noe
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_settings::set_encryption_key");
     if (encryption_key == ft_nullptr)
         encryption_key = "";
-    (void)this->_encryption_key.destroy();
-    error_code = this->_encryption_key.initialize(encryption_key);
+    ft_string pending;
+    error_code = pending.initialize(encryption_key);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->_encryption_key.move(pending);
     return (error_code);
 }
 
@@ -346,8 +350,10 @@ int32_t application_settings::set_encryption_algorithm_name(const char *encrypti
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "application_settings::set_encryption_algorithm_name");
     if (encryption_algorithm_name == ft_nullptr || encryption_algorithm_name[0] == '\0')
         encryption_algorithm_name = "aes-128-ecb-base64";
-    (void)this->_encryption_algorithm_name.destroy();
-    error_code = this->_encryption_algorithm_name.initialize(encryption_algorithm_name);
+    ft_string pending;
+    error_code = pending.initialize(encryption_algorithm_name);
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = this->_encryption_algorithm_name.move(pending);
     return (error_code);
 }
 

@@ -1,5 +1,7 @@
 # Math integer and classification helper follow-up
 
+[Math integer classification draft registrations](math_integer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source-only inventory of the requested low-level integer, number-theory, floating-point classification, and swap helpers. This ledger checks exact `FT_TEST` bodies against current Math sources and the existing `math.md` / `math_owners.md` ledgers. No implementation, test, or build file was changed; no build or test was run. Inspection used native Windows PowerShell only.
 
 ## Counted source-backed gap

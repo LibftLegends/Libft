@@ -7,6 +7,7 @@
 
 #ifdef LIBFT_TEST_BUILD
 thread_local errno_flush_probe *g_errno_flush_probe = ft_nullptr;
+thread_local errno_lifecycle_observer g_errno_lifecycle_observer = ft_nullptr;
 #endif
 
 static ft_size_t write_stderr_bytes(const char *data, ft_size_t length) noexcept
@@ -88,9 +89,8 @@ void    errno_abort_lifecycle(uint8_t initialised_state, const char *method_name
             const char *reason)
 {
 #ifdef LIBFT_TEST_BUILD
-    static_cast<void>(initialised_state);
-    static_cast<void>(method_name);
-    static_cast<void>(reason);
+    if (g_errno_lifecycle_observer != ft_nullptr)
+        g_errno_lifecycle_observer(initialised_state, method_name, reason);
 #else
     if (method_name == ft_nullptr)
         method_name = "unknown";

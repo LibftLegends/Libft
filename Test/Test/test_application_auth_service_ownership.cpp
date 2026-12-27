@@ -1,4 +1,7 @@
 #include "../test_internal.hpp"
+#include "test_application_scratch.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Application/application_auth_service.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/File/file_utils.hpp"
@@ -132,6 +135,7 @@ FT_TEST(test_application_auth_service_long_signal_output_fits_exact_heap_buffer)
 FT_TEST(test_application_auth_service_signal_hash_uses_caller_storage)
 {
     application_auth_service service;
+    application_scratch scratch;
     const char expected[] = "0248f56577e62962fd6ae2f4d93b4ae9323f4976469d53ffa6953d3bd0f1664d";
     char output[sizeof(expected)];
     char short_output[] = "unchanged";
@@ -141,15 +145,18 @@ FT_TEST(test_application_auth_service_signal_hash_uses_caller_storage)
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
     FT_ASSERT_EQ(0, ft_memcmp(output, expected, sizeof(expected)));
+    FT_ASSERT_EQ(1, scratch.digest);
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, service.build_login_signal_one_time_password_hash(
         "fixture-value", short_output, sizeof(short_output)));
     FT_ASSERT_EQ(0, ft_strcmp(short_output, "unchanged"));
+    FT_ASSERT_EQ(2, scratch.digest);
     return (1);
 }
 
 FT_TEST(test_application_auth_service_credential_record_uses_one_exact_allocation)
 {
     application_auth_service service;
+    application_scratch scratch;
     ft_string record;
     cma_set_alloc_limit(98);
     const int32_t result = service.build_credential_record("fixture-password", record);
@@ -158,10 +165,16 @@ FT_TEST(test_application_auth_service_credential_record_uses_one_exact_allocatio
     FT_ASSERT_EQ(97U, record.size());
     FT_ASSERT_EQ('|', record.c_str()[32]);
     FT_ASSERT_EQ('\0', record.c_str()[97]);
-    cma_set_alloc_limit(1);
+    FT_ASSERT_EQ(1, scratch.small);
+    FT_ASSERT_EQ(1, scratch.digest);
+    const auto *prior = record.c_str();
+    cma_set_alloc_limit(97);
     const int32_t failed_build = service.build_credential_record("another-fixture", record);
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_build);
+    FT_ASSERT_EQ(98U, g_cma_malloc_failure_for_test.size);
+    FT_ASSERT_EQ(2, scratch.small);
+    FT_ASSERT(record.c_str() == prior);
     FT_ASSERT_EQ(97U, record.size());
     FT_ASSERT_EQ('|', record.c_str()[32]);
     return (1);
@@ -214,10 +227,15 @@ FT_TEST(test_application_auth_service_uses_validated_path_and_preserves_self_mov
     const char *previous_path = service._database_path.c_str();
     const char *session_key = "application/auth/sessions/fixture-user";
     const char *previous_session = service._credential_store.kv_get(session_key);
-    cma_set_alloc_limit(1);
-    const int32_t failed_move = moved.move(service);
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_move);
+    {
+        parser_heap heap;
+        FT_ASSERT_EQ(1, heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, moved.move(service));
+        FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+        FT_ASSERT(heap.control.denied_size >= service._credential_store._file_path.size() + 1U);
+        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, moved._initialised_state);
+    }
     FT_ASSERT_EQ(FT_TRUE, service.is_initialised());
     FT_ASSERT_EQ(FT_FALSE, moved.is_initialised());
     FT_ASSERT_EQ(previous_path, service._database_path.c_str());

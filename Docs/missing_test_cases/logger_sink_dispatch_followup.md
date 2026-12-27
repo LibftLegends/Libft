@@ -1,5 +1,7 @@
 # Logger callback registration and JSON sink cases
 
+[Logger dispatch draft registrations](logger_dispatch_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [registration and JSON sink source](../../Modules/Logger/logger_log_add_sink.cpp), [removal](../../Modules/Logger/logger_log_remove_sink.cpp), and [dispatch](../../Modules/Logger/logger_log_async.cpp) establish the cases below. The registered tests already cover continuing after a callback error, removing a sink from a callback, and waiting for an active callback to retire. The [JSON output bodies](../../Test/Test/test_logger.cpp) cover ordinary JSON and known escaped content.
 
 Use isolated initialized Logger state and stable test-owned callback data. Run growth cases in a fresh runtime or verify actual inline capacity before arming the allocator. The global nothrow overload delegates to CMA. Record exact request and release with the [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp). File output tests use a private regular file or a descriptor-scoped hook.

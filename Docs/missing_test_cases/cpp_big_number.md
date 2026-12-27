@@ -1,5 +1,7 @@
 # Atomic lifecycle and API checklist: ft_big_number
 
+[CPP_class number owners and queries draft registrations](cpp_class_number_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: public ft_big_number constructors/lifecycle overloads, assignments, public data mutators/accessors, arithmetic/comparison operators, conversions, and serialized hex helpers. Each MISSING row is one independently runnable FT_TEST for one public overload/state/outcome or exact failure site. Arithmetic algorithm internals are counted only at their public operator boundary.
 
 Production reviewed: Libft/Modules/CPP_class/class_big_number.hpp, cpp_class_big_number.cpp, cpp_class_big_number_serialization.cpp, Libft/AGENTS.md lifecycle/assignment/thread-local error rules (especially assignment constraints at lines 143–145 and destroyed-source propagation at line 196), and Libft/module.txt registration references. Test bodies reviewed across test_big_number_errno.cpp, test_big_number_basics.cpp, test_big_number_mutex.cpp, test_big_number_arithmetic.cpp, test_big_number_hex.cpp, and test_cpp_class_big_number_operation_errors.cpp.

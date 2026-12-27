@@ -1,5 +1,7 @@
 # Vector lifecycle and element construction follow-up
 
+[Template vector draft registrations](template_vector_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This review accepts 14 individual tests (six lifecycle, eight ordinary) and one existing-body correction. No historical parent is retired in this pass. The [vector ledger](template_vector.md) owns existing VEC identifiers, including the seven admitted here. The [previous failure-site review](vector_remaining.md) describes the other accepted injections.
 
 ## Lifecycle cases

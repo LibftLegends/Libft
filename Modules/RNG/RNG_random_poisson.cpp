@@ -1,4 +1,5 @@
 #include "rng.hpp"
+#include "rng_sampler_test_hooks.hpp"
 #include "rng_internal.hpp"
 #include "../Errno/errno.hpp"
 #include "../Math/math.hpp"
@@ -25,7 +26,11 @@ int32_t ft_random_poisson(double lambda_value)
         const int32_t lock_error = rng_lock_random_engine_mutex();
         if (lock_error != FT_ERR_SUCCESS)
             return (lock_error);
+#ifdef LIBFT_TEST_BUILD
+        const int64_t sample = rng_test_poisson(distribution, g_random_engine);
+#else
         const int64_t sample = distribution(g_random_engine);
+#endif
         (void)rng_unlock_random_engine_mutex();
         if (sample > INT32_MAX)
             return (FT_ERR_OUT_OF_RANGE);

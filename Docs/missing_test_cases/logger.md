@@ -1,5 +1,9 @@
 # `ft_logger` lifecycle test checklist
 
+[Logger lifetime failures draft registrations](logger_lifetime_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger transitions draft registrations](logger_transition_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Count-only checklist for the current `ft_logger` public lifecycle contract and directly related failure transitions. Each MISSING row is intended to be one independently runnable `FT_TEST`; the suggested assertions in a row establish one method/state behavior. This audit inspected the class declaration and implementation and searched every logger-prefixed test file, including the control, async, file, network, syslog, context, sink, and lock-contention prefixes. Test names are not treated as evidence without matching body assertions.
 
 No source or test files were changed, and no builds or tests were run.

@@ -110,6 +110,7 @@ FT_TEST(test_game_script_context_set_world_accepts_empty_pointer)
     ft_sharedptr<game_world> world_pointer;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, value.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, world_pointer.initialize());
     value.set_world(world_pointer);
     FT_ASSERT_EQ(ft_nullptr, value.get_world().get());
     return (1);

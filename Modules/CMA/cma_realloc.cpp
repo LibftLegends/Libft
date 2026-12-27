@@ -122,7 +122,13 @@ static void *cma_realloc_uninstrumented(void *memory_pointer,
     const ft_size_t allocation_limit = g_cma_alloc_limit.load(
         std::memory_order_relaxed);
     if (allocation_limit != 0 && new_size > allocation_limit)
+    {
+#ifdef LIBFT_TEST_BUILD
+        g_cma_malloc_failure_for_test = {new_size, allocation_limit,
+            FT_ERR_NO_MEMORY, "allocation limit"};
+#endif
         return (nullptr);
+    }
     if (cma_backend_is_enabled())
     {
         if (!memory_pointer || cma_backend_owns_pointer(memory_pointer))

@@ -1,5 +1,7 @@
 # Analytics session and instrumentation operations
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 Each row specifies one independently registered case. Use initialized sessions for ordinary operations and seeded outputs for rejected calls. Existing [Analytics tests](../../Test/Test/test_analytics.cpp) cover nested timing, valid frame and trace capture, clock regression, rolling windows, queue overflow policies, and runtime admission and shutdown. [Accounting tests](../../Test/Test/test_analytics_accounting.cpp) cover invalid percentile selection and zero-duration records. The checks below target different source paths in [analytics.cpp](../../Modules/Analytics/analytics.cpp).
 
 | ID | Independent case and expected result |

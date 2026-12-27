@@ -62,6 +62,14 @@ int32_t game_dialogue_line::initialize(int32_t line_id, const ft_string &speaker
     const ft_string &text, const ft_vector<int32_t> &next_line_ids) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_line::initialize(values)");
+    if (!speaker.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_line::initialize(values)",
+            "speaker is not initialised");
+    if (!text.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_line::initialize(values)",
+            "text is not initialised");
+    errno_abort_if_uninitialised_or_destroyed(next_line_ids.is_initialised(),
+        "game_dialogue_line::initialize(values)");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
@@ -105,8 +113,8 @@ int32_t game_dialogue_line::copy_values(const game_dialogue_line &source) noexce
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_dialogue_line::copy_values");
-    if (!source.is_initialised())
-        return (this->set_error(FT_ERR_INVALID_STATE));
+    errno_abort_if_uninitialised_or_destroyed(source._initialised_state,
+        "game_dialogue_line::copy_values");
     if (this == &source)
         return (this->set_error(FT_ERR_SUCCESS));
 
@@ -290,6 +298,9 @@ void game_dialogue_line::set_speaker(const ft_string &speaker) noexcept
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_line::set_speaker");
+    if (!speaker.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_line::set_speaker",
+            "speaker is not initialised");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -297,9 +308,7 @@ void game_dialogue_line::set_speaker(const ft_string &speaker) noexcept
         this->set_error(lock_error);
         return ;
     }
-    int32_t result = FT_ERR_INVALID_ARGUMENT;
-    if (speaker.is_initialised())
-        result = this->_speaker.assign(speaker);
+    const int32_t result = this->_speaker.assign(speaker);
     this->unlock_internal(lock_acquired);
     this->set_error(result);
     return ;
@@ -331,6 +340,9 @@ void game_dialogue_line::set_text(const ft_string &text) noexcept
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_line::set_text");
+    if (!text.is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_dialogue_line::set_text",
+            "text is not initialised");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -338,9 +350,7 @@ void game_dialogue_line::set_text(const ft_string &text) noexcept
         this->set_error(lock_error);
         return ;
     }
-    int32_t result = FT_ERR_INVALID_ARGUMENT;
-    if (text.is_initialised())
-        result = this->_text.assign(text);
+    const int32_t result = this->_text.assign(text);
     this->unlock_internal(lock_acquired);
     this->set_error(result);
     return ;
@@ -392,6 +402,8 @@ void game_dialogue_line::set_next_line_ids(const ft_vector<int32_t> &next_line_i
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_dialogue_line::set_next_line_ids");
+    errno_abort_if_uninitialised_or_destroyed(next_line_ids.is_initialised(),
+        "game_dialogue_line::set_next_line_ids");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

@@ -1,5 +1,7 @@
 # Scripting Source and Compile Follow-up
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Scope: `scripting_engine` source compilation, parsing, direct source execution, source limits, and ordinary allocation/error paths. Bytecode verification/storage/deserialization and native callback behavior are excluded. This is a source-only audit of `Libft/AGENTS.md`, `Modules/Scripting/scripting.hpp`, `README.md`, `Docs/missing_test_cases/scripting.md`, `Docs/missing_test_cases/runtime_followup.md`, and the registered Scripting engine tests. No tests, builds, source, or existing inventory were changed.
 
 ## Existing registered coverage reviewed

@@ -254,6 +254,7 @@ FT_TEST(test_economy_table_initialize_copy)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, currency.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_price_definition(4, price));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_rarity_band(7, rarity));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_vendor_profile(11, vendor));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_currency_rate(5, currency));
     assert_price_definition(price, 4, 2, 900, 400, 1200);
@@ -266,6 +267,7 @@ FT_TEST(test_economy_table_initialize_copy)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_currency.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.fetch_price_definition(4, source_price));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.fetch_rarity_band(7, source_rarity));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source_vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.fetch_vendor_profile(11, source_vendor));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.fetch_currency_rate(5, source_currency));
     assert_price_definition(source_price, 4, 2, 900, 400, 1200);
@@ -292,6 +294,7 @@ FT_TEST(test_economy_table_initialize_copy_uninitialised_destination)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, currency.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_price_definition(4, price));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_rarity_band(7, rarity));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_vendor_profile(11, vendor));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, duplicate.fetch_currency_rate(5, currency));
     return (1);
@@ -318,6 +321,7 @@ FT_TEST(test_economy_table_initialize_overwrites_existing_entries)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, currency.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.fetch_price_definition(4, price));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.fetch_rarity_band(7, rarity));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.fetch_vendor_profile(11, vendor));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.fetch_currency_rate(5, currency));
     assert_price_definition(price, 4, 2, 900, 400, 1200);
@@ -359,6 +363,7 @@ FT_TEST(test_economy_table_initialize_copy_cleans_up_after_catalog_failure)
     FT_ASSERT_EQ(0U, destination.get_vendor_profiles().size());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(source));
     FT_ASSERT_EQ(129U, destination.get_vendor_profiles().size());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.fetch_vendor_profile(227, vendor));
     assert_vendor_profile_values(vendor, 227, 1.30, 0.55, 0.08);
     return (1);
@@ -397,6 +402,7 @@ FT_TEST(test_economy_table_initialize_move_transfers_entries)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, currency.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.fetch_price_definition(4, price));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.fetch_rarity_band(7, rarity));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vendor.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.fetch_vendor_profile(11, vendor));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, moved.fetch_currency_rate(5, currency));
     assert_price_definition(price, 4, 2, 900, 400, 1200);

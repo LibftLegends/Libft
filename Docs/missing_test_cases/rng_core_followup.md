@@ -1,5 +1,7 @@
 # RNG core follow-up audit
 
+[RNG core draft registrations](rng_core_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows, documentation-only review of public RNG entropy and scalar/bounded generation. Compared direct `FT_TEST` assertions in the RNG test sources with `rng.md`, `rng_stream_lifecycle.md`, and `rng_deck_loot_lifecycle.md`. No tests, source, builds, or WSL were used.
 
 ## Distinct verified missing registration

@@ -1,5 +1,17 @@
 # Storage KV owner and transaction test-case ledger
 
+[Storage mutex setup draft registrations](storage_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage replication and counter transactions draft registrations](storage_listeners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage persistence boundaries draft registrations](storage_persistence_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage transaction inputs draft registrations](storage_transaction_inputs_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage store transitions draft registrations](storage_store_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage entry transitions draft registrations](storage_entry_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Count-only source-to-test audit of `kv_store_entry`, `kv_store`, their transaction APIs, and persistence failure behavior. This expands and corrects the grouped Storage rows STO-L5/L6 and STO-O1–O5 in `tmp/libft_perf_review/missing-tests-count-services.md`. It also carries the two earlier standalone `kv_store_entry` gaps from `missing-tests-count-detail-services.md`, then expands them where copy/move source state or public method differs.
 
 No source or test files were changed. No builds, tests, or WSL commands were run. Review was read-only on the native Windows workspace.

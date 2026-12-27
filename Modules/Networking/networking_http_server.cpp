@@ -75,12 +75,33 @@ int32_t ft_http_server::initialize(const ft_http_server &other) noexcept
 
 int32_t ft_http_server::initialize(ft_http_server &&other) noexcept
 {
-    int32_t initialize_error;
-
-    initialize_error = this->initialize(other);
-    if (initialize_error != FT_ERR_SUCCESS)
-        return (initialize_error);
-    (void)other.destroy();
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "ft_http_server::initialize",
+            "source is uninitialised");
+    if (this->_run_once_active.load() || other._run_once_active.load())
+        return (FT_ERR_THREAD_BUSY);
+    int32_t result = this->destroy();
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (FT_ERR_SUCCESS);
+    if (other._started)
+    {
+        result = this->_server_socket.move(other._server_socket);
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+    }
+    this->_started = other._started;
+    this->_non_blocking = other._non_blocking;
+    other._non_blocking = FT_FALSE;
+    other._started = FT_FALSE;
+    this->_mutex = other._mutex;
+    other._mutex = ft_nullptr;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
 
@@ -96,6 +117,7 @@ int32_t ft_http_server::destroy() noexcept
     if (disable_error != FT_ERR_SUCCESS)
         return (disable_error);
     (void)this->_server_socket.destroy();
+    this->_started = FT_FALSE;
     this->_non_blocking = FT_FALSE;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
@@ -171,6 +193,7 @@ int32_t ft_http_server::start(const char *ip_address, uint16_t port, int32_t add
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (FT_ERR_INVALID_OPERATION);
     }
+    this->_started = FT_TRUE;
     this->_non_blocking = non_blocking;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
     return (FT_ERR_SUCCESS);
@@ -337,6 +360,8 @@ int32_t ft_http_server::run_once_locked()
     const int32_t max_keep_alive_requests = 100;
 
     start_time = time_monotonic_point_now();
+    if (!this->_started)
+        return (FT_ERR_INVALID_OPERATION);
     server_fd = this->_server_socket.get_file_descriptor();
     if (server_fd < 0)
         return (FT_ERR_INVALID_OPERATION);

@@ -1,5 +1,7 @@
 # RNG stream operation follow-up
 
+[RNG samplers draft registrations](rng_sampler_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Compare the initialized `rng_stream` operations in [RNG_stream.cpp](../../Modules/RNG/RNG_stream.cpp) with the direct assertions in [test_rng_stream.cpp](../../Test/Test/test_rng_stream.cpp). Every row below specifies one independently registered test. The [lifecycle matrix](rng_stream_lifecycle.md) continues to own initialization, copy/move, teardown and mutex failure cases.
 
 Start each no-draw case with a newly seeded stream and an independent peer seeded identically. Check status and result first, then compare the next stream and peer draws. For a consuming call, compare the next draw to a reference advanced through the specified operations. Use a same-platform standard-library reference.

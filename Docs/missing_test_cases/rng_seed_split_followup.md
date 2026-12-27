@@ -1,5 +1,7 @@
 # RNG split-seed boundaries
 
+[RNG distributions and split seeds draft registrations](rng_numeric_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source](../../Modules/RNG/RNG_stream_split.cpp) provides scalar and sequence derivation from numeric and string seeds. The [existing bodies](../../Test/Test/test_rng_stream_split.cpp) assert numeric reproducibility, six expected words, guard bytes, numeric zero count with a null buffer, successful scalar string derivation and a null seed for a positive sequence count.
 
 | ID | Single call or input | Required observation |

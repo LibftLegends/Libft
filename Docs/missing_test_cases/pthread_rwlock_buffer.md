@@ -1,5 +1,7 @@
 # PThread rwlock and buffer method-test audit
 
+[PThread rwlock and buffer outcomes draft registrations](pthread_buffers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## Scope and counting rules
 
 Audited native `t_pt_rwlock` / `s_pt_rwlock` strategy calls, the separate `pt_rwlock_*` C wrappers over native `pthread_rwlock_t`, and `pt_buffer<T>` helpers. Compared declared public methods and concrete state/failure branches to registered `FT_TEST` bodies. The initial grouped ledger below is retained as historical audit context; the independent per-outcome appendix supersedes its grouped statuses and counts. PTM proposal IDs are counted once in the expanded scope because they were not accepted historical baseline items.

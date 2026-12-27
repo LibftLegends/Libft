@@ -1,5 +1,7 @@
 # Printf output and failure checklist
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 Scope: supported public formatting and output APIs from `Modules/Printf/printf.hpp`, with exact caller-buffer bounds, writer failure boundaries, CMA-backed engine growth, and the directly reachable lifecycle toggles. This is a static native-Windows workspace review. No source, tests, or builds were changed or run.
 
 Evidence checked: `Modules/Printf/printf.hpp`, `printf_snprintf.cpp`, `printf_vsnprintf.cpp`, `printf_printf.cpp`, `printf_ft_fprintf.cpp`, `printf_format.cpp`, `printf_engine.cpp`, `printf_custom_specifier.cpp`; source graph `mk/modules/Printf.mk`; registered test graph `module.txt`; bodies in `test_printf_snprintf.cpp`, `test_printf_fprintf.cpp`, `test_printf_additional_coverage.cpp`, `test_printf_stress_allocation.cpp`, and `test_printf_print_args.cpp`. `AGENTS.md` has only the documented `%L` floating-point compatibility exemption for this module.

@@ -1,5 +1,7 @@
 # Logger async worker, metrics, and remote health follow-up
 
+[Logger workers draft registrations](logger_worker_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This is an incremental body audit of asynchronous queue metrics and remote health worker behavior. It complements [`logger.md`](logger.md), whose accepted slice remains focused on `ft_logger` lifecycle and file write failure. No source or test files were changed, and no builds or tests were run. The nine logger-prefixed test files currently contain 87 `FT_TEST` registrations; this file records only additional cases found in this bounded scope.
 
 ## Status and counting

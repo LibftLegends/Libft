@@ -10,6 +10,7 @@ static ft_bool cmp_cma_mapping_size_is_valid(ft_size_t mapping_size)
 #if defined(_WIN32) || defined(_WIN64)
 
 #include <windows.h>
+#include "compatebility_io_test_hooks.hpp"
 
 int32_t cmp_cma_get_page_size(ft_size_t *page_size_out)
 {
@@ -30,7 +31,11 @@ void *cmp_cma_memory_map_read_write(ft_size_t mapping_size)
 
     if (!cmp_cma_mapping_size_is_valid(mapping_size))
         return (ft_nullptr);
+#ifdef LIBFT_TEST_BUILD
+    memory_pointer = g_cmp_allocate_pages(ft_nullptr, static_cast<size_t>(mapping_size),
+#else
     memory_pointer = VirtualAlloc(ft_nullptr, static_cast<size_t>(mapping_size),
+#endif
             MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     return (memory_pointer);
 }

@@ -177,6 +177,10 @@ int pt_condition_variable::disable_thread_safety()
             return (destroy_error);
         delete this->_state_mutex;
         this->_state_mutex = ft_nullptr;
+#ifdef LIBFT_TEST_BUILD
+        if (pt_after_condition_disable_for_test)
+            return (pt_after_condition_disable_for_test(this));
+#endif
     }
     return (FT_ERR_SUCCESS);
 }
@@ -307,6 +311,9 @@ int pt_condition_variable::signal()
     return (FT_ERR_SUCCESS);
 }
 
+#ifdef LIBFT_TEST_BUILD
+#include "pthread_internal.hpp"
+#endif
 int pt_condition_variable::broadcast()
 {
     int initialize_error;
@@ -327,5 +334,12 @@ int pt_condition_variable::broadcast()
     }
     if (native_unlock_error != 0)
         return (cmp_map_system_error_to_ft(native_unlock_error));
+#ifdef LIBFT_TEST_BUILD
+    if (pt_fail_after_broadcast_for_test == this)
+    {
+        pt_fail_after_broadcast_for_test = ft_nullptr;
+        return (FT_ERR_IO);
+    }
+#endif
     return (FT_ERR_SUCCESS);
 }

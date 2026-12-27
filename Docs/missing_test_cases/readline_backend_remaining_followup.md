@@ -1,5 +1,9 @@
 # ReadLine backend configuration and persistence follow-up
 
+[All 214 accepted cases verified](readline_final_batch.md), including RLR-01 through 29, RDN-01 through 10 and RDL-B06/B07. The original review follows.
+
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
 Native-Windows source-to-body inventory of backend configuration and the history search/load/save seams in `readline_customization.cpp`. This file records bounded deterministic outcomes only. Existing cases in `readline.md` and `readline_history_input_followup.md` are not recounted. No tests, builds, WSL commands, corrupted-file fixtures, or unsafe paths were used.
 
 ## Additional bounded cases

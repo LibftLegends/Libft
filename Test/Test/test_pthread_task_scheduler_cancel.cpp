@@ -85,10 +85,13 @@ FT_TEST(test_threading_scheduler_heap_keeps_payloads_ordered_after_removal)
     while (index < sizeof(deadlines) / sizeof(deadlines[0]))
     {
         ft_task_scheduler::scheduled_task task;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, task.initialize());
         FT_ASSERT(task.is_initialised());
         task._time = time_monotonic_point_create(deadlines[index]);
         task._trace_id = static_cast<uint64_t>(deadlines[index]) + 1U;
         task._state.reset(new ft_scheduled_task_state());
+        FT_ASSERT(task._state.get());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, task._state->initialize());
         FT_ASSERT_EQ(FT_ERR_SUCCESS, task._state.get_error());
         if (deadlines[index] == 70)
             task._state->cancel();

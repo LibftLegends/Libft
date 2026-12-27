@@ -1,5 +1,7 @@
 # Math polynomial and spline remaining cases
 
+[Math polynomial and spline guards draft registrations](math_polynomial_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows source/test inventory of the ordinary public polynomial, Bezier, spline-build/evaluation, and integration APIs declared in `ft_cubic_spline.hpp`. This is a local candidate sheet; it does not modify the parent Math ledgers. Each MISSING row is one independently registered outcome. Lifecycle owner cases already counted in `math_owners.md` are excluded. No tests or builds were run.
 
 ## Source-backed candidates

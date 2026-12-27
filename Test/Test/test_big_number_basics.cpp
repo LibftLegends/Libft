@@ -414,6 +414,8 @@ FT_TEST(test_big_number_to_string_base_conversions)
 }
 
 #undef INIT_BIG_NUMBER
+#include "test_parser_dom_fixture.hpp"
+
 FT_TEST(test_big_number_decimal_format_preserves_sign_zero_and_allocation_errors)
 {
     ft_big_number number;
@@ -429,12 +431,22 @@ FT_TEST(test_big_number_decimal_format_preserves_sign_zero_and_allocation_errors
     FT_ASSERT(zero != ft_nullptr);
     FT_ASSERT_EQ(0, ft_strcmp(zero->c_str(), "0"));
     delete zero;
-    cma_set_alloc_limit(1U);
-    ft_string *failure = number.to_string_base(10);
-    const int32_t error = number.get_error();
-    cma_set_alloc_limit(0U);
-    if (failure != ft_nullptr)
-        delete failure;
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error);
+    {
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        auto *failed = number.to_string_base(10);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, number.get_error());
+        FT_ASSERT_EQ(2U, heap.control.denied_size);
+        FT_ASSERT(failed != ft_nullptr);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed->get_error());
+        delete failed;
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
+    auto *retry = number.to_string_base(10);
+    FT_ASSERT(retry != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry->get_error());
+    FT_ASSERT_EQ(0, ft_strcmp(retry->c_str(), "0"));
+    delete retry;
     return (1);
 }

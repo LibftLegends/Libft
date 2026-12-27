@@ -13,7 +13,11 @@
 template <typename CharType>
 class ft_string_view
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         const CharType              *_data;
         ft_size_t                   _size;
         mutable pt_recursive_mutex  *_mutex;

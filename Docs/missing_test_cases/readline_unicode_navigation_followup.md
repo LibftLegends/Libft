@@ -1,5 +1,9 @@
 # ReadLine Unicode navigation follow-up inventory
 
+[Scripted input results](readline_script_batch.md) cover RDU-04 through 11, RDU-21 through 27, RDN-11 through 14, RLEF-01 through 26 and four existing fixture repairs.
+
+[26 Unicode helper cases verified](readline_unicode_batch.md) on Windows and Linux. The original audit is retained below.
+
 Native-Windows static review of `readline_utf8.cpp` and `readline_handle_keypress.cpp` against the registered ReadLine `FT_TEST` bodies and existing ReadLine ledgers. No source or test files were changed, and no builds or tests were run. Event-path cases below should use the existing planned RDN scripted read fixture from `readline_native_session_followup.md`; do not depend on a real console or pipe bytes into an unsafe path.
 
 ## Distinct bounded cases

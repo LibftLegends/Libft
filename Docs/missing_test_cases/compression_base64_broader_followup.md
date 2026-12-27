@@ -1,5 +1,7 @@
 # Compression Base64 valid-input and argument follow-up
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 Native-Windows, static inventory of `Compression_base64.cpp` against the exact registered FT_TEST bodies in `test_compression.cpp`, `test_compression_base64.cpp`, and `test_encoding.cpp`, plus `compression.md` and the Encoding Base64 ledgers. No source or test files were changed; no builds or tests were run. Scope is ordinary valid-input behavior, bounded successful allocations/ownership, canonical output, and argument/result-size wrapper behavior. No vulnerability reproduction or exploit inputs were prepared.
 
 ## Additional cases

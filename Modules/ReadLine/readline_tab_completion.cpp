@@ -192,22 +192,6 @@ static int32_t rl_apply_completion(readline_state_t *state, const char *completi
     return (FT_ERR_SUCCESS);
 }
 
-static void rl_update_display(const char *prompt, readline_state_t *state)
-{
-    int32_t columns_after_cursor;
-
-    if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
-        return ;
-    if (rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-        return ;
-    pf_printf("%s%s", prompt, state->buffer);
-    columns_after_cursor = state->prev_display_columns - state->display_pos;
-    if (columns_after_cursor > 0)
-        pf_printf("\033[%dD", columns_after_cursor);
-    fflush(stdout);
-    return ;
-}
-
 int32_t rl_handle_tab_completion(readline_state_t *state, const char *prompt)
 {
     ft_bool        lock_acquired;
@@ -265,7 +249,9 @@ int32_t rl_handle_tab_completion(readline_state_t *state, const char *prompt)
             result = completion_result;
             goto cleanup;
         }
-        rl_update_display(prompt, state);
+        result = rl_redraw_locked(state, prompt);
+        if (result != FT_ERR_SUCCESS)
+            goto cleanup;
         state->current_match_index = (state->current_match_index + 1) % state->current_match_count;
     }
 cleanup_success:

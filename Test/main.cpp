@@ -1,5 +1,12 @@
 #include "../Modules/System_utils/test_system_utils_runner.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+# include "Test/test_readline_registry_child.hpp"
+
+# include "Test/test_readline_render_child.hpp"
+# include "Test/test_readline_native_child.hpp"
+#endif
+
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -10,6 +17,13 @@
 # include <filesystem>
 #endif
 #if defined(_WIN32) || defined(_WIN64)
+# ifdef LIBFT_TEST_BUILD
+#  include "Test/test_cmp_time_counter_child.hpp"
+#  include "Test/test_cmp_wait_child.hpp"
+#  include "Test/test_cmp_diagnostic_child.hpp"
+#  include "Test/test_cmp_entropy_child.hpp"
+#  include "Test/test_observability_bridge_child.hpp"
+# endif
 # include <windows.h>
 # include <dbghelp.h>
 # include <cwchar>
@@ -544,8 +558,107 @@ namespace
 
 }
 
+#ifdef LIBFT_TEST_BUILD
+int32_t logger_argument_child(int32_t id);
+int32_t geometry_child(int32_t id);
+int32_t cma_leak_child(int32_t id);
+int32_t scma_child(int32_t id);
+int32_t trace_child(int32_t id);
+int32_t submission_child(int32_t id);
+int32_t queuepop_child(int32_t id);
+int32_t handoff_child(int32_t id);
+int32_t blocking_child(int32_t id);
+int32_t pool_child(int32_t id);
+int32_t schedops_child(int32_t id);
+int32_t scheduler_submit_child(int32_t id);
+int32_t schedtimer_child(int32_t id);
+int32_t pendingvoid_child(int32_t id);
+int32_t dispatch_child(int32_t id);
+int32_t save_arguments_child(int32_t id);
+int32_t tracking_child(int32_t id);
+int32_t storage_argument_child(int32_t id);
+int32_t logger_queue_child(int32_t id);
+int32_t json_tree_child(int32_t id);
+# ifdef _WIN32
+int32_t playback_child(int32_t id);
+# endif
+#endif
+
 int main(int argc, char **argv)
 {
+#ifdef LIBFT_TEST_BUILD
+# ifdef _WIN32
+    if (argc == 3 && std::strcmp(argv[1], "--libft-playback") == 0)
+        return (playback_child(std::atoi(argv[2])));
+# endif
+    if (argc == 3 && std::strcmp(argv[1], "--libft-geometry") == 0)
+        return (geometry_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-cma_leak") == 0)
+        return (cma_leak_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-scma") == 0)
+        return (scma_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-trace") == 0)
+        return (trace_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-submission") == 0)
+        return (submission_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-queuepop") == 0)
+        return (queuepop_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-handoff") == 0)
+        return (handoff_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-blocking") == 0)
+        return (blocking_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-pool") == 0)
+        return (pool_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-schedops") == 0)
+        return (schedops_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-scheduler_submit") == 0)
+        return (scheduler_submit_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-schedtimer") == 0)
+        return (schedtimer_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-pendingvoid") == 0)
+        return (pendingvoid_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-dispatch") == 0)
+        return (dispatch_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-save_arguments") == 0)
+        return (save_arguments_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-tracking") == 0)
+        return (tracking_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-storage") == 0)
+        return (storage_argument_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-logger") == 0)
+    {
+        const auto id = std::atoi(argv[2]);
+        if (id == 51 || id == 52)
+            return (logger_queue_child(id));
+        return (logger_argument_child(id));
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--libft-json-tree") == 0)
+        return (json_tree_child(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-readline-registry") == 0)
+    {
+        const int32_t id = std::atoi(argv[2]);
+#ifdef _WIN32
+        if (id > 400 && id <= 410)
+            return (readline_native::run(id - 400));
+#endif
+        if (id > 300 && id <= 329)
+            return (readline_redraw::run(id - 300));
+        return (readline_child::run(id));
+    }
+#endif
+#if defined(LIBFT_TEST_BUILD) && (defined(_WIN32) || defined(_WIN64))
+    if (argc == 3 && std::strcmp(argv[1], "--libft-bridge-test") == 0)
+        return (bridge_child::run(std::atoi(argv[2])));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-entropy-test") == 0)
+        return (entropy_child::run(argv[2]));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-diagnostic-test") == 0)
+        return (diagnostic_child::run(argv[2]));
+    if (argc == 3 && std::strcmp(argv[1], "--libft-wait-test") == 0)
+        return (wait_fixture::run(argv[2]));
+    // An isolated clock fixture must not run the suite or clean the parent's files.
+    if (argc == 3 && std::strcmp(argv[1], "--libft-counter-test") == 0)
+        return (run_counter_child(argv[2]));
+#endif
 #if !defined(_WIN32) && !defined(_WIN64)
     test_path executable_path;
     test_path root_path;

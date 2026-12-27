@@ -8,7 +8,7 @@ temporary migration aid for existing assets.
 
 ## Current API
 
-- `scripting_engine::initialize()` and `destroy()` manage the runtime lifecycle.
+- `scripting_engine::initialize()` and `destroy()` manage the runtime lifecycle. Initialize once before ordinary calls. Repeated initialization and ordinary calls on fresh or destroyed engines abort. Destroy is idempotent. Moving from a fresh source aborts, and moving from a distinct destroyed source destroys the destination.
 - `register_native()` registers a stable name and function-pointer callback.
 - `set_operation_limit()` bounds native calls during one execution.
 - `execute()` evaluates bounded expressions, typed literals, comparisons, and

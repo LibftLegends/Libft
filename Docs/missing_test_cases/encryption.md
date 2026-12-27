@@ -1,5 +1,7 @@
 # Encryption module test coverage audit
 
+[Encryption aead lifecycle draft registrations](encryption_aead_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [broader Encryption review](encryption_module_review.md) gives the current module total and links the follow-ups for lifecycle, provider stages, hashing, dispatch and file operations. ENC-L28 and the grouped provider hold are reconciled there.
 
 Audit scope: public declarations and supported behaviors in `Libft/Modules/Encryption`, compared against actual `FT_TEST` bodies under `Libft/Test/Test/test_encryption_*.cpp`. Encryption is distinct from Encoding. Counts are individual outcomes. Documentation only; no tests/builds run.

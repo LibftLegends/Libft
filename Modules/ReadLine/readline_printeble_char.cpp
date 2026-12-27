@@ -15,7 +15,6 @@ int32_t rl_handle_printable_char(readline_state_t *state, char character, const 
     int32_t  lock_error;
     const char *terminator;
     int32_t buffer_length;
-    int32_t  length_after_cursor;
 
     if (state == ft_nullptr || prompt == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -53,16 +52,7 @@ int32_t rl_handle_printable_char(readline_state_t *state, char character, const 
         state->buffer[buffer_length + 1] = '\0';
     state->buffer[state->position] = character;
     state->position++;
-    if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
-        goto cleanup;
-    if (rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-        goto cleanup;
-    pf_printf("%s%s", prompt, state->buffer);
-    length_after_cursor = state->prev_display_columns - state->display_pos;
-    if (length_after_cursor > 0)
-        pf_printf("\033[%dD", length_after_cursor);
-    fflush(stdout);
-    result = FT_ERR_SUCCESS;
+    result = rl_redraw_locked(state, prompt);
 cleanup:
     (void)rl_state_unlock(state, lock_acquired);
     return (result);

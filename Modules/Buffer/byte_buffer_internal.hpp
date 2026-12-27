@@ -7,6 +7,11 @@
 
 #include "byte_buffer.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+extern thread_local ft_size_t buffer_sized_writer_calls;
+extern thread_local void (*buffer_lock_observer)(const pt_recursive_mutex *, int32_t);
+#endif
+
 // The writer must append exactly length bytes on success. It may inspect or
 // overwrite its fixed-capacity view. It must keep the view's storage and
 // lifecycle intact and must not access the owner.

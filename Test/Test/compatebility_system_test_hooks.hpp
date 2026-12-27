@@ -5,6 +5,8 @@
 
 #ifdef LIBFT_TEST_BUILD
 extern thread_local int32_t cmp_gmtime_override_for_test;
+extern thread_local int32_t cmp_test_file_sync_failures_seen;
+extern thread_local int32_t (*cmp_setenv_for_test)(const char *, const char *, int32_t);
 #endif
 
 void    cmp_set_force_cross_device_move(int force_cross_device_move);

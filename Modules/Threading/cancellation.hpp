@@ -11,6 +11,9 @@
 class ft_cancellation_state
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct cancellation_probe;
+#endif
         std::atomic<ft_bool>             _cancelled;
         ft_vector<ft_function<void()> >  _callbacks;
         mutable pt_recursive_mutex       *_mutex;
@@ -72,6 +75,9 @@ class ft_cancellation_token
 class ft_cancellation_source
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct cancellation_probe;
+#endif
         ft_cancellation_state *_state;
         uint8_t               _initialised_state;
         static thread_local int32_t _last_error;

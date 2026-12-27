@@ -13,10 +13,12 @@
 
 FT_TEST(test_rsa_generate_key_pair_null_output_sets_errno)
 {
-    uint64_t private_key_value = 0;
-    uint64_t modulus_value = 0;
+    uint64_t private_key_value = 17U;
+    uint64_t modulus_value = 21U;
     int result_value = rsa_generate_key_pair(nullptr, &private_key_value, &modulus_value, 32);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, result_value);
+    FT_ASSERT_EQ(17U, private_key_value);
+    FT_ASSERT_EQ(21U, modulus_value);
     return (1);
 }
 
@@ -51,13 +53,19 @@ FT_TEST(test_rsa_generate_key_pair_success_clears_errno)
 
 FT_TEST(test_rsa_key_size_boundaries_and_large_key_round_trip)
 {
-    uint64_t public_key = 0;
-    uint64_t private_key = 0;
-    uint64_t modulus = 0;
+    uint64_t public_key = 1U;
+    uint64_t private_key = 2U;
+    uint64_t modulus = 3U;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         rsa_generate_key_pair(&public_key, &private_key, &modulus, 5));
+    FT_ASSERT_EQ(1U, public_key);
+    FT_ASSERT_EQ(2U, private_key);
+    FT_ASSERT_EQ(3U, modulus);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         rsa_generate_key_pair(&public_key, &private_key, &modulus, 65));
+    FT_ASSERT_EQ(1U, public_key);
+    FT_ASSERT_EQ(2U, private_key);
+    FT_ASSERT_EQ(3U, modulus);
     ft_seed_random_engine(1234U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS,
         rsa_generate_key_pair(&public_key, &private_key, &modulus, 6));

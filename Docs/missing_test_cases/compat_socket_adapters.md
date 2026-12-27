@@ -1,5 +1,7 @@
 # Compatebility socket adapters
 
+See the [socket adapter results](compat_socket_batch.md) for current Compatebility test coverage.
+
 This review adds **20 ordinary MISSING cases** and **one existing-body correction**, with no historical MISSING retirements. The [socket adapters](../../Modules/Compatebility/Compatebility_networking.cpp) were matched to the [direct send tests](../../Test/Test/test_compatebility_socket_send.cpp), [connection-pool timeout test](../../Test/Test/test_api_connection_pool.cpp), and [poll adapter](../../Modules/Networking/networking_select.cpp). Use ordinary fixture-owned sockets or isolated native-call shims. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.
 
 ## Send progress

@@ -85,6 +85,7 @@ class game_path_step_test_helper
 
 class game_pathfinding
 {
+    friend class game_map3d;
     #ifdef LIBFT_TEST_BUILD
         public:
     #else

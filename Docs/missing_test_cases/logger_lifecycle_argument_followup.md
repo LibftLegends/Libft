@@ -1,5 +1,7 @@
 # Logger lifecycle arguments and ownership follow-up
 
+[Logger transitions draft registrations](logger_transition_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows review of `ft_logger` and `ft_log_context_guard` lifecycle arguments, owner transitions, and thread-safety ownership. Source review covered `Libft/AGENTS.md`, `logger.hpp`, `logger.cpp`, `logger_log_context_guard.cpp`, and the registered logger test bodies. No source, test, build, or rollup files were changed; no tests or builds were run.
 
 The logger-prefixed test set contains **87 registered `FT_TEST` bodies across 9 files**. LOG-A01 resolves the earlier uncounted LOG-L06. LOG-A02 describes the already accepted LOG-L07. The other eight rows are incremental to the accepted slice.

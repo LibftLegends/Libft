@@ -1,5 +1,7 @@
 # Scripting bytecode verification and execution
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Each row is one test. Use a valid engine, normal program values and bounded unit fixtures. Verifier cases stop at public validation. Execution cases use successfully verified programs, preseed the result, and check that errors cannot publish a result. The source compiler, lifecycle guards, and serialized envelope have their own checklists.
 
 ## Verification

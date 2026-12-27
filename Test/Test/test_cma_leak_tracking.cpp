@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_isolated_case.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/CMA/cma_internal.hpp"
@@ -519,5 +520,89 @@ FT_TEST(test_cma_leak_aligned_small_ignored_report)
     cma_free(block);
     cma_free(live);
     FT_ASSERT(valid);
+    return (1);
+}
+
+
+// Run before the shared runner creates persistent allocations.
+static int32_t check_empty_leak_entries()
+{
+    cma_leak_summary summary = {};
+    ft_size_t count = SIZE_MAX;
+
+    if (cma_get_leak_summary(&summary) != FT_ERR_SUCCESS || summary.live_block_count != 0U)
+        return (1);
+    if (cma_get_leak_entries(ft_nullptr, 0U, &count) != FT_ERR_SUCCESS || count != 0U)
+        return (2);
+    return (0);
+}
+
+static ft_bool retained_free_block(void *address)
+{
+    ft_bool acquired = FT_FALSE;
+    if (cma_lock_allocator(&acquired) != FT_ERR_SUCCESS)
+        return (FT_FALSE);
+    const Block *block = cma_find_block_for_pointer(address);
+    const ft_bool retained = block && cma_block_is_free(block)
+        && block->prev && !cma_block_is_free(block->prev)
+        && block->next && !cma_block_is_free(block->next);
+    cma_unlock_allocator(acquired);
+    return (retained);
+}
+
+int32_t cma_leak_child(int32_t id)
+{
+    if (id == 7)
+        return (check_empty_leak_entries());
+    if (id != 18 && id != 19)
+        return (3);
+    // Keep both neighbours allocated so the middle block cannot coalesce.
+    void *left = cma_malloc(page_size);
+    void *middle = cma_malloc(page_size);
+    void *right = cma_malloc(page_size);
+    int32_t result = 4;
+    if (left && middle && right)
+    {
+        cma_free(middle);
+        result = 5;
+        if (retained_free_block(middle))
+        {
+            int32_t status;
+            if (id == 18)
+                status = cma_untrack_leak(middle);
+            else
+                status = cma_track_leak(middle);
+            result = 6;
+            if (status == FT_ERR_INVALID_HANDLE && retained_free_block(middle))
+                result = 0;
+        }
+    }
+    else if (middle)
+        cma_free(middle);
+    if (right)
+        cma_free(right);
+    if (left)
+        cma_free(left);
+    return (result);
+}
+
+// CMA-LEAK-07
+FT_TEST(test_cma_leak_empty_entries)
+{
+    FT_ASSERT_EQ(0, run_isolated_case(7, isolated_cma_leak));
+    return (1);
+}
+
+// CMA-LEAK-18
+FT_TEST(test_cma_leak_untrack_freed_block)
+{
+    FT_ASSERT_EQ(0, run_isolated_case(18, isolated_cma_leak));
+    return (1);
+}
+
+// CMA-LEAK-19
+FT_TEST(test_cma_leak_track_freed_block)
+{
+    FT_ASSERT_EQ(0, run_isolated_case(19, isolated_cma_leak));
     return (1);
 }

@@ -1,5 +1,7 @@
 # File stdio and descriptor failure follow-up
 
+[Verified File cases and current results](file_implementation_batch.md) are recorded separately from this audit.
+
 This static review covers [stdio ownership and descriptor writes](../../Modules/File/file_read_write.cpp) and the [direct stdio tests](../../Test/Test/test_file_io.cpp). It accepts 19 missing tests, including two lifecycle cases, and specifies four existing-body corrections. Seven accepted cases keep IDs from the [prior stdio inventory](file_stdio_path_helpers.md).
 
 ## Stdio read and output ownership

@@ -1,5 +1,7 @@
 # Time sleep, async wait, and benchmark follow-up
 
+All [66 owner, synchronization, sleep and benchmark cases](time_owner_batch.md) passed on Windows and Linux.
+
 Static inventory of synchronous/async sleep and `t_time_benchmark` against the
 current implementations, `time_owners.md`, related Time ledgers, and registered
 `FT_TEST` bodies. No source, tests, builds, or WSL commands were changed or run.

@@ -47,7 +47,7 @@ void *ft_sound_device_alsa::sound_thread(void *argument)
 void *ft_sound_device_alsa::stream_thread_main(void *argument)
 {
     ft_sound_device_alsa *sound_device = static_cast<ft_sound_device_alsa *>(argument);
-    const ft_size_t period_bytes = static_cast<ft_size_t>(sound_device->_period_frames)
+    const ft_size_t period_bytes = ft_platform_cast<ft_size_t>(sound_device->_period_frames)
         * sound_device->_bytes_per_frame;
     uint8_t *buffer = new (std::nothrow) uint8_t[period_bytes];
     ft_bool recovered = FT_FALSE;

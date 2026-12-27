@@ -1,5 +1,7 @@
 # YAML regression implementation
 
+[Reconciled 110 earlier checklist registrations](yaml_reconciliation.md). The 31 earlier lifecycle cases remain separate.
+
 Added 148 registered tests. The original 31 lifecycle guards and other existing tests remain separate. The combined Windows MinGW selection for YAML, XML, CSV, CLI, the failure controller and file reads passed 773/773.
 
 | New file in Test/Test | Cases | Scope |

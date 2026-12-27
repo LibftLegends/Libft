@@ -1,5 +1,9 @@
 # Atomic `DataBuffer` lifecycle and failure checklist
 
+[CPP_class data records and proxies draft registrations](cpp_class_data_records_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data buffer lifecycle and locks draft registrations](cpp_class_data_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [nested failure follow-up](cpp_file_copy_data_buffer_followup.md#databuffer-nested-storage-failures) adds five copy and move cases and supersedes the older DB-L19/20/30/31 injection dispositions. The [ownership and recovery follow-up](cpp_data_buffer_ownership_recovery.md) replaces the historical CPP-L24 entry and lists the receiver variants, proxy behavior and prior raw-storage evidence repairs. The tables here retain their original scope.
 
 Scope: public lifecycle methods, per-method state guards, serialization/record allocation failures, and integer/string read behavior. Each row is one independently runnable outcome (method + receiver/source state or distinct failure site). Existing FT_TEST bodies count as coverage when their assertions establish that row; a historical grouped FT_TEST does not need to be rewritten as separate tests. IDs retain CPP-L23 lineage where they expand that grouped baseline row; the broader operational/failure cases are marked as additional CPP-class cases.

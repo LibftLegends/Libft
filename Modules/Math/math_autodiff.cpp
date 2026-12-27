@@ -444,8 +444,9 @@ ft_dual_number_proxy::ft_dual_number_proxy(
     : _value()
     , _operation_error(other._operation_error)
 {
-    if (this->_value.initialize(other._value) != FT_ERR_SUCCESS)
-        this->_operation_error = this->_value._operation_error;
+    const int32_t error = this->_value.initialize(other._value);
+    if (error != FT_ERR_SUCCESS)
+        this->_operation_error = error;
     return ;
 }
 
@@ -454,10 +455,11 @@ ft_dual_number_proxy::ft_dual_number_proxy(
     : _value()
     , _operation_error(other._operation_error)
 {
-    if (this->_value.initialize(static_cast<ft_dual_number &&>(other._value))
-        != FT_ERR_SUCCESS)
-        this->_operation_error = this->_value._operation_error;
-    other._operation_error = FT_ERR_SUCCESS;
+    const int32_t error = this->_value.initialize(static_cast<ft_dual_number &&>(other._value));
+    if (error != FT_ERR_SUCCESS)
+        this->_operation_error = error;
+    else
+        other._operation_error = FT_ERR_SUCCESS;
     return ;
 }
 
@@ -796,13 +798,22 @@ static int32_t math_autodiff_publish_gradient(ft_vector<double> &gradient,
     int32_t error = gradient.lock(&acquired);
     if (error != FT_ERR_SUCCESS)
         return (error);
-    gradient.resize(dimension);
-    error = gradient.get_error();
-    if (error == FT_ERR_SUCCESS && dimension != 0U)
+    double *output = ft_nullptr;
+    if (dimension != 0U)
     {
-        double *output = gradient.begin();
+        gradient.reserve(dimension);
         error = gradient.get_error();
         if (error == FT_ERR_SUCCESS)
+        {
+            output = gradient.begin();
+            error = gradient.get_error();
+        }
+    }
+    if (error == FT_ERR_SUCCESS)
+    {
+        gradient.resize(dimension);
+        error = gradient.get_error();
+        if (error == FT_ERR_SUCCESS && dimension != 0U)
             ft_memcpy(output, pending, dimension * sizeof(double));
     }
     gradient.unlock(acquired);

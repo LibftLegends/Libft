@@ -152,15 +152,13 @@ ft_socket::ft_socket() noexcept
     : _initialised_state(FT_CLASS_STATE_UNINITIALISED), _address(), _connected(), _socket_file_descriptor(-1), _mutex(ft_nullptr)
 {
     ft_bzero(&this->_address, sizeof(this->_address));
-    this->_connected.clear();
     this->_socket_file_descriptor = -1;
     return ;
 }
 
 ft_socket::~ft_socket() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    (void)this->destroy();
     return ;
 }
 
@@ -329,9 +327,11 @@ ft_bool ft_socket::close_socket()
     }
     shutdown_success = FT_TRUE;
 #ifdef _WIN32
-    if (nw_shutdown(this->_socket_file_descriptor, SD_BOTH) != 0)
+    if (nw_shutdown(this->_socket_file_descriptor, SD_BOTH) != 0
+        && WSAGetLastError() != WSAENOTCONN)
 #else
-    if (nw_shutdown(this->_socket_file_descriptor, SHUT_RDWR) != 0)
+    if (nw_shutdown(this->_socket_file_descriptor, SHUT_RDWR) != 0
+        && errno != ENOTCONN)
 #endif
     {
         shutdown_success = FT_FALSE;
@@ -567,6 +567,7 @@ void ft_socket::reset_to_empty_state()
 
 int32_t ft_socket::initialize(const SocketConfig &config)
 {
+    config.require_active();
     int32_t lock_error;
     int32_t initialize_result;
     int32_t connected_error;
@@ -610,7 +611,7 @@ int32_t ft_socket::destroy() noexcept
 
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
-        return (FT_ERR_SUCCESS);
+        return (this->disable_thread_safety());
     disable_error = this->disable_thread_safety();
     if (disable_error != FT_ERR_SUCCESS)
         return (disable_error);

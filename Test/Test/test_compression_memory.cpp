@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
 #include "../../Modules/Compression/compression.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Basic/basic.hpp"
@@ -101,21 +102,26 @@ FT_TEST(test_ft_compress_vector_to_vector_round_trip)
 
 FT_TEST(test_ft_decompress_vector_to_string_reports_allocator_failure)
 {
-    ft_string                  input;
+    ft_string input;
+    ft_vector<uint8_t> compressed;
+    ft_string output;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, input.initialize("allocator failure exercise"));
-    ft_vector<unsigned char>   compressed;
-    ft_string                  output;
-    int                        result;
-
     FT_ASSERT_EQ(FT_ERR_SUCCESS, compressed.initialize());
-    if (ft_compress_string_to_vector(input, compressed) != 0)
-        return (0);
-    cma_set_alloc_limit(1);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
-    result = ft_decompress_vector_to_string(compressed, output);
-    cma_set_alloc_limit(0);
-    if (result == 0)
-        return (0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize("old"));
+    FT_ASSERT_EQ(0, ft_compress_string_to_vector(input, compressed));
+    g_cma_malloc_failure_for_test = {};
+    cma_set_alloc_limit(1U);
+    const int32_t status = ft_decompress_vector_to_string(compressed, output);
+    const cma_malloc_failure failure = g_cma_malloc_failure_for_test;
+    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(1, status);
+    FT_ASSERT_EQ(input.size(), failure.size);
+    FT_ASSERT(failure.phase && ft_strcmp(failure.phase, "allocation limit") == 0);
+    FT_ASSERT_EQ(3U, output.size());
+    FT_ASSERT_EQ(0, ft_strcmp("old", output.c_str()));
+    FT_ASSERT_EQ(0, ft_decompress_vector_to_string(compressed, output));
+    FT_ASSERT_EQ(input.size(), output.size());
+    FT_ASSERT_EQ(0, ft_strcmp(input.c_str(), output.c_str()));
     return (1);
 }
 

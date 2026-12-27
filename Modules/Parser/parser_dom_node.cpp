@@ -346,6 +346,7 @@ int32_t ft_dom_node::add_child(ft_dom_node *child) noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_node::add_child");
     if (child == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
+    (void)child->get_children();
     lock_acquired = false;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -377,8 +378,12 @@ static ft_size_t dom_find_attribute_index(const ft_vector<ft_string> &keys, cons
 
 static int32_t dom_assign_attribute(ft_string &output, const ft_string &value) noexcept
 {
-    output = value;
-    return (output.get_error());
+    ft_string pending;
+    int32_t error = pending.initialize(value);
+
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    return (output.move(pending));
 }
 
 static int32_t dom_assign_attribute(ft_string &output, const char *value) noexcept
@@ -412,6 +417,8 @@ int32_t ft_dom_node::add_attribute_unlocked(const Text &key, const Text &value) 
 int32_t ft_dom_node::add_attribute(const ft_string &key, const ft_string &value) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_node::add_attribute(ft_string,ft_string)");
+    (void)key.size();
+    (void)value.size();
     ft_bool lock_acquired = FT_FALSE;
     const int32_t lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -438,6 +445,7 @@ int32_t ft_dom_node::add_attribute(const char *key, const char *value) noexcept
 ft_bool ft_dom_node::has_attribute(const ft_string &key) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_node::has_attribute");
+    (void)key.size();
     ft_bool lock_acquired = FT_FALSE;
     if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return (FT_FALSE);
@@ -449,6 +457,7 @@ ft_bool ft_dom_node::has_attribute(const ft_string &key) const noexcept
 ft_string *ft_dom_node::get_attribute(const ft_string &key) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_dom_node::get_attribute");
+    (void)key.size();
     ft_bool lock_acquired = FT_FALSE;
     if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return (ft_nullptr);
@@ -509,6 +518,7 @@ ft_dom_node *ft_dom_node::find_child_if(const Matches &matches) const noexcept
 
 ft_dom_node *ft_dom_node::find_child(const ft_string &name) const noexcept
 {
+    (void)name.size();
     return (this->find_child_if([&name](const ft_string &candidate)
     {
         return (candidate == name);

@@ -1,5 +1,7 @@
 # Compression API and resource coverage ledger
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 Count-only native-Windows source-to-test audit of `Libft/Modules/Compression/compression.hpp`, `Compression_zlib.cpp`, `Compression_stream.cpp`, and `Compression_base64.cpp`, compared with exact FT_TEST bodies in `test_compression*.cpp`. Candidate rows represent one independently runnable case each. Multiple assertions may prove one outcome; distinct methods, parameter guards, failure sites, and public receiver outcomes remain separate.
 
 No source or test files were changed. No builds or tests were run. This ledger records ordinary defensive/API behavior only.
@@ -41,7 +43,7 @@ The [options follow-up](compression_options_lifecycle.md) replaces historical `C
 | CMP-MS04 | STRENGTHEN | Add valid retry after `Z_BUF_ERROR` in `test_ft_compress_stream_reports_buffer_exhaustion`. | Existing body covers exhaustion status; hook-reset retry is the same failure outcome. |
 | CMP-MS05 | STRENGTHEN | Add valid retry after the output-write failure in `test_ft_compress_stream_reports_write_failure`. | Existing body covers output failure; retry checks later operation usability, not leak freedom. |
 | CMP-MS06 | STRENGTHEN | Add valid retry after the injected inflate-init failure in `test_ft_decompress_stream_reports_inflate_init_failure`. | Existing body covers init failure status; add hook-reset retry. |
-| CMP-MS07 | STRENGTHEN | Add valid retry after the injected read failure in `test_ft_decompress_stream_reports_read_failure`. | Existing body covers read failure status; add hook-reset retry. |
+| CMP-MS07 | STRENGTHEN | Add valid retry after the native read failure in `test_ft_decompress_stream_reports_read_failure`. | Existing body covers read failure status; add hook-reset retry. |
 | CMP-MS08 | STRENGTHEN | Add valid retry after injected `Z_DATA_ERROR` in `test_ft_decompress_stream_reports_inflate_failure`. | Existing body covers process error; retry checks later operation usability. |
 | CMP-MS09 | STRENGTHEN | Add valid retry after `Z_BUF_ERROR` in `test_ft_decompress_stream_reports_buffer_exhaustion`. | Existing body covers exhaustion status; add hook-reset retry. |
 | CMP-MS10 | STRENGTHEN | Add valid retry after injected `Z_STREAM_ERROR` in `test_ft_decompress_stream_reports_stream_errors`. | Separate injected zlib status in same existing body; retry after resetting this hook. |

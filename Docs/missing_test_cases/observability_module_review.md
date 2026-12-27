@@ -1,5 +1,7 @@
 # Observability broader source and test review
 
+**All cases on this page passed.** See the [Observability results](observability_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The broader review is complete. Observability has 87 independently specified missing cases, including 31 lifecycle and 56 ordinary cases. One existing body needs strengthening. No public call takes a lifecycle-class argument. The histogram and metric APIs use caller-owned records and scoped callbacks.
 
 | Slice | New cases | Lifecycle | Ordinary |

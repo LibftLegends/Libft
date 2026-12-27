@@ -1,5 +1,11 @@
 # Networking NAT traversal lifecycle and local failures
 
+[Networking NAT provider errors draft registrations](networking_nat_provider_errors_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking NAT lifecycle draft registrations](networking_nat_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking NAT and relay receivers draft registrations](networking_nat_receivers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Use the cooperative fixture providers and memory relay from the existing suite. This inventory covers the public owners and defensive handling of ordinary mocked failures. Keep all endpoints fixture-owned. For lifecycle aborts, use the [native child fixture](errno_diagnostic_cases.md) and check the receiver or source diagnostic. U means default uninitialized. D means successfully initialized and explicitly destroyed.
 
 ## Traversal and relay adapter receiver states

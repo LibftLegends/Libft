@@ -1,4 +1,16 @@
 #include "compatebility_internal.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_wait_test_hooks.hpp"
+# define CMP_WAIT_CALL(field, native) g_cmp_wait_native.field
+static void cmp_observe_wait(std::atomic<uint32_t> *address)
+{
+    if (g_cmp_wait_native.observe != ft_nullptr)
+        g_cmp_wait_native.observe(address);
+}
+#else
+# define CMP_WAIT_CALL(field, native) native
+# define cmp_observe_wait(address) ((void)0)
+#endif
 #include <cerrno>
 #include <atomic>
 #include <cstdlib>
@@ -26,7 +38,7 @@ int32_t cmp_thread_equal(pthread_t thread1, pthread_t thread2)
 
 int32_t cmp_thread_cancel(pthread_t thread)
 {
-    if (TerminateThread(reinterpret_cast<HANDLE>(thread), 0) == 0)
+    if (CMP_WAIT_CALL(terminate, TerminateThread)(reinterpret_cast<HANDLE>(thread), 0) == 0)
     {
         return (cmp_thread_map_windows_error(GetLastError()));
     }
@@ -60,21 +72,21 @@ static const cmp_windows_address_wait_api &cmp_get_address_wait_api()
     static const cmp_windows_address_wait_api api = []()
     {
         // Resolve at run time so older Windows versions can still use polling.
-        const HMODULE module = LoadLibraryExW(L"api-ms-win-core-synch-l1-2-0.dll",
+        const HMODULE module = CMP_WAIT_CALL(load, LoadLibraryExW)(L"api-ms-win-core-synch-l1-2-0.dll",
                 ft_nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         cmp_windows_address_wait_api functions{};
         if (module == ft_nullptr)
             return (functions);
         functions.wait = reinterpret_cast<cmp_windows_wait_function>(
-                reinterpret_cast<void *>(GetProcAddress(module, "WaitOnAddress")));
+                reinterpret_cast<void *>(CMP_WAIT_CALL(resolve, GetProcAddress)(module, "WaitOnAddress")));
         functions.wake_one = reinterpret_cast<cmp_windows_wake_function>(
-                reinterpret_cast<void *>(GetProcAddress(module, "WakeByAddressSingle")));
+                reinterpret_cast<void *>(CMP_WAIT_CALL(resolve, GetProcAddress)(module, "WakeByAddressSingle")));
         functions.wake_all = reinterpret_cast<cmp_windows_wake_function>(
-                reinterpret_cast<void *>(GetProcAddress(module, "WakeByAddressAll")));
+                reinterpret_cast<void *>(CMP_WAIT_CALL(resolve, GetProcAddress)(module, "WakeByAddressAll")));
         if (functions.wait == ft_nullptr || functions.wake_one == ft_nullptr
             || functions.wake_all == ft_nullptr)
         {
-            FreeLibrary(module);
+            CMP_WAIT_CALL(release, FreeLibrary)(module);
             return (cmp_windows_address_wait_api{});
         }
         return (functions);
@@ -98,7 +110,7 @@ static int32_t cmp_wait_for_uint32(std::atomic<uint32_t> *address,
     const cmp_windows_address_wait_api &api = cmp_get_address_wait_api();
     clock::time_point started;
     if (timed == FT_TRUE)
-        started = clock::now();
+        started = CMP_WAIT_CALL(now, clock::now)();
     while (address->load() == expected_value)
     {
         DWORD interval = INFINITE;
@@ -106,7 +118,7 @@ static int32_t cmp_wait_for_uint32(std::atomic<uint32_t> *address,
         if (timed == FT_TRUE)
         {
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    clock::now() - started).count();
+                    CMP_WAIT_CALL(now, clock::now)() - started).count();
             const uint64_t elapsed_ms = static_cast<uint64_t>(elapsed);
             if (elapsed_ms >= timeout_ms)
                 return (FT_ERR_TIMEOUT);
@@ -118,7 +130,8 @@ static int32_t cmp_wait_for_uint32(std::atomic<uint32_t> *address,
         }
         if (api.wait == ft_nullptr)
         {
-            Sleep(1U);
+            CMP_WAIT_CALL(sleep, Sleep)(1U);
+            cmp_observe_wait(address);
             continue ;
         }
         if (!api.wait(address, &expected_value, sizeof(expected_value), interval))
@@ -133,6 +146,8 @@ static int32_t cmp_wait_for_uint32(std::atomic<uint32_t> *address,
                 return (FT_ERR_SUCCESS);
             }
         }
+        else
+            cmp_observe_wait(address);
     }
     return (FT_ERR_SUCCESS);
 }
@@ -176,6 +191,17 @@ int32_t cmp_thread_wait_uint32_timed(std::atomic<uint32_t> *address,
 # if defined(__linux__)
 #  include <linux/futex.h>
 #  include <sys/syscall.h>
+
+static int64_t cmp_wait_futex(uint32_t *address, int32_t operation,
+    uint32_t value, const timespec *timeout)
+{
+#  ifdef LIBFT_TEST_BUILD
+    if (g_cmp_wait_native.futex != ft_nullptr)
+        return (g_cmp_wait_native.futex(address, operation, value, timeout));
+#  endif
+    return (syscall(SYS_futex, address, operation, value, timeout, NULL, 0));
+}
+
 # else
 #  include <limits>
 #  include "../Basic/class_nullptr.hpp"
@@ -232,15 +258,15 @@ static int32_t cmp_wait_register(cmp_wait_bucket &bucket,
     entry = &bucket.inline_entry;
     if (entry->address != ft_nullptr)
     {
-        entry = static_cast<cmp_wait_entry *>(std::malloc(sizeof(cmp_wait_entry)));
+        entry = static_cast<cmp_wait_entry *>(CMP_WAIT_CALL(malloc, std::malloc)(sizeof(cmp_wait_entry)));
         if (entry == ft_nullptr)
             return (FT_ERR_NO_MEMORY);
     }
-    const int32_t init_result = pthread_cond_init(&entry->condition, ft_nullptr);
+    const int32_t init_result = CMP_WAIT_CALL(cond_init, pthread_cond_init)(&entry->condition, ft_nullptr);
     if (init_result != 0)
     {
         if (entry != &bucket.inline_entry)
-            std::free(entry);
+            CMP_WAIT_CALL(free, std::free)(entry);
         return (cmp_map_system_error_to_ft(init_result));
     }
     entry->address = address;
@@ -260,7 +286,7 @@ static int32_t cmp_finish_wait(cmp_wait_registration &registration) noexcept
     int32_t destroy_result = 0;
     if (--entry->waiter_count == 0U)
     {
-        destroy_result = pthread_cond_destroy(&entry->condition);
+        destroy_result = CMP_WAIT_CALL(cond_destroy, pthread_cond_destroy)(&entry->condition);
         if (destroy_result == 0)
         {
             *entry->previous_link = entry->next;
@@ -269,10 +295,10 @@ static int32_t cmp_finish_wait(cmp_wait_registration &registration) noexcept
             if (entry == &bucket.inline_entry)
                 entry->address = ft_nullptr;
             else
-                std::free(entry);
+                CMP_WAIT_CALL(free, std::free)(entry);
         }
     }
-    const int32_t unlock_result = pthread_mutex_unlock(&bucket.mutex);
+    const int32_t unlock_result = CMP_WAIT_CALL(mutex_unlock, pthread_mutex_unlock)(&bucket.mutex);
     if (destroy_result != 0)
         return (cmp_map_system_error_to_ft(destroy_result));
     return (cmp_map_system_error_to_ft(unlock_result));
@@ -289,17 +315,17 @@ static int32_t cmp_wait_with_condition(std::atomic<uint32_t> *address,
     uint32_t expected_value, const timespec *deadline)
 {
     cmp_wait_bucket &bucket = cmp_bucket_for_address(address);
-    const int32_t lock_result = pthread_mutex_lock(&bucket.mutex);
+    const int32_t lock_result = CMP_WAIT_CALL(mutex_lock, pthread_mutex_lock)(&bucket.mutex);
     if (lock_result != 0)
         return (cmp_map_system_error_to_ft(lock_result));
     if (address->load() != expected_value)
-        return (cmp_map_system_error_to_ft(pthread_mutex_unlock(&bucket.mutex)));
+        return (cmp_map_system_error_to_ft(CMP_WAIT_CALL(mutex_unlock, pthread_mutex_unlock)(&bucket.mutex)));
 
     cmp_wait_registration registration{&bucket, ft_nullptr};
     const int32_t register_result = cmp_wait_register(bucket, address, registration.entry);
     if (register_result != FT_ERR_SUCCESS)
     {
-        (void)pthread_mutex_unlock(&bucket.mutex);
+        (void)CMP_WAIT_CALL(mutex_unlock, pthread_mutex_unlock)(&bucket.mutex);
         return (register_result);
     }
 
@@ -311,7 +337,10 @@ static int32_t cmp_wait_with_condition(std::atomic<uint32_t> *address,
         if (deadline == ft_nullptr)
             wait_result = pthread_cond_wait(&registration.entry->condition, &bucket.mutex);
         else
-            wait_result = pthread_cond_timedwait(&registration.entry->condition, &bucket.mutex, deadline);
+        {
+            cmp_observe_wait(address);
+            wait_result = CMP_WAIT_CALL(cond_timedwait, pthread_cond_timedwait)(&registration.entry->condition, &bucket.mutex, deadline);
+        }
         if (wait_result != 0)
             break ;
     }
@@ -332,7 +361,7 @@ static int32_t cmp_wait_with_condition(std::atomic<uint32_t> *address,
 static int32_t cmp_wake_condition_waiters(std::atomic<uint32_t> *address, ft_bool wake_all)
 {
     cmp_wait_bucket &bucket = cmp_bucket_for_address(address);
-    const int32_t lock_result = pthread_mutex_lock(&bucket.mutex);
+    const int32_t lock_result = CMP_WAIT_CALL(mutex_lock, pthread_mutex_lock)(&bucket.mutex);
     if (lock_result != 0)
         return (cmp_map_system_error_to_ft(lock_result));
     cmp_wait_entry *entry = cmp_wait_find(bucket, address);
@@ -340,11 +369,11 @@ static int32_t cmp_wake_condition_waiters(std::atomic<uint32_t> *address, ft_boo
     if (entry != ft_nullptr)
     {
         if (wake_all == FT_TRUE)
-            signal_result = pthread_cond_broadcast(&entry->condition);
+            signal_result = CMP_WAIT_CALL(cond_broadcast, pthread_cond_broadcast)(&entry->condition);
         else
-            signal_result = pthread_cond_signal(&entry->condition);
+            signal_result = CMP_WAIT_CALL(cond_signal, pthread_cond_signal)(&entry->condition);
     }
-    const int32_t unlock_result = pthread_mutex_unlock(&bucket.mutex);
+    const int32_t unlock_result = CMP_WAIT_CALL(mutex_unlock, pthread_mutex_unlock)(&bucket.mutex);
     if (signal_result != 0)
         return (cmp_map_system_error_to_ft(signal_result));
     return (cmp_map_system_error_to_ft(unlock_result));
@@ -361,7 +390,7 @@ int32_t cmp_thread_cancel(pthread_t thread)
 {
     int32_t return_value;
 
-    return_value = pthread_cancel(thread);
+    return_value = CMP_WAIT_CALL(cancel, pthread_cancel)(thread);
     if (return_value != 0)
     {
         return (cmp_map_system_error_to_ft(return_value));
@@ -371,7 +400,7 @@ int32_t cmp_thread_cancel(pthread_t thread)
 
 int32_t cmp_thread_yield()
 {
-    if (sched_yield() != 0)
+    if (CMP_WAIT_CALL(yield, sched_yield)() != 0)
     {
         return (cmp_map_system_error_to_ft(errno));
     }
@@ -382,7 +411,7 @@ int32_t cmp_thread_sleep(uint32_t milliseconds)
 {
     const timespec duration = {static_cast<time_t>(milliseconds / 1000U),
         static_cast<long>((milliseconds % 1000U) * 1000000U)};
-    if (nanosleep(&duration, ft_nullptr) == -1)
+    if (CMP_WAIT_CALL(sleep, nanosleep)(&duration, ft_nullptr) == -1)
     {
         return (cmp_map_system_error_to_ft(errno));
     }
@@ -400,13 +429,13 @@ int32_t cmp_thread_wait_uint32(std::atomic<uint32_t> *address, uint32_t expected
 
     while (1)
     {
-        syscall_result = syscall(SYS_futex, reinterpret_cast<uint32_t *>(address),
+        syscall_result = cmp_wait_futex(reinterpret_cast<uint32_t *>(address),
 #  ifdef FUTEX_WAIT_PRIVATE
                 FUTEX_WAIT_PRIVATE,
 #  else
                 FUTEX_WAIT,
 #  endif
-                expected_value, NULL, NULL, 0);
+                expected_value, ft_nullptr);
         if (syscall_result == 0)
         {
             return (FT_ERR_SUCCESS);
@@ -439,13 +468,15 @@ int32_t cmp_thread_wait_uint32_timed(std::atomic<uint32_t> *address,
 
     timeout.tv_sec = static_cast<time_t>(timeout_ms / 1000U);
     timeout.tv_nsec = static_cast<long>((timeout_ms % 1000U) * 1000000U);
-    syscall_result = syscall(SYS_futex, reinterpret_cast<uint32_t *>(address),
+    syscall_result = cmp_wait_futex(reinterpret_cast<uint32_t *>(address),
 #  ifdef FUTEX_WAIT_PRIVATE
             FUTEX_WAIT_PRIVATE,
 #  else
             FUTEX_WAIT,
 #  endif
-            expected_value, &timeout, NULL, 0);
+            expected_value, &timeout);
+    if (syscall_result == 0)
+        cmp_observe_wait(address);
     if (syscall_result == 0 || errno == EAGAIN)
         return (FT_ERR_SUCCESS);
     if (errno == ETIMEDOUT)
@@ -455,7 +486,7 @@ int32_t cmp_thread_wait_uint32_timed(std::atomic<uint32_t> *address,
     return (cmp_map_system_error_to_ft(errno));
 # else
     timespec deadline;
-    if (clock_gettime(CLOCK_REALTIME, &deadline) != 0)
+    if (CMP_WAIT_CALL(clock_gettime, clock_gettime)(CLOCK_REALTIME, &deadline) != 0)
         return (cmp_map_system_error_to_ft(errno));
     deadline.tv_nsec += static_cast<decltype(deadline.tv_nsec)>((timeout_ms % 1000U) * 1000000U);
     uint64_t seconds = timeout_ms / 1000U;
@@ -480,13 +511,13 @@ int32_t cmp_thread_wake_one_uint32(std::atomic<uint32_t> *address)
 
     if (address == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    syscall_result = syscall(SYS_futex, reinterpret_cast<uint32_t *>(address),
+    syscall_result = cmp_wait_futex(reinterpret_cast<uint32_t *>(address),
 #  ifdef FUTEX_WAKE_PRIVATE
             FUTEX_WAKE_PRIVATE,
 #  else
             FUTEX_WAKE,
 #  endif
-            1, NULL, NULL, 0);
+            1, ft_nullptr);
     if (syscall_result == -1)
     {
         return (cmp_map_system_error_to_ft(errno));
@@ -506,13 +537,13 @@ int32_t cmp_thread_wake_all_uint32(std::atomic<uint32_t> *address)
 
     if (address == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    syscall_result = syscall(SYS_futex, reinterpret_cast<uint32_t *>(address),
+    syscall_result = cmp_wait_futex(reinterpret_cast<uint32_t *>(address),
 #  ifdef FUTEX_WAKE_PRIVATE
             FUTEX_WAKE_PRIVATE,
 #  else
             FUTEX_WAKE,
 #  endif
-            0x7FFFFFFF, NULL, NULL, 0);
+            0x7FFFFFFF, ft_nullptr);
     if (syscall_result == -1)
         return (cmp_map_system_error_to_ft(errno));
     return (FT_ERR_SUCCESS);

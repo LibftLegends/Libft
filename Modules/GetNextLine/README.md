@@ -16,7 +16,7 @@ The `GetNextLine` module reads line-oriented text from file descriptors, `FILE *
 ## `gnl_stream`
 
 - `gnl_stream()` / `~gnl_stream()` - Construct and destroy an uninitialized stream wrapper.
-- `initialize()` / `destroy()` / `move(gnl_stream &other)` - Manage lifecycle and explicit state transfer.
+- `initialize()` / `destroy()` / `move(gnl_stream &other)` - Manage lifecycle and explicit state transfer. If closing an owned file fails, destroy clears the source and reports FT_ERR_IO unless an earlier cleanup step failed. A move that fails while destroying the previous destination leaves the source intact.
 - `enable_thread_safety()` / `disable_thread_safety()` / `is_thread_safe()` - Manage optional recursive locking.
 - `init_from_fd(int32_t file_descriptor)` - Configures the stream to read from a file descriptor.
 - `init_from_file(FILE *file_handle, ft_bool close_on_reset)` - Configures the stream to read from a C file handle, with optional ownership. An owned file is closed on reset, destruction, or replacement. Configure the same `FILE *` with `close_on_reset` set to false to keep it open when switching to its underlying descriptor.

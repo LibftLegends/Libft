@@ -20,7 +20,11 @@
 #endif
 
 #ifdef LIBFT_TEST_BUILD
+# include "compatebility_time_test_hooks.hpp"
+# define CMP_TIME_NATIVE(name) g_cmp_time_native.call_##name
 thread_local int32_t cmp_gmtime_override_for_test = FT_ERR_SUCCESS;
+#else
+# define CMP_TIME_NATIVE(name) ::name
 #endif
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(_POSIX_VERSION)
@@ -54,7 +58,7 @@ int32_t cmp_localtime(const std::time_t *time_value, std::tm *output)
 #if defined(_WIN32) || defined(_WIN64)
     errno_t error_code;
 
-    error_code = localtime_s(output, time_value);
+    error_code = CMP_TIME_NATIVE(localtime_s)(output, time_value);
     if (error_code == 0)
     {
         return (FT_ERR_SUCCESS);
@@ -62,7 +66,7 @@ int32_t cmp_localtime(const std::time_t *time_value, std::tm *output)
     return (cmp_map_system_error_to_ft(static_cast<int32_t>(error_code)));
 #else
 # if defined(_POSIX_VERSION)
-    if (localtime_r(time_value, output) != ft_nullptr)
+    if (CMP_TIME_NATIVE(localtime_r)(time_value, output) != ft_nullptr)
     {
         return (FT_ERR_SUCCESS);
     }
@@ -92,7 +96,7 @@ int32_t cmp_gmtime(const std::time_t *time_value, std::tm *output)
 #if defined(_WIN32) || defined(_WIN64)
     errno_t error_code;
 
-    error_code = gmtime_s(output, time_value);
+    error_code = CMP_TIME_NATIVE(gmtime_s)(output, time_value);
     if (error_code == 0)
     {
         return (FT_ERR_SUCCESS);
@@ -100,7 +104,7 @@ int32_t cmp_gmtime(const std::time_t *time_value, std::tm *output)
     return (cmp_map_system_error_to_ft(static_cast<int32_t>(error_code)));
 #else
 # if defined(_POSIX_VERSION)
-    if (gmtime_r(time_value, output) != ft_nullptr)
+    if (CMP_TIME_NATIVE(gmtime_r)(time_value, output) != ft_nullptr)
     {
         return (FT_ERR_SUCCESS);
     }
@@ -139,7 +143,7 @@ int32_t cmp_time_get_time_of_day(struct timeval *time_value)
     ULARGE_INTEGER file_time_value;
     uint64_t microseconds_since_epoch;
 
-    GetSystemTimeAsFileTime(&file_time);
+    CMP_TIME_NATIVE(GetSystemTimeAsFileTime)(&file_time);
     file_time_value.LowPart = file_time.dwLowDateTime;
     file_time_value.HighPart = file_time.dwHighDateTime;
     microseconds_since_epoch = (file_time_value.QuadPart - 116444736000000000ULL) / 10ULL;
@@ -147,7 +151,7 @@ int32_t cmp_time_get_time_of_day(struct timeval *time_value)
     time_value->tv_usec = static_cast<decltype(time_value->tv_usec)>(microseconds_since_epoch % 1000000ULL);
     return (FT_ERR_SUCCESS);
 #else
-    if (gettimeofday(time_value, ft_nullptr) == 0)
+    if (CMP_TIME_NATIVE(gettimeofday)(time_value, ft_nullptr) == 0)
     {
         return (FT_ERR_SUCCESS);
     }
@@ -197,7 +201,7 @@ static cmp_performance_counter_scale cmp_read_performance_counter_scale()
 {
     constexpr int64_t NANOSECONDS_PER_SECOND = 1000000000;
     LARGE_INTEGER frequency;
-    if (!QueryPerformanceFrequency(&frequency))
+    if (!CMP_TIME_NATIVE(QueryPerformanceFrequency)(&frequency))
         return (cmp_performance_counter_scale{0, 0, -1,
             cmp_map_system_error_to_ft(static_cast<int32_t>(GetLastError()))});
     if (frequency.QuadPart <= 0)
@@ -220,7 +224,7 @@ int32_t cmp_high_resolution_time(int64_t *nanoseconds_out)
     }
 #if defined(_WIN32) || defined(_WIN64)
     LARGE_INTEGER performance_counter;
-    if (!QueryPerformanceCounter(&performance_counter))
+    if (!CMP_TIME_NATIVE(QueryPerformanceCounter)(&performance_counter))
     {
         return (cmp_map_system_error_to_ft(static_cast<int32_t>(GetLastError())));
     }
@@ -263,7 +267,7 @@ int32_t cmp_high_resolution_time(int64_t *nanoseconds_out)
             clock_identifier = CLOCK_MONOTONIC_RAW;
         else
             clock_identifier = CLOCK_MONOTONIC;
-        call_result = clock_gettime(clock_identifier, &time_value);
+        call_result = CMP_TIME_NATIVE(clock_gettime)(clock_identifier, &time_value);
         if (call_result == 0)
             break ;
         if (errno != EINVAL)
@@ -279,7 +283,7 @@ int32_t cmp_high_resolution_time(int64_t *nanoseconds_out)
         return (FT_ERR_INVALID_OPERATION);
     }
 # else
-    if (clock_gettime(CLOCK_MONOTONIC, &time_value) != 0)
+    if (CMP_TIME_NATIVE(clock_gettime)(CLOCK_MONOTONIC, &time_value) != 0)
     {
         if (errno != 0)
             return (cmp_map_system_error_to_ft(errno));

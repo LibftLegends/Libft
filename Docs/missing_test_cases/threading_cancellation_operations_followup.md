@@ -1,5 +1,7 @@
 # Cancellation state, source, and token operations follow-up
 
+[Threading cancellation owners draft registrations](threading_cancellation_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This focused follow-up reconciles the cancellation operation ledger against the authoritative lifecycle and `_last_error` rules in [AGENTS.md](../../AGENTS.md), the implementation in [cancellation.hpp](../../Modules/Threading/cancellation.hpp) and [threading_cancellation.cpp](../../Modules/Threading/threading_cancellation.cpp), and the registered bodies in [callback tests](../../Test/Test/test_template_cancellation_callbacks.cpp), [thread-pool tests](../../Test/Test/test_thread_pool.cpp), [barrier tests](../../Test/Test/test_pthread_barrier.cpp), [latch tests](../../Test/Test/test_pthread_countdown_latch.cpp), and [queue tests](../../Test/Test/test_pthread_thread_safe_queue.cpp). It does not cover `pt_async`; that audit is separate.
 
 ## Scope and evidence

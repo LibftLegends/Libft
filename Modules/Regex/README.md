@@ -10,7 +10,7 @@ Short patterns in the classic C++ locale can reuse either of the last two compil
 - `regex_is_match(const char *pattern, const char *text, ft_bool *is_match)` - Reports whether the entire text matches the pattern.
 - `regex_search(const char *pattern, const char *text, ft_bool *is_found)` - Reports whether any substring match exists.
 - `regex_count_matches(const char *pattern, const char *text, ft_size_t *match_count)` - Counts non-overlapping matches directly over the caller's text.
-- `regex_replace_all(const char *pattern, const char *replacement, const char *text, ft_string *output)` - Writes the fully replaced text into an initialized `ft_string`.
+- `regex_replace_all(const char *pattern, const char *replacement, const char *text, ft_string *output)` - Writes the fully replaced text into a caller-initialized `ft_string`. Pattern and replacement errors return before assignment. On success, `ft_string::assign` enforces the lifecycle contract and aborts for uninitialized or destroyed output.
 - `regex_capture_count(const char *pattern, ft_size_t *capture_count)` - Reports the total capture slots, including the full match at index `0`.
 - `regex_capture_groups(const char *pattern, const char *text, regex_capture_group *captures, ft_size_t capture_capacity, ft_size_t *capture_count)` - Fills capture spans with matched flags, start indices, and lengths.
 

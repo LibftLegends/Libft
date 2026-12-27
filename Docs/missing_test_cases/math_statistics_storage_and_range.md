@@ -1,5 +1,7 @@
 # Math statistics storage and finite-range cases
 
+[Math statistics draft registrations](math_statistics_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This audit covers [statistics implementation](../../Modules/Math/math_statistics.cpp), [registered test bodies](../../Test/Test/test_math_statistics.cpp), and the [prior scalar inventory](math_scalar_public_followup.md). The earlier unsorted 33-element cases remain separate. Each row is an independent registration.
 
 ## Input copy and selection

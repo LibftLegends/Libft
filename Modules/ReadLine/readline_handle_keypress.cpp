@@ -30,7 +30,6 @@ int32_t rl_handle_backspace(readline_state_t *state, const char *prompt)
         int32_t grapheme_start;
         int32_t grapheme_end;
         int32_t grapheme_columns;
-        int32_t len_after_cursor;
         int32_t tail_length;
 
         if (rl_utf8_find_previous_grapheme(state->buffer, state->position,
@@ -41,73 +40,37 @@ int32_t rl_handle_backspace(readline_state_t *state, const char *prompt)
             ft_memmove(&state->buffer[grapheme_start],
                 &state->buffer[grapheme_end], tail_length);
             state->position = grapheme_start;
-            if (rl_update_display_metrics(state) != FT_ERR_SUCCESS
-                || rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-            {
-                if (state->error_file.is_initialised() == FT_TRUE)
-                    state->error_file.printf("clear line failed");
-                result = FT_ERR_INTERNAL;
-                goto cleanup;
-            }
-            pf_printf("%s%s", prompt, state->buffer);
-            len_after_cursor = state->prev_display_columns - state->display_pos;
-            if (len_after_cursor > 0)
-                pf_printf("\033[%dD", len_after_cursor);
-            fflush(stdout);
+            result = rl_redraw_locked(state, prompt);
         }
     }
-cleanup:
     (void)rl_state_unlock(state, lock_acquired);
     return (result);
 }
 
-static void rl_handle_left_arrow(readline_state_t *state, const char *prompt)
+static int32_t rl_handle_left_arrow(readline_state_t *state, const char *prompt)
 {
-    if (state->position > 0)
-    {
-        int32_t grapheme_start;
-        int32_t grapheme_end;
-        int32_t grapheme_columns;
+    int32_t start;
+    int32_t end;
+    int32_t columns;
 
-        if (rl_utf8_find_previous_grapheme(state->buffer, state->position,
-                &grapheme_start, &grapheme_end, &grapheme_columns) == FT_ERR_SUCCESS)
-        {
-            (void)grapheme_end;
-            (void)grapheme_columns;
-            state->position = grapheme_start;
-            if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
-                return ;
-            if (rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-                return ;
-            pf_printf("%s%s", prompt, state->buffer);
-            int32_t len_after_cursor = state->prev_display_columns - state->display_pos;
-            if (len_after_cursor > 0)
-                pf_printf("\033[%dD", len_after_cursor);
-            fflush(stdout);
-        }
-    }
-    return ;
+    if (state->position <= 0 || rl_utf8_find_previous_grapheme(state->buffer,
+            state->position, &start, &end, &columns) != FT_ERR_SUCCESS)
+        return (FT_ERR_SUCCESS);
+    state->position = start;
+    return (rl_redraw_locked(state, prompt));
 }
 
-static void rl_handle_right_arrow(readline_state_t *state, const char *prompt)
+static int32_t rl_handle_right_arrow(readline_state_t *state, const char *prompt)
 {
-    int32_t grapheme_start;
-    int32_t grapheme_end;
-    int32_t grapheme_columns;
-    if (rl_utf8_find_next_grapheme(state->buffer, state->position, &grapheme_start,
-            &grapheme_end, &grapheme_columns) != FT_ERR_SUCCESS)
-        return ;
-    state->position = grapheme_end;
-    if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
-        return ;
-    if (rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-        return ;
-    pf_printf("%s%s", prompt, state->buffer);
-    const int32_t columns_after_cursor = state->prev_display_columns - state->display_pos;
-    if (columns_after_cursor > 0)
-        pf_printf("\033[%dD", columns_after_cursor);
-    fflush(stdout);
-    return ;
+    int32_t start;
+    int32_t end;
+    int32_t columns;
+
+    if (rl_utf8_find_next_grapheme(state->buffer, state->position,
+            &start, &end, &columns) != FT_ERR_SUCCESS)
+        return (FT_ERR_SUCCESS);
+    state->position = end;
+    return (rl_redraw_locked(state, prompt));
 }
 
 static int32_t rl_copy_history_entry_to_buffer(readline_state_t *state, const char *history_entry)
@@ -164,228 +127,127 @@ void rl_reset_completion_mode(readline_state_t *state)
     return ;
 }
 
-static int32_t rl_reverse_history_search_redraw(readline_state_t *state, const char *prompt)
+static int32_t rl_reverse_history_match(readline_state_t *state, const char *query,
+    int32_t start_index)
 {
-    int32_t len_after_cursor;
-
-    if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
-        return (FT_ERR_INTERNAL);
-    if (rl_clear_line_columns(prompt, state->prev_display_columns) != FT_ERR_SUCCESS)
-        return (FT_ERR_INTERNAL);
-    pf_printf("%s%s", prompt, state->buffer);
-    len_after_cursor = state->prev_display_columns - state->display_pos;
-    if (len_after_cursor > 0)
-        pf_printf("\033[%dD", len_after_cursor);
-    fflush(stdout);
-    return (FT_ERR_SUCCESS);
+    if (start_index < 0)
+        return (FT_ERR_NOT_FOUND);
+    int32_t match_index = -1;
+    if (rl_history_search(query, start_index, FT_TRUE, &match_index) != FT_ERR_SUCCESS
+        || match_index < 0)
+        return (FT_ERR_NOT_FOUND);
+    const int32_t result = rl_copy_history_entry_to_buffer(state, history[match_index]);
+    if (result == FT_ERR_SUCCESS)
+        state->history_index = match_index;
+    return (result);
 }
 
-static int32_t rl_reverse_history_search_apply_current_match(readline_state_t *state, const char *prompt,
-        const char *query, int32_t query_length, int32_t *match_index_out, ft_bool *has_match_out)
+static int32_t rl_restore_draft(readline_state_t *state, const char *draft,
+    int32_t position, int32_t history_index)
 {
-    int32_t search_result;
-    int32_t match_index;
-
-    (void)prompt;
-    if (match_index_out != ft_nullptr)
-        *match_index_out = -1;
-    if (has_match_out != ft_nullptr)
-        *has_match_out = FT_FALSE;
-    if (query == ft_nullptr)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (query_length <= 0)
-        return (FT_ERR_SUCCESS);
-    match_index = -1;
-    search_result = rl_history_search(query, history_count - 1, FT_TRUE, &match_index);
-    if (search_result == FT_ERR_SUCCESS && match_index >= 0)
-    {
-        int32_t copy_result;
-
-        copy_result = rl_copy_history_entry_to_buffer(state, history[match_index]);
-        if (copy_result != FT_ERR_SUCCESS)
-            return (copy_result);
-        state->history_index = match_index;
-        if (match_index_out != ft_nullptr)
-            *match_index_out = match_index;
-        if (has_match_out != ft_nullptr)
-            *has_match_out = FT_TRUE;
-        return (FT_ERR_SUCCESS);
-    }
-    return (FT_ERR_NOT_FOUND);
+    const int32_t result = rl_copy_history_entry_to_buffer(state, draft);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    state->position = position;
+    state->history_index = history_index;
+    return (rl_update_display_metrics(state));
 }
 
 int32_t rl_handle_reverse_history_search_key(readline_state_t *state, const char *prompt, void *user_data)
 {
     char query[INITIAL_BUFFER_SIZE];
-    char *original_buffer;
-    int32_t original_position;
-    int32_t query_length;
-    ft_bool lock_acquired;
-    ft_bool keep_searching;
-    ft_bool have_match;
-    int32_t last_match_index;
-    int32_t result;
+    int32_t query_length = 0;
+    ft_bool lock_acquired = FT_FALSE;
+    ft_bool have_match = FT_FALSE;
+    int32_t result = FT_ERR_SUCCESS;
 
     (void)user_data;
     if (state == ft_nullptr || prompt == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    original_buffer = ft_nullptr;
-    lock_acquired = FT_FALSE;
-    result = FT_ERR_SUCCESS;
-    keep_searching = FT_TRUE;
-    have_match = FT_FALSE;
-    last_match_index = -1;
     if (rl_state_lock(state, &lock_acquired) != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);
+    char *original_buffer = ft_nullptr;
     if (state->buffer != ft_nullptr)
         original_buffer = adv_strdup(state->buffer);
     if (original_buffer == ft_nullptr)
     {
-        result = FT_ERR_NO_MEMORY;
-        goto cleanup;
+        (void)rl_state_unlock(state, lock_acquired);
+        return (FT_ERR_NO_MEMORY);
     }
-    original_position = state->position;
-    query_length = 0;
+    const int32_t original_position = state->position;
+    const int32_t original_index = state->history_index;
     query[0] = '\0';
     if (state->in_completion_mode)
         rl_reset_completion_mode_locked(state);
-    while (keep_searching == FT_TRUE)
+    while (FT_TRUE)
     {
         char key_character;
-
-        if (rl_reverse_history_search_redraw(state, prompt) != FT_ERR_SUCCESS)
-        {
-            result = FT_ERR_INTERNAL;
-            break ;
-        }
-        if (rl_read_key(&key_character) != FT_ERR_SUCCESS)
+        if (rl_redraw_locked(state, prompt) != FT_ERR_SUCCESS
+            || rl_read_key(&key_character) != FT_ERR_SUCCESS)
         {
             result = FT_ERR_INTERNAL;
             break ;
         }
         if (key_character == '\r' || key_character == '\n')
-        {
-            if (have_match == FT_FALSE && query_length == 0)
-            {
-                int32_t restore_result;
-
-                restore_result = rl_copy_history_entry_to_buffer(state, original_buffer);
-                if (restore_result != FT_ERR_SUCCESS)
-                {
-                    result = restore_result;
-                    break ;
-                }
-                state->position = original_position;
-            }
-            keep_searching = FT_FALSE;
             break ;
-        }
         if (key_character == 27 || key_character == 7)
         {
-            int32_t restore_result;
-
-            restore_result = rl_copy_history_entry_to_buffer(state, original_buffer);
-            if (restore_result != FT_ERR_SUCCESS)
-            {
-                result = restore_result;
-                break ;
-            }
-            state->position = original_position;
-            keep_searching = FT_FALSE;
+            result = rl_restore_draft(state, original_buffer, original_position, original_index);
             break ;
         }
+        int32_t start_index = history_count - 1;
         if (key_character == 127 || key_character == '\b')
         {
-            if (query_length > 0)
+            if (query_length == 0)
+                continue ;
+            query[--query_length] = '\0';
+            if (query_length == 0)
             {
-                query_length -= 1;
-                query[query_length] = '\0';
-                if (query_length == 0)
-                {
-                    int32_t restore_result;
-
-                    restore_result = rl_copy_history_entry_to_buffer(state, original_buffer);
-                    if (restore_result != FT_ERR_SUCCESS)
-                    {
-                        result = restore_result;
-                        break ;
-                    }
-                    state->position = original_position;
-                    have_match = FT_FALSE;
-                    last_match_index = -1;
-                }
-                else
-                {
-                    int32_t match_result;
-                    int32_t current_match_index;
-                    ft_bool current_has_match;
-
-                    current_match_index = -1;
-                    current_has_match = FT_FALSE;
-                    match_result = rl_reverse_history_search_apply_current_match(state, prompt,
-                            query, query_length, &current_match_index, &current_has_match);
-                    if (match_result == FT_ERR_SUCCESS)
-                    {
-                        have_match = current_has_match;
-                        last_match_index = current_match_index;
-                    }
-                    else if (match_result != FT_ERR_NOT_FOUND)
-                    {
-                        result = match_result;
-                        break ;
-                    }
-                }
+                result = rl_restore_draft(state, original_buffer, original_position, original_index);
+                if (result != FT_ERR_SUCCESS)
+                    break ;
+                have_match = FT_FALSE;
+                continue ;
             }
-            continue ;
         }
-        if (key_character >= 32 && key_character <= 126)
+        else if (key_character == RL_KEY_CTRL_R)
         {
-            int32_t match_result;
-            int32_t current_match_index;
-            ft_bool current_has_match;
-
+            if (!have_match)
+                continue ;
+            start_index = state->history_index - 1;
+        }
+        else if (key_character >= 32 && key_character <= 126)
+        {
             if (query_length + 1 >= INITIAL_BUFFER_SIZE)
             {
                 result = FT_ERR_OUT_OF_RANGE;
                 break ;
             }
-            query[query_length] = key_character;
-            query_length += 1;
+            query[query_length++] = key_character;
             query[query_length] = '\0';
-            current_match_index = -1;
-            current_has_match = FT_FALSE;
-            match_result = rl_reverse_history_search_apply_current_match(state, prompt,
-                    query, query_length, &current_match_index, &current_has_match);
-            if (match_result == FT_ERR_SUCCESS)
-            {
-                have_match = current_has_match;
-                last_match_index = current_match_index;
-            }
-            else if (match_result == FT_ERR_NOT_FOUND)
+        }
+        else
+            continue ;
+        const int32_t match = rl_reverse_history_match(state, query, start_index);
+        if (match == FT_ERR_SUCCESS)
+            have_match = FT_TRUE;
+        else if (match == FT_ERR_NOT_FOUND)
+        {
+            if (key_character != 127 && key_character != '\b')
             {
                 pf_printf("\a");
                 fflush(stdout);
             }
-            else
-            {
-                result = match_result;
-                break ;
-            }
-            continue ;
+        }
+        else
+        {
+            result = match;
+            break ;
         }
     }
     if (result != FT_ERR_SUCCESS)
-    {
-        int32_t restore_result;
-
-        restore_result = rl_copy_history_entry_to_buffer(state, original_buffer);
-        if (restore_result == FT_ERR_SUCCESS)
-            state->position = original_position;
-    }
-    if (have_match == FT_TRUE && last_match_index >= 0)
-        state->history_index = last_match_index;
+        (void)rl_restore_draft(state, original_buffer, original_position, original_index);
     cma_free(original_buffer);
-cleanup:
     (void)rl_state_unlock(state, lock_acquired);
     return (result);
 }
@@ -411,7 +273,8 @@ static int32_t rl_show_history_entry(readline_state_t *state, const char *prompt
     if (result != FT_ERR_SUCCESS)
         return (result);
     state->history_index = history_index;
-    pf_printf("%s%s", prompt, state->buffer);
+    if (pf_printf("%s%s", prompt, state->buffer) < 0)
+        return (FT_ERR_INTERNAL);
     if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);
     fflush(stdout);
@@ -436,10 +299,11 @@ static int32_t rl_handle_down_arrow(readline_state_t *state, const char *prompt)
         state->history_index++;
         state->position = 0;
         state->buffer[0] = '\0';
-        pf_printf("%s", prompt);
         state->display_pos = 0;
         state->prev_display_columns = 0;
         state->prev_buffer_length = 0;
+        if (pf_printf("%s", prompt) < 0)
+            return (FT_ERR_INTERNAL);
         fflush(stdout);
     }
     return (FT_ERR_SUCCESS);
@@ -452,9 +316,9 @@ static int32_t rl_handle_arrow_keys(readline_state_t *state, const char *prompt,
     else if (direction == 'B')
         return (rl_handle_down_arrow(state, prompt));
     else if (direction == 'C')
-        rl_handle_right_arrow(state, prompt);
+        return (rl_handle_right_arrow(state, prompt));
     else if (direction == 'D')
-        rl_handle_left_arrow(state, prompt);
+        return (rl_handle_left_arrow(state, prompt));
     return (FT_ERR_SUCCESS);
 }
 

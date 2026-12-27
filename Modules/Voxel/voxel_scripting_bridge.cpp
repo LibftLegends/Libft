@@ -3,6 +3,8 @@
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
+#include "voxel_lifecycle_guard.hpp"
+
 #include "../Basic/basic.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
@@ -458,6 +460,7 @@ static int32_t voxel_script_register_function(game_script_bridge &bridge,
 
 int32_t voxel_script_register_api(game_script_bridge &bridge) noexcept
 {
+    voxel_lifecycle_guard::require_active(bridge, "voxel_script_register_api");
     int32_t error_code;
 
     error_code = voxel_script_register_function(bridge,
@@ -506,6 +509,9 @@ int32_t voxel_script_execute(game_script_bridge &bridge,
     const char *seed_string, voxel_generation_config &config,
     const char *asset_root) noexcept
 {
+    voxel_lifecycle_guard::require_active(bridge, "voxel_script_execute");
+    voxel_lifecycle_guard::require_active(chunk, "voxel_script_execute");
+    voxel_lifecycle_guard::require_active(config, "voxel_script_execute");
     voxel_script_execution_context voxel_context;
     ft_string normalized_script;
     int32_t normalize_error;

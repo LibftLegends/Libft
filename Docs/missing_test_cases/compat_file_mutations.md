@@ -1,5 +1,7 @@
 # Compatebility file mutations and sync
 
+[Metadata, mutation and rollback results](compat_file_ops_batch.md) are recorded separately from this audit.
+
 This review adds **20 ordinary MISSING cases** and no historical MISSING retirements. The [native adapters](../../Modules/Compatebility/Compatebility_file_ops.cpp) were matched to the [direct file-operation tests](../../Test/Test/test_compatebility_file_ops.cpp), [File move tests](../../Test/Test/test_file_utils.cpp), [atomic replacement audit](file_atomic_replace.md), and [safe replacement tests](../../Test/Test/test_file_replace_safe.cpp).
 
 Use ordinary fixture files, scoped native or standard-library call shims, and exact operation counters. Failed writes and moves should be distinguished from allocation or path errors that stop the operation earlier. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

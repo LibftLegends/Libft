@@ -494,40 +494,71 @@ FT_TEST(test_pt_rwlock_strategy_normalizes_empty_ticket_counters)
     return (1);
 }
 
+FT_TEST(test_pt_rwlock_strategy_rollback_mutex_init)
+{
+    t_pt_rwlock lock;
+    pt_rwlock_test_failure_stage.store(PT_RWLOCK_TEST_FAIL_MUTEX_INIT);
+    const auto status = rwlock_initialize(&lock);
+    const auto remaining = pt_rwlock_test_failure_stage.exchange(0U);
+    FT_ASSERT_EQ(0U, remaining);
+    FT_ASSERT(status != FT_ERR_SUCCESS);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, lock.initialised_state.load());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
+    return (1);
+}
+
+FT_TEST(test_pt_rwlock_strategy_rollback_reader_init)
+{
+    t_pt_rwlock lock;
+    pt_rwlock_test_failure_stage.store(PT_RWLOCK_TEST_FAIL_READER_CONDITION_INIT);
+    const auto status = rwlock_initialize(&lock);
+    const auto remaining = pt_rwlock_test_failure_stage.exchange(0U);
+    FT_ASSERT_EQ(0U, remaining);
+    FT_ASSERT(status != FT_ERR_SUCCESS);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, lock.initialised_state.load());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
+    return (1);
+}
+
+FT_TEST(test_pt_rwlock_strategy_rollback_writer_init)
+{
+    t_pt_rwlock lock;
+    pt_rwlock_test_failure_stage.store(PT_RWLOCK_TEST_FAIL_WRITER_CONDITION_INIT);
+    const auto status = rwlock_initialize(&lock);
+    const auto remaining = pt_rwlock_test_failure_stage.exchange(0U);
+    FT_ASSERT_EQ(0U, remaining);
+    FT_ASSERT(status != FT_ERR_SUCCESS);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, lock.initialised_state.load());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
+    return (1);
+}
+
+FT_TEST(test_pt_rwlock_strategy_rollback_bookkeeping)
+{
+    t_pt_rwlock lock;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, rwlock_initialize(&lock));
+    pt_rwlock_test_failure_stage.store(PT_RWLOCK_TEST_FAIL_READER_BOOKKEEPING);
+    const auto status = pt_rwlock_strategy_rdlock(&lock);
+    const auto remaining = pt_rwlock_test_failure_stage.exchange(0U);
+    FT_ASSERT_EQ(0U, remaining);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
+    FT_ASSERT_EQ(0U, lock.active_readers);
+    FT_ASSERT_EQ(0U, lock.waiting_readers);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdlock(&lock));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdunlock(&lock));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
+    return (1);
+}
+
 FT_TEST(test_pt_rwlock_strategy_failure_paths_roll_back_and_wake)
 {
     t_pt_rwlock lock;
-    uint32_t failure_stage;
-    int initialize_result;
     int lock_result;
     std::atomic<int> sequence(0);
     s_rwlock_writer_state writer_state;
     s_rwlock_writer_state later_writer_state;
     pthread_t writer_thread;
     pthread_t later_writer_thread;
-
-    failure_stage = PT_RWLOCK_TEST_FAIL_MUTEX_INIT;
-    while (failure_stage <= PT_RWLOCK_TEST_FAIL_WRITER_CONDITION_INIT)
-    {
-        pt_rwlock_test_failure_stage.store(failure_stage);
-        initialize_result = pt_rwlock_strategy_init(&lock,
-                PT_RWLOCK_STRATEGY_WRITER_PRIORITY);
-        FT_ASSERT(initialize_result != FT_ERR_SUCCESS);
-        FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED,
-            lock.initialised_state.load());
-        FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
-        failure_stage += 1U;
-    }
-    pt_rwlock_test_failure_stage.store(
-            PT_RWLOCK_TEST_FAIL_READER_BOOKKEEPING);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, rwlock_initialize(&lock));
-    lock_result = pt_rwlock_strategy_rdlock(&lock);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, lock_result);
-    FT_ASSERT_EQ(0, lock.active_readers);
-    FT_ASSERT_EQ(0, lock.waiting_readers);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdlock(&lock));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdunlock(&lock));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, rwlock_initialize(&lock));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdlock(&lock));
@@ -540,6 +571,7 @@ FT_TEST(test_pt_rwlock_strategy_failure_paths_roll_back_and_wake)
     writer_state.go.store(1);
     FT_ASSERT(rwlock_wait_for_value(writer_state.queued, 1));
     FT_ASSERT_EQ(0, pt_thread_join(writer_thread, ft_nullptr));
+    FT_ASSERT_EQ(0U, pt_rwlock_test_failure_stage.exchange(0U));
     lock_result = writer_state.result.load();
     FT_ASSERT(lock_result != FT_ERR_SUCCESS);
     FT_ASSERT_EQ(0, lock.waiting_writers);
@@ -553,10 +585,40 @@ FT_TEST(test_pt_rwlock_strategy_failure_paths_roll_back_and_wake)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_rdunlock(&lock));
     FT_ASSERT_EQ(0, pt_thread_join(later_writer_thread, ft_nullptr));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, later_writer_state.result.load());
-    pt_rwlock_test_failure_stage.store(PT_RWLOCK_TEST_FAIL_CONDITION_WAKE);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_wrlock(&lock));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_wrunlock(&lock));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
-    pt_rwlock_test_failure_stage.store(0U);
+    return (1);
+}
+
+FT_TEST(test_pt_rwlock_strategy_retry_native_wake)
+{
+    t_pt_rwlock lock;
+    std::atomic<int> sequence(0);
+    s_rwlock_writer_state writer;
+    pthread_t thread;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, rwlock_initialize(&lock));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_wrlock(&lock));
+    rwlock_initialize_writer_state(&writer, &lock, 1, &sequence, ft_nullptr);
+    FT_ASSERT_EQ(0, pt_thread_create(&thread, ft_nullptr, rwlock_writer_routine, &writer));
+    writer.go.store(1);
+    ft_bool waiting = FT_FALSE;
+    int32_t attempts = 0;
+    while (!waiting && attempts < 5000)
+    {
+        (void)pthread_mutex_lock(&lock.mutex);
+        waiting = lock.waiting_writers == 1;
+        (void)pthread_mutex_unlock(&lock.mutex);
+        if (!waiting)
+            (void)pt_thread_sleep(1);
+        ++attempts;
+    }
+    pt_rwlock_test_failure_stage.store(PT_RWLOCK_TEST_FAIL_CONDITION_WAKE);
+    const auto status = pt_rwlock_strategy_wrunlock(&lock);
+    const auto remaining = pt_rwlock_test_failure_stage.exchange(0U);
+    FT_ASSERT_EQ(0, pt_thread_join(thread, ft_nullptr));
+    FT_ASSERT(waiting);
+    FT_ASSERT_EQ(0U, remaining);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, writer.result.load());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_rwlock_strategy_destroy(&lock));
     return (1);
 }

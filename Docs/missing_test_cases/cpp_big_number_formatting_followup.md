@@ -1,5 +1,7 @@
 # Big-number formatting and conversion follow-up inventory
 
+[CPP_class number formatting and serialization draft registrations](cpp_class_number_formatting_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `ft_big_number::format_base` and its conversion/serialization entry points. Reviewed the exact test bodies in `test_big_number_basics.cpp`, `test_big_number_hex.cpp`, and `test_big_number_errno.cpp`, plus the allocation helpers used by formatting. Arithmetic algorithm coverage and lifecycle/ownership state matrices are excluded. No source or test code was changed, and no builds or tests were run.
 
 ## Verified uncovered cases

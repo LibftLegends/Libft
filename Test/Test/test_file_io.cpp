@@ -4,6 +4,7 @@
 #include "../../Modules/File/file_utils.hpp"
 #include "../../Modules/File/open_dir.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include "../../Modules/File/file_stdio_test_hooks.hpp"
 #include <cerrno>
 #include <cstdio>
 
@@ -31,22 +32,15 @@ static void create_test_file(void)
     return ;
 }
 
-static void force_file_descriptor_failure(FILE *file_handle)
-{
-    int file_descriptor;
+static thread_local int32_t g_file_close_calls;
+static thread_local int32_t g_file_real_close;
 
-    if (file_handle == ft_nullptr)
-        return ;
-#if defined(_WIN32) || defined(_WIN64)
-    file_descriptor = _fileno(file_handle);
-    if (file_descriptor >= 0)
-        _close(file_descriptor);
-#else
-    file_descriptor = fileno(file_handle);
-    if (file_descriptor >= 0)
-        close(file_descriptor);
-#endif
-    return ;
+static int32_t report_file_close_error(FILE *stream)
+{
+    ++g_file_close_calls;
+    g_file_real_close = std::fclose(stream);
+    errno = EIO;
+    return (EOF);
 }
 
 FT_TEST(test_file_fopen_valid)
@@ -73,7 +67,11 @@ FT_TEST(test_file_fopen_invalid_mode_sets_errno)
     create_test_file();
     errno = 0;
     file = ft_fopen("tmp/build_logs/test_file_io.txt", "invalid");
+    const int32_t observed = errno;
+    if (file)
+        (void)ft_fclose(file);
     FT_ASSERT_EQ(ft_nullptr, file);
+    FT_ASSERT_EQ(EINVAL, observed);
     return (1);
 }
 
@@ -98,8 +96,16 @@ FT_TEST(test_file_fclose_failure_sets_errno)
     file = ft_fopen("tmp/build_logs/test_file_io.txt", "r");
     if (file == ft_nullptr)
         return (0);
-    force_file_descriptor_failure(file);
-    FT_ASSERT_EQ(EOF, ft_fclose(file));
+    g_file_close_calls = 0;
+    g_file_real_close = EOF;
+    g_file_stdio.close = report_file_close_error;
+    const int32_t status = ft_fclose(file);
+    const int32_t observed = errno;
+    g_file_stdio = {};
+    FT_ASSERT_EQ(EOF, status);
+    FT_ASSERT_EQ(1, g_file_close_calls);
+    FT_ASSERT_EQ(0, g_file_real_close);
+    FT_ASSERT_EQ(EIO, observed);
     return (1);
 }
 
@@ -132,9 +138,42 @@ FT_TEST(test_file_fgets_edge_cases)
         return (0);
     FT_ASSERT_EQ(buffer, ft_fgets(buffer, 5, file));
     FT_ASSERT_EQ(0, ft_strcmp(buffer, "Line"));
-    FT_ASSERT_EQ(ft_nullptr, ft_fgets(ft_nullptr, 5, file));
-    FT_ASSERT_EQ(ft_nullptr, ft_fgets(buffer, 0, file));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_fclose(file));
+    return (1);
+}
+
+FT_TEST(test_file_fgets_null_destination)
+{
+    create_test_file();
+    FILE *file = ft_fopen("tmp/build_logs/test_file_io.txt", "rb");
+    FT_ASSERT(file != ft_nullptr);
+    char *result = ft_fgets(ft_nullptr, 5, file);
+    const long offset = std::ftell(file);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_fclose(file));
+    FT_ASSERT_EQ(ft_nullptr, result);
+    FT_ASSERT_EQ(0L, offset);
+    return (1);
+}
+
+FT_TEST(test_file_fgets_null_stream)
+{
+    char buffer[] = "keep";
     FT_ASSERT_EQ(ft_nullptr, ft_fgets(buffer, 5, ft_nullptr));
+    FT_ASSERT_EQ(0, ft_strcmp(buffer, "keep"));
+    return (1);
+}
+
+FT_TEST(test_file_fgets_zero_length)
+{
+    char buffer[] = "keep";
+    create_test_file();
+    FILE *file = ft_fopen("tmp/build_logs/test_file_io.txt", "rb");
+    FT_ASSERT(file != ft_nullptr);
+    char *result = ft_fgets(buffer, 0, file);
+    const long offset = std::ftell(file);
+    FT_ASSERT_EQ(ft_nullptr, result);
+    FT_ASSERT_EQ(0L, offset);
+    FT_ASSERT_EQ(0, ft_strcmp(buffer, "keep"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_fclose(file));
     return (1);
 }
@@ -161,15 +200,15 @@ FT_TEST(test_file_fgets_negative_size_sets_errno)
 
 FT_TEST(test_file_fgets_stream_error_sets_errno)
 {
-    char buffer[8];
-    FILE *file;
-
-    create_test_file();
-    file = ft_fopen("tmp/build_logs/test_file_io.txt", "r");
-    if (file == ft_nullptr)
-        return (0);
-    force_file_descriptor_failure(file);
-    FT_ASSERT_EQ(ft_nullptr, ft_fgets(buffer, sizeof(buffer), file));
+    char buffer[8] = {};
+    FILE *file = ft_fopen("tmp/build_logs/test_file_io.txt", "wb");
+    FT_ASSERT(file != ft_nullptr);
+    char *result = ft_fgets(buffer, sizeof(buffer), file);
+    const int32_t failed = std::ferror(file);
+    const int32_t status = ft_fclose(file);
+    FT_ASSERT_EQ(ft_nullptr, result);
+    FT_ASSERT(failed != 0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
     return (1);
 }
 

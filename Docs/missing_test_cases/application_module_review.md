@@ -1,5 +1,25 @@
 # Application broader review
 
+**Writing progress**  All 269 cases have registrations. These and the seven existing-body corrections (ASF-48, AR22, CRED-C01/C02, TX11, TX37, TX38) await compilation and execution. Split registrations are excluded from the missing-case total.
+
+[Application login and signal transactions draft registrations](application_transactions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application scratch cleanup draft registrations](application_scratch_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application session and audit queries draft registrations](application_queries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application accounts and approvals draft registrations](application_accounts_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application service resource boundaries draft registrations](application_service_resources_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application service transitions draft registrations](application_service_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application service receiver guards draft registrations](application_service_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application settings transitions draft registrations](application_settings_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application settings receiver guards draft registrations](application_settings_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The public settings and auth-service entry points were compared with the registered Windows test bodies. Each missing case specifies an independent test and selects a concrete lifecycle state, input, or failure stage.
 
 | Checklist | Additional missing cases | Existing registrations to correct |

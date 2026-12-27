@@ -186,6 +186,7 @@ uint32_t api_streaming_handler::move(api_streaming_handler &other) noexcept
 
 void api_streaming_handler::reset() noexcept
 {
+    this->abort_if_not_initialised("api_streaming_handler::reset");
     if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
         return ;
     this->_headers_callback = ft_nullptr;
@@ -198,6 +199,7 @@ void api_streaming_handler::reset() noexcept
 void api_streaming_handler::set_headers_callback(
     api_stream_headers_callback callback) noexcept
 {
+    this->abort_if_not_initialised("api_streaming_handler::set_headers_callback");
     if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
         return ;
     this->_headers_callback = callback;
@@ -208,6 +210,7 @@ void api_streaming_handler::set_headers_callback(
 void api_streaming_handler::set_body_callback(
     api_stream_body_callback callback) noexcept
 {
+    this->abort_if_not_initialised("api_streaming_handler::set_body_callback");
     if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
         return ;
     this->_body_callback = callback;
@@ -217,6 +220,7 @@ void api_streaming_handler::set_body_callback(
 
 void api_streaming_handler::set_user_data(void *user_data) noexcept
 {
+    this->abort_if_not_initialised("api_streaming_handler::set_user_data");
     if (pt_recursive_mutex_lock_if_not_null(this->_mutex) != FT_ERR_SUCCESS)
         return ;
     this->_user_data = user_data;
@@ -227,6 +231,7 @@ void api_streaming_handler::set_user_data(void *user_data) noexcept
 ft_bool api_streaming_handler::invoke_headers_callback(int32_t status_code,
     const char *headers) const noexcept
 {
+    this->abort_if_not_initialised("api_streaming_handler::invoke_headers_callback");
     api_stream_headers_callback callback;
     void *user_data;
 
@@ -245,6 +250,7 @@ ft_bool api_streaming_handler::invoke_headers_callback(int32_t status_code,
 ft_bool api_streaming_handler::invoke_body_callback(const char *chunk_data,
     ft_size_t chunk_size, ft_bool is_final_chunk, ft_bool &should_continue) const noexcept
 {
+    this->abort_if_not_initialised("api_streaming_handler::invoke_body_callback");
     api_stream_body_callback callback;
     void *user_data;
 

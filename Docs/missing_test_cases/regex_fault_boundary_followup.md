@@ -1,5 +1,7 @@
 # Regex error boundaries and exact failure fixtures
 
+[Verified cases and current lifecycle contract](regex_implementation_batch.md) supersede the original coverage estimates below.
+
 The [implementation](../../Modules/Regex/regex.cpp) has one compile error boundary and separate runtime error handling for match, search, count, replacement, and capture. The [registered bodies](../../Test/Test/test_regex_count_matches.cpp) verify malformed-pattern status in matching and counting. The [ownership follow-up](regex_owner_broader_followup.md) separately covers final CMA-backed output assignment.
 
 Use the valid, small patterns below and arm exactly one test-build stage. Place the seam inside the operation's guarded region, scoped to the calling thread. Record the reached stage before propagating the injected error. A pre-operation `std::bad_alloc` proves exception mapping and publication behavior at that stage. For actual allocator denial, use the [CMA global overloads](../../Modules/CMA/cma_global_overloads.cpp) only after confirming the native Windows test link routes the selected standard-library allocation through them. Enable denial only around the named operation, and verify an exact denied request. Standard-library calls can use different amounts of storage or share compiled regex state, so a cap or a guessed allocation ordinal by itself cannot establish a cache-copy failure.

@@ -1,5 +1,7 @@
 # `ft_bitset` follow-up inventory
 
+[CPP_class bitset draft registrations](cpp_class_bitset_followup_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and direct `FT_TEST` body review, 2026-12-07. Documentation only: no tests, builds, or source changes. The implementation is `Modules/CPP_class/bitset.hpp` and `cpp_class_bitset.cpp`. The existing baseline rows CPP-L30 and CPP-L31 already claim lifecycle/bounds and allocation/retry coverage; this note adds no duplicate of those claims. The scope matrix still marks CPP_class partial, and the atomic census's 217 CPP_class accepted cases does not enumerate `ft_bitset` additions. IDs below are local to this follow-up and are not additions to either central total.
 
 ## Direct body evidence checked

@@ -1,5 +1,9 @@
 # API streaming handler and retry policy argument states
 
+[API request arguments draft registrations](api_arguments_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API receiver guards draft registrations](api_receiver_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 For each U or D case, pass exactly one live inactive lifecycle object into the named entry point. Initialize the receiver and every other lifecycle argument. U means default-constructed, D means initialized and explicitly destroyed. Use ordinary local request data and the native child abort fixture. An available transport hook must not run with an inactive handler or policy. A delegated guard counts only if it always runs on that public path before request setup, callback dispatch, metrics recording, allocation or I/O. Preserve documented null behavior for optional policy pointers and defined initialization of primitive outputs.
 
 The public streaming handler operations prepare callbacks and invoke them. The public retry policy operations read, replace or reset configured fields. Neither class documents a U/D exemption for those operations. Current bodies can proceed with inactive owners. Safe thread-safety queries, cleanup and transfer-source cases remain in the existing lifecycle ledger. The two classes already cover their initialize/destroy/move and thread-safety deltas there.

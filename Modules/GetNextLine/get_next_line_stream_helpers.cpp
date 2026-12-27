@@ -1,4 +1,6 @@
-#include "get_next_line.hpp"
+#include "gnl_internal.hpp"
+#include "../System_utils/system_utils.hpp"
+#include "gnl_test_hooks.hpp"
 
 #include "../CMA/CMA.hpp"
 #include "../Basic/class_nullptr.hpp"
@@ -7,7 +9,7 @@
 #include "../Errno/errno.hpp"
 #include "../Template/move.hpp"
 
-#include <cerrno>
+#include <fcntl.h>
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
@@ -20,44 +22,34 @@ static int32_t append_line_to_vector(ft_vector<ft_string> &lines, char *line_buf
 
     if (line_buffer == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
+    gnl_observe("convert");
     initialize_error = line_string.initialize(line_buffer);
     cma_free(line_buffer);
     if (initialize_error != FT_ERR_SUCCESS)
         return (initialize_error);
+    gnl_observe("push");
     return (lines.push_back(ft_move(line_string)));
 }
 
 int32_t ft_read_file_lines(int32_t file_descriptor, ft_vector<ft_string> &lines, ft_size_t buffer_size)
 {
-    char *line_pointer;
-    ft_bool finished;
-    int32_t append_status;
-    int32_t clear_status;
+    int32_t status;
 
-    if (buffer_size == 0 || file_descriptor < 0)
+    if (buffer_size == 0U || buffer_size >= SIZE_MAX || file_descriptor < 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    finished = FT_FALSE;
-    while (finished == FT_FALSE)
+    while (FT_TRUE)
     {
-        line_pointer = get_next_line(file_descriptor, buffer_size);
-        if (!line_pointer)
-        {
-            finished = FT_TRUE;
-        }
-        else
-        {
-            append_status = append_line_to_vector(lines, line_pointer);
-            if (append_status != FT_ERR_SUCCESS)
-            {
-                (void)gnl_clear_stream(file_descriptor);
-                return (append_status);
-            }
-        }
+        char *line = gnl_read_line(file_descriptor, buffer_size, status);
+        if (line == ft_nullptr)
+            break ;
+        status = append_line_to_vector(lines, line);
+        if (status != FT_ERR_SUCCESS)
+            break ;
     }
-    clear_status = gnl_clear_stream(file_descriptor);
-    if (clear_status != FT_ERR_SUCCESS)
-        return (clear_status);
-    return (FT_ERR_SUCCESS);
+    const int32_t clear_status = gnl_clear_stream(file_descriptor);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    return (clear_status);
 }
 
 int32_t ft_open_and_read_file(const char *path, ft_vector<ft_string> &lines, ft_size_t buffer_size)
@@ -67,20 +59,19 @@ int32_t ft_open_and_read_file(const char *path, ft_vector<ft_string> &lines, ft_
     int32_t close_result;
     int32_t open_error;
 
-    if (!path)
+    if (path == ft_nullptr || buffer_size == 0U || buffer_size >= SIZE_MAX)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (buffer_size == 0)
-        return (FT_ERR_INVALID_ARGUMENT);
-    file_descriptor = cmp_open(path);
-    if (file_descriptor < 0)
-    {
-        open_error = cmp_map_system_error_to_ft(errno);
-        if (open_error == FT_ERR_SUCCESS)
-            open_error = FT_ERR_IO;
+    gnl_observe("open");
+    if (su_open_with_error(path, O_RDONLY, 0, &file_descriptor, &open_error) != FT_ERR_SUCCESS)
         return (open_error);
-    }
+    gnl_observe("opened", static_cast<ft_size_t>(file_descriptor));
     read_result = ft_read_file_lines(file_descriptor, lines, buffer_size);
-    close_result = cmp_close(file_descriptor);
+#ifdef LIBFT_TEST_BUILD
+    if (g_gnl_close != ft_nullptr)
+        close_result = g_gnl_close(file_descriptor);
+    else
+#endif
+        close_result = cmp_close(file_descriptor);
     if (close_result != FT_ERR_SUCCESS)
     {
         if (read_result == FT_ERR_SUCCESS)

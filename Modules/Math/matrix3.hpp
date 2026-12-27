@@ -40,13 +40,13 @@ class matrix3
                 double m20, double m21, double m22) noexcept;
         int32_t initialize(const matrix3 &other) noexcept;
         int32_t initialize(matrix3 &&other) noexcept;
-        uint32_t destroy() noexcept;
+        int32_t destroy() noexcept;
         int32_t move(matrix3 &other) noexcept;
         vector3 transform(const vector3 &vector) const;
         matrix3 multiply(const matrix3 &other) const;
         matrix3 invert() const;
-        uint32_t enable_thread_safety() noexcept;
-        uint32_t disable_thread_safety() noexcept;
+        int32_t enable_thread_safety() noexcept;
+        int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
         int32_t get_error() const noexcept;
         const char *get_error_str() const noexcept;

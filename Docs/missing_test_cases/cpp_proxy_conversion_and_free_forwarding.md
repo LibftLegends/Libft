@@ -1,5 +1,9 @@
 # C++ proxy conversion, construction, and free forwarding inventory
 
+[CPP_class number proxies draft registrations](cpp_class_number_proxies_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string proxies draft registrations](cpp_class_string_proxies_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `ft_big_number_proxy` and `ft_string_proxy` constructors, conversion to owning pointer, and the explicit free proxy-left arithmetic/concatenation forwarding overloads. Member forwarding is separately inventoried by SPF/BNAR and is excluded here. Reviewed current test bodies and the CPP ledgers `cpp_big_number.md`, `cpp_big_number_arithmetic_followup.md`, `cpp_string_lifecycle.md`, and `cpp_string_mutation_followup.md`; production declarations/definitions in `class_big_number.hpp`, `cpp_class_big_number.cpp`, `class_string.hpp`, and `cpp_class_string_methods.cpp`. No source, tests, or builds were changed or run.
 
 ## Missing cases

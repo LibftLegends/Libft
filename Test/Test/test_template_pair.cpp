@@ -57,7 +57,11 @@ FT_TEST(test_template_pair_make_pair_with_rvalue)
 {
     ft_string temporary;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, temporary.initialize("temporary"));
-    Pair<int, ft_string> pair = ft_make_pair(9, temporary);
+    const char *original = temporary.c_str();
+    Pair<int, ft_string> pair = ft_make_pair(9, ft_move(temporary));
+    FT_ASSERT(temporary.is_initialised());
+    FT_ASSERT(temporary.empty());
+    FT_ASSERT(pair.value.c_str() == original);
 
     FT_ASSERT_EQ(9, pair.key);
     FT_ASSERT_STR_EQ("temporary", pair.value.c_str());

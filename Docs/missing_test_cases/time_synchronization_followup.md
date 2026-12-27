@@ -1,5 +1,7 @@
 # Time synchronization follow-up
 
+All [66 owner, synchronization, sleep and benchmark cases](time_owner_batch.md) passed on Windows and Linux.
+
 This inventory-first follow-up checks the three public time state owners and `time_local` against [`time_owners.md`](time_owners.md), [`compat_time_and_service.md`](compat_time_and_service.md), and the assertion-bearing `FT_TEST` bodies in `test_time_thread_safety.cpp`, `test_time_timezone.cpp`, and `test_compatebility_mutex_failure.cpp`. No source or test was changed or run. The existing owner-sheet IDs TIME-OWN-01–44 and compatibility IDs CTM-01–26 are not recounted here.
 
 ## Verified additional case

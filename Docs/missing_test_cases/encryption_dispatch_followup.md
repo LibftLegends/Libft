@@ -1,5 +1,7 @@
 # Encryption AES and block-hook dispatch
 
+[Encryption dispatch draft registrations](encryption_dispatch_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [dispatch source](../../Modules/Encryption/Encryption_hardware_acceleration.cpp) uses a shared mutex for coherent updates and atomic individual hooks for block calls. The [block hook suite](../../Test/Test/test_encryption_block_hooks.cpp) and [hardware alias suite](../../Test/Test/test_encryption_hardware_acceleration.cpp) exercise paired overrides, runtime swaps, concurrent pair queries, name assignment failure in an initialized string and ordinary software fallback. Use fixed local blocks, scoped hooks and an isolated registry for the cold-start case. Embed independent known-answer constants in the tests.
 
 | ID | Independent case | Exact expected outcome |

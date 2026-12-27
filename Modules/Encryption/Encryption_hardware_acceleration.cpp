@@ -6,6 +6,9 @@
 #include "../PThread/pthread.hpp"
 
 #include <atomic>
+#include <memory>
+#include "../CMA/CMA.hpp"
+#include "../Basic/basic.hpp"
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -15,9 +18,16 @@
 static std::atomic<t_encryption_block_function> g_block_encrypt_hook{nullptr};
 static std::atomic<t_encryption_block_function> g_block_decrypt_hook{nullptr};
 static pt_mutex g_block_registry_mutex;
+#ifdef LIBFT_TEST_BUILD
+const pt_mutex *encryption_registry_mutex_for_test()
+{
+    return (&g_block_registry_mutex);
+}
+#endif
 static std::atomic<uint8_t> g_block_registry_mutex_state(
     static_cast<uint8_t>(0U));
-static std::string g_block_cipher_name;
+using cipher_name_owner = std::unique_ptr<char, decltype(&cma_free)>;
+static cipher_name_owner g_block_cipher_name(ft_nullptr, cma_free);
 
 static constexpr char g_default_block_cipher_name[] = "aes-128-ecb-base64";
 static constexpr uint8_t BLOCK_REGISTRY_MUTEX_UNINITIALISED = 0U;
@@ -79,30 +89,23 @@ int32_t encryption_register_block_hooks(const s_encryption_block_hooks &hooks,
     if (mutex_error != FT_ERR_SUCCESS)
         return (mutex_error);
 
-    int32_t status = FT_ERR_SUCCESS;
-    try
+    cipher_name_owner pending(ft_nullptr, cma_free);
+    if (algorithm_name != ft_nullptr && algorithm_name[0] != '\0')
     {
-        if (algorithm_name == ft_nullptr)
-            g_block_cipher_name.clear();
-        else
-            g_block_cipher_name.assign(algorithm_name);
+        const ft_size_t length = ft_strlen_size_t(algorithm_name);
+        pending.reset(static_cast<char *>(cma_malloc(length + 1U)));
+        if (!pending)
+        {
+            (void)g_block_registry_mutex.unlock();
+            return (FT_ERR_NO_MEMORY);
+        }
+        ft_memcpy(pending.get(), algorithm_name, length + 1U);
     }
-    catch (const std::bad_alloc &)
-    {
-        status = FT_ERR_NO_MEMORY;
-    }
-    catch (const std::length_error &)
-    {
-        status = FT_ERR_OUT_OF_RANGE;
-    }
-
-    if (status == FT_ERR_SUCCESS)
-    {
-        g_block_encrypt_hook.store(hooks.encrypt, std::memory_order_release);
-        g_block_decrypt_hook.store(hooks.decrypt, std::memory_order_release);
-    }
+    g_block_cipher_name.swap(pending);
+    g_block_encrypt_hook.store(hooks.encrypt, std::memory_order_release);
+    g_block_decrypt_hook.store(hooks.decrypt, std::memory_order_release);
     (void)g_block_registry_mutex.unlock();
-    return (status);
+    return (FT_ERR_SUCCESS);
 }
 
 void encryption_clear_block_hooks(void)
@@ -115,7 +118,7 @@ void encryption_clear_block_hooks(void)
         return ;
     g_block_encrypt_hook.store(ft_nullptr, std::memory_order_release);
     g_block_decrypt_hook.store(ft_nullptr, std::memory_order_release);
-    g_block_cipher_name.clear();
+    cipher_name_owner previous(g_block_cipher_name.release(), cma_free);
     (void)g_block_registry_mutex.unlock();
     return ;
 }
@@ -140,20 +143,22 @@ int32_t encryption_get_block_cipher_name(ft_string &algorithm_name_output)
     if (mutex_error != FT_ERR_SUCCESS)
         return (mutex_error);
 
-    const char *cipher_name = g_default_block_cipher_name;
-    ft_size_t cipher_name_length = sizeof(g_default_block_cipher_name) - 1U;
-    if (!g_block_cipher_name.empty())
+    std::string snapshot;
+    try
     {
-        cipher_name = g_block_cipher_name.c_str();
-        cipher_name_length = g_block_cipher_name.size();
+        if (g_block_cipher_name)
+            snapshot = g_block_cipher_name.get();
     }
-    int32_t status;
-    if (algorithm_name_output.is_initialised())
-        status = algorithm_name_output.assign(cipher_name, cipher_name_length);
-    else
-        status = algorithm_name_output.initialize(cipher_name);
+    catch (const std::bad_alloc &)
+    {
+        (void)g_block_registry_mutex.unlock();
+        return (FT_ERR_NO_MEMORY);
+    }
     (void)g_block_registry_mutex.unlock();
-    return (status);
+    if (snapshot.empty())
+        return (algorithm_name_output.assign(g_default_block_cipher_name,
+            sizeof(g_default_block_cipher_name) - 1U));
+    return (algorithm_name_output.assign(snapshot.c_str(), snapshot.size()));
 }
 
 ft_bool encryption_try_block_encrypt(uint8_t *block,

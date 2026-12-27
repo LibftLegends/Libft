@@ -1,5 +1,11 @@
 # API connection pool lifecycle and argument follow-up
 
+[API pool allocation failures draft registrations](api_pool_allocations_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API pool transfers draft registrations](api_pool_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API pool guards draft registrations](api_pool_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Inventory of `api_connection_pool_handle`, its pool helper entry points, and the directly relevant registered bodies. Scope is native Windows and cooperative fixture-owned sockets. Each row represents one independent behavior. Lifecycle failures use the project's abort helper convention; do not write object state fields directly.
 
 ## Existing evidence and exceptions

@@ -288,14 +288,26 @@ int32_t ft_websocket_server::initialize(const ft_websocket_server &other) noexce
 
 int32_t ft_websocket_server::initialize(ft_websocket_server &&other) noexcept
 {
-    int32_t initialize_error;
-
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    initialize_error = this->initialize(other);
-    if (initialize_error != FT_ERR_SUCCESS)
-        return (initialize_error);
-    (void)other.destroy();
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "ft_websocket_server::initialize",
+            "source is uninitialised");
+    int32_t result = this->destroy();
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (FT_ERR_SUCCESS);
+    result = this->_connection_states.move(other._connection_states);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->_server_socket = other._server_socket;
+    other._server_socket = ft_nullptr;
+    this->_mutex = other._mutex;
+    other._mutex = ft_nullptr;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
 
@@ -684,6 +696,7 @@ int32_t ft_websocket_server::run_once(int32_t &client_fd, ft_string &message)
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_websocket_server::run_once");
+    (void)message.size();
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_OPERATION);

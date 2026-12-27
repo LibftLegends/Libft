@@ -1,5 +1,7 @@
 # Parser schema and report method guards and fault paths
 
+[Parser schemas and reports draft registrations](parser_schema_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Direct source evidence comes from [schema](../../Modules/Parser/parser_dom_schema.cpp) and [validation report](../../Modules/Parser/parser_dom_validation_report.cpp). The [DOM tests](../../Test/Test/test_parser_dom.cpp) exercise valid schemas and reports but have no direct owner lifecycle abort tests here. Each row is an independent case. U means default uninitialized, D explicitly destroyed, and I initialized.
 
 ## Method guards

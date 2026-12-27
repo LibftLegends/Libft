@@ -1,5 +1,7 @@
 # Global RNG sampler edge cases
 
+[RNG samplers draft registrations](rng_sampler_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This pass compares the public global samplers with the assertions in `test_rng_core.cpp`, `test_rng_stream.cpp`, `test_rng_dice_roll.cpp`, and the [earlier RNG inventory](rng.md). Valid mixed seeded sequences, positive-distribution means, geometric and Poisson loops across a 64-draw boundary, and common gamma-family parameters already have direct evidence.
 
 Preseed the global engine and capture a reference before touching an injection hook. For a rejected or simulated failed call, capture the result, restore the hook, and compare the next draw to the untouched reference. For a consumed call, advance a same-platform reference by exactly the operations specified in the case. Restore global engine, seeded flag and optional mutex state on every fixture exit.

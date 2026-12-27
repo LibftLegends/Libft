@@ -1,5 +1,7 @@
 # Sink broader source and test review
 
+[Verified Sink results and case index](sink_implementation_batch.md) cover the 13 planned Sink cases. Labels below reflect the original review.
+
 The broader review is complete. Sink has 13 independently specified missing ordinary cases. The earlier [Sink inventory](sink.md) supplies the counted zero-length case. This follow-up adds 12. Sink has process-global storage and accepts raw byte spans, a numeric level and a plain result struct. It has no class lifecycle arguments.
 
 The [Sink implementation](../../Modules/Sink/sink.cpp) owns native record allocations and a [PThread buffer](../../Modules/PThread/pt_buffer.hpp) of record pointers. The [registered bodies](../../Test/Test/test_sink.cpp) assert empty lookup, clear/reuse, ownership across successful growth, and concurrent append. The [counted API contract](../../Modules/Sink/README.md) promises an exact byte copy plus a terminator. That supports the embedded-NUL case with a byte comparison while the borrowed pointer is valid.

@@ -1,11 +1,20 @@
 #include "../test_internal.hpp"
 
 #include <cerrno>
+#include "../../Modules/Networking/openssl_support.hpp"
 
 #ifndef LIBFT_TEST_BUILD
 #endif
 
 #if defined(NETWORKING_HAS_OPENSSL) && NETWORKING_HAS_OPENSSL
+#include "../../Modules/API/api.hpp"
+#include "../../Modules/API/tls_client.hpp"
+#include "../../Modules/Networking/networking.hpp"
+#include "../../Modules/Networking/socket_class.hpp"
+#include "../../Modules/Compatebility/compatebility_internal.hpp"
+#include "../../Modules/Time/time.hpp"
+#include "../../Modules/CMA/CMA.hpp"
+#include <thread>
 #include <openssl/ssl.h>
 #include <openssl/pem.h>
 #include <openssl/x509.h>
@@ -43,6 +52,19 @@
 #include <fcntl.h>
 #include <cstdlib>
 #include <sys/stat.h>
+
+static int32_t tls_test_trust(const char *file)
+{
+#ifdef _WIN32
+    if (!file)
+        return (_putenv_s("SSL_CERT_FILE", ""));
+    return (_putenv_s("SSL_CERT_FILE", file));
+#else
+    if (!file)
+        return (unsetenv("SSL_CERT_FILE"));
+    return (setenv("SSL_CERT_FILE", file, 1));
+#endif
+}
 
 static const char g_tls_test_root_certificate[] =
 "-----BEGIN CERTIFICATE-----\n"
@@ -443,6 +465,12 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
     ft_string fingerprint;
     bool fingerprint_result;
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fingerprint.initialize());
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, original_cert_file_copy.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server_context.certificate_path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server_context.key_path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server_context.request_data.initialize());
     if (!tls_write_temp_file("/tmp/libft_tls_root", g_tls_test_root_certificate, ca_path))
         return (0);
     if (!tls_write_temp_file("/tmp/libft_tls_cert", g_tls_test_server_certificate, cert_path))
@@ -469,7 +497,7 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             return (0);
         }
     }
-    if (setenv("SSL_CERT_FILE", ca_path.c_str(), 1) != 0)
+    if (tls_test_trust(ca_path.c_str()) != 0)
     {
         TLS_TEST_UNLINK(ca_path.c_str());
         TLS_TEST_UNLINK(cert_path.c_str());
@@ -488,9 +516,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
     if (server_thread.joinable() == false)
     {
         if (has_original_cert_file)
-            setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+            tls_test_trust(original_cert_file_copy.c_str());
         else
-            unsetenv("SSL_CERT_FILE");
+            tls_test_trust(ft_nullptr);
         TLS_TEST_UNLINK(ca_path.c_str());
         TLS_TEST_UNLINK(cert_path.c_str());
         TLS_TEST_UNLINK(key_path.c_str());
@@ -503,9 +531,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
         tls_signal_server_stop(server_context);
         server_thread.join();
         if (has_original_cert_file)
-            setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+            tls_test_trust(original_cert_file_copy.c_str());
         else
-            unsetenv("SSL_CERT_FILE");
+            tls_test_trust(ft_nullptr);
         TLS_TEST_UNLINK(ca_path.c_str());
         TLS_TEST_UNLINK(cert_path.c_str());
         TLS_TEST_UNLINK(key_path.c_str());
@@ -515,16 +543,16 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
 
     test_result = 0;
     {
-        api_tls_client client("localhost", server_context.port, 2000);
-
-        if (!client.is_valid())
+        api_tls_client client;
+        const int32_t initialized = client.initialize("localhost", server_context.port, 2000);
+        if (initialized != FT_ERR_SUCCESS || !client.is_valid())
         {
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -537,9 +565,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -555,9 +583,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -568,9 +596,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -581,9 +609,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -601,9 +629,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -614,9 +642,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -627,9 +655,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -641,9 +669,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -654,9 +682,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
             tls_signal_server_stop(server_context);
             server_thread.join();
             if (has_original_cert_file)
-                setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+                tls_test_trust(original_cert_file_copy.c_str());
             else
-                unsetenv("SSL_CERT_FILE");
+                tls_test_trust(ft_nullptr);
             TLS_TEST_UNLINK(ca_path.c_str());
             TLS_TEST_UNLINK(cert_path.c_str());
             TLS_TEST_UNLINK(key_path.c_str());
@@ -667,9 +695,9 @@ FT_TEST(test_api_tls_client_populates_handshake_diagnostics)
     }
     server_thread.join();
     if (has_original_cert_file)
-        setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+        tls_test_trust(original_cert_file_copy.c_str());
     else
-        unsetenv("SSL_CERT_FILE");
+        tls_test_trust(ft_nullptr);
     TLS_TEST_UNLINK(ca_path.c_str());
     TLS_TEST_UNLINK(cert_path.c_str());
     TLS_TEST_UNLINK(key_path.c_str());
@@ -692,6 +720,10 @@ FT_TEST(test_api_request_string_tls_success)
     static const char tls_http_response[] =
         "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK";
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, original_cert_file_copy.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server_context.certificate_path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server_context.key_path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, server_context.request_data.initialize());
     if (!tls_write_temp_file("/tmp/libft_tls_root", g_tls_test_root_certificate, ca_path))
         return (0);
     if (!tls_write_temp_file("/tmp/libft_tls_cert", g_tls_test_server_certificate, cert_path))
@@ -718,7 +750,7 @@ FT_TEST(test_api_request_string_tls_success)
             return (0);
         }
     }
-    if (setenv("SSL_CERT_FILE", ca_path.c_str(), 1) != 0)
+    if (tls_test_trust(ca_path.c_str()) != 0)
     {
         TLS_TEST_UNLINK(ca_path.c_str());
         TLS_TEST_UNLINK(cert_path.c_str());
@@ -737,9 +769,9 @@ FT_TEST(test_api_request_string_tls_success)
     if (server_thread.joinable() == false)
     {
         if (has_original_cert_file)
-            setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+            tls_test_trust(original_cert_file_copy.c_str());
         else
-            unsetenv("SSL_CERT_FILE");
+            tls_test_trust(ft_nullptr);
         TLS_TEST_UNLINK(ca_path.c_str());
         TLS_TEST_UNLINK(cert_path.c_str());
         TLS_TEST_UNLINK(key_path.c_str());
@@ -763,12 +795,156 @@ FT_TEST(test_api_request_string_tls_success)
         "\r\nX-Test: value\r\n") != ft_nullptr);
     cma_free(response_body);
     if (has_original_cert_file)
-        setenv("SSL_CERT_FILE", original_cert_file_copy.c_str(), 1);
+        tls_test_trust(original_cert_file_copy.c_str());
     else
-        unsetenv("SSL_CERT_FILE");
+        tls_test_trust(ft_nullptr);
     TLS_TEST_UNLINK(ca_path.c_str());
     TLS_TEST_UNLINK(cert_path.c_str());
     TLS_TEST_UNLINK(key_path.c_str());
+    return (1);
+}
+
+
+namespace
+{
+struct tls_copy_peer
+{
+    ft_string root;
+    ft_string certificate;
+    ft_string key;
+    ft_string prior;
+    ft_bool changed = FT_FALSE;
+    ft_socket listener;
+    uint16_t port = 0;
+    SSL_CTX *context = ft_nullptr;
+    SSL *sessions[2]{};
+    int32_t sockets[2]{-1, -1};
+    std::thread worker;
+    int32_t served = 0;
+
+    void run(int32_t server)
+    {
+        int32_t index = 0;
+        while (index < 2)
+        {
+            int32_t ready = server;
+            if (nw_poll(&ready, 1, ft_nullptr, 0, 4000) <= 0)
+                return ;
+            sockets[index] = nw_accept(server, ft_nullptr, ft_nullptr);
+            if (sockets[index] < 0
+                || cmp_socket_set_io_timeout(sockets[index], 3000) != FT_ERR_SUCCESS)
+                return ;
+            sessions[index] = SSL_new(context);
+            if (!sessions[index] || SSL_set_fd(sessions[index], sockets[index]) != 1
+                || SSL_accept(sessions[index]) != 1)
+                return ;
+            ++index;
+        }
+        const char *paths[] = {"GET /source ", "GET /copy "};
+        const char *responses[] = {
+            "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nS",
+            "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nC"
+        };
+        while (index > 0)
+        {
+            --index;
+            char bytes[2048]{};
+            int32_t offset = 0;
+            while (!ft_strstr(bytes, "\r\n\r\n"))
+            {
+                const int32_t count = SSL_read(sessions[index], bytes + offset, 2047 - offset);
+                if (count <= 0)
+                    return ;
+                offset += count;
+            }
+            const int32_t length = ft_strlen(responses[index]);
+            if (ft_strstr(bytes, paths[index]) != bytes
+                || SSL_write(sessions[index], responses[index], length) != length)
+                return ;
+            ++served;
+        }
+    }
+
+    int32_t start()
+    {
+        const char *original = getenv("SSL_CERT_FILE");
+        if (original)
+        {
+            FT_ASSERT_EQ(FT_ERR_SUCCESS, prior.initialize(original));
+        }
+        FT_ASSERT(tls_write_temp_file("/tmp/libft_copy_root", g_tls_test_root_certificate, root));
+        FT_ASSERT(tls_write_temp_file("/tmp/libft_copy_cert", g_tls_test_server_certificate, certificate));
+        FT_ASSERT(tls_write_temp_file("/tmp/libft_copy_key", g_tls_test_server_key, key));
+        FT_ASSERT_EQ(0, tls_test_trust(root.c_str()));
+        changed = FT_TRUE;
+        context = SSL_CTX_new(TLS_server_method());
+        FT_ASSERT(context);
+        FT_ASSERT_EQ(1, SSL_CTX_use_certificate_file(context, certificate.c_str(), SSL_FILETYPE_PEM));
+        FT_ASSERT_EQ(1, SSL_CTX_use_PrivateKey_file(context, key.c_str(), SSL_FILETYPE_PEM));
+        FT_ASSERT_EQ(1, SSL_CTX_check_private_key(context));
+        SocketConfig config;
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, config.initialize());
+        config._type = SocketType::SERVER;
+        config._port = 0;
+        ft_strlcpy(config._ip, "127.0.0.1", sizeof(config._ip));
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, listener.initialize(config));
+        const int32_t descriptor = listener.get_file_descriptor();
+        FT_ASSERT(tls_get_socket_port(descriptor, port));
+        worker = std::thread([this, descriptor]() { run(descriptor); });
+        return (1);
+    }
+
+    ~tls_copy_peer()
+    {
+        if (worker.joinable())
+            worker.join();
+        int32_t index = 0;
+        while (index < 2)
+        {
+            SSL_free(sessions[index]);
+            if (sockets[index] >= 0)
+                (void)nw_close(sockets[index]);
+            ++index;
+        }
+        SSL_CTX_free(context);
+        if (changed && prior.is_initialised())
+            (void)tls_test_trust(prior.c_str());
+        else if (changed)
+            (void)tls_test_trust(ft_nullptr);
+        if (root.is_initialised())
+            TLS_TEST_UNLINK(root.c_str());
+        if (certificate.is_initialised())
+            TLS_TEST_UNLINK(certificate.c_str());
+        if (key.is_initialised())
+            TLS_TEST_UNLINK(key.c_str());
+    }
+};
+}
+
+// API-TLS-L29
+FT_TEST(test_api_tls_client_copy_reconnects_independently)
+{
+    tls_copy_peer peer;
+    FT_ASSERT_EQ(1, peer.start());
+    api_tls_client source;
+    api_tls_client copy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize("localhost", peer.port, 3000));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy.initialize(source));
+    FT_ASSERT(source._ssl && copy._ssl && source._ssl != copy._ssl);
+    FT_ASSERT_NEQ(source._socket.get(), copy._socket.get());
+    int32_t status = -1;
+    char *body = copy.request("GET", "/copy", ft_nullptr, ft_nullptr, &status);
+    const ft_bool copied = body && !ft_strcmp(body, "C");
+    cma_free(body);
+    FT_ASSERT(copied && status == 200);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, copy.destroy());
+    status = -1;
+    body = source.request("GET", "/source", ft_nullptr, ft_nullptr, &status);
+    const ft_bool original = body && !ft_strcmp(body, "S");
+    cma_free(body);
+    FT_ASSERT(original && status == 200);
+    peer.worker.join();
+    FT_ASSERT_EQ(2, peer.served);
     return (1);
 }
 

@@ -1,5 +1,7 @@
 # AEAD provider stages and rollback
 
+[Encryption aead provider draft registrations](encryption_aead_provider_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [AEAD implementation](../../Modules/Encryption/Encryption_aead.cpp) allocates, copies, configures and frees an OpenSSL context, and stages final results through separate provider calls. The [four direct registered tests](../../Test/Test/test_encryption_aead_copy_move.cpp) cover ordinary round trips, validation, thread-safety toggles and clearing output after rejected authentication. None controls the precise provider stages below. This inventory resolves the earlier grouped ENC-O04 proposal into distinct operations.
 
 Use the native Windows test build with OpenSSL enabled. Use a scoped test-build seam at the actual named call for one registered owner and operation, then verify the consumed seam, exact propagated status and cleanup. All unspecified calls use real OpenSSL behavior. A CMA denial does not demonstrate failure inside OpenSSL. On cleanup-status cases, complete real cleanup before reporting a synthetic error and verify the owner did not free the same context twice.

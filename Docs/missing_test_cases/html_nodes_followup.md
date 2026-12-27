@@ -1,5 +1,7 @@
 # HTML free-function node construction and cleanup cases
 
+[Tree and writer results](html_tree_batch.md) record 74 new verified cases and two strengthened tests. The original audit follows.
+
 The [node implementation](../../Modules/HTML/html_node.cpp), [cleanup](../../Modules/HTML/html_cleanup.cpp), and [HTML test bodies](../../Test/Test/test_html.cpp) establish the cases below. Every row specifies a separate ordinary `FT_TEST`. Existing tests cover deep iterative cleanup, nested removals, and appending a child chain. The old plain-function create-node example has no registration.
 
 ## Exact allocation origin

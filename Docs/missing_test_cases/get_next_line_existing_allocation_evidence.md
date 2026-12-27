@@ -1,5 +1,7 @@
 # GetNextLine existing allocation-body evidence
 
+All seven corrections below passed under their original names in the 51/51 GetNextLine filter on Windows and Linux under WSL. See build/regression_20261219/gnstrong_windows.log and gnstrong_linux.log. The tests now trace targeted allocation failures, growth fallback addresses and sizes, retained cache entries and live allocation counts. The table preserves the original review. These corrections add no registrations.
+
 Static review of seven existing [GetNextLine test bodies](../../Test/Test/test_get_next_line.cpp) against the [allocation and growth implementation](../../Modules/GetNextLine/get_next_line.cpp). Keep FND-10g1 as the original allocation-family reference and use the exact fixtures below to repair that evidence. The [module review](get_next_line_module_review.md) lists the independently missing sites.
 
 | Existing body | Current evidence and required correction |

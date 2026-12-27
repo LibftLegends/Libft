@@ -1,5 +1,7 @@
 # URI allocation checkpoints
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 These are exact fixtures for existing allocation case IDs. The source allocates component copies through [`uri_assign_component`](../../Modules/URI/uri_internal.cpp). The parser handles failures after component reset, and normalization has no additional allocation before the assembled output. Use the ordinary one-shot operation in [the CMA test controller](../../Test/Test/test_cma_failure_injection.hpp).
 
 | Existing case | Input and operation | Ordinary allocation attempt and requested bytes |

@@ -2,6 +2,8 @@
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
+#include "voxel_lifecycle_guard.hpp"
+
 #include "voxel_api.hpp"
 #include "../Errno/errno.hpp"
 #include "../Game/game_voxel_chunk.hpp"
@@ -157,8 +159,19 @@ int32_t chunk_mesh_destroy(chunk_mesh &mesh) noexcept
     return (FT_ERR_SUCCESS);
 }
 
+static void chunk_mesh_require_initialized(const chunk_mesh &mesh,
+    const char *method) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(mesh.vertices.is_initialised(), method);
+    errno_abort_if_uninitialised_or_destroyed(mesh.indices.is_initialised(), method);
+    errno_abort_if_uninitialised_or_destroyed(mesh.solid_indices.is_initialised(), method);
+    errno_abort_if_uninitialised_or_destroyed(mesh.water_indices.is_initialised(), method);
+    return ;
+}
+
 int32_t chunk_mesh_clear(chunk_mesh &mesh) noexcept
 {
+    chunk_mesh_require_initialized(mesh, "chunk_mesh_clear");
     mesh.vertices.clear();
     if (mesh.vertices.get_error() != FT_ERR_SUCCESS)
         return (mesh.vertices.get_error());
@@ -1441,6 +1454,8 @@ static int32_t chunk_mesh_merge_primitives(chunk_mesh &destination,
 int32_t chunk_mesh_replace_in_bounds(chunk_mesh &mesh,
     const chunk_mesh &replacement, const chunk_mesh_bounds &bounds) noexcept
 {
+    chunk_mesh_require_initialized(mesh, "chunk_mesh_replace_in_bounds");
+    chunk_mesh_require_initialized(replacement, "chunk_mesh_replace_in_bounds");
     if (&mesh == &replacement || chunk_mesh_bounds_is_valid(bounds) == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
     if (chunk_mesh_vectors_ready(mesh) == FT_FALSE
@@ -1485,11 +1500,21 @@ int32_t chunk_mesh_replace_in_bounds(chunk_mesh &mesh,
     return (FT_ERR_SUCCESS);
 }
 
+static void chunk_mesh_require_sources(const game_voxel_chunk &chunk,
+    const voxel_light_chunk *light) noexcept
+{
+    voxel_lifecycle_guard::require_active(chunk, "chunk_mesh_generate_from_chunk");
+    if (light != ft_nullptr)
+        (void)light->get_section(0U);
+    return ;
+}
+
 int32_t chunk_mesh_generate_from_chunk(chunk_mesh &mesh,
     const game_voxel_chunk &chunk) noexcept
 {
     int32_t error_code;
 
+    chunk_mesh_require_sources(chunk, ft_nullptr);
     error_code = chunk_mesh_clear(mesh);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -1509,6 +1534,7 @@ int32_t chunk_mesh_generate_from_chunk_with_light(chunk_mesh &mesh,
     const game_voxel_chunk &chunk, const voxel_light_chunk &light) noexcept
 {
     int32_t error_code;
+    chunk_mesh_require_sources(chunk, &light);
     error_code = chunk_mesh_clear(mesh);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -1531,6 +1557,7 @@ int32_t chunk_mesh_generate_from_chunk_in_bounds(chunk_mesh &mesh,
 
     if (chunk_mesh_bounds_is_valid(bounds) == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
+    chunk_mesh_require_sources(chunk, ft_nullptr);
     error_code = chunk_mesh_clear(mesh);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -1554,6 +1581,7 @@ int32_t chunk_mesh_generate_from_chunk_with_light_in_bounds(
 
     if (chunk_mesh_bounds_is_valid(bounds) == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
+    chunk_mesh_require_sources(chunk, &light);
     error_code = chunk_mesh_clear(mesh);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -1572,6 +1600,8 @@ int32_t chunk_mesh_generate_from_chunk_with_light_in_bounds(
 int32_t chunk_mesh_apply_light(chunk_mesh &mesh,
     const voxel_light_chunk &light) noexcept
 {
+    chunk_mesh_require_initialized(mesh, "chunk_mesh_apply_light");
+    (void)light.get_section(0U);
     for (size_t index = 0U; index < mesh.vertices.size(); ++index)
     {
         chunk_mesh_vertex &vertex = mesh.vertices[index];
@@ -1855,6 +1885,9 @@ static int32_t chunk_mesh_generate_from_chunk_with_neighbors_and_light_lookup_in
     chunk_neighbor_ctx ctx;
     int32_t error_code;
 
+    chunk_mesh_require_sources(chunk, light);
+    if (lookup_block == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
     error_code = chunk_mesh_clear(mesh);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);

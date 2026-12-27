@@ -1,5 +1,7 @@
 # Time parsing and display follow-up
 
+**Time update.** All [228 original Time cases](time_parser_batch.md) are resolved. All 364 Time tests passed on Windows and Linux, including the strengthened FLC-14 self-copy and self-move checks. Earlier findings below describe the audit baseline.
+
 Static review of public Time parsing, formatting, relative display, and interval APIs against their current implementations and assertion-bearing `FT_TEST` bodies. Read alongside [`time_owners.md`](time_owners.md) and [`time_formatter_allocation.md`](time_formatter_allocation.md); this sheet adds only standalone deterministic cases not already listed there. No source or tests were changed or run.
 
 ## Existing body evidence

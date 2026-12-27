@@ -1,5 +1,9 @@
 # `ft_fd_istream` method follow-up: thread-safety idempotence
 
+[CPP_class stream mutexes draft registrations](cpp_class_stream_mutexes_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class descriptor input streams draft registrations](cpp_class_fd_input_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: method branch audit of `Libft/Modules/CPP_class/cpp_class_fd_istream.cpp` and `class_fd_istream.hpp`, checked against direct `FT_TEST` assertions in `Libft/Test/Test/test_cpp_class_fd_istream_lifecycle.cpp`. The existing [fd istream lifecycle ledger](cpp_fd_istream_lifecycle.md) is authoritative for lifecycle, descriptor, move, and read cases; this addendum records only additional uncovered method outcomes. No source, tests, or builds were changed or run.
 
 ## Countable cases

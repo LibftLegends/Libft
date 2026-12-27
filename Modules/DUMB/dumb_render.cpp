@@ -797,7 +797,7 @@ int32_t ft_render_window::prepare_thread_safety(void) noexcept
     return (FT_ERR_SUCCESS);
 }
 
-uint32_t ft_render_window::teardown_thread_safety(void) noexcept
+int32_t ft_render_window::teardown_thread_safety(void) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_render_window::teardown_thread_safety");
@@ -806,14 +806,14 @@ uint32_t ft_render_window::teardown_thread_safety(void) noexcept
     return (destroy_recursive_mutex(&this->_mutex));
 }
 
-uint32_t ft_render_window::enable_thread_safety() noexcept
+int32_t ft_render_window::enable_thread_safety() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_render_window::enable_thread_safety");
     return (this->prepare_thread_safety());
 }
 
-uint32_t ft_render_window::disable_thread_safety() noexcept
+int32_t ft_render_window::disable_thread_safety() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_render_window::disable_thread_safety");

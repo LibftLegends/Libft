@@ -1,6 +1,20 @@
 # Time module review
 
-The broader source and assertion-bearing test review covers all 27 compiled sources and four headers from [the build manifest](../../mk/modules/Time.mk). The count includes 46 lifecycle cases and 182 ordinary cases. Each accepted case describes an individual test registration. Source changes, fixture implementation, registration and native Windows verification remain pending.
+**Time update.** All [228 original Time cases](time_parser_batch.md) are resolved. All 364 Time tests passed on Windows and Linux, including the strengthened FLC-14 self-copy and self-move checks. Earlier findings below describe the audit baseline.
+
+All [66 owner, synchronization, sleep and benchmark cases](time_owner_batch.md) passed on Windows and Linux.
+
+All [13 display and allocation cases](time_display_batch.md) passed on Windows and Linux.
+
+All [27 timer, FPS and wall clock cases](time_pacing_batch.md) passed on Windows and Linux.
+
+All [22 clock and seven timezone cases](time_clock_batch.md) passed on Windows and Linux.
+
+All [18 remaining calendar cases](time_calendar_batch.md) passed on Windows and Linux, plus two extra year boundary tests.
+
+All [13 accepted trace cases](time_trace_batch.md) passed on Windows and Linux. The audit below describes the earlier baseline.
+
+The broader source and assertion-bearing test review covers all 27 compiled sources and four headers from [the build manifest](../../mk/modules/Time.mk). The count includes 46 lifecycle cases and 182 ordinary cases. Each accepted case describes an individual test registration. The linked reports above record implementation and verification.
 
 | Manifest entries | Case inventory and test evidence |
 |---|---|

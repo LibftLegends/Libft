@@ -110,8 +110,19 @@ FT_TEST(test_time_fps_destroy_is_idempotent_and_allows_reinitialization)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.initialize());
+    // FLC-14
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.set_frames_per_second(50));
+    const auto original_time = limiter._last_frame_time;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.initialize(limiter));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, limiter._initialised_state);
+    FT_ASSERT_EQ(50, limiter.get_frames_per_second());
+    FT_ASSERT(limiter._frame_duration_ms >= 20.0 && limiter._frame_duration_ms <= 20.0);
+    FT_ASSERT(limiter._last_frame_time == original_time);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.move(limiter));
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, limiter._initialised_state);
+    FT_ASSERT_EQ(50, limiter.get_frames_per_second());
+    FT_ASSERT(limiter._frame_duration_ms >= 20.0 && limiter._frame_duration_ms <= 20.0);
+    FT_ASSERT(limiter._last_frame_time == original_time);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.enable_thread_safety());
     FT_ASSERT_EQ(FT_TRUE, limiter.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, limiter.destroy());

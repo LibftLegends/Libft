@@ -1,5 +1,7 @@
 # CLI completion generation follow-up
 
+[CLI completion draft registrations](cli_completion_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `cli_generate_completion_script` only, with registration and actual FT_TEST body reconciliation. The test target's global source discovery includes `Test/Test/*.cpp`; `Libft/mk/test/test_groups.mk` also explicitly lists `Test/test_cli_completion.cpp`. The existing completion file contains two bodies, both registered: nested path/output fragment assertions and nested-path internal-bound behavior. Neither body asserts complete output or caller-buffer boundary/invalid-argument cases. No source, tests, builds, or rollups were changed or run.
 
 ## Cases

@@ -81,6 +81,7 @@ FT_TEST(test_math_dual_number_quotient_handles_extreme_derivative_scales)
     const ft_dual_number denominator(1e200, 2e200);
     ft_dual_number *large = numerator / denominator;
     FT_ASSERT(large != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, large->get_error());
     const double quotient = large->value();
     const double derivative = large->derivative();
     delete large;
@@ -92,6 +93,7 @@ FT_TEST(test_math_dual_number_quotient_handles_extreme_derivative_scales)
     const ft_dual_number divisor(0.25, 0.25);
     ft_dual_number *small = tiny / divisor;
     FT_ASSERT(small != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, small->get_error());
     const double tiny_derivative = small->derivative();
     delete small;
     FT_ASSERT_EQ(-4.0 * smallest, tiny_derivative);

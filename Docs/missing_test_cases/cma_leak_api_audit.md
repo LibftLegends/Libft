@@ -1,6 +1,14 @@
 # CMA test-build leak API audit
 
-**Implementation update, 2026-12-18** — CMA-LEAK-01–06, 08–17 and 20–21 passed on Linux. The five small-arena cases also passed. CMA-LEAK-07, 18 and 19 retain their original hold or provisional status. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
+**Isolated Windows and Linux cases**  The three additional cases in [test_cma_leak_tracking.cpp](../../Test/Test/test_cma_leak_tracking.cpp) passed a standalone Windows fixture probe and both focused CMA runs (164/164 on Windows and 164/164 on Ubuntu WSL). The Linux run rebuilt all CMA sources and tests against the local test archive. The table below records the original dispositions.
+
+| ID | Registration | Precondition checked in the child process |
+|---|---|---|
+| CMA-LEAK-07 | test_cma_leak_empty_entries | No unignored live blocks before querying zero capacity with a null buffer |
+| CMA-LEAK-18 | test_cma_leak_untrack_freed_block | Freed block still present between live neighbors before and after untracking |
+| CMA-LEAK-19 | test_cma_leak_track_freed_block | Same metadata checks before and after tracking |
+
+**Implementation update, 2026-12-18** — CMA-LEAK-01–06, 08–17 and 20–21 passed on Linux. The five small-arena cases also passed. CMA-LEAK-07, 18 and 19 were originally held for fixture verification. [Case mapping and verification](../review_checkpoint.md#cma-test-progress). The original audit follows.
 
 The [native failure and leak follow-up](cma_native_failures_and_leak_scope.md#test-build-leak-helpers) specifies five additional small-arena cases. For the page-backed fixtures below, allocate above the small-arena cutoff to exercise the existing `page_list` traversal. This document's subtotal describes its original 18-case slice.
 

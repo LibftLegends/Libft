@@ -33,13 +33,6 @@ static void unordered_map_iterator_uninitialised_destructor_aborts_operation()
     return ;
 }
 
-static void unordered_map_iterator_destroy_uninitialised_aborts_operation()
-{
-    unordered_map_iterator iterator_instance;
-
-    (void)iterator_instance.destroy();
-    return ;
-}
 
 static void unordered_map_iterator_initialize_twice_aborts_operation()
 {
@@ -52,19 +45,6 @@ static void unordered_map_iterator_initialize_twice_aborts_operation()
     return ;
 }
 
-static void unordered_map_iterator_destroy_twice_aborts_operation()
-{
-    unordered_map_int_int map_instance;
-    unordered_map_iterator iterator_instance;
-
-    (void)map_instance.initialize();
-    map_instance.insert(1, 10);
-    iterator_instance.initialize(map_instance.begin());
-    (void)iterator_instance.destroy();
-    (void)iterator_instance.destroy();
-    (void)map_instance.destroy();
-    return ;
-}
 
 static void unordered_map_iterator_move_self_uninitialised_aborts_operation()
 {
@@ -82,13 +62,6 @@ static void unordered_map_const_iterator_uninitialised_destructor_aborts_operati
     return ;
 }
 
-static void unordered_map_const_iterator_destroy_uninitialised_aborts_operation()
-{
-    unordered_map_const_iterator iterator_instance;
-
-    (void)iterator_instance.destroy();
-    return ;
-}
 
 static void unordered_map_const_iterator_initialize_twice_aborts_operation()
 {
@@ -103,19 +76,6 @@ static void unordered_map_const_iterator_initialize_twice_aborts_operation()
     return ;
 }
 
-static void unordered_map_const_iterator_destroy_twice_aborts_operation()
-{
-    unordered_map_int_int map_instance;
-    unordered_map_const_iterator iterator_instance;
-
-    (void)map_instance.initialize();
-    map_instance.insert(1, 10);
-    iterator_instance.initialize(static_cast<const unordered_map_int_int &>(map_instance).begin());
-    (void)iterator_instance.destroy();
-    (void)iterator_instance.destroy();
-    (void)map_instance.destroy();
-    return ;
-}
 
 static void unordered_map_const_iterator_move_self_uninitialised_aborts_operation()
 {
@@ -282,8 +242,8 @@ FT_TEST(test_unordered_map_iterator_uninitialised_destructor_succeeds)
 
 FT_TEST(test_unordered_map_iterator_destroy_uninitialised_succeeds)
 {
-    FT_ASSERT_EQ(0, unordered_map_iterator_expect_sigabrt(
-        unordered_map_iterator_destroy_uninitialised_aborts_operation));
+    unordered_map_iterator cursor;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.destroy());
     return (1);
 }
 
@@ -298,8 +258,12 @@ FT_TEST(test_unordered_map_iterator_initialize_twice_aborts)
 
 FT_TEST(test_unordered_map_iterator_destroy_twice_succeeds)
 {
-    FT_ASSERT_EQ(0, unordered_map_iterator_expect_sigabrt(
-        unordered_map_iterator_destroy_twice_aborts_operation));
+    unordered_map_iterator cursor;
+    ft_pair<int32_t, int32_t> pair;
+    ft_bool used = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.initialize(&pair, &used, 0U, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.destroy());
     return (1);
 }
 
@@ -319,8 +283,8 @@ FT_TEST(test_unordered_map_const_iterator_uninitialised_destructor_succeeds)
 
 FT_TEST(test_unordered_map_const_iterator_destroy_uninitialised_succeeds)
 {
-    FT_ASSERT_EQ(0, unordered_map_iterator_expect_sigabrt(
-        unordered_map_const_iterator_destroy_uninitialised_aborts_operation));
+    unordered_map_const_iterator cursor;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.destroy());
     return (1);
 }
 
@@ -335,8 +299,12 @@ FT_TEST(test_unordered_map_const_iterator_initialize_twice_aborts)
 
 FT_TEST(test_unordered_map_const_iterator_destroy_twice_succeeds)
 {
-    FT_ASSERT_EQ(0, unordered_map_iterator_expect_sigabrt(
-        unordered_map_const_iterator_destroy_twice_aborts_operation));
+    unordered_map_const_iterator cursor;
+    ft_pair<int32_t, int32_t> pair;
+    ft_bool used = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.initialize(&pair, &used, 0U, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cursor.destroy());
     return (1);
 }
 

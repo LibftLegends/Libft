@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "networking_simulator.hpp"
 #ifdef LIBFT_TEST_BUILD
 # include "networking_test_hooks.hpp"
@@ -52,10 +53,11 @@ networking_simulated_datagram_io::~networking_simulated_datagram_io() noexcept
 int32_t networking_simulated_datagram_io::initialize(networking_datagram_io &underlying,
     const networking_simulator_config &configuration) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_simulated_datagram_io::initialize", "already initialised");
     int32_t result;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     if (configuration.loss_parts_per_million > 1000000U
         || configuration.duplicate_parts_per_million > 1000000U
         || configuration.corruption_parts_per_million > 1000000U
@@ -106,10 +108,18 @@ int32_t networking_simulated_datagram_io::move(networking_simulated_datagram_io 
 {
     int32_t result;
 
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_simulated_datagram_io::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     result = this->destroy();
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -138,8 +148,8 @@ int32_t networking_simulated_datagram_io::move(networking_simulated_datagram_io 
 
 int32_t networking_simulated_datagram_io::clear_script() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_simulated_datagram_io::clear_script");
     this->_script.clear();
     return (FT_ERR_SUCCESS);
 }
@@ -164,6 +174,8 @@ int32_t networking_simulated_datagram_io::add_script_action(
     uint64_t packet_ordinal, networking_simulator_script_action action,
     uint32_t delay_milliseconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_simulated_datagram_io::add_script_action");
     networking_simulator_script_entry entry;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
@@ -272,6 +284,8 @@ int32_t networking_simulated_datagram_io::send_datagram(
     const networking_message_endpoint &destination, const uint8_t *data,
     ft_size_t size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_simulated_datagram_io::send_datagram");
     pending_datagram *datagram;
     pending_datagram *duplicate;
     ft_bool script_drop;
@@ -402,6 +416,8 @@ int32_t networking_simulated_datagram_io::send_datagram(
 int32_t networking_simulated_datagram_io::receive_datagram(networking_message_endpoint &source,
     uint8_t *data, ft_size_t capacity, ft_size_t *received_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_simulated_datagram_io::receive_datagram");
     int32_t flush_result;
     int32_t receive_result;
     networking_message_endpoint staged_source;
@@ -440,6 +456,8 @@ uint64_t networking_simulated_datagram_io::now_milliseconds() const noexcept
 
 void networking_simulated_datagram_io::advance(uint64_t milliseconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_simulated_datagram_io::advance");
     this->_now += milliseconds;
     return ;
 }

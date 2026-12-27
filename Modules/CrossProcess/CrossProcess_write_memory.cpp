@@ -37,11 +37,11 @@ int32_t cp_write_memory(const cross_process_message &message,
                 (void)ft_memcpy(mapping.mapping_address + layout.error_offset, &error_code, sizeof(error_code));
         }
         const int32_t unlock_status = cmp_cross_process_unlock_mutex(message, &mapping, &mutex_state);
-        if (unlock_status != FT_ERR_SUCCESS)
+        if (status == FT_ERR_SUCCESS && unlock_status != FT_ERR_SUCCESS)
             status = unlock_status;
     }
     const int32_t close_status = cmp_cross_process_close_mapping(&mapping);
-    if (close_status != FT_ERR_SUCCESS)
+    if (status == FT_ERR_SUCCESS && close_status != FT_ERR_SUCCESS)
         return (close_status);
     return (status);
 }

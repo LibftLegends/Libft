@@ -1,5 +1,7 @@
 # Debug module review
 
+[Verified Debug results and case index](debug_implementation_batch.md) cover the 24 planned Debug cases. Labels below reflect the original review. Compatebility cases are tracked separately.
+
 The broader review covers `debug.cpp` and `debug.hpp`, the complete [Debug build manifest](../../mk/modules/Debug.mk). Both the compiled implementation and the public declarations were matched against the relevant test bodies. Debug uses free functions and has no class lifecycle cases.
 
 | Module behavior | Inventory and evidence |

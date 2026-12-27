@@ -1,5 +1,7 @@
 # Cancellation-aware asynchronous submission
 
+[Threading asynchronous cancellation draft registrations](threading_async_cancellation_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [Threading overloads](../../Modules/Threading/concurrency.hpp) check cancellation before submitting and again when the native worker reaches its callable. The [underlying implementation](../../Modules/PThread/pthread.hpp) owns the submission allocation and worker start. The [two registered cancellation cases](../../Test/Test/test_pthread_async_cancellation.cpp) cover active and pre-cancelled value-returning submission. CAN-O19 covers invalid-token value submission in the existing inventory. PTH-ARG-09D covers the separate entry point without a cancellation token.
 
 The void overload currently delegates to a worker template that passes the result of a void callable to `ft_promise<void>::set_value()`, which takes no argument. Instantiating the actual three-argument public overload is part of each void regression. Preserve the existing completion behavior: cancelling before invocation skips the callable and publishes the default value for a value promise or readiness for a void promise.

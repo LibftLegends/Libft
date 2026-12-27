@@ -158,7 +158,7 @@ matrix2 matrix2::invert() const
         -lower * inverse_determinant, first_diagonal * inverse_determinant));
 }
 
-uint32_t matrix2::enable_thread_safety() noexcept
+int32_t matrix2::enable_thread_safety() noexcept
 {
     pt_recursive_mutex *mutex_pointer;
     int32_t mutex_error;
@@ -174,13 +174,13 @@ uint32_t matrix2::enable_thread_safety() noexcept
     if (mutex_error != FT_ERR_SUCCESS)
     {
         delete mutex_pointer;
-        return (matrix2::set_error(static_cast<uint32_t>(mutex_error)));
+        return (matrix2::set_error(mutex_error));
     }
     this->_mutex = mutex_pointer;
     return (matrix2::set_error(FT_ERR_SUCCESS));
 }
 
-uint32_t matrix2::disable_thread_safety() noexcept
+int32_t matrix2::disable_thread_safety() noexcept
 {
     int32_t mutex_error;
 
@@ -192,7 +192,7 @@ uint32_t matrix2::disable_thread_safety() noexcept
         delete this->_mutex;
         this->_mutex = ft_nullptr;
         if (mutex_error != FT_ERR_SUCCESS)
-            return (matrix2::set_error(static_cast<uint32_t>(mutex_error)));
+            return (matrix2::set_error(mutex_error));
     }
     return (matrix2::set_error(FT_ERR_SUCCESS));
 }
@@ -367,7 +367,7 @@ matrix3 matrix3::invert() const
         (values[0][0] * values[1][1] - values[0][1] * values[1][0]) * inverse_determinant));
 }
 
-uint32_t matrix3::enable_thread_safety() noexcept
+int32_t matrix3::enable_thread_safety() noexcept
 {
     pt_recursive_mutex *mutex_pointer;
     int32_t mutex_error;
@@ -383,13 +383,13 @@ uint32_t matrix3::enable_thread_safety() noexcept
     if (mutex_error != FT_ERR_SUCCESS)
     {
         delete mutex_pointer;
-        return (matrix3::set_error(static_cast<uint32_t>(mutex_error)));
+        return (matrix3::set_error(mutex_error));
     }
     this->_mutex = mutex_pointer;
     return (matrix3::set_error(FT_ERR_SUCCESS));
 }
 
-uint32_t matrix3::disable_thread_safety() noexcept
+int32_t matrix3::disable_thread_safety() noexcept
 {
     int32_t mutex_error;
 
@@ -401,7 +401,7 @@ uint32_t matrix3::disable_thread_safety() noexcept
         delete this->_mutex;
         this->_mutex = ft_nullptr;
         if (mutex_error != FT_ERR_SUCCESS)
-            return (matrix3::set_error(static_cast<uint32_t>(mutex_error)));
+            return (matrix3::set_error(mutex_error));
     }
     return (matrix3::set_error(FT_ERR_SUCCESS));
 }
@@ -691,7 +691,7 @@ matrix4 matrix4::make_rotation_z(double angle)
 }
 
 
-uint32_t matrix4::enable_thread_safety() noexcept
+int32_t matrix4::enable_thread_safety() noexcept
 {
     pt_recursive_mutex *mutex_pointer;
     int32_t mutex_error;
@@ -707,13 +707,13 @@ uint32_t matrix4::enable_thread_safety() noexcept
     if (mutex_error != FT_ERR_SUCCESS)
     {
         delete mutex_pointer;
-        return (matrix4::set_error(static_cast<uint32_t>(mutex_error)));
+        return (matrix4::set_error(mutex_error));
     }
     this->_mutex = mutex_pointer;
     return (matrix4::set_error(FT_ERR_SUCCESS));
 }
 
-uint32_t matrix4::disable_thread_safety() noexcept
+int32_t matrix4::disable_thread_safety() noexcept
 {
     int32_t mutex_error;
 
@@ -725,7 +725,7 @@ uint32_t matrix4::disable_thread_safety() noexcept
         delete this->_mutex;
         this->_mutex = ft_nullptr;
         if (mutex_error != FT_ERR_SUCCESS)
-            return (matrix4::set_error(static_cast<uint32_t>(mutex_error)));
+            return (matrix4::set_error(mutex_error));
     }
     return (matrix4::set_error(FT_ERR_SUCCESS));
 }

@@ -1,5 +1,7 @@
 # JSON document I/O contracts
 
+[JSON document locks and I/O draft registrations](json_document_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [document implementation](../../Modules/JSon/json_document.cpp), [reader](../../Modules/JSon/json_reader.cpp), and [serializer](../../Modules/JSon/json_serializer.cpp) use separate error storage. The document readers treat a null group list as failure even when the lower reader reports success for an empty root. Also, the free backend reader currently passes a default-constructed output string to a source that expects an initialized output. These regressions specify supported successful calls and exact ordinary failure propagation.
 
 | ID | Independent test |

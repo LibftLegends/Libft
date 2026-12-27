@@ -58,6 +58,7 @@ FT_TEST(test_game_state_dispatches_registered_hooks)
     ft_sharedptr<game_hooks> hooks(new (std::nothrow) game_hooks());
     ft_sharedptr<game_hooks> *stored_hooks;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
     game_world world;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, world.initialize());
@@ -122,6 +123,7 @@ FT_TEST(test_game_state_reset_hooks_clears_callbacks)
     ft_sharedptr<game_hooks> hooks(new (std::nothrow) game_hooks());
     ft_sharedptr<game_hooks> *stored_hooks;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
     game_world world;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, world.initialize());
@@ -236,6 +238,7 @@ FT_TEST(test_game_state_dispatch_releases_lock_before_running_hooks)
 {
     game_state state;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     ft_sharedptr<game_hooks> hooks(new game_hooks());
     ft_sharedptr<game_hooks> empty;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, state.initialize());

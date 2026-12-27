@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "crypto_network_backend.hpp"
 #include "crypto_aead.hpp"
 #include "crypto_primitives.hpp"
@@ -16,6 +17,10 @@ crypto_network_backend::crypto_network_backend() noexcept
 crypto_network_backend::~crypto_network_backend() noexcept
 {
     (void)this->destroy();
+#ifdef LIBFT_TEST_BUILD
+    if (test_cleanup)
+        test_cleanup(*this);
+#endif
     return ;
 }
 
@@ -23,7 +28,8 @@ int32_t crypto_network_backend::initialize(const uint8_t *key,
     ft_size_t key_length) noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state, "crypto_network_backend::initialize",
+            "object is already initialised");
     if (key == ft_nullptr || key_length != sizeof(this->_encryption_key))
         return (FT_ERR_INVALID_ARGUMENT);
     ft_memcpy(this->_encryption_key, key, sizeof(this->_encryption_key));
@@ -104,11 +110,17 @@ int32_t crypto_network_backend::destroy() noexcept
 
 int32_t crypto_network_backend::move(crypto_network_backend &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state, "crypto_network_backend::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
-    (void)this->destroy();
+    const int32_t error = this->destroy();
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     ft_memcpy(this->_encryption_key, other._encryption_key,
         sizeof(this->_encryption_key));
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
@@ -118,6 +130,14 @@ int32_t crypto_network_backend::move(crypto_network_backend &other) noexcept
 
 int32_t crypto_network_backend::swap(
     crypto_network_backend &other) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "crypto_network_backend::swap");
+    errno_abort_if_uninitialised_or_destroyed(other._initialised_state, "crypto_network_backend::swap");
+    return (this->exchange_state(other));
+}
+
+// A channel transaction may exchange an empty slot with a prepared backend.
+int32_t crypto_network_backend::exchange_state(crypto_network_backend &other) noexcept
 {
     uint8_t temporary_key[sizeof(this->_encryption_key)];
     uint8_t temporary_state;
@@ -158,8 +178,7 @@ ft_bool crypto_network_backend::seal(const uint8_t nonce[12],
 {
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_FALSE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "crypto_network_backend::seal");
     result = crypto_chacha20_poly1305_seal(this->_encryption_key, nonce,
         associated_data, associated_data_length, plaintext, plaintext_length,
         ciphertext, authentication_tag);
@@ -175,8 +194,7 @@ ft_bool crypto_network_backend::open(const uint8_t nonce[12],
 {
     int32_t result;
 
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_FALSE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "crypto_network_backend::open");
     result = crypto_chacha20_poly1305_open(this->_encryption_key, nonce,
         associated_data, associated_data_length, ciphertext, ciphertext_length,
         authentication_tag, plaintext);

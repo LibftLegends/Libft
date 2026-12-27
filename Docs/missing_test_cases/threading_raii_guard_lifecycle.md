@@ -1,5 +1,7 @@
 # Explicit lifecycle of resource-owning lock guards
 
+[Threading RAII guard lifecycle draft registrations](threading_raii_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [lock guard header](../../Modules/Threading/lock_guard.hpp) provides generic plain and recursive guards, a dedicated recursive guard, and a recursive pair guard. They acquire a real lock and release it at destruction. The [shared lifecycle contract](../../AGENTS.md) therefore requires fallible acquisition to happen through explicit initialization, with a default uninitialized object and an explicit destroy operation. The [ownership and argument cases](threading_guard_contract_followup.md) define acquisition, rollback and mutex-argument state checks. The cases below cover the guard owner's own transitions once the header and lifecycle API are usable.
 
 Use the [native lifecycle fixture](errno_diagnostic_cases.md) for all abort assertions. D fixtures explicitly destroy the guard before the call. For recursive mutexes establish one external acquisition and verify its survival independently of guard ownership. Retain the paired invalid-argument tests in TH-GA-11–14.

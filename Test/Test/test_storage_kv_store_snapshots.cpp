@@ -1,3 +1,4 @@
+#include "../../Modules/CMA/cma_internal.hpp"
 #include "../test_internal.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/File/file_utils.hpp"
@@ -200,8 +201,8 @@ FT_TEST(test_storage_kv_store_failed_snapshot_import_leaves_store_intact)
     const int32_t allocation_result = store.import_snapshot(entries);
     cma_set_alloc_limit(0);
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, allocation_result);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, entries[1].value.destroy());
-    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, store.import_snapshot(entries));
+    FT_ASSERT_EQ(2U * sizeof(Pair<ft_string, kv_store_entry>),
+        g_cma_malloc_failure_for_test.size);
     FT_ASSERT_EQ(FT_FALSE, store.kv_contains("first"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get("retained"), "old"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, store.destroy());

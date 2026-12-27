@@ -805,28 +805,32 @@ int pt_lock_tracking::notify_acquired(pt_thread_id_type thread_identifier,
             result_code = error_code;
         goto cleanup_acquired;
     }
-    if (!pt_lock_tracking::vector_contains_mutex(info->owned_mutexes, mutex_pointer))
     {
-        int push_error = pt_buffer_push(info->owned_mutexes, mutex_pointer);
-        if (push_error != FT_ERR_SUCCESS)
-        {
-            result_code = push_error;
+        const ft_bool add_global = !pt_lock_tracking::vector_contains_mutex(
+            info->owned_mutexes, mutex_pointer);
+        const ft_bool add_local = thread_identifier == THREAD_ID
+            && !pt_lock_tracking::vector_contains_mutex(local_state->owned_mutexes, mutex_pointer);
+        // Reserve both lists before publishing ownership or clearing the pending wait.
+        if (add_global)
+            result_code = pt_buffer_reserve(info->owned_mutexes, info->owned_mutexes.size + 1U);
+        if (result_code == FT_ERR_SUCCESS && add_local)
+            result_code = pt_buffer_reserve(local_state->owned_mutexes,
+                local_state->owned_mutexes.size + 1U);
+        if (result_code == FT_ERR_SUCCESS)
+            result_code = pt_lock_tracking_set_mutex_owner(mutex_pointer, thread_identifier);
+        if (result_code != FT_ERR_SUCCESS)
             goto cleanup_acquired;
-        }
+        if (add_global)
+            (void)pt_buffer_push(info->owned_mutexes, mutex_pointer);
+        if (add_local)
+            (void)pt_buffer_push(local_state->owned_mutexes, mutex_pointer);
     }
-    result_code = pt_lock_tracking_set_mutex_owner(mutex_pointer, thread_identifier);
-    if (result_code != FT_ERR_SUCCESS)
-        goto cleanup_acquired;
     info->waiting_mutex = ft_nullptr;
     info->wait_started_ms = 0;
     if (thread_identifier == THREAD_ID)
     {
         local_state->waiting_mutex = ft_nullptr;
         local_state->wait_started_ms = 0;
-        if (!pt_lock_tracking::vector_contains_mutex(
-                local_state->owned_mutexes, mutex_pointer))
-            result_code = pt_buffer_push(
-                local_state->owned_mutexes, mutex_pointer);
     }
 cleanup_acquired:
     if (lock_acquired)

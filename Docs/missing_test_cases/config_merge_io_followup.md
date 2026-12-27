@@ -1,5 +1,7 @@
 # Config merge and writer follow-up
 
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
 Static Windows-workspace reconciliation of `config_merge.cpp` and `config_write.cpp` with the registered `Test/test_config.cpp` source (`mk/test/test_groups.mk:109`; global wildcard also includes it). No source, test, or build files were changed or run. The current source contains four merge registrations and six writer registrations (including the JSON/INI round trips, alias save, interleaved JSON, and optional-index fallback). Existing merge/persistence ledgers already enumerate broad argument, locking, allocation, representability, and atomic replacement coverage; this note adds only distinct uncovered assertions.
 
 ## Incremental cases

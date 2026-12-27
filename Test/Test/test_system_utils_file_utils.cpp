@@ -22,6 +22,7 @@
 
 #if defined(_WIN32) || defined(_WIN64)
 # include <direct.h>
+# include <io.h>
 #else
 # include <unistd.h>
 #endif
@@ -271,18 +272,36 @@ FT_TEST(test_su_copy_directory_recursive_replicates_structure)
 
 FT_TEST(test_su_inspect_permissions_reports_mode_bits)
 {
+    mode_t permissions = 0;
+#if defined(_WIN32) || defined(_WIN64)
     const char *path = "su_permissions_target.txt";
-    mode_t permissions;
-
     su_cleanup_path(path);
     FT_ASSERT_EQ(0, su_write_text_file(path, "permissions"));
-    FT_ASSERT_EQ(0, su_inspect_permissions(path, &permissions));
-#if defined(_WIN32) || defined(_WIN64)
-    FT_ASSERT((permissions & _S_IFREG) != 0);
+    const int32_t configured = _chmod(path, _S_IREAD);
 #else
-    FT_ASSERT((permissions & S_IFREG) != 0);
+    // Use native Linux storage even when the checkout is on a Windows mount.
+    char path[] = "/tmp/libft_permission_XXXXXX";
+    const int32_t descriptor = mkstemp(path);
+    FT_ASSERT(descriptor >= 0);
+    const int32_t configured = fchmod(descriptor, 0640);
+    const int32_t closed = close(descriptor);
+#endif
+    const int32_t inspected = su_inspect_permissions(path, &permissions);
+#if defined(_WIN32) || defined(_WIN64)
+    const int32_t restored = _chmod(path, _S_IREAD | _S_IWRITE);
 #endif
     su_cleanup_path(path);
+    FT_ASSERT_EQ(0, configured);
+    FT_ASSERT_EQ(0, inspected);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(0, restored);
+    FT_ASSERT((permissions & _S_IFREG) != 0);
+    FT_ASSERT_EQ(_S_IREAD, permissions & (_S_IREAD | _S_IWRITE));
+#else
+    FT_ASSERT_EQ(0, closed);
+    FT_ASSERT((permissions & S_IFREG) != 0);
+    FT_ASSERT_EQ(0640, permissions & 0777);
+#endif
     return (1);
 }
 

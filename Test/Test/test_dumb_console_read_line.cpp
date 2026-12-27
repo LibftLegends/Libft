@@ -60,3 +60,89 @@ FT_TEST(test_dumb_console_oversized_line_preserves_output)
     FT_ASSERT_EQ(FT_ERR_END_OF_FILE, test_dumb_console_read_line(buffer, sizeof(buffer)));
     return (1);
 }
+
+#include <sstream>
+
+namespace
+{
+struct captured_console : std::stringbuf
+{
+    int32_t syncs = 0;
+
+    int32_t sync() override
+    {
+        ++syncs;
+        return (0);
+    }
+};
+}
+
+// DCC-01
+FT_TEST(test_dumb_boundary_read_line_null)
+{
+    char buffer[8] = "old";
+    test_dumb_console_stage_line("kept\n");
+    auto *original = g_test_dumb_console_pending_line;
+    FT_ASSERT(original);
+    const auto result = test_dumb_console_read_line(ft_nullptr, sizeof(buffer));
+    const ft_bool retained = original == g_test_dumb_console_pending_line;
+    const auto retry = test_dumb_console_read_line(buffer, sizeof(buffer));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, result);
+    FT_ASSERT(retained);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry);
+    FT_ASSERT_STR_EQ("kept", buffer);
+    return (1);
+}
+
+// DCC-02
+FT_TEST(test_dumb_boundary_read_line_zero)
+{
+    char buffer[8] = "old";
+    test_dumb_console_stage_line("kept\n");
+    auto *original = g_test_dumb_console_pending_line;
+    FT_ASSERT(original);
+    const auto result = test_dumb_console_read_line(buffer, 0U);
+    const ft_bool retained = original == g_test_dumb_console_pending_line;
+    const auto retry = test_dumb_console_read_line(buffer, sizeof(buffer));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, result);
+    FT_ASSERT(retained);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry);
+    FT_ASSERT_STR_EQ("kept", buffer);
+    return (1);
+}
+
+// DCC-03
+FT_TEST(test_dumb_boundary_print_character)
+{
+    captured_console capture;
+    auto *previous = std::cout.rdbuf(&capture);
+    test_dumb_console_print_char('x');
+    std::cout.rdbuf(previous);
+    FT_ASSERT(capture.str() == "x");
+    FT_ASSERT_EQ(0, capture.syncs);
+    return (1);
+}
+
+// DCC-04
+FT_TEST(test_dumb_boundary_print_string)
+{
+    captured_console capture;
+    auto *previous = std::cout.rdbuf(&capture);
+    test_dumb_console_print_string("abc");
+    std::cout.rdbuf(previous);
+    FT_ASSERT(capture.str() == "abc");
+    FT_ASSERT_EQ(0, capture.syncs);
+    return (1);
+}
+
+// DCC-05
+FT_TEST(test_dumb_boundary_print_line)
+{
+    captured_console capture;
+    auto *previous = std::cout.rdbuf(&capture);
+    test_dumb_console_print_line("abc");
+    std::cout.rdbuf(previous);
+    FT_ASSERT(capture.str() == "abc\n");
+    FT_ASSERT_EQ(1, capture.syncs);
+    return (1);
+}

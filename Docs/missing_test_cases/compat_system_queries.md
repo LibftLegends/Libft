@@ -1,5 +1,7 @@
 # Compatebility system queries and small adapters
 
+See [implementation and verification results](compat_mapped_query_batch.md) for the current status of this original plan.
+
 This review adds **26 ordinary MISSING cases** and **one existing-body correction**, with no historical MISSING retirements. The [system adapters](../../Modules/Compatebility/Compatebility_system.cpp) were matched to the [public sysinfo tests](../../Test/Test/test_system_utils_sysinfo.cpp), [home lookup tests](../../Test/Test/test_system_utils_home.cpp), [system error mapping tests](../../Test/Test/test_compatebility_system_error_mapping.cpp), and [Encryption wipe tests](../../Test/Test/test_encryption_secure_wipe.cpp).
 
 Use narrowly scoped native-call shims and check the exact requested selector, output size, and result. Clear existing test overrides before exercising the native branches. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

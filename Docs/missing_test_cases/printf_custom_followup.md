@@ -1,5 +1,7 @@
 # Printf custom specifier follow-up
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 Scope: inventory of custom-specifier registration, dispatch, handler failures, and the unresolved PRT-O08 allocation-failure case. Static source and direct test-body review only; no source/tests/builds were changed or run.
 
 Evidence checked: `AGENTS.md`; `Docs/missing_test_cases/printf.md`; `Modules/Printf/printf.hpp`, `printf_custom_specifier.cpp`, `printf_engine.cpp`, `printf_format.cpp`, `printf_snprintf.cpp`, `printf_vsnprintf.cpp`, `printf_ft_fprintf.cpp`; direct bodies in `Test/Test/test_printf_additional_coverage.cpp`, `test_printf_fprintf.cpp`, and `test_printf_stress_allocation.cpp`.

@@ -41,6 +41,13 @@ class crypto_sha256
         int32_t final(uint8_t digest[32]) noexcept;
 #ifdef LIBFT_TEST_BUILD
         ft_bool test_state_is_wiped() const noexcept;
+        uint8_t test_state() const noexcept { return (this->_initialised_state); }
+        ft_bool test_has_prefix() const noexcept
+        {
+            return (this->_message_length_bytes == 1U && this->_buffer_size == 1U
+                && this->_buffer[0] == 'a');
+        }
+        static inline thread_local void (*test_on_destroy)(const crypto_sha256 &){};
 #endif
 };
 

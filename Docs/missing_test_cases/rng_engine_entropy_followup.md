@@ -1,5 +1,7 @@
 # RNG engine ownership and entropy publication
 
+[RNG engine and wrappers draft registrations](rng_provider_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [earlier RNG audit](rng.md) covers secure adapter errors, basic seed hashing, and existing fallback bodies. The [compatibility entropy audit](compat_entropy.md) owns native acquisition, generation, cleanup and interrupted-read faults. This page checks global engine state, public RNG wrappers, and output publication around those operations.
 
 ## Global engine ownership and seeding

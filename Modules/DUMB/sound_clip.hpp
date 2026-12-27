@@ -22,7 +22,7 @@ class ft_sound_clip
         uint8_t                  _initialised_state;
 
         int32_t                  prepare_thread_safety(void) noexcept;
-        uint32_t                 teardown_thread_safety(void) noexcept;
+        int32_t                 teardown_thread_safety(void) noexcept;
         void                     release_samples() noexcept;
 
     public:
@@ -43,8 +43,8 @@ class ft_sound_clip
         ft_size_t                get_size(void) const;
         const ft_sound_spec     *get_spec(void) const;
 
-        uint32_t                 enable_thread_safety() noexcept;
-        uint32_t                 disable_thread_safety() noexcept;
+        int32_t                 enable_thread_safety() noexcept;
+        int32_t                 disable_thread_safety() noexcept;
         ft_bool                  is_thread_safe() const noexcept;
 
 };

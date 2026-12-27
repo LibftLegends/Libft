@@ -1,5 +1,9 @@
 # DataBuffer ownership, recovery and proxy cases
 
+[CPP_class data records and proxies draft registrations](cpp_class_data_records_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data buffer ownership draft registrations](cpp_class_data_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed [DataBuffer implementation](../../Modules/CPP_class/cpp_class_data_buffer.cpp), [inline operators and proxy](../../Modules/CPP_class/class_data_buffer.hpp), [nested vector](../../Modules/Template/vector.hpp), [existing lifecycle bodies](../../Test/Test/test_cpp_class_data_buffer_lifecycle.cpp), [cross-prefix lifecycle cases](../../Test/Test/test_cpp_class_lifecycle_methods.cpp), and [record failure bodies](../../Test/Test/test_cpp_class_data_buffer_record_failures.cpp). Each case denotes one registration. U is default constructed, I is initialized and D follows checked explicit destruction. This follow-up adds cases beyond the accepted DB and CDB rows. Define DB-L18 and DB-L29 as the U receiver variants so the I and D variants below do not duplicate them.
 
 Use actual initialized objects and bounded record values. Establish buffer identity, cursor and ownership before injecting a failure. Compare resource ownership through the existing test-only fields and CMA controller before tearing the controller down. For lock failures use the recursive mutex error override after initial setup and restore it before reading any state through operational methods. Observe operation diagnostics before queries that overwrite them.

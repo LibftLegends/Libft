@@ -1,5 +1,7 @@
 # C++ file-stream helper follow-up
 
+[CPP_class file stream copy draft registrations](cpp_class_stream_copy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `Modules/CPP_class/class_file_stream.hpp` and `cpp_class_file_stream.cpp` only. The header declares three free functions: `ft_file_default_buffer_size`, `ft_file_stream_copy`, and `ft_file_stream_copy_into_buffer`. Their `ft_file` dependency is treated as fixture setup; this inventory does not audit the `ft_file` class.
 
 Direct assertion search: the only direct `FT_TEST` assertion found for these helpers is `FT_ASSERT_EQ(ft_file_default_buffer_size(), file_default_copy_buffer_size())` in `test_file_copy_buffer_size_matches_ft_file` (`Test/Test/test_file_utils.cpp`). It checks equality with the separate C helper, but does not assert the C++ helper's literal default value. No direct test calls either copy helper. The nearby C `file_copy_with_buffer` tests exercise a different implementation and do not establish C++ helper coverage.

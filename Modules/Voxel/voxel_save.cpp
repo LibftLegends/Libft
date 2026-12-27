@@ -10,6 +10,12 @@
 #include "../Errno/errno.hpp"
 #include "voxel_block_registry.hpp"
 #include "voxel_internal.hpp"
+#include "voxel_lifecycle_guard.hpp"
+#include "voxel_save_test.hpp"
+
+#ifdef LIBFT_TEST_BUILD
+thread_local voxel_save_probe voxel_save_trace = {};
+#endif
 
 static const uint32_t VOXEL_SAVE_MAGIC = UINT32_C(0x54434F4E);
 static const uint32_t VOXEL_SAVE_VERSION = 12U;
@@ -171,6 +177,10 @@ static int32_t voxel_save_append_template(ft_byte_buffer &buffer,
         || (tree_template->block_count != 0U
             && tree_template->blocks == ft_nullptr))
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    voxel_save_trace.templates++;
+    voxel_save_trace.template_start = buffer.size();
+#endif
     error_code = buffer.append_u32_le(tree_template->block_count);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -487,8 +497,7 @@ int32_t voxel_generation_config_serialize(
     uint32_t index;
     int32_t error_code;
 
-    if (config.is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_serialize config");
     if (voxel_generation_config_is_valid(config) == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
     error_code = buffer.clear();
@@ -1167,8 +1176,6 @@ int32_t voxel_generation_config_deserialize(
     uint32_t version;
     int32_t error_code;
 
-    if (buffer.is_initialised() == FT_FALSE)
-        return (FT_ERR_INVALID_STATE);
     error_code = buffer.reset_read_position();
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -1182,6 +1189,26 @@ int32_t voxel_generation_config_deserialize(
             && version != 8U && version != 7U))
         return (FT_ERR_INVALID_ARGUMENT);
     return (voxel_save_read_config(config, buffer, version));
+}
+
+static int32_t voxel_save_close(FILE *file) noexcept
+{
+    const int32_t result = fclose(file);
+#ifdef LIBFT_TEST_BUILD
+    voxel_save_trace.closes++;
+    if (voxel_save_trace.fail_close)
+        return (EOF);
+#endif
+    return (result);
+}
+
+static int32_t voxel_save_stream_error(FILE *file) noexcept
+{
+#ifdef LIBFT_TEST_BUILD
+    if (voxel_save_trace.stream_error)
+        return (1);
+#endif
+    return (ferror(file));
 }
 
 int32_t voxel_generation_config_save_file(const char *file_path,
@@ -1199,14 +1226,24 @@ int32_t voxel_generation_config_save_file(const char *file_path,
     error_code = voxel_generation_config_serialize(config, buffer);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
+#ifdef LIBFT_TEST_BUILD
+    if (voxel_save_trace.fail_open)
+        return (FT_ERR_IO);
+#endif
     file = fopen(file_path, "wb");
     if (file == ft_nullptr)
         return (FT_ERR_IO);
     (void)setvbuf(file, ft_nullptr, _IONBF, 0U);
     const ft_size_t length = buffer.size();
+    ft_size_t requested = length;
+#ifdef LIBFT_TEST_BUILD
+    voxel_save_trace.writes++;
+    if (voxel_save_trace.short_write && requested > 0U)
+        requested--;
+#endif
     const ft_size_t written = fwrite(buffer.data(), 1U,
-        FT_UINT64_TO_NATIVE_SIZE_CAST(length), file);
-    if (fclose(file) != 0 || written != length)
+        FT_UINT64_TO_NATIVE_SIZE_CAST(requested), file);
+    if (voxel_save_close(file) != 0 || written != length)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
 }
@@ -1215,9 +1252,21 @@ static int32_t voxel_save_read_exact(uint8_t *destination,
     ft_size_t length, void *context) noexcept
 {
     FILE *file = static_cast<FILE *>(context);
-    if (fread(destination, 1U, FT_UINT64_TO_NATIVE_SIZE_CAST(length), file) != length)
+    ft_size_t requested = length;
+#ifdef LIBFT_TEST_BUILD
+    voxel_save_trace.reads++;
+    if (voxel_save_trace.short_read && requested > 0U)
+        requested--;
+#endif
+    if (fread(destination, 1U, FT_UINT64_TO_NATIVE_SIZE_CAST(requested), file) != length)
         return (FT_ERR_IO);
-    if (fgetc(file) != EOF || ferror(file) != 0)
+    int32_t next = fgetc(file);
+#ifdef LIBFT_TEST_BUILD
+    voxel_save_trace.probes++;
+    if (voxel_save_trace.extra_byte)
+        next = 0;
+#endif
+    if (next != EOF || voxel_save_stream_error(file) != 0)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
 }
@@ -1231,15 +1280,21 @@ static int32_t voxel_save_read_stream(FILE *file, ft_byte_buffer &buffer) noexce
     while (1)
     {
         const ft_size_t read_count = fread(bytes, 1U, sizeof(bytes), file);
+#ifdef LIBFT_TEST_BUILD
+        voxel_save_trace.reads++;
+#endif
         if (read_count > 0U)
         {
             error_code = buffer.append(bytes, read_count);
             if (error_code != FT_ERR_SUCCESS)
                 return (error_code);
         }
+#ifdef LIBFT_TEST_BUILD
+        voxel_save_trace.streamed += read_count;
+#endif
         if (read_count < sizeof(bytes))
         {
-            if (ferror(file) != 0)
+            if (voxel_save_stream_error(file) != 0)
                 return (FT_ERR_IO);
             return (FT_ERR_SUCCESS);
         }
@@ -1257,17 +1312,30 @@ int32_t voxel_generation_config_load_file(const char *file_path,
     ft_byte_buffer buffer;
     ft_size_t length;
     int32_t error_code;
-    if (cmp_file_stream_size(file, &length) == FT_ERR_SUCCESS && length != 0U)
+    ft_size_t known_length = 0U;
+    if (cmp_file_stream_size(file, &length) == FT_ERR_SUCCESS)
+        known_length = length;
+#ifdef LIBFT_TEST_BUILD
+    voxel_save_trace.discovered = known_length;
+    if (voxel_save_trace.stream_only)
+        known_length = 0U;
+#endif
+    if (known_length != 0U)
     {
         (void)setvbuf(file, ft_nullptr, _IONBF, 0U);
         error_code = buffer.initialize_from_reader(length, voxel_save_read_exact, file);
     }
     else
         error_code = voxel_save_read_stream(file, buffer);
-    if (fclose(file) != 0 && error_code == FT_ERR_SUCCESS)
+    if (voxel_save_close(file) != 0 && error_code == FT_ERR_SUCCESS)
         error_code = FT_ERR_IO;
     if (error_code == FT_ERR_SUCCESS)
+    {
+#ifdef LIBFT_TEST_BUILD
+        voxel_save_trace.decodes++;
+#endif
         error_code = voxel_generation_config_deserialize(config, buffer);
+    }
     return (error_code);
 }
 

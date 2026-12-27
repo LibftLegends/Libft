@@ -70,6 +70,7 @@ class game_script_context
 
 class game_script_bridge
 {
+    friend class voxel_lifecycle_guard;
     #ifdef LIBFT_TEST_BUILD
         public:
     #else

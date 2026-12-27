@@ -380,7 +380,7 @@ FT_TEST(test_task_scheduler_tracing_schedule_after)
                 FT_ASSERT(!timer_flags[index]);
             index += 1;
         }
-        handle_value = ft_scheduled_task_handle();
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, handle_value.destroy());
         FT_ASSERT_EQ(FT_ERR_SUCCESS, future_value.destroy());
         FT_ASSERT_EQ(FT_ERR_SUCCESS, scheduler_instance.destroy());
     }

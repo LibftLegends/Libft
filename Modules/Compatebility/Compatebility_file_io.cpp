@@ -28,6 +28,7 @@ static int32_t cmp_report_file_io_error(int32_t native_error, int32_t *system_er
 
 #if defined(_WIN32) || defined(_WIN64)
 # include <atomic>
+# include "compatebility_io_test_hooks.hpp"
 # include <windows.h>
 # include <stdio.h>
 # include <io.h>
@@ -68,6 +69,7 @@ HANDLE cmp_retrieve_handle(int32_t file_descriptor)
 
 static int32_t cmp_open_internal(const char *path_name, int32_t flags, int32_t mode)
 {
+    char local_path[MAX_PATH];
     char *native_path;
     int32_t translate_error;
     DWORD desired_access;
@@ -85,13 +87,32 @@ static int32_t cmp_open_internal(const char *path_name, int32_t flags, int32_t m
         g_last_open_error = ERROR_INVALID_PARAMETER;
         return (-1);
     }
-    native_path = ft_nullptr;
-    translate_error = cmp_translate_path_to_native(path_name, &native_path);
-    if (translate_error != FT_ERR_SUCCESS)
+    const char *relative_path = path_name;
+    if (*relative_path == '/' || *relative_path == '\\')
+        ++relative_path;
+    const ft_size_t length = ft_strlen_size_t(relative_path);
+    if (length < sizeof(local_path))
     {
-        g_last_open_error = ERROR_INVALID_NAME;
-        g_last_open_error_code = translate_error;
-        return (-1);
+        ft_size_t index = 0;
+        while (index < length)
+        {
+            local_path[index] = relative_path[index];
+            if (local_path[index] == '/')
+                local_path[index] = '\\';
+            ++index;
+        }
+        local_path[length] = '\0';
+        native_path = local_path;
+    }
+    else
+    {
+        translate_error = cmp_translate_path_to_native(path_name, &native_path);
+        if (translate_error != FT_ERR_SUCCESS)
+        {
+            g_last_open_error = ERROR_INVALID_NAME;
+            g_last_open_error_code = translate_error;
+            return (-1);
+        }
     }
     desired_access = 0;
     creation_disposition = 0;
@@ -128,7 +149,8 @@ static int32_t cmp_open_internal(const char *path_name, int32_t flags, int32_t m
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, ft_nullptr, creation_disposition,
         flags_and_attributes, ft_nullptr);
     open_error = file_handle == INVALID_HANDLE_VALUE ? GetLastError() : 0U;
-    cma_free(native_path);
+    if (native_path != local_path)
+        cma_free(native_path);
     if (file_handle == INVALID_HANDLE_VALUE)
     {
         g_last_open_error = static_cast<int32_t>(open_error);
@@ -143,7 +165,11 @@ static int32_t cmp_open_internal(const char *path_name, int32_t flags, int32_t m
         open_flags |= _O_RDONLY;
     if (flags & O_APPEND)
         open_flags |= _O_APPEND;
+#ifdef LIBFT_TEST_BUILD
+    file_descriptor = g_cmp_attach_descriptor(reinterpret_cast<intptr_t>(file_handle), open_flags);
+#else
     file_descriptor = _open_osfhandle(reinterpret_cast<intptr_t>(file_handle), open_flags);
+#endif
     if (file_descriptor < 0)
     {
         g_last_open_error = errno;
@@ -420,6 +446,8 @@ int32_t cmp_prepare_file_copy_destination(int32_t source, int32_t destination,
 {
     regular_file_pair = FT_FALSE;
 #if defined(_WIN32) || defined(_WIN64)
+    if (destination < 0 || source < 0)
+        return (-1);
     const HANDLE output = reinterpret_cast<HANDLE>(_get_osfhandle(destination));
     const DWORD output_type = GetFileType(output);
     if (output_type == FILE_TYPE_PIPE || output_type == FILE_TYPE_CHAR)
@@ -427,7 +455,10 @@ int32_t cmp_prepare_file_copy_destination(int32_t source, int32_t destination,
     if (output_type != FILE_TYPE_DISK)
         return (-1);
     const HANDLE input = reinterpret_cast<HANDLE>(_get_osfhandle(source));
-    const ft_bool regular_input = GetFileType(input) == FILE_TYPE_DISK;
+    const DWORD input_type = GetFileType(input);
+    if (input_type == FILE_TYPE_UNKNOWN)
+        return (-1);
+    const ft_bool regular_input = input_type == FILE_TYPE_DISK;
     if (regular_input && cmp_distinct_disk_files(input, output) == FT_FALSE)
         return (-1);
     if (SetEndOfFile(output) == 0)
@@ -460,7 +491,8 @@ int32_t cmp_file_descriptor_size(int32_t descriptor, ft_size_t *size_out) noexce
 #if defined(_WIN32) || defined(_WIN64)
     const HANDLE handle = reinterpret_cast<HANDLE>(_get_osfhandle(descriptor));
     LARGE_INTEGER length;
-    if (GetFileSizeEx(handle, &length) == 0 || length.QuadPart < 0)
+    if (GetFileType(handle) != FILE_TYPE_DISK
+        || GetFileSizeEx(handle, &length) == 0 || length.QuadPart < 0)
         return (FT_ERR_IO);
     *size_out = static_cast<ft_size_t>(length.QuadPart);
 #else
@@ -494,6 +526,9 @@ int32_t cmp_file_stream_seek_absolute(FILE *stream, ft_size_t position) noexcept
 #if defined(_WIN32) || defined(_WIN64)
     if (position > static_cast<ft_size_t>(FT_LLONG_MAX))
         return (FT_ERR_OUT_OF_RANGE);
+    const int32_t descriptor = _fileno(stream);
+    if (descriptor < 0 || GetFileType(reinterpret_cast<HANDLE>(_get_osfhandle(descriptor))) == FILE_TYPE_PIPE)
+        return (FT_ERR_IO);
     if (_fseeki64(stream, static_cast<int64_t>(position), SEEK_SET) != 0)
         return (FT_ERR_IO);
 #else

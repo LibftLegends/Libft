@@ -1,5 +1,7 @@
 # Regex test case census (Windows)
 
+[Verified cases and current lifecycle contract](regex_implementation_batch.md) supersede the original coverage estimates below.
+
 Scope is every public declaration in `Modules/Regex/regex.hpp`, its implementation in `regex.cpp`, and registered body `Test/Test/test_regex_count_matches.cpp`. Docs-only audit; no source/tests/builds were changed or run.
 
 ## Count and historical reconciliation
@@ -27,8 +29,8 @@ Each row is one independently assertable method/input or output-state behavior. 
 | REG-O11 | `regex_replace_all`: null replacement | Returns `FT_ERR_INVALID_POINTER`; initialized output remains unchanged. | No null-argument body found. Guard precedes compilation/assignment. |
 | REG-O12 | `regex_replace_all`: null text | Returns `FT_ERR_INVALID_POINTER`; output remains unchanged. | Same guard; no direct assertion. |
 | REG-O13 | `regex_replace_all`: null output | Returns `FT_ERR_INVALID_POINTER`. | Same guard; no direct assertion. |
-| REG-O14 | `regex_replace_all`: non-null but uninitialized `ft_string` output | Require the string argument lifecycle abort before regex compilation. | Existing implementation returns `FT_ERR_NOT_INITIALISED`. Existing replacement tests use an active output; this API assigns to existing storage. |
-| REG-L01 | `regex_replace_all`: non-null, explicitly destroyed `ft_string` output | Require the string argument lifecycle abort before regex compilation. | Use valid small inputs and a real destroyed string. Existing C++ source may defer rejection to assignment after regex work. |
+| REG-O14 | Uninitialized replacement output | A valid replacement reaches `ft_string::assign` and aborts. | The caller owns initialization. The wrapper validates pointers and delegates lifecycle enforcement to the class. |
+| REG-L01 | Destroyed replacement output | A valid replacement reaches `ft_string::assign` and aborts. | Initialize and destroy a real string before calling the wrapper. |
 | REG-O15 | `regex_replace_all`: malformed syntax | Returns `FT_ERR_INVALID_ARGUMENT`; initialized output retains its prior bytes. | Compile precedes replacement and `assign`; no malformed-pattern replacement assertion. |
 | REG-O16 | `regex_capture_count`: null pattern | Returns `FT_ERR_INVALID_POINTER`; count sentinel unchanged. | Existing body checks valid pattern only. |
 | REG-O17 | `regex_capture_count`: null count output | Returns `FT_ERR_INVALID_POINTER`. | No direct null-output assertion. |

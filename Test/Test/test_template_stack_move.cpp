@@ -85,9 +85,10 @@ static std::vector<int> drain_stack(stack_type &stack_instance)
     std::vector<int> drained;
     while (!stack_instance.empty())
     {
-        drained.push_back(stack_instance.pop());
+        const auto value = stack_instance.pop();
         if (stack_instance.get_error() != FT_ERR_SUCCESS)
-            break;
+            return (std::vector<int>{});
+        drained.push_back(value);
     }
     return (drained);
 }
@@ -105,6 +106,7 @@ FT_TEST(test_ft_stack_move_constructor_rebuilds_mutex)
 
     std::vector<int> drained = drain_stack(destination_stack);
     FT_ASSERT_EQ(values.size(), drained.size());
+    FT_ASSERT(drained == std::vector<int>(values.rbegin(), values.rend()));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stack.initialize());
     FT_ASSERT_EQ(false, source_stack.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stack.destroy());
@@ -130,6 +132,7 @@ FT_TEST(test_ft_stack_move_assignment_rebuilds_mutex)
 
     std::vector<int> drained = drain_stack(destination_stack);
     FT_ASSERT_EQ(source_values.size(), drained.size());
+    FT_ASSERT(drained == std::vector<int>(source_values.rbegin(), source_values.rend()));
     FT_ASSERT(destination_stack.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stack.initialize());
     FT_ASSERT_EQ(false, source_stack.is_thread_safe());
@@ -154,6 +157,7 @@ FT_TEST(test_ft_stack_move_preserves_disabled_thread_safety)
     FT_ASSERT_EQ(false, source_stack.is_thread_safe());
     std::vector<int> drained = drain_stack(destination_stack);
     FT_ASSERT_EQ(values.size(), drained.size());
+    FT_ASSERT(drained == std::vector<int>(values.rbegin(), values.rend()));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination_stack.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source_stack.destroy());
     return (1);

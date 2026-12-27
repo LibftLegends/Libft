@@ -26,6 +26,23 @@ static void destroy_big_number_result(ft_big_number *number)
     return ;
 }
 
+// MATH-IC-01
+FT_TEST(test_math_big_gcd_both_zero_status)
+{
+    ft_big_number left;
+    ft_big_number right;
+    INIT_BIG_NUMBER(left);
+    INIT_BIG_NUMBER(right);
+    int32_t status = FT_ERR_INTERNAL;
+    ft_big_number *result = math_big_gcd(left, right, status);
+    FT_ASSERT(result != ft_nullptr);
+    const int32_t comparison = std::strcmp(result->c_str(), "0");
+    destroy_big_number_result(result);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, status);
+    FT_ASSERT_EQ(0, comparison);
+    return (1);
+}
+
 FT_TEST(test_math_big_gcd_large_operands)
 {
     ft_big_number first_number;

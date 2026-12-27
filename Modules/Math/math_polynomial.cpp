@@ -269,14 +269,7 @@ int32_t ft_cubic_spline::move(ft_cubic_spline &other) noexcept
         index += 1U;
     }
     if (error == FT_ERR_SUCCESS && !can_transfer)
-    {
-        index = 0U;
-        while (index < VECTOR_COUNT)
-        {
-            source[index]->clear();
-            index += 1U;
-        }
-    }
+        error = ft_vector<double>::clear_all(source);
     (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
     if (error != FT_ERR_SUCCESS)
         (void)this->destroy();

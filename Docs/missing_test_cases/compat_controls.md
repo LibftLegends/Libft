@@ -1,5 +1,7 @@
 # Compatebility native input controls
 
+See the [native input control results](compat_controls_batch.md) for current Compatebility test coverage.
+
 This review adds **26 ordinary MISSING cases** and **one existing-body correction**. The DUMB public polling and edge detection cases retain their existing count. No historical MISSING rows are retired.
 
 The [Windows](../../Modules/Compatebility/Compatebility_dumb_controls_win32.cpp), [X11](../../Modules/Compatebility/Compatebility_dumb_controls_linux_x11.cpp), and [macOS](../../Modules/Compatebility/Compatebility_dumb_controls_platform_macos.mm) adapters were matched to the [Windows mouse tests](../../Test/Test/test_dumb_controls_win32_mouse_poll.cpp) and [DUMB polling tests](../../Test/Test/test_dumb_controls_mouse_delta.cpp). The DUMB polling bodies replace the platform functions, so they verify wrapper state and edge detection. Use fake windows, recorded native calls, and ordinary in-memory samples. Avoid changing the user's cursor, capture, or display. Linux and macOS cases have source and test-body evidence only under the current Windows-only execution requirement.

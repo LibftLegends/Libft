@@ -85,7 +85,7 @@ class ft_render_window
         void                         *_platform_state = ft_nullptr;
         void                         reset_render_window_runtime(void) noexcept;
         int32_t                      prepare_thread_safety(void) noexcept;
-        uint32_t                     teardown_thread_safety(void) noexcept;
+        int32_t                     teardown_thread_safety(void) noexcept;
 
     public:
         ft_render_window(void);
@@ -116,8 +116,8 @@ class ft_render_window
 
         int32_t                      set_fullscreen(ft_bool enabled);
 
-        uint32_t                     enable_thread_safety() noexcept;
-        uint32_t                     disable_thread_safety() noexcept;
+        int32_t                     enable_thread_safety() noexcept;
+        int32_t                     disable_thread_safety() noexcept;
         ft_bool                      is_thread_safe() const noexcept;
 
         ft_bool                      should_close(void) const;

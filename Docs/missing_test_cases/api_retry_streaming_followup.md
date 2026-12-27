@@ -1,5 +1,9 @@
 # API Retry, Streaming, and Metrics Follow-up
 
+[API retry loopback draft registrations](api_retry_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[API streaming and metrics draft registrations](api_metrics_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `api_retry_policy` request behavior, retry-enabled request paths, streaming callback dispatch, and `api_request_metrics_guard`. This source/body inventory reviewed `Libft/AGENTS.md`, `Modules/API/api.hpp`, the relevant API implementations and README, `Docs/missing_test_cases/api_lifecycle.md`, API retry/streaming/metrics registered tests, and existing request transport hooks. Fixtures use finite local HTTP servers or cooperative in-process hooks; none uses an external service. No code, tests, builds, or rollups were changed.
 
 ## Existing coverage and boundaries

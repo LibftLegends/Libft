@@ -1,11 +1,12 @@
 #include "time.hpp"
+#include "time_clock_test_hooks.hpp"
 
 ft_bool time_get_monotonic_wall_anchor(t_monotonic_time_point &anchor_monotonic,
     int64_t &anchor_wall_ms)
 {
-    const int64_t before = time_monotonic();
+    const int64_t before = TIME_ANCHOR_READ();
     const int64_t wall = time_now_ms();
-    const int64_t after = time_monotonic();
+    const int64_t after = TIME_ANCHOR_READ();
     int64_t elapsed;
     if (__builtin_sub_overflow(after, before, &elapsed)
         || elapsed == INT64_MIN || elapsed == INT64_MAX)

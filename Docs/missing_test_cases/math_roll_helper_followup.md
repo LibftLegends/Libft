@@ -1,5 +1,7 @@
 # Math roll helper follow-up
 
+[Math roll expressions and helpers draft registrations](math_roll_boundaries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static inventory of the current registered bodies in `test_math_roll.cpp`, `test_math_roll_validate.cpp`, `test_math_roll_validate_utils.cpp`, and `test_math_roll_utilities.cpp`, compared with `math_internal.hpp`, roll parser/validation utilities, `math_roll_ordinary_remaining.md`, and `math_roll_allocation_followup.md`. Native Windows source inspection only. No source/test changes or builds were made. Fixtures below are bounded, valid C strings; no result depends on an unbounded allocation or random distribution.
 
 ## Direct helper coverage already registered

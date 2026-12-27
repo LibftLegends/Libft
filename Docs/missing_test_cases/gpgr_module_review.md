@@ -1,5 +1,7 @@
 # GPGR broader review
 
+**Eight shader and loader cases passed. All [39 window cases](gpgr_window_batch.md) also passed.** See the [GPGR shaders and loader results](gpgr_shader_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 | Checklist | Accepted missing registrations | Lifecycle and ownership subset | Existing registrations to correct |
 |---|---:|---:|---:|
 | [Historical shader destination state](gpgr.md) | 1 | 1 | 0 |

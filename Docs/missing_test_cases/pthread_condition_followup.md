@@ -1,5 +1,7 @@
 # PThread condition-variable follow-up
 
+[PThread condition variable boundaries draft registrations](pthread_condition_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This review adds **24 MISSING cases** (six lifecycle, 18 ordinary) and **two existing-body corrections**. PS-C05 was provisional and is now specified as PCV-06 with a scoped native-call fixture. The existing condition-variable, timeout, and queue entries keep their counts. No historical MISSING rows are retired.
 
 The [condition owner](../../Modules/PThread/pthread_condition_variable.cpp) and [thin native wrappers](../../Modules/PThread/pthread_condition.cpp) were matched to the [condition-owner tests](../../Test/Test/test_pthread_condition_variable_thread_safety.cpp), [native-wrapper tests](../../Test/Test/test_pthread_condition.cpp), and [prior synchronization audit](pthread_synchronization.md). The class uses lazy native initialization. It does not expose an explicit initialize/destroy state machine.

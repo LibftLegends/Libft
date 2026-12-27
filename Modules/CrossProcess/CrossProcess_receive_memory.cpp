@@ -1,4 +1,5 @@
 #include "cross_process_layout.hpp"
+#include "../CPP_class/string_pair_stage.hpp"
 #include "../Basic/limits.hpp"
 #include "../CMA/CMA.hpp"
 #include "../Compatebility/compatebility_cross_process.hpp"
@@ -26,10 +27,11 @@ int32_t cp_receive_memory(int32_t socket_file_descriptor, cross_process_read_res
         return (status);
     }
 
-    ft_string staged_name;
-    ft_string staged_payload;
+    ft_string_pair_stage staged;
     char *payload_buffer = ft_nullptr;
-    status = staged_name.initialize(message.shared_memory_name);
+    status = staged._first.initialize(message.shared_memory_name);
+    if (status == FT_ERR_SUCCESS)
+        status = staged._second.initialize();
     if (status == FT_ERR_SUCCESS)
     {
         payload_buffer = static_cast<char *>(cma_malloc(layout.readable_length + 1U));
@@ -38,7 +40,7 @@ int32_t cp_receive_memory(int32_t socket_file_descriptor, cross_process_read_res
         else
         {
             payload_buffer[layout.readable_length] = '\0';
-            status = ft_string_take_owned_buffer(staged_payload, payload_buffer, layout.readable_length);
+            status = ft_string_take_owned_buffer(staged._second, payload_buffer, layout.readable_length);
             if (status != FT_ERR_SUCCESS)
                 cma_free(payload_buffer);
         }
@@ -55,23 +57,19 @@ int32_t cp_receive_memory(int32_t socket_file_descriptor, cross_process_read_res
         {
             unsigned char *source = mapping.mapping_address + layout.data_offset;
             (void)ft_memcpy(payload_buffer, source, layout.readable_length);
-            (void)ft_memset(source, 0, layout.readable_length);
-            result.consumed = FT_TRUE;
+            status = staged.publish(result.shared_memory_name, result.payload);
+            if (status == FT_ERR_SUCCESS)
+            {
+                (void)ft_memset(source, 0, layout.readable_length);
+                result.consumed = FT_TRUE;
+            }
         }
         const int32_t unlock_status = cmp_cross_process_unlock_mutex(message, &mapping, &mutex_state);
-        if (unlock_status != FT_ERR_SUCCESS)
+        if (status == FT_ERR_SUCCESS && unlock_status != FT_ERR_SUCCESS)
             status = unlock_status;
     }
     const int32_t close_status = cmp_cross_process_close_mapping(&mapping);
-    if (result.consumed == FT_TRUE)
-    {
-        int32_t publish_status = result.shared_memory_name.move(staged_name);
-        if (publish_status == FT_ERR_SUCCESS)
-            publish_status = result.payload.move(staged_payload);
-        if (status == FT_ERR_SUCCESS)
-            status = publish_status;
-    }
-    if (close_status != FT_ERR_SUCCESS)
+    if (status == FT_ERR_SUCCESS && close_status != FT_ERR_SUCCESS)
         return (close_status);
     return (status);
 }

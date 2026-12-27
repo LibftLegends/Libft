@@ -353,6 +353,9 @@ void game_map3d::toggle_obstacle(ft_size_t x, ft_size_t y, ft_size_t z,
     int32_t new_value;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_map3d::toggle_obstacle");
+    if (listener != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(listener->_initialised_state,
+        "game_map3d::toggle_obstacle");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -488,4 +491,9 @@ void game_map3d::deallocate()
     this->_height = 0U;
     this->_depth = 0U;
     return ;
+}
+
+uint8_t game_map3d::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

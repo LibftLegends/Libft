@@ -1,4 +1,5 @@
 #include "system_utils.hpp"
+#include "system_utils_env_test_hooks.hpp"
 #include "../Basic/basic.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
@@ -21,10 +22,18 @@
 static pthread_mutex_t g_env_mutex = PTHREAD_MUTEX_INITIALIZER;
 #pragma GCC diagnostic pop
 
+#ifdef LIBFT_TEST_BUILD
+thread_local su_environment_probe *su_environment_probe_for_test = ft_nullptr;
+#endif
+
 static int32_t su_environment_lock_mutex(void)
 {
     int32_t pthread_error;
 
+#ifdef LIBFT_TEST_BUILD
+    if (su_environment_probe_for_test && su_environment_probe_for_test->lock_error)
+        return (cmp_map_system_error_to_ft(su_environment_probe_for_test->lock_error));
+#endif
     pthread_error = pthread_mutex_lock(&g_env_mutex);
     if (pthread_error != 0)
         return (cmp_map_system_error_to_ft(pthread_error));
@@ -36,6 +45,10 @@ static int32_t su_environment_unlock_mutex(void)
     int32_t pthread_error;
 
     pthread_error = pthread_mutex_unlock(&g_env_mutex);
+#ifdef LIBFT_TEST_BUILD
+    if (pthread_error == 0 && su_environment_probe_for_test)
+        pthread_error = su_environment_probe_for_test->unlock_error;
+#endif
     if (pthread_error != 0)
         return (cmp_map_system_error_to_ft(pthread_error));
     return (FT_ERR_SUCCESS);
@@ -53,6 +66,13 @@ void su_environment_disable_thread_safety(void)
 
 static char **su_environment_entries(void)
 {
+#ifdef LIBFT_TEST_BUILD
+    if (su_environment_probe_for_test)
+    {
+        ++su_environment_probe_for_test->enumerations;
+        return (su_environment_probe_for_test->entries);
+    }
+#endif
     return (cmp_get_environ_entries());
 }
 
@@ -237,6 +257,10 @@ struct s_environment_change
 
 static int32_t su_environment_apply_change(const s_environment_change &change)
 {
+#ifdef LIBFT_TEST_BUILD
+    if (su_environment_probe_for_test && su_environment_probe_for_test->apply)
+        return (su_environment_probe_for_test->apply(change.name.c_str(), change.value));
+#endif
     if (change.value != ft_nullptr)
         return (cmp_setenv(change.name.c_str(), change.value, 1));
     const int32_t result = cmp_unsetenv(change.name.c_str());
@@ -285,7 +309,14 @@ static int32_t su_environment_restore_entries(const ft_vector<ft_string> &snapsh
             value = ft_nullptr;
 #endif
         if (saved.empty())
+        {
+#ifdef LIBFT_TEST_BUILD
+            if (su_environment_probe_for_test)
+                su_environment_probe_for_test->parsed_bytes =
+                    snapshot_count * sizeof(s_environment_saved_entry);
+#endif
             saved.reserve(FT_UINT64_TO_NATIVE_SIZE_CAST(snapshot_count));
+        }
         saved.push_back({text.substr(0, separator), value, FT_FALSE});
     }
 
@@ -329,7 +360,17 @@ static int32_t su_environment_restore_entries(const ft_vector<ft_string> &snapsh
     for (const s_environment_saved_entry &entry : saved)
     {
         if (entry.value != ft_nullptr && entry.matches == FT_FALSE)
+        {
+#ifdef LIBFT_TEST_BUILD
+            if (su_environment_probe_for_test && changes.empty())
+            {
+                su_environment_probe_for_test->change_bytes = sizeof(s_environment_change);
+                if (su_environment_probe_for_test->before_change)
+                    su_environment_probe_for_test->before_change();
+            }
+#endif
             changes.push_back({std::string(entry.name), entry.value});
+        }
     }
 
     auto change = changes.begin();

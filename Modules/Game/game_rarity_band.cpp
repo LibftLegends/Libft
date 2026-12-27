@@ -11,16 +11,16 @@ game_rarity_band::game_rarity_band() noexcept
     : _rarity(0), _value_multiplier(1.0), _mutex(ft_nullptr),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
 game_rarity_band::~game_rarity_band() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return ;
+    const int32_t previous = game_rarity_band::_last_error;
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
+    this->set_error(previous);
     return ;
 }
 
@@ -86,6 +86,8 @@ int32_t game_rarity_band::move(game_rarity_band &other) noexcept
     }
     if (&other == this)
         return (FT_ERR_SUCCESS);
+    if (other._mutex != ft_nullptr && other._mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     const int32_t result = this->initialize(static_cast<const game_rarity_band &>(other));
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -139,6 +141,8 @@ int32_t game_rarity_band::destroy() noexcept
         return (FT_ERR_SUCCESS);
     }
     disable_error = this->disable_thread_safety();
+    if (disable_error == FT_ERR_THREAD_BUSY)
+        return (this->set_error(disable_error));
     this->_rarity = 0;
     this->_value_multiplier = 1.0;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -185,6 +189,8 @@ int32_t game_rarity_band::disable_thread_safety() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    if (this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     destroy_error = this->_mutex->destroy();
     delete this->_mutex;
     this->_mutex = ft_nullptr;

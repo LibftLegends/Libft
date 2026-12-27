@@ -22,6 +22,9 @@ int32_t file_get_size(const char *path, ft_size_t *size)
     int32_t error_code;
 
     result = cmp_file_get_size(path, size, &error_code);
+    // Keep the public size-only API's established missing-file status.
+    if (result == FT_ERR_NOT_FOUND)
+        return (FT_ERR_IO);
     if (result != FT_ERR_SUCCESS && error_code == FT_ERR_SUCCESS)
         return (FT_ERR_IO);
     if (result != FT_ERR_SUCCESS)

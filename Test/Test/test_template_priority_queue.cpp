@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Template/priority_queue.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -193,14 +194,19 @@ FT_TEST(test_ft_priority_queue_matches_reference_across_growth_and_duplicate_key
 
 FT_TEST(test_ft_priority_queue_reserve_retains_existing_heap)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_priority_queue<int32_t> queue;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.initialize());
     queue.push(5);
     queue.push(8);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.get_error());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const auto attempts = heap.control.allocation_attempts;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     const int32_t reserve_error = queue.reserve(32U);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(attempts + 1U, heap.control.allocation_attempts);
+    FT_ASSERT_EQ(32U * sizeof(int32_t), heap.control.denied_size);
+    FT_ASSERT_EQ(1U, heap.control.allocation_slots);
     FT_ASSERT_EQ(FT_ERR_PRIORITY_QUEUE_NO_MEMORY, reserve_error);
     FT_ASSERT_EQ(2U, queue.capacity());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.reserve(32U));
@@ -215,16 +221,21 @@ FT_TEST(test_ft_priority_queue_reserve_retains_existing_heap)
 
 FT_TEST(test_ft_priority_queue_rejects_overflow_and_retries_failed_growth)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_priority_queue<uint64_t> oversized(FT_SYSTEM_SIZE_MAX / sizeof(uint64_t) + 1U);
     FT_ASSERT_EQ(FT_ERR_PRIORITY_QUEUE_NO_MEMORY, oversized.initialize());
     ft_priority_queue<uint64_t> queue(1U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.initialize());
     queue.push(17U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queue.get_error());
-    cma_set_alloc_limit(1U);
+    const auto attempts = heap.control.allocation_attempts;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
     queue.push(29U);
     const int32_t allocation_error = queue.get_error();
-    cma_set_alloc_limit(0U);
+    FT_ASSERT_EQ(attempts + 1U, heap.control.allocation_attempts);
+    FT_ASSERT_EQ(2U * sizeof(uint64_t), heap.control.denied_size);
+    FT_ASSERT_EQ(1U, heap.control.allocation_slots);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, allocation_error);
     FT_ASSERT_EQ(1U, queue.size());
     FT_ASSERT_EQ(17U, queue.top());

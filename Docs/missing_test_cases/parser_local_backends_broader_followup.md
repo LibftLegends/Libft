@@ -1,5 +1,7 @@
 # Parser local memory/file backend follow-up
 
+[Parser local backends draft registrations](parser_local_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static native Windows inventory only. Reviewed `Libft/AGENTS.md`, `document_backend.hpp`, `parser_document_backend.cpp`, `cpp_class_string_methods.cpp`, `test_parser_document_backend.cpp`, `parser_module.md`, `parser_followup.md`, and `parser_allocation_and_io_cases.md`. No builds or tests were run and no source or test files were changed. Scope is limited to memory and file document backends; HTTP/network behavior is excluded.
 
 ## Independently runnable candidates

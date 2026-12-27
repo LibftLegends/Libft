@@ -1,5 +1,7 @@
 # Compatebility cross-process wrappers
 
+**All cases on this page passed.** See the [CrossProcess results](cross_process_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 This slice adds **25 ordinary MISSING cases** and **two existing-body corrections**. The cases cover internal free functions and resource bookkeeping. The public CrossProcess count and historical MISSING rows keep their existing totals.
 
 The [wire codec](../../Modules/Compatebility/Compatebility_cross_process_wire.cpp), [Windows backend](../../Modules/Compatebility/Compatebility_cross_process_windows.cpp), and [POSIX backend](../../Modules/Compatebility/Compatebility_cross_process_posix.cpp) were matched to the [wire validation](../../Test/Test/test_cross_process_validation.cpp), [Windows mapping](../../Test/Test/test_cross_process_memory_windows.cpp), [Windows mutex wait](../../Test/Test/test_cross_process_mutex_wait.cpp), [public receive](../../Test/Test/test_cross_process_receive.cpp), and [public write](../../Test/Test/test_cross_process_write.cpp) bodies.

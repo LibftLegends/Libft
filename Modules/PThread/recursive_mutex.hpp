@@ -66,6 +66,14 @@ static_assert(!std::is_copy_assignable<pt_recursive_mutex>::value, "pt_recursive
 #ifdef LIBFT_TEST_BUILD
 extern std::atomic<int> pt_recursive_mutex_lock_override_error_code;
 extern thread_local const pt_recursive_mutex *pt_recursive_mutex_fail_lock_for_test;
+inline thread_local int32_t (*pt_recursive_mutex_after_destroy_for_test)(
+    const pt_recursive_mutex *) = ft_nullptr;
+inline thread_local int32_t (*pt_recursive_mutex_attempt_for_test)(
+    const pt_recursive_mutex *) = nullptr;
+inline thread_local const pt_recursive_mutex *pt_recursive_mutex_fail_unlock_for_test = ft_nullptr;
+inline thread_local int32_t (*pt_after_recursive_unlock_for_test)(const pt_recursive_mutex *) = ft_nullptr;
+inline thread_local void (*pt_recursive_mutex_transition_for_test)(
+    const pt_recursive_mutex *, bool) = nullptr;
 #endif
 
 #endif

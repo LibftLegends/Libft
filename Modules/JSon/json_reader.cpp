@@ -28,7 +28,7 @@ static void json_reader_set_error(int32_t error_code)
     return ;
 }
 
-static int32_t json_reader_get_error(void)
+int32_t json_reader_get_error(void)
 {
     return (g_json_reader_last_error);
 }
@@ -54,10 +54,14 @@ static char *json_read_file_content(const char *filename)
     int32_t io_error;
 
     file_stream = su_fopen(filename);
-    io_error = json_reader_get_error();
     if (file_stream == ft_nullptr)
     {
-        json_reader_set_io_error(io_error);
+        io_error = cmp_get_last_open_error_code();
+        if (io_error == FT_ERR_SUCCESS)
+            io_error = cmp_map_system_error_to_ft(cmp_get_last_open_error());
+        if (io_error == FT_ERR_SUCCESS)
+            io_error = FT_ERR_FILE_OPEN_FAILED;
+        json_reader_set_error(io_error);
         return (ft_nullptr);
     }
     if (su_fseek(file_stream, 0, SEEK_END) != FT_ERR_SUCCESS)
@@ -690,7 +694,9 @@ json_group *json_read_from_backend(ft_document_source &source)
     ft_string content_buffer;
     int32_t read_result;
 
-    read_result = source.read_all(content_buffer);
+    read_result = content_buffer.initialize();
+    if (read_result == FT_ERR_SUCCESS)
+        read_result = source.read_all(content_buffer);
     if (read_result != FT_ERR_SUCCESS)
     {
         json_reader_set_error(read_result);

@@ -59,6 +59,10 @@ char *rl_readline(const char *prompt)
         if (rl_read_key(&character) != FT_ERR_SUCCESS)
             return (rl_error(&state));
         const int32_t key_code = static_cast<uint8_t>(character);
+#ifdef LIBFT_TEST_BUILD
+        if (g_rl_before_key != ft_nullptr)
+            g_rl_before_key(state, key_code);
+#endif
         ft_bool custom_key_handled = FT_FALSE;
         if (rl_dispatch_custom_key(&state, prompt, key_code, &custom_key_handled) != FT_ERR_SUCCESS)
             return (rl_error(&state));
@@ -84,7 +88,7 @@ char *rl_readline(const char *prompt)
             result = rl_handle_escape_sequence(&state, prompt);
         else if (character == '\t')
             result = rl_handle_tab_completion(&state, prompt);
-        else if (character >= 32 && character <= 126)
+        else if (key_code >= 32)
             result = rl_handle_printable_char(&state, character, prompt);
         if (result != FT_ERR_SUCCESS)
             return (rl_error(&state));

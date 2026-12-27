@@ -691,6 +691,8 @@ FT_TEST(test_inventory_add_item_rejects_weight_overflow)
     ft_sharedptr<game_item> heavy(new game_item());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.initialize(0, 5));
 
+    FT_ASSERT(heavy.get() != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, heavy->initialize());
     heavy->set_item_id(11);
     heavy->set_width(2);
     heavy->set_height(2);

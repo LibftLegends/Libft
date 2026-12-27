@@ -1,5 +1,7 @@
 # Geometry lock helper case list
 
+[Geometry lock tracker draft registrations](geometry_tracker_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source review](geometry_lock_tracker_followup.md) distinguishes the exported tracker from the active inline helper. The rows below are the canonical test count. Use initialized, uncontended recursive mutexes. Check ownership or lock state before and after each scheduled unlock, since a second same-thread recursive acquisition could otherwise pass while ownership leaked.
 
 | ID | Independent test |

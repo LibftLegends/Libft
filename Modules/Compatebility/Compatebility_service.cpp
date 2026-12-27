@@ -1,4 +1,7 @@
 #include "compatebility_internal.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "../System_utils/system_utils_service_test_hooks.hpp"
+#endif
 #include "../Basic/class_nullptr.hpp"
 #include <cerrno>
 #include <csignal>
@@ -17,6 +20,14 @@
 
 static t_cmp_service_signal_handler g_cmp_service_signal_handler = ft_nullptr;
 static void *g_cmp_service_signal_context = ft_nullptr;
+
+#ifdef LIBFT_TEST_BUILD
+ft_bool cmp_service_callback_present_for_test(void)
+{
+    return (g_cmp_service_signal_handler != ft_nullptr
+        || g_cmp_service_signal_context != ft_nullptr);
+}
+#endif
 
 #if defined(_WIN32) || defined(_WIN64)
 static ft_bool g_cmp_service_console_handler_installed = FT_FALSE;
@@ -72,6 +83,10 @@ static void cmp_service_signal_dispatch(int signal_number)
 
 int32_t cmp_service_set_working_directory(const char *working_directory)
 {
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.before_directory)
+        g_su_service_hooks.before_directory();
+#endif
     if (working_directory == ft_nullptr || working_directory[0] == '\0')
         return (0);
 #if defined(_WIN32) || defined(_WIN64)
@@ -84,6 +99,17 @@ int32_t cmp_service_set_working_directory(const char *working_directory)
     return (0);
 #endif
 }
+
+#if !defined(_WIN32) && !defined(_WIN64)
+static pid_t cmp_service_fork(void)
+{
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.fork_process)
+        return (g_su_service_hooks.fork_process());
+#endif
+    return (fork());
+}
+#endif
 
 int32_t cmp_service_detach_process(ft_bool force_no_fork)
 {
@@ -98,19 +124,31 @@ int32_t cmp_service_detach_process(ft_bool force_no_fork)
 
     if (force_no_fork == FT_TRUE)
         return (0);
-    process_id = fork();
+    process_id = cmp_service_fork();
     if (process_id < 0)
         return (-1);
     if (process_id > 0)
         return (1);
-    if (setsid() < 0)
+    pid_t session;
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.start_session)
+        session = g_su_service_hooks.start_session();
+    else
+#endif
+        session = setsid();
+    if (session < 0)
         return (-1);
-    process_id = fork();
+    process_id = cmp_service_fork();
     if (process_id < 0)
         return (-1);
     if (process_id > 0)
         _exit(0);
-    umask(0);
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.set_mask)
+        g_su_service_hooks.set_mask(0);
+    else
+#endif
+        umask(0);
     return (0);
 #endif
 }
@@ -120,7 +158,14 @@ int32_t cmp_service_release_console(void)
 #if defined(_WIN32) || defined(_WIN64)
     DWORD console_error;
 
-    if (!FreeConsole())
+    BOOL released;
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.release_console)
+        released = g_su_service_hooks.release_console();
+    else
+#endif
+        released = FreeConsole();
+    if (!released)
     {
         console_error = GetLastError();
         if (console_error != ERROR_INVALID_HANDLE)
@@ -132,6 +177,17 @@ int32_t cmp_service_release_console(void)
 #endif
 }
 
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_service_test_hooks.hpp"
+# define CMP_SIGNAL g_cmp_service_native.install
+# define CMP_CONSOLE g_cmp_service_native.console
+#elif defined(_WIN32) || defined(_WIN64)
+# define CMP_SIGNAL std::signal
+# define CMP_CONSOLE ::SetConsoleCtrlHandler
+#else
+# define CMP_SIGNAL ::sigaction
+#endif
+
 int32_t cmp_service_install_signal_handlers(t_cmp_service_signal_handler handler,
     void *user_context)
 {
@@ -142,7 +198,7 @@ int32_t cmp_service_install_signal_handlers(t_cmp_service_signal_handler handler
     g_cmp_service_signal_context = user_context;
 #if defined(_WIN32) || defined(_WIN64)
     errno = 0;
-    g_cmp_service_previous_sigint = std::signal(SIGINT,
+    g_cmp_service_previous_sigint = CMP_SIGNAL(SIGINT,
             cmp_service_c_signal_dispatch);
     if (g_cmp_service_previous_sigint == SIG_ERR)
     {
@@ -151,19 +207,19 @@ int32_t cmp_service_install_signal_handlers(t_cmp_service_signal_handler handler
         return (-1);
     }
     errno = 0;
-    g_cmp_service_previous_sigterm = std::signal(SIGTERM,
+    g_cmp_service_previous_sigterm = CMP_SIGNAL(SIGTERM,
             cmp_service_c_signal_dispatch);
     if (g_cmp_service_previous_sigterm == SIG_ERR)
     {
-        std::signal(SIGINT, g_cmp_service_previous_sigint);
+        CMP_SIGNAL(SIGINT, g_cmp_service_previous_sigint);
         g_cmp_service_signal_handler = ft_nullptr;
         g_cmp_service_signal_context = ft_nullptr;
         return (-1);
     }
-    if (!SetConsoleCtrlHandler(cmp_service_console_handler, TRUE))
+    if (!CMP_CONSOLE(cmp_service_console_handler, TRUE))
     {
-        std::signal(SIGINT, g_cmp_service_previous_sigint);
-        std::signal(SIGTERM, g_cmp_service_previous_sigterm);
+        CMP_SIGNAL(SIGINT, g_cmp_service_previous_sigint);
+        CMP_SIGNAL(SIGTERM, g_cmp_service_previous_sigterm);
         g_cmp_service_signal_handler = ft_nullptr;
         g_cmp_service_signal_context = ft_nullptr;
         return (-1);
@@ -175,16 +231,16 @@ int32_t cmp_service_install_signal_handlers(t_cmp_service_signal_handler handler
     std::memset(&action, 0, sizeof(action));
     action.sa_handler = cmp_service_signal_dispatch;
     sigemptyset(&action.sa_mask);
-    if (sigaction(SIGINT, &action, &g_cmp_service_previous_sigint) != 0)
+    if (CMP_SIGNAL(SIGINT, &action, &g_cmp_service_previous_sigint) != 0)
     {
         g_cmp_service_signal_handler = ft_nullptr;
         g_cmp_service_signal_context = ft_nullptr;
         return (-1);
     }
     g_cmp_service_sigint_installed = FT_TRUE;
-    if (sigaction(SIGTERM, &action, &g_cmp_service_previous_sigterm) != 0)
+    if (CMP_SIGNAL(SIGTERM, &action, &g_cmp_service_previous_sigterm) != 0)
     {
-        sigaction(SIGINT, &g_cmp_service_previous_sigint, ft_nullptr);
+        CMP_SIGNAL(SIGINT, &g_cmp_service_previous_sigint, ft_nullptr);
         g_cmp_service_sigint_installed = FT_FALSE;
         g_cmp_service_signal_handler = ft_nullptr;
         g_cmp_service_signal_context = ft_nullptr;
@@ -192,10 +248,14 @@ int32_t cmp_service_install_signal_handlers(t_cmp_service_signal_handler handler
     }
     g_cmp_service_sigterm_installed = FT_TRUE;
 #ifdef SIGHUP
-    if (sigaction(SIGHUP, &action, &g_cmp_service_previous_sighup) != 0)
+    if (
+#ifdef LIBFT_TEST_BUILD
+        g_su_service_hooks.fail_hangup ||
+#endif
+        CMP_SIGNAL(SIGHUP, &action, &g_cmp_service_previous_sighup) != 0)
     {
-        sigaction(SIGTERM, &g_cmp_service_previous_sigterm, ft_nullptr);
-        sigaction(SIGINT, &g_cmp_service_previous_sigint, ft_nullptr);
+        CMP_SIGNAL(SIGTERM, &g_cmp_service_previous_sigterm, ft_nullptr);
+        CMP_SIGNAL(SIGINT, &g_cmp_service_previous_sigint, ft_nullptr);
         g_cmp_service_sigterm_installed = FT_FALSE;
         g_cmp_service_sigint_installed = FT_FALSE;
         g_cmp_service_signal_handler = ft_nullptr;
@@ -213,28 +273,28 @@ void cmp_service_clear_signal_handlers(void)
 #if defined(_WIN32) || defined(_WIN64)
     if (g_cmp_service_console_handler_installed == FT_TRUE)
     {
-        SetConsoleCtrlHandler(cmp_service_console_handler, FALSE);
+        CMP_CONSOLE(cmp_service_console_handler, FALSE);
         g_cmp_service_console_handler_installed = FT_FALSE;
-        std::signal(SIGINT, g_cmp_service_previous_sigint);
-        std::signal(SIGTERM, g_cmp_service_previous_sigterm);
+        CMP_SIGNAL(SIGINT, g_cmp_service_previous_sigint);
+        CMP_SIGNAL(SIGTERM, g_cmp_service_previous_sigterm);
     }
     g_cmp_service_previous_sigint = SIG_DFL;
     g_cmp_service_previous_sigterm = SIG_DFL;
 #else
     if (g_cmp_service_sigint_installed == FT_TRUE)
     {
-        sigaction(SIGINT, &g_cmp_service_previous_sigint, ft_nullptr);
+        CMP_SIGNAL(SIGINT, &g_cmp_service_previous_sigint, ft_nullptr);
         g_cmp_service_sigint_installed = FT_FALSE;
     }
     if (g_cmp_service_sigterm_installed == FT_TRUE)
     {
-        sigaction(SIGTERM, &g_cmp_service_previous_sigterm, ft_nullptr);
+        CMP_SIGNAL(SIGTERM, &g_cmp_service_previous_sigterm, ft_nullptr);
         g_cmp_service_sigterm_installed = FT_FALSE;
     }
 #ifdef SIGHUP
     if (g_cmp_service_sighup_installed == FT_TRUE)
     {
-        sigaction(SIGHUP, &g_cmp_service_previous_sighup, ft_nullptr);
+        CMP_SIGNAL(SIGHUP, &g_cmp_service_previous_sighup, ft_nullptr);
         g_cmp_service_sighup_installed = FT_FALSE;
     }
 #endif

@@ -10,6 +10,8 @@
 #include "../PThread/recursive_mutex.hpp"
 
 #ifdef LIBFT_TEST_BUILD
+# include "system_utils_service_test_hooks.hpp"
+thread_local su_service_test_hooks g_su_service_hooks = {};
 static ft_bool g_su_service_force_no_fork = FT_FALSE;
 #endif
 
@@ -27,7 +29,12 @@ static int32_t su_service_redirect_standard_streams(int32_t *error_code)
     FILE        *stream;
 
     null_path = cmp_service_null_device_path();
-    stream = std::freopen(null_path, "r", stdin);
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.reopen)
+        stream = g_su_service_hooks.reopen(null_path, "r", stdin);
+    else
+#endif
+        stream = std::freopen(null_path, "r", stdin);
     if (stream == ft_nullptr)
     {
         int32_t local_error_code;
@@ -40,7 +47,12 @@ static int32_t su_service_redirect_standard_streams(int32_t *error_code)
             *error_code = local_error_code;
         return (-1);
     }
-    stream = std::freopen(null_path, "w", stdout);
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.reopen)
+        stream = g_su_service_hooks.reopen(null_path, "w", stdout);
+    else
+#endif
+        stream = std::freopen(null_path, "w", stdout);
     if (stream == ft_nullptr)
     {
         int32_t local_error_code;
@@ -53,7 +65,12 @@ static int32_t su_service_redirect_standard_streams(int32_t *error_code)
             *error_code = local_error_code;
         return (-1);
     }
-    stream = std::freopen(null_path, "w", stderr);
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.reopen)
+        stream = g_su_service_hooks.reopen(null_path, "w", stderr);
+    else
+#endif
+        stream = std::freopen(null_path, "w", stderr);
     if (stream == ft_nullptr)
     {
         int32_t local_error_code;
@@ -69,6 +86,15 @@ static int32_t su_service_redirect_standard_streams(int32_t *error_code)
     if (error_code != ft_nullptr)
         *error_code = FT_ERR_SUCCESS;
     return (0);
+}
+
+static int32_t su_service_close_pid(int32_t descriptor)
+{
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.close_pid)
+        return (g_su_service_hooks.close_pid(descriptor));
+#endif
+    return (su_close(descriptor));
 }
 
 static int32_t su_service_write_pid_file(const char *pid_file_path,
@@ -94,6 +120,10 @@ static int32_t su_service_write_pid_file(const char *pid_file_path,
             *error_code = pid_error;
         return (-1);
     }
+#ifdef LIBFT_TEST_BUILD
+    if (g_su_service_hooks.before_open)
+        g_su_service_hooks.before_open();
+#endif
     file_descriptor = su_open(pid_file_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (file_descriptor < 0)
     {
@@ -104,12 +134,12 @@ static int32_t su_service_write_pid_file(const char *pid_file_path,
     bytes_written = su_write(file_descriptor, buffer, length);
     if (bytes_written < 0 || static_cast<ft_size_t>(bytes_written) != length)
     {
-        (void)su_close(file_descriptor);
+        (void)su_service_close_pid(file_descriptor);
         if (error_code != ft_nullptr)
             *error_code = FT_ERR_IO;
         return (-1);
     }
-    close_error = su_close(file_descriptor);
+    close_error = su_service_close_pid(file_descriptor);
     if (close_error != 0)
     {
         if (error_code != ft_nullptr)

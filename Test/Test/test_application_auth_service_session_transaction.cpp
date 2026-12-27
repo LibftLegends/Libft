@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include <string>
 #include "../../Modules/Application/application_auth_service.hpp"
 #include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/File/file_utils.hpp"
@@ -38,6 +39,23 @@ static int32_t observe_session_transaction(const ft_vector<kv_store_operation> &
         || operations[1]._key != FAILURE_COUNT_KEY || operations[2]._key != SUCCESS_IP_KEY
         || operations[3]._key != SUCCESS_TIME_KEY || !operations[0]._has_ttl)
         return (FT_ERR_INVALID_OPERATION);
+    if (!sink.replace_session)
+    {
+        ft_size_t index = 0;
+        while (index < operations.size())
+        {
+            if (!operations[index]._has_value || operations[index]._type != KV_STORE_OPERATION_TYPE_SET
+                || (index != 0 && operations[index]._has_ttl))
+                return (FT_ERR_INVALID_OPERATION);
+            ++index;
+        }
+        if (operations[0]._ttl_seconds != 60 || operations[1]._value != "0"
+            || operations[2]._value != "192.0.2.88" || operations[0]._value.size() < 33U
+            || operations[3]._value.size() == 0
+            || std::string(operations[0]._value.c_str() + 32)
+                != std::string("|192.0.2.88|") + operations[3]._value.c_str())
+            return (FT_ERR_INVALID_OPERATION);
+    }
     ++sink.batches;
     if (!sink.replace_session)
         return (FT_ERR_SUCCESS);
@@ -45,10 +63,10 @@ static int32_t observe_session_transaction(const ft_vector<kv_store_operation> &
     return (FT_ERR_IO);
 }
 
-FT_TEST(test_application_auth_service_creates_session_and_audit_in_one_transaction)
+FT_TEST(test_application_auth_service_ttl_failure_preserves_audit)
 {
     constexpr char DATABASE[] = "{\"kv_store\":{\"application/auth/sessions/fixture-user\":\"previous|192.0.2.1|100\","
-        "\"application/auth/audit/last_successful_timestamp/fixture-user\":\"100\"}}";
+        "\"application/auth/audit/last_successful_timestamp/fixture-user\":\"100\",\"application/auth/audit/last_successful_ip/fixture-user\":\"old\",\"application/auth/audit/consecutive_failed_count/fixture-user\":\"3\"}}";
     ft_string path;
     ft_string root;
     ft_string name;
@@ -73,12 +91,42 @@ FT_TEST(test_application_auth_service_creates_session_and_audit_in_one_transacti
     const int32_t clock_failure = service.begin_user_session("fixture-user", token.c_str(), token);
     time_reset_clock_now_hook();
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, clock_failure);
-    FT_ASSERT(g_session_clock_reads >= 2U);
+    FT_ASSERT_EQ(2U, g_session_clock_reads);
     FT_ASSERT(token == "192.0.2.88");
     FT_ASSERT_EQ(0U, sink.batches);
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(SESSION_KEY), "previous|192.0.2.1|100"));
     FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(SUCCESS_TIME_KEY), "100"));
 
+    FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(SUCCESS_IP_KEY), "old"));
+    FT_ASSERT_EQ(0, ft_strcmp(store.kv_get(FAILURE_COUNT_KEY), "3"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_delete(path.c_str()));
+    return (1);
+}
+
+FT_TEST(test_application_auth_service_creates_session_and_audit_in_one_transaction)
+{
+    constexpr char DATABASE[] = "{\"kv_store\":{\"application/auth/sessions/fixture-user\":\"previous|192.0.2.1|100\","
+        "\"application/auth/audit/last_successful_timestamp/fixture-user\":\"100\",\"application/auth/audit/last_successful_ip/fixture-user\":\"old\",\"application/auth/audit/consecutive_failed_count/fixture-user\":\"3\"}}";
+    ft_string path;
+    ft_string root;
+    ft_string name;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, root.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, name.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_temp_path("libft_session_transaction", "json", &path));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_split_path(path.c_str(), &root, &name));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(path.c_str(), DATABASE, sizeof(DATABASE) - 1U));
+    application_auth_service service;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.initialize(root.c_str(), name.c_str()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.register_user("fixture-user", "fixture-password"));
+    kv_store &store = service._credential_store;
+    auth_session_transaction_sink sink = {&store};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, store.register_replication_sink(
+        observe_session_transaction, ft_nullptr, &sink, FT_FALSE));
+    ft_string token;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, token.initialize("192.0.2.88"));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, service.set_login_session_timeout_seconds(60));
     ft_bool authenticated = FT_FALSE;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.login_user(
         "fixture-user", "fixture-password", token.c_str(), token, authenticated));

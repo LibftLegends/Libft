@@ -1,5 +1,7 @@
 # Threading scheduler typed lifecycle argument follow-up
 
+[Threading scheduled record arguments draft registrations](threading_scheduler_records_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows source and test-body reconciliation for `ft_task_scheduler`, its nested `scheduled_task` record, and `ft_scheduled_task_state` / `ft_scheduled_task_handle`. Reviewed `Libft/AGENTS.md`; `task_scheduler_lifecycle_guards.md`, `scheduled_task_state_handle.md`, and all `threading*.md` inventories; the scheduler declarations/implementations; and registered scheduler-related test bodies. No source, test, build, or rollup files were changed; no tests or builds were run.
 
 ## Newly accepted cases

@@ -1144,29 +1144,28 @@ FT_TEST(test_game_voxel_region_write_block_chunk_allocation_failure)
 FT_TEST(test_game_voxel_region_storage_path_assignment_failure)
 {
     char directory_path[256];
-    char long_directory_path[256];
+    char long_directory_path[512];
     game_voxel_region region;
-    void *allocation_guard;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, test_voxel_make_temp_path(directory_path,
         sizeof(directory_path)));
     test_voxel_cleanup_region_dir(directory_path);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directory(directory_path, 0700));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, region.initialize(0, 0, directory_path));
-    (void)pf_snprintf(long_directory_path, sizeof(long_directory_path),
-        "%s/%s", directory_path,
-        "very_long_voxel_storage_directory_name_used_for_failure_testing_"
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-        "cccccccccccccccccccccccccccccccccccccccccccccccc");
-    allocation_guard = ft_nullptr;
-    cma_set_alloc_limit(1);
-    allocation_guard = cma_malloc(1);
-    FT_ASSERT(allocation_guard != ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY,
-        region.set_region_storage_path(long_directory_path));
-    cma_set_alloc_limit(0);
-    cma_free(allocation_guard);
+    // A long temporary directory can already occupy a 256-byte buffer.
+    // Force growth independently of the temporary directory or truncation.
+    ft_size_t index = 0U;
+    while (index + 1U < sizeof(long_directory_path))
+    {
+        long_directory_path[index] = 'a';
+        ++index;
+    }
+    long_directory_path[index] = '\0';
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t result = region.set_region_storage_path(long_directory_path);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, result);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, region.set_region_storage_path(long_directory_path));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, region.set_region_storage_path(directory_path));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, region.destroy());
     test_voxel_cleanup_region_dir(directory_path);

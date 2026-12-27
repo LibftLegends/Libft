@@ -63,6 +63,21 @@ static int32_t command_stack_pop(command_action *entries, ft_size_t *count,
     return (FT_ERR_SUCCESS);
 }
 
+static ft_bool command_storage_overlaps(const command_action *undo_entries,
+    ft_size_t undo_capacity, const command_action *redo_entries,
+    ft_size_t redo_capacity)
+{
+    if (undo_capacity == 0U || redo_capacity == 0U)
+        return (FT_FALSE);
+    const uintptr_t undo_start = reinterpret_cast<uintptr_t>(undo_entries);
+    const uintptr_t redo_start = reinterpret_cast<uintptr_t>(redo_entries);
+
+    // Compare the distance in slots without multiplying caller-supplied counts.
+    if (undo_start <= redo_start)
+        return ((redo_start - undo_start) / sizeof(command_action) < undo_capacity);
+    return ((undo_start - redo_start) / sizeof(command_action) < redo_capacity);
+}
+
 int32_t command_stack_initialize(command_stack *stack, command_action *undo_entries,
     ft_size_t undo_capacity, command_action *redo_entries, ft_size_t redo_capacity)
 {
@@ -75,6 +90,9 @@ int32_t command_stack_initialize(command_stack *stack, command_action *undo_entr
     {
         return (FT_ERR_INVALID_POINTER);
     }
+    if (command_storage_overlaps(undo_entries, undo_capacity,
+            redo_entries, redo_capacity))
+        return (FT_ERR_INVALID_ARGUMENT);
     stack->undo_entries = undo_entries;
     stack->undo_capacity = undo_capacity;
     stack->undo_count = 0;
@@ -143,13 +161,17 @@ int32_t command_stack_execute(command_stack *stack, const command_action *action
     {
         return (FT_ERR_INVALID_ARGUMENT);
     }
-    error_code = action->execute(action->context);
+    if (stack->undo_capacity == 0U)
+        return (FT_ERR_FULL);
+    // The supplied descriptor may itself occupy the oldest undo slot.
+    const command_action recorded = *action;
+    error_code = recorded.execute(recorded.context);
     if (error_code != FT_ERR_SUCCESS)
     {
         return (error_code);
     }
     error_code = command_stack_push(stack->undo_entries, stack->undo_capacity,
-            &stack->undo_count, action);
+            &stack->undo_count, &recorded);
     if (error_code != FT_ERR_SUCCESS)
     {
         return (error_code);
@@ -167,6 +189,10 @@ int32_t command_stack_undo(command_stack *stack)
     {
         return (FT_ERR_INVALID_POINTER);
     }
+    if (stack->undo_count == 0U)
+        return (FT_ERR_EMPTY);
+    if (stack->redo_capacity == 0U)
+        return (FT_ERR_FULL);
     error_code = command_stack_pop(stack->undo_entries, &stack->undo_count,
             &action);
     if (error_code != FT_ERR_SUCCESS)
@@ -193,6 +219,10 @@ int32_t command_stack_redo(command_stack *stack)
     {
         return (FT_ERR_INVALID_POINTER);
     }
+    if (stack->redo_count == 0U)
+        return (FT_ERR_EMPTY);
+    if (stack->undo_capacity == 0U)
+        return (FT_ERR_FULL);
     error_code = command_stack_pop(stack->redo_entries, &stack->redo_count,
             &action);
     if (error_code != FT_ERR_SUCCESS)

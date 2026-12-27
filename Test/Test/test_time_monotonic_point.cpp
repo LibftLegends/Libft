@@ -6,8 +6,7 @@
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
-#ifndef LIBFT_TEST_BUILD
-#endif
+#include "../../Modules/Time/time_clock_test_hooks.hpp"
 
 FT_TEST(test_time_monotonic_point_add_ms_positive_offset)
 {
@@ -176,5 +175,143 @@ FT_TEST(test_time_clock_translation_leaves_outputs_on_overflow)
     FT_ASSERT_EQ(23, wall);
     FT_ASSERT_EQ(FT_FALSE, time_wall_ms_to_monotonic(INT64_MAX, one, 0, monotonic));
     FT_ASSERT_EQ(29, monotonic.milliseconds);
+    return (1);
+}
+
+// TCK-14
+FT_TEST(test_time_clock_boundary_to_wall_positive_delta)
+{
+    const auto input = time_monotonic_point_create(INT64_MAX);
+    const auto anchor = time_monotonic_point_create(-1);
+    int64_t output = 91;
+    FT_ASSERT_EQ(FT_FALSE, time_monotonic_to_wall_ms(input, anchor, -10, output));
+    FT_ASSERT_EQ(91, output);
+    return (1);
+}
+
+// TCK-15
+FT_TEST(test_time_clock_boundary_to_wall_negative_delta)
+{
+    const auto input = time_monotonic_point_create(INT64_MIN);
+    const auto anchor = time_monotonic_point_create(1);
+    int64_t output = 91;
+    FT_ASSERT_EQ(FT_FALSE, time_monotonic_to_wall_ms(input, anchor, 10, output));
+    FT_ASSERT_EQ(91, output);
+    return (1);
+}
+
+// TCK-16
+FT_TEST(test_time_clock_boundary_to_wall_addition_underflow)
+{
+    const auto input = time_monotonic_point_create(-1);
+    const auto anchor = time_monotonic_point_create(0);
+    int64_t output = 91;
+    FT_ASSERT_EQ(FT_FALSE, time_monotonic_to_wall_ms(input, anchor, INT64_MIN, output));
+    FT_ASSERT_EQ(91, output);
+    return (1);
+}
+
+// TCK-17
+FT_TEST(test_time_clock_boundary_from_wall_positive_delta)
+{
+    const auto anchor = time_monotonic_point_create(-10);
+    auto output = time_monotonic_point_create(91);
+    output.thread_safe_enabled = FT_TRUE;
+    FT_ASSERT_EQ(FT_FALSE, time_wall_ms_to_monotonic(INT64_MAX, anchor, -1, output));
+    FT_ASSERT_EQ(91, output.milliseconds);
+    FT_ASSERT_EQ(FT_TRUE, output.thread_safe_enabled);
+    FT_ASSERT(output.mutex == ft_nullptr);
+    return (1);
+}
+
+// TCK-18
+FT_TEST(test_time_clock_boundary_from_wall_negative_delta)
+{
+    const auto anchor = time_monotonic_point_create(10);
+    auto output = time_monotonic_point_create(91);
+    output.thread_safe_enabled = FT_TRUE;
+    FT_ASSERT_EQ(FT_FALSE, time_wall_ms_to_monotonic(INT64_MIN, anchor, 1, output));
+    FT_ASSERT_EQ(91, output.milliseconds);
+    FT_ASSERT_EQ(FT_TRUE, output.thread_safe_enabled);
+    FT_ASSERT(output.mutex == ft_nullptr);
+    return (1);
+}
+
+// TCK-19
+FT_TEST(test_time_clock_boundary_from_wall_addition_underflow)
+{
+    const auto anchor = time_monotonic_point_create(INT64_MIN);
+    auto output = time_monotonic_point_create(91);
+    output.thread_safe_enabled = FT_TRUE;
+    FT_ASSERT_EQ(FT_FALSE, time_wall_ms_to_monotonic(-1, anchor, 0, output));
+    FT_ASSERT_EQ(91, output.milliseconds);
+    FT_ASSERT_EQ(FT_TRUE, output.thread_safe_enabled);
+    FT_ASSERT(output.mutex == ft_nullptr);
+    return (1);
+}
+
+namespace
+{
+thread_local int64_t first_sample;
+thread_local int64_t second_sample;
+thread_local uint32_t query_order;
+
+static int64_t sample_monotonic()
+{
+    query_order = query_order * 10U + 1U;
+    if (query_order == 1U)
+        return (first_sample);
+    return (second_sample);
+}
+
+static std::chrono::system_clock::time_point sample_wall()
+{
+    query_order = query_order * 10U + 2U;
+    return (std::chrono::system_clock::time_point(std::chrono::milliseconds(30)));
+}
+
+static int32_t check_anchor(int64_t before, int64_t after, ft_bool success,
+    int64_t expected_point, int64_t expected_wall)
+{
+    auto point = time_monotonic_point_create(91);
+    point.thread_safe_enabled = FT_TRUE;
+    int64_t wall = 55;
+    const auto saved = g_time_anchor_read;
+    first_sample = before;
+    second_sample = after;
+    query_order = 0;
+    g_time_anchor_read = sample_monotonic;
+    time_set_clock_now_hook(sample_wall);
+    const ft_bool result = time_get_monotonic_wall_anchor(point, wall);
+    time_reset_clock_now_hook();
+    g_time_anchor_read = saved;
+    FT_ASSERT_EQ(121U, query_order);
+    FT_ASSERT_EQ(success, result);
+    FT_ASSERT_EQ(expected_point, point.milliseconds);
+    FT_ASSERT_EQ(expected_wall, wall);
+    FT_ASSERT_EQ(!success, point.thread_safe_enabled);
+    FT_ASSERT(point.mutex == ft_nullptr);
+    return (1);
+}
+}
+
+// TCK-20
+FT_TEST(test_time_clock_boundary_anchor_midpoint)
+{
+    FT_ASSERT_EQ(1, check_anchor(10, 15, FT_TRUE, 12, 30));
+    return (1);
+}
+
+// TCK-21
+FT_TEST(test_time_clock_boundary_anchor_overflow)
+{
+    FT_ASSERT_EQ(1, check_anchor(-1, INT64_MAX, FT_FALSE, 91, 55));
+    return (1);
+}
+
+// TCK-22
+FT_TEST(test_time_clock_boundary_anchor_endpoint)
+{
+    FT_ASSERT_EQ(1, check_anchor(0, INT64_MAX, FT_FALSE, 91, 55));
     return (1);
 }

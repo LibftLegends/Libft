@@ -1,4 +1,5 @@
 #include "kv_store.hpp"
+#include "storage_backend_test_hooks.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -240,7 +241,12 @@ int32_t kv_store::register_replication_sink(kv_store_replication_operations_call
         this->_replication_operation_count.fetch_add(1, std::memory_order_release);
     kv_store_finalize_lock(this->_replication_mutex, lock_acquired);
     if (ship_initial_snapshot && snapshot_callback != ft_nullptr)
-        return (this->dispatch_snapshot_to_sink(snapshot_callback, user_data));
+    {
+        const int32_t status = this->dispatch_snapshot_to_sink(snapshot_callback, user_data);
+        if (status != FT_ERR_SUCCESS)
+            (void)this->unregister_replication_sink(operations_callback, snapshot_callback, user_data);
+        return (status);
+    }
     return (FT_ERR_SUCCESS);
 }
 
@@ -831,6 +837,10 @@ static void storage_kv_scan_record_byte(storage_kv_record_scan &scan, char byte_
 int32_t kv_store::load_json_lines_entries(const char *location, ft_vector<kv_store_snapshot_entry> &out_entries)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::load_json_lines_entries");
+#ifdef LIBFT_TEST_BUILD
+    if (storage_backend_test::reject && storage_backend_test::reject(location, FT_TRUE))
+        return (FT_ERR_IO);
+#endif
     FILE *file = ft_fopen(location, "rb");
     if (file == ft_nullptr)
         return (FT_ERR_FILE_OPEN_FAILED);
@@ -1164,6 +1174,11 @@ int32_t kv_store::set_backend(kv_store_backend_type backend_type, const char *lo
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_store(&lock_acquired);
     file_type destination_type = FILE_TYPE_UNKNOWN;
+#ifdef LIBFT_TEST_BUILD
+    if (result == FT_ERR_SUCCESS && storage_backend_test::reject
+        && storage_backend_test::reject(destination.c_str(), FT_FALSE))
+        result = FT_ERR_IO;
+#endif
     if (result == FT_ERR_SUCCESS)
         result = cmp_file_get_type(destination.c_str(), &destination_type, ft_nullptr);
     if (result == FT_ERR_SUCCESS && destination_type != FILE_TYPE_MISSING)
@@ -1303,6 +1318,14 @@ int32_t kv_store::lock_store(ft_bool *lock_acquired) const noexcept
     if (lock_acquired == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     *lock_acquired = FT_FALSE;
+#ifdef LIBFT_TEST_BUILD
+    if (storage_backend_test::lock_error)
+    {
+        const auto failure = storage_backend_test::lock_error(this);
+        if (failure != FT_ERR_SUCCESS)
+            return (failure);
+    }
+#endif
     has_mutex = (this->_mutex != ft_nullptr);
     int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
@@ -1421,6 +1444,11 @@ int32_t kv_store::start_background_thread_locked(uint32_t interval_milliseconds)
         return (FT_ERR_SUCCESS);
     }
 
+#ifdef LIBFT_TEST_BUILD
+    auto *probe = thread_probe::current;
+    if (probe && probe->fail_wake)
+        return (FT_ERR_NO_MEMORY);
+#endif
     ft_countdown_latch *wake = new (std::nothrow) ft_countdown_latch();
     if (wake == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
@@ -1430,8 +1458,13 @@ int32_t kv_store::start_background_thread_locked(uint32_t interval_milliseconds)
         this->_background_interval_milliseconds.store(interval_milliseconds, std::memory_order_relaxed);
         try
         {
+#ifdef LIBFT_TEST_BUILD
+            if (probe && probe->target == &this->_background_thread)
+                thread_probe::watched_latch.store(wake);
+#endif
             ft_thread worker(&kv_store::background_compaction_worker, this, wake);
-            if (worker.joinable())
+            if (worker.get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+                && worker.joinable())
             {
                 this->_background_thread = ft_move(worker);
                 this->_background_wake = wake;
@@ -1445,6 +1478,13 @@ int32_t kv_store::start_background_thread_locked(uint32_t interval_milliseconds)
         }
     }
     delete wake;
+#ifdef LIBFT_TEST_BUILD
+    if (probe)
+    {
+        ++probe->wakes_freed;
+        thread_probe::watched_latch.store(ft_nullptr);
+    }
+#endif
     return (result);
 }
 
@@ -1590,7 +1630,8 @@ int32_t kv_store::kv_insert_if_absent(ft_string &&key, ft_string &&value)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "kv_store::kv_insert_if_absent");
-    if (&key == &value || !key.is_initialised() || !value.is_initialised() || key.empty())
+    (void)value.size();
+    if (&key == &value || key.empty())
         return (FT_ERR_INVALID_ARGUMENT);
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_store(&lock_acquired);
@@ -1636,13 +1677,22 @@ int32_t kv_store::kv_insert_if_absent(ft_string &&key, ft_string &&value)
 const char *kv_store::kv_get(const char *key_string) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::kv_get");
-    if (key_string == ft_nullptr)
+    const char *value = ft_nullptr;
+    if (this->kv_lookup(key_string, value) != FT_ERR_SUCCESS)
         return (ft_nullptr);
+    return (value);
+}
+
+int32_t kv_store::kv_lookup(const char *key_string, const char *&value) const
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::kv_lookup");
+    if (key_string == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
     const ft_size_t key_length = ft_strlen_size_t(key_string);
     ft_bool lock_acquired = FT_FALSE;
     const int32_t lock_error = this->lock_store(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
-        return (ft_nullptr);
+        return (lock_error);
     kv_store *mutable_this = const_cast<kv_store *>(this);
     const ft_size_t size = this->_data.size();
     const auto *end = this->_data.end();
@@ -1665,24 +1715,25 @@ const char *kv_store::kv_get(const char *key_string) const
     if (mutable_this->prune_expired_locked(&lookup_index) != FT_ERR_SUCCESS)
     {
         this->unlock_store_guard(lock_acquired, FT_ERR_INVALID_OPERATION);
-        return (ft_nullptr);
+        return (FT_ERR_INVALID_OPERATION);
     }
     if (lookup_index == ft_string::npos)
     {
         mutable_this->record_get_miss();
         this->unlock_store_guard(lock_acquired, FT_ERR_NOT_FOUND);
-        return (ft_nullptr);
+        return (FT_ERR_NOT_FOUND);
     }
     cursor = begin + lookup_index;
     const char *value_pointer = ft_nullptr;
     if (cursor->value.get_value_pointer(&value_pointer) != FT_ERR_SUCCESS)
     {
         this->unlock_store_guard(lock_acquired, FT_ERR_INVALID_OPERATION);
-        return (ft_nullptr);
+        return (FT_ERR_INVALID_OPERATION);
     }
     mutable_this->record_get_hit();
     this->unlock_store_guard(lock_acquired, FT_ERR_SUCCESS);
-    return (value_pointer);
+    value = value_pointer;
+    return (FT_ERR_SUCCESS);
 }
 
 ft_bool kv_store::kv_contains(const char *key_string) const
@@ -1828,7 +1879,7 @@ int32_t kv_store::delete_value(const char *key_string, const char *expected_valu
 }
 
 int32_t kv_store::kv_delete_unreplicated_keys_by_suffix(const std::string_view *prefixes,
-    ft_size_t prefix_count, std::string_view suffix)
+    ft_size_t prefix_count, std::string_view suffix, ft_bool exact)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "kv_store::kv_delete_unreplicated_keys_by_suffix");
@@ -1864,8 +1915,8 @@ int32_t kv_store::kv_delete_unreplicated_keys_by_suffix(const std::string_view *
                 while (index < prefix_count)
                 {
                     const std::string_view prefix = prefixes[index];
-                    if (prefix.size() == prefix_size
-                        && (prefix_size == 0 || ft_memcmp(key, prefix.data(), prefix_size) == 0))
+                    if (prefix.size() <= prefix_size && (!exact || prefix.size() == prefix_size)
+                        && (prefix.empty() || ft_memcmp(key, prefix.data(), prefix.size()) == 0))
                     {
                         ++removed;
                         return (FT_TRUE);
@@ -2000,11 +2051,23 @@ int32_t kv_store::export_snapshot_locked(ft_vector<kv_store_snapshot_entry> &out
 int32_t kv_store::export_snapshot(ft_vector<kv_store_snapshot_entry> &out_entries) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::export_snapshot");
+    ft_vector<kv_store_snapshot_entry> pending;
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_store(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
-        result = this->export_snapshot_locked(out_entries);
+        result = this->export_snapshot_locked(pending);
     this->unlock_store_guard(lock_acquired, result);
+    if (result == FT_ERR_SUCCESS && out_entries.is_initialised() != FT_CLASS_STATE_INITIALISED)
+        result = out_entries.initialize();
+    if (result == FT_ERR_SUCCESS)
+    {
+        result = out_entries.replace_from(ft_move(pending),
+            [](kv_store_snapshot_entry &destination, kv_store_snapshot_entry &source) noexcept
+            {
+                (void)destination.initialize(ft_move(source));
+                return ;
+            });
+    }
     if (result != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_OPERATION);
     return (FT_ERR_SUCCESS);
@@ -2019,10 +2082,12 @@ int32_t kv_store::export_key_suffixes(const char *prefix,
     ft_vector<ft_string> &out_suffixes) const
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::export_key_suffixes");
-    errno_abort_if_uninitialised_or_destroyed(out_suffixes.is_initialised(),
-        "kv_store::export_key_suffixes output");
     if (prefix == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
+    (void)out_suffixes.size();
+    const int32_t output_error = out_suffixes.get_error();
+    if (output_error != FT_ERR_SUCCESS)
+        return (output_error);
     const ft_size_t prefix_length = ft_strlen_size_t(prefix);
     ft_vector<ft_string> suffixes;
     int32_t result = suffixes.initialize();
@@ -2239,9 +2304,15 @@ static int32_t storage_kv_stage_increment(const kv_store_entry *entry,
             return (error);
         if (stored == ft_nullptr || *stored == '\0')
             return (FT_ERR_INVALID_ARGUMENT);
-        char *end = ft_nullptr;
-        value = ft_strtol(stored, &end, 10);
-        if (end == stored || *end != '\0')
+        const char *end = stored + ft_strlen_size_t(stored);
+        const auto conversion = std::from_chars(stored, end, value);
+        if (conversion.ec == std::errc::result_out_of_range)
+        {
+            if (*stored == '-')
+                return (FT_ERR_INVALID_ARGUMENT);
+            return (FT_ERR_OUT_OF_RANGE);
+        }
+        if (conversion.ec != std::errc{} || conversion.ptr != end)
             return (FT_ERR_CONFIGURATION);
         if (value == INT64_MAX)
             return (FT_ERR_OUT_OF_RANGE);
@@ -2532,9 +2603,43 @@ int32_t kv_store::apply_deletions_locked(const ft_vector<kv_store_operation> &op
     return (FT_ERR_SUCCESS);
 }
 
+static int32_t storage_validate_operations(const ft_vector<kv_store_operation> &operations)
+{
+    const ft_size_t count = operations.size();
+    if (operations.get_error() != FT_ERR_SUCCESS)
+        return (FT_ERR_INVALID_OPERATION);
+    const kv_store_operation *records = operations.begin();
+    if (operations.get_error() != FT_ERR_SUCCESS)
+        return (FT_ERR_INVALID_OPERATION);
+    ft_size_t index = 0;
+    while (index < count)
+    {
+        const kv_store_operation &record = records[index];
+
+        if (record._type == KV_STORE_OPERATION_TYPE_SET
+            || record._type == KV_STORE_OPERATION_TYPE_DELETE)
+        {
+            (void)record._key.size();
+            if (record._type == KV_STORE_OPERATION_TYPE_SET && record._has_value)
+                (void)record._value.size();
+        }
+        ++index;
+    }
+    return (FT_ERR_SUCCESS);
+}
+
+ft_bool kv_store::has_operation_listeners() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::has_operation_listeners");
+    return (this->_replication_operation_count.load(std::memory_order_acquire) != 0U);
+}
+
 int32_t kv_store::kv_apply(const ft_vector<kv_store_operation> &operations)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "kv_store::kv_apply");
+    const int32_t validation = storage_validate_operations(operations);
+    if (validation != FT_ERR_SUCCESS)
+        return (validation);
     return (this->apply_operations(operations, ft_nullptr));
 }
 
@@ -2548,6 +2653,9 @@ int32_t kv_store::kv_apply_incrementing(ft_vector<kv_store_operation> &operation
     const ft_size_t operation_count = operations.size();
     if (operations.get_error() != FT_ERR_SUCCESS || counter_count > operation_count)
         return (FT_ERR_INVALID_ARGUMENT);
+    const int32_t validation = storage_validate_operations(operations);
+    if (validation != FT_ERR_SUCCESS)
+        return (validation);
     auto *const counters = operations.begin();
     if (operations.get_error() != FT_ERR_SUCCESS)
         return (operations.get_error());
@@ -2812,8 +2920,8 @@ int32_t kv_store::apply_snapshot_entries_locked(Entry *cursor, ft_size_t count)
     int64_t next_expiration = -1;
     while (remaining != 0)
     {
-        if (cursor->key.is_initialised() == FT_FALSE || cursor->value.is_initialised() == FT_FALSE)
-            return (FT_ERR_INVALID_OPERATION);
+        (void)cursor->key.size();
+        (void)cursor->value.size();
         kv_store_entry *value = ft_nullptr;
         if (use_index)
         {

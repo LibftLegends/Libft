@@ -219,6 +219,8 @@ static constexpr cmp_system_error_mapping WINDOWS_ERROR_MAPPINGS[] =
 #endif
     {EINVAL, FT_ERR_INVALID_OPERATION},
     {ERROR_BROKEN_PIPE, FT_ERR_IO},
+    {ERROR_GEN_FAILURE, FT_ERR_IO},
+    {ETIMEDOUT, FT_ERR_IO},
 };
 
 static int32_t cmp_translate_windows_error(int32_t error_code)
@@ -674,6 +676,10 @@ static int32_t cmp_environment_map_last_error(void)
 #endif
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local int32_t (*cmp_setenv_for_test)(const char *, const char *, int32_t) = ft_nullptr;
+#endif
+
 int32_t cmp_setenv(const char *name, const char *value, int32_t overwrite)
 {
     if (name == ft_nullptr || value == ft_nullptr)
@@ -690,7 +696,13 @@ int32_t cmp_setenv(const char *name, const char *value, int32_t overwrite)
     errno = 0;
     SetLastError(0);
     WSASetLastError(0);
-    int32_t result = _putenv_s(name, value);
+    int32_t result;
+#ifdef LIBFT_TEST_BUILD
+    if (cmp_setenv_for_test)
+        result = cmp_setenv_for_test(name, value, overwrite);
+    else
+#endif
+        result = _putenv_s(name, value);
     if (result != 0)
     {
         if (errno == 0)
@@ -700,7 +712,13 @@ int32_t cmp_setenv(const char *name, const char *value, int32_t overwrite)
     return (FT_ERR_SUCCESS);
 #else
     errno = 0;
-    int32_t result = setenv(name, value, overwrite);
+    int32_t result;
+#ifdef LIBFT_TEST_BUILD
+    if (cmp_setenv_for_test)
+        result = cmp_setenv_for_test(name, value, overwrite);
+    else
+#endif
+        result = setenv(name, value, overwrite);
     if (result != 0)
     {
         return (cmp_environment_map_last_error());
@@ -805,6 +823,13 @@ char **cmp_get_environ_entries(void)
 #endif
 }
 
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_query_test_hooks.hpp"
+# define CMP_QUERY_CALL(name) g_cmp_query_native.call_##name
+#else
+# define CMP_QUERY_CALL(name) ::name
+#endif
+
 const char *cmp_system_strerror(int32_t error_code)
 {
 #if defined(_WIN32) || defined(_WIN64)
@@ -815,7 +840,7 @@ const char *cmp_system_strerror(int32_t error_code)
     if (error_code <= ERRNO_OFFSET)
         return (NULL);
     system_error = static_cast<DWORD>(error_code - ERRNO_OFFSET);
-    format_result = FormatMessageA(
+    format_result = CMP_QUERY_CALL(FormatMessageA)(
         FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
         NULL,
         system_error,
@@ -842,14 +867,14 @@ const char *cmp_system_strerror(int32_t error_code)
             return (message_buffer);
         }
     }
-    return (strerror(static_cast<int32_t>(system_error)));
+    return (CMP_QUERY_CALL(strerror)(static_cast<int32_t>(system_error)));
 #else
     if (error_code > ERRNO_OFFSET)
     {
         int32_t standard_errno;
 
         standard_errno = error_code - ERRNO_OFFSET;
-        return (strerror(standard_errno));
+        return (CMP_QUERY_CALL(strerror)(standard_errno));
     }
     return (NULL);
 #endif
@@ -879,15 +904,15 @@ char *cmp_get_home_directory(void)
     char *home_path;
     char *combined_home;
 
-    home = su_getenv("USERPROFILE");
+    home = CMP_QUERY_CALL(su_getenv)("USERPROFILE");
     if (home != ft_nullptr)
     {
         return (home);
     }
-    home_drive = su_getenv("HOMEDRIVE");
+    home_drive = CMP_QUERY_CALL(su_getenv)("HOMEDRIVE");
     if (home_drive == ft_nullptr)
         return (ft_nullptr);
-    home_path = su_getenv("HOMEPATH");
+    home_path = CMP_QUERY_CALL(su_getenv)("HOMEPATH");
     if (home_path == ft_nullptr)
     {
         return (ft_nullptr);
@@ -923,7 +948,7 @@ uint32_t cmp_get_cpu_count(void)
 #if defined(_WIN32) || defined(_WIN64)
     SYSTEM_INFO system_info;
 
-    GetSystemInfo(&system_info);
+    CMP_QUERY_CALL(GetSystemInfo)(&system_info);
     return (system_info.dwNumberOfProcessors);
 #elif defined(__APPLE__) && defined(__MACH__)
     int32_t cpu_count;
@@ -931,14 +956,14 @@ uint32_t cmp_get_cpu_count(void)
 
     size = sizeof(cpu_count);
     errno = 0;
-    if (sysctlbyname("hw.ncpu", &cpu_count, &size, ft_nullptr, 0) != 0)
+    if (CMP_QUERY_CALL(sysctlbyname)("hw.ncpu", &cpu_count, &size, ft_nullptr, 0) != 0)
         return (0);
     return (static_cast<uint32_t>(cpu_count));
 #else
     int64_t cpu_count;
 
     errno = 0;
-    cpu_count = sysconf(_SC_NPROCESSORS_ONLN);
+    cpu_count = CMP_QUERY_CALL(sysconf)(_SC_NPROCESSORS_ONLN);
     if (cpu_count < 0)
         return (0);
     return (static_cast<uint32_t>(cpu_count));
@@ -986,7 +1011,7 @@ int32_t cmp_get_total_memory(uint64_t *total_memory)
     MEMORYSTATUSEX memory_status;
 
     memory_status.dwLength = sizeof(memory_status);
-    if (GlobalMemoryStatusEx(&memory_status) == 0)
+    if (CMP_QUERY_CALL(GlobalMemoryStatusEx)(&memory_status) == 0)
     {
         DWORD last_error;
 
@@ -1006,7 +1031,7 @@ int32_t cmp_get_total_memory(uint64_t *total_memory)
 
     size = sizeof(memory_size);
     errno = 0;
-    if (sysctlbyname("hw.memsize", &memory_size, &size, ft_nullptr, 0) != 0)
+    if (CMP_QUERY_CALL(sysctlbyname)("hw.memsize", &memory_size, &size, ft_nullptr, 0) != 0)
     {
         if (errno != 0)
             error_code = cmp_map_system_error_to_ft(errno);
@@ -1022,7 +1047,7 @@ int32_t cmp_get_total_memory(uint64_t *total_memory)
     int64_t page_size;
 
     errno = 0;
-    pages = sysconf(_SC_PHYS_PAGES);
+    pages = CMP_QUERY_CALL(sysconf)(_SC_PHYS_PAGES);
     if (pages < 0)
     {
         if (errno != 0)
@@ -1033,7 +1058,7 @@ int32_t cmp_get_total_memory(uint64_t *total_memory)
         return (error_code);
     }
     errno = 0;
-    page_size = sysconf(_SC_PAGE_SIZE);
+    page_size = CMP_QUERY_CALL(sysconf)(_SC_PAGE_SIZE);
     if (page_size < 0)
     {
         if (errno != 0)
@@ -1059,9 +1084,9 @@ std::time_t cmp_timegm(std::tm *time_pointer)
     }
     errno = 0;
 #if defined(_WIN32) || defined(_WIN64)
-    conversion_result = _mkgmtime(time_pointer);
+    conversion_result = CMP_QUERY_CALL(_mkgmtime)(time_pointer);
 #else
-    conversion_result = ::timegm(time_pointer);
+    conversion_result = CMP_QUERY_CALL(timegm)(time_pointer);
 #endif
     return (conversion_result);
 }

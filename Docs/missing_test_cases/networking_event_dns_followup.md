@@ -1,5 +1,11 @@
 # Networking event loop, DNS, and simulator follow-up
 
+[Networking simulator draft registrations](networking_simulator_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking DNS draft registrations](networking_dns_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking event loop draft registrations](networking_event_loop_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source-to-test inventory, with Unix backend cases labeled as source-only pending platform execution. Scope is the public `event_loop`/UDP coordination API, `nw_poll` select/epoll/kqueue backends, DNS resolver functions, and `networking_simulated_datagram_io`. Reviewed `Libft/AGENTS.md`, the Networking socket/transport and HTTP/2 ledgers, relevant source and actual FT_TEST bodies. Socket/transport IDs (including simulator duplicate initialize `NET-T06`) are not duplicated. Fixtures are local loopback sockets, numeric addresses, deterministic CMA/test hooks, and in-memory datagram adapters. No hostile protocol data or external host dependency is proposed. No source, tests, builds, or rollups were changed or run.
 
 ## Event loop and UDP coordination

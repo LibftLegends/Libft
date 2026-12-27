@@ -7,6 +7,9 @@
 
 class ft_gpu_shader
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#endif
     GLuint _program;
     uint8_t _initialised_state;
 

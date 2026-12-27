@@ -1,6 +1,28 @@
 # Logger broader source and test review
 
-The broader review is complete. Logger has 319 independently specified missing cases, including 187 lifecycle and ownership cases and 132 ordinary cases. Four existing bodies need strengthening. Implementation and native Windows verification are pending.
+[Logger workers draft registrations](logger_worker_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger files draft registrations](logger_file_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger remote sinks draft registrations](logger_remote_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger dispatch draft registrations](logger_dispatch_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger contention draft registrations](logger_contention_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger formatting draft registrations](logger_format_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger lifetime failures draft registrations](logger_lifetime_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger instance locks draft registrations](logger_instance_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger record mutexes draft registrations](logger_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger transitions draft registrations](logger_transition_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Logger arguments draft registrations](logger_argument_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+The broader review is complete. Logger has 319 independently specified missing cases, including 187 lifecycle and ownership cases and 132 ordinary cases. All 319 planned cases now have registrations. The [earlier lifecycle batch](lifecycle_implementation_batch_2000.md) covers 87. The 232 linked drafts and four existing-body corrections (LOG-L09, LOG-FMT-S01, LOG-FILE-S01 and LOGS-S01) await compilation and execution.
 
 | Slice | Added cases | Lifecycle and ownership | Ordinary |
 |---|---:|---:|---:|

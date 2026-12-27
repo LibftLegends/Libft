@@ -1,5 +1,7 @@
 # HTML writer follow-up cases
 
+[Tree and writer results](html_tree_batch.md) record 74 new verified cases and two strengthened tests. The original audit follows.
+
 The [string writer](../../Modules/HTML/html_string_writer.cpp), [file writer](../../Modules/HTML/html_writer.cpp), and [shared emitter](../../Modules/HTML/html_writer_internal.hpp) establish the output and failure boundaries. Test registration follows the [FT_TEST macro](../../Modules/System_utils/test_system_utils_runner.hpp) and [test source list](../../mk/test/sources.mk). The current [HTML test file](../../Test/Test/test_html.cpp) registers the file writer's exact output, successful short-write retry and zero-progress failure, regardless of which tests older logs recorded. The three basic registered string tests exercise the initial allocation failure, short output and literal attribute bytes.
 
 For allocation failures, choose a bounded fixture and use the [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp) to prove the exact realloc size and release before cleanup. For writes, use the existing System_utils test hook with a real temporary regular file. Check close from a scoped seam, and reset injection before verifying real file contents or retrying. Reported close-error fixtures close the real descriptor once and then return the synthetic error.

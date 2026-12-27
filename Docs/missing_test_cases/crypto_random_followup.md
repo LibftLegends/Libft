@@ -1,5 +1,7 @@
 # Crypto random and test-provider follow-up
 
+[Crypto primitives draft registrations](crypto_primitives_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scoped inventory of `crypto_random.cpp/.hpp`, the Crypto random test hooks, and their registered test bodies. Existing bodies in `test_crypto_random.cpp`, `test_crypto_failure_paths.cpp`, and `test_crypto_primitives.cpp` were checked directly. OS-native acquisition/generation/release branches belong to the existing [Compatibility entropy inventory](compat_entropy.md) and are not duplicated here. No code/tests/rollups changed and no tests run.
 
 | ID | Status | Method/site | Exact test specification |

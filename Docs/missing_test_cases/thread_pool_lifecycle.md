@@ -1,5 +1,11 @@
 # `ft_thread_pool` lifecycle and ownership coverage
 
+[Threading pool worker handoffs draft registrations](threading_pool_workers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading pool resource failures draft registrations](threading_pool_failures_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading pool lifecycle and moves draft registrations](threading_pool_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#thread_pool_lifecycle-17) lists 17 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 ## Scope and method

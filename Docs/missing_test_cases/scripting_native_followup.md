@@ -1,5 +1,7 @@
 # Scripting native callback and value follow-up
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Native Windows source and registered `FT_TEST` body inventory, 2026-12-08. Documentation only; no tests/builds run. Reviewed `Libft/AGENTS.md`, `Modules/Scripting/scripting.hpp`, `Modules/Scripting/scripting.cpp`, `Modules/Scripting/README.md`, `missing_test_cases/scripting.md`, `runtime_followup.md`, `test_scripting_engine.cpp`, and `test_scripting_native_manifest.cpp`.
 
 Scope here is bounded native registration, name lookup, callback context/status/results, and the standalone `scripting_value_set_*` helpers. Existing parser, bytecode, serialization, lifecycle, runtime limits, and engine result ownership cases are excluded. The historical Scripting parents in `scripting.md` and `runtime_followup.md` are not retired by these atomic additions. Fixtures use only a finite set of short names and bounded values.

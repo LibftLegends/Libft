@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "networking_test_support.hpp"
 #include "../../Modules/Networking/networking_handshake.hpp"
@@ -67,10 +68,9 @@ FT_TEST(test_networking_handshake_state_machine_rejects_invalid_transitions)
     networking_state_machine_random_guard random_guard;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, crypto_test_random_seed(0x88776655U));
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, client.derive_keys());
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, client.create_finished(ft_nullptr));
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, client.get_peer_public_key(
-        client_finished));
+    FT_ASSERT_EQ(1, test_guard_abort([&]() { (void)client.derive_keys(); }));
+    FT_ASSERT_EQ(1, test_guard_abort([&]() { (void)client.create_finished(ft_nullptr); }));
+    FT_ASSERT_EQ(1, test_guard_abort([&]() { (void)client.get_peer_public_key(client_finished); }));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, client.initialize(
         networking_handshake_role::CLIENT, 101U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, server.initialize(
@@ -254,8 +254,11 @@ FT_TEST(test_networking_handshake_move_transfers_live_buffers_without_allocating
     FT_ASSERT_EQ(0, ft_memcmp(source_finished, moved_finished, sizeof(moved_finished)));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, peer.verify_finished(moved_finished));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.verify_finished(peer_finished));
-    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, destination.move(source));
     FT_ASSERT(destination.get_state() == networking_handshake_state::FINISHED);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT(destination.get_state() == networking_handshake_state::IDLE);
+    FT_ASSERT(destination.test_secret_state_is_wiped());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(networking_handshake_role::SERVER, 3U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(networking_handshake_role::CLIENT, 4U));
     return (1);
 }

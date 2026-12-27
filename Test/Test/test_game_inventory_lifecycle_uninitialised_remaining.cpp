@@ -1,124 +1,129 @@
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/Game/game_inventory.hpp"
-#include "../../Modules/System_utils/test_system_utils_runner.hpp"
-#include "test_game_lifecycle_helpers.hpp"
-
-static void game_inventory_get_items_const(game_inventory &value)
-{
-    const game_inventory &constant_value = value;
-
-    (void)constant_value.get_items();
-    return ;
-}
-
-static void game_inventory_add_item(game_inventory &value)
-{
-    ft_sharedptr<game_item> item;
-
-    (void)value.add_item(item);
-    return ;
-}
-
-static void game_inventory_remove_item(game_inventory &value)
-{
-    value.remove_item(0);
-    return ;
-}
-
-static void game_inventory_count_item(game_inventory &value)
-{
-    (void)value.count_item(1);
-    return ;
-}
-
-static void game_inventory_has_item(game_inventory &value)
-{
-    (void)value.has_item(1);
-    return ;
-}
-
-static void game_inventory_count_rarity(game_inventory &value)
-{
-    (void)value.count_rarity(1);
-    return ;
-}
-
-static void game_inventory_has_rarity(game_inventory &value)
-{
-    (void)value.has_rarity(1);
-    return ;
-}
-
-static void game_inventory_get_error(game_inventory &value)
-{
-    (void)value.get_error();
-    return ;
-}
-
-static void game_inventory_get_error_str(game_inventory &value)
-{
-    (void)value.get_error_str();
-    return ;
-}
 
 FT_TEST(test_game_inventory_get_items_const_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_get_items_const));
+    game_inventory owner;
+    const game_inventory &view = owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        view.get_items();
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_add_item_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_add_item));
+    game_inventory owner;
+    ft_sharedptr<game_item> item;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item.initialize(new game_item()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, item->initialize());
+    item->set_item_id(73);
+    item->set_max_stack(5);
+    item->set_stack_size(1);
+    item->set_width(1);
+    item->set_height(1);
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.add_item(item);
+        return ;
+    }));
+    FT_ASSERT_EQ(73, item->get_item_id());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_remove_item_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_remove_item));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.remove_item(0);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_count_item_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_count_item));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.count_item(73);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_has_item_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_has_item));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.has_item(73);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_count_rarity_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_count_rarity));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.count_rarity(2);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_has_rarity_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_has_rarity));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.has_rarity(2);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_get_error_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_get_error));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.get_error();
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }
 
 FT_TEST(test_game_inventory_get_error_str_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_inventory>(
-                        game_inventory_get_error_str));
+    game_inventory owner;
+
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        owner.get_error_str();
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner.get_lifecycle_state());
     return (1);
 }

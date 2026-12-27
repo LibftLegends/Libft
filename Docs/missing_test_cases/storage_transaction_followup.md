@@ -1,5 +1,9 @@
 # Storage transaction fault and rollback cases
 
+[Storage transaction staging draft registrations](storage_staging_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage replication and counter transactions draft registrations](storage_listeners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Every missing row is a separate registration. Start with an initialized store and otherwise valid arguments. Observe the targeted failure before checking return status, data, expiration schedule, logical mutation metrics, and callback delivery. Check rollback before a successful retry. Expected expiration pruning should have its own fixture so it cannot hide transaction side effects.
 
 | ID | Status | Test case |

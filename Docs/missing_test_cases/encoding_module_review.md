@@ -1,5 +1,7 @@
 # Encoding module review
 
+[Windows verification and case index](encoding_implementation_batch.md) covers all 105 planned cases and five earlier test corrections. The inventory below records the original review.
+
 The broader review covers `encoding.cpp` and `encoding.hpp` in the [build manifest](../../mk/modules/Encoding.mk), plus the directly included `encoding_internal.hpp`. Encoding has free-function entry points only and no lifecycle classes. The review distinguishes returned allocations, caller buffers, and wrapper-level UTF-8 reporting.
 
 | Implementation or declaration scope | Test-body evidence and case specification |
@@ -17,4 +19,4 @@ The broader review covers `encoding.cpp` and `encoding.hpp` in the [build manife
 - [EN-X01](encoding.md#provisional-or-excluded-boundary) remains a source-only capacity and validation finding. Use a single validated output-size calculation before any caller-buffer write, and make the writer consume the same validated result. Keep ordinary success, rejection and output preservation assertions within valid fixtures.
 - Four existing bodies need stronger allocation or output-reset evidence. Three are in hex/percent, and one is in Base32. The earlier ER-S01 caller-buffer correction remains tracked separately.
 
-**105 ordinary missing cases.** The 76 earlier cases are joined by six Base64, three Base32, 11 hex/percent and nine UTF-8 cases. Fixes, registration and native Windows verification remain pending.
+**105 ordinary missing cases.** The 76 earlier cases are joined by six Base64, three Base32, 11 hex/percent and nine UTF-8 cases. All 105 registrations passed on Windows. EN-X01 remains source-only.

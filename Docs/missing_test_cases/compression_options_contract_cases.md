@@ -1,5 +1,7 @@
 # Compression options lifecycle and compatibility regressions
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 The [Libft lifecycle rules](../../AGENTS.md) settle the first three expectations below. The class currently returns invalid-state errors in those branches. Record the intended outcomes as failing regression specifications, with the original IDs retained. Use a child process with captured stderr for the abort. For both destroy cases, inspect the fixture's state without using an accessor that requires initialization.
 
 | ID | Independent test |

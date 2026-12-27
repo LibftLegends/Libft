@@ -1,5 +1,7 @@
 # HTML test case census (Windows)
 
+[HTML documents draft registrations](html_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope is the registered HTML test surface in `Test/Test/test_html.cpp` and `test_html_document_thread_safety.cpp`, against `Modules/HTML` public declarations and bodies. This is a docs-only census; no tests/builds were run.
 
 ## Counts

@@ -1,5 +1,7 @@
 # Time Timer/FPS follow-up audit
 
+**Time update.** All [228 original Time cases](time_parser_batch.md) are resolved. All 364 Time tests passed on Windows and Linux, including the strengthened FLC-14 self-copy and self-move checks. Earlier findings below describe the audit baseline.
+
 Static follow-up to [`time_timer_fps_lifecycle.md`](time_timer_fps_lifecycle.md) and [`time_owners.md`](time_owners.md), checked against the current Timer/FPS headers, implementations, and assertion-bearing `FT_TEST` bodies. No source, tests, or builds were changed or run.
 
 ## Verified outstanding registrations

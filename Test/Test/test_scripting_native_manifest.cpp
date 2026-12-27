@@ -1,4 +1,4 @@
-#include "../test_internal.hpp"
+#include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/Scripting/scripting.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
@@ -106,15 +106,13 @@ FT_TEST(test_scripting_native_manifest_hash_rejects_invalid_lifecycle_and_output
     uint64_t hash;
 
     hash = 0x123456789ABCDEF0ULL;
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED,
-        engine.get_native_manifest_hash(&hash));
+    FT_ASSERT_EQ(1, test_guard_abort([&]() { (void)engine.get_native_manifest_hash(&hash); }));
     FT_ASSERT_EQ(0x123456789ABCDEF0ULL, hash);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.initialize());
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
         engine.get_native_manifest_hash(ft_nullptr));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, engine.destroy());
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED,
-        engine.get_native_manifest_hash(&hash));
+    FT_ASSERT_EQ(1, test_guard_abort([&]() { (void)engine.get_native_manifest_hash(&hash); }));
     return (1);
 }
 
@@ -141,6 +139,7 @@ FT_TEST(test_scripting_native_lookup_preserves_names_and_ids_across_move)
     FT_ASSERT_EQ(1U, native_id);
     FT_ASSERT_EQ(FT_ERR_ALREADY_EXISTS, source.register_native(longest_name,
         scripting_manifest_native_b, ft_nullptr, &native_id));
+    FT_ASSERT_EQ(1U, native_id);
     uint64_t source_hash;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_native_manifest_hash(&source_hash));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
@@ -150,6 +149,7 @@ FT_TEST(test_scripting_native_lookup_preserves_names_and_ids_across_move)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.find_native("alpha!", 5U, &native_id));
     FT_ASSERT_EQ(0U, native_id);
     FT_ASSERT_EQ(FT_ERR_NOT_FOUND, destination.find_native("alpha!", 6U, &native_id));
+    FT_ASSERT_EQ(0U, native_id);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.find_native(longest_name,
         FT_SCRIPTING_MAX_NATIVE_NAME_BYTES - 1U, &native_id));
     FT_ASSERT_EQ(1U, native_id);

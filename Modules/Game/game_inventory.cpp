@@ -57,6 +57,7 @@ int32_t game_inventory::initialize() noexcept
     const int32_t map_initialize_error = this->_items.initialize();
     if (map_initialize_error != FT_ERR_SUCCESS)
     {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         this->set_error(map_initialize_error);
         return (map_initialize_error);
     }
@@ -214,13 +215,17 @@ int32_t game_inventory::destroy() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
-    if (this->_revision == std::numeric_limits<uint64_t>::max())
-        return (this->set_error(FT_ERR_OUT_OF_RANGE));
-    (void)this->bump_revision();
-    this->_items.clear();
+    disable_error = this->disable_thread_safety();
+    if (disable_error == FT_ERR_THREAD_BUSY)
+        return (this->set_error(disable_error));
+    const int32_t revision_error = this->bump_revision();
+    if (disable_error == FT_ERR_SUCCESS)
+        disable_error = revision_error;
+    const int32_t items_error = this->_items.destroy();
+    if (disable_error == FT_ERR_SUCCESS)
+        disable_error = items_error;
     this->_transfer_cache.clear();
     this->_quantity_remove_cache.clear();
-    disable_error = this->disable_thread_safety();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     this->set_error(disable_error);
     return (disable_error);
@@ -264,6 +269,8 @@ int32_t game_inventory::disable_thread_safety() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    if (this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     destroy_error = this->_mutex->destroy();
     delete this->_mutex;
     this->_mutex = ft_nullptr;
@@ -341,6 +348,8 @@ int32_t game_inventory::get_snapshot(
     std::vector<game_inventory_item_snapshot> &items_out,
     uint64_t *revision_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_inventory::get_snapshot");
     game_inventory_snapshot snapshot;
     int32_t result;
 
@@ -358,6 +367,8 @@ int32_t game_inventory::get_snapshot(
 int32_t game_inventory::get_snapshot(
     game_inventory_snapshot &snapshot_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_inventory::get_snapshot");
     game_inventory_snapshot staged_snapshot{};
     const Pair<int32_t, ft_sharedptr<game_item> > *entry;
     const Pair<int32_t, ft_sharedptr<game_item> > *end_entry;
@@ -366,8 +377,6 @@ int32_t game_inventory::get_snapshot(
     ft_size_t entry_count;
     int32_t result;
 
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_inventory::get_snapshot");
     inventory_lock_acquired = FT_FALSE;
     map_lock_acquired = FT_FALSE;
     result = this->lock_internal(&inventory_lock_acquired);
@@ -698,9 +707,15 @@ void game_inventory::resize(ft_size_t capacity) noexcept
         this->set_error(lock_result);
         return ;
     }
-    if (this->_capacity != capacity && this->bump_revision() == FT_ERR_SUCCESS)
-        this->_capacity = capacity;
+    int32_t result = FT_ERR_SUCCESS;
+    if (this->_capacity != capacity)
+    {
+        result = this->bump_revision();
+        if (result == FT_ERR_SUCCESS)
+            this->_capacity = capacity;
+    }
     (void)this->unlock_internal(lock_acquired);
+    this->set_error(result);
     return ;
 }
 
@@ -722,9 +737,15 @@ void game_inventory::set_used_slots(ft_size_t used) noexcept
         this->set_error(lock_result);
         return ;
     }
-    if (this->_used_slots != used && this->bump_revision() == FT_ERR_SUCCESS)
-        this->_used_slots = used;
+    int32_t result = FT_ERR_SUCCESS;
+    if (this->_used_slots != used)
+    {
+        result = this->bump_revision();
+        if (result == FT_ERR_SUCCESS)
+            this->_used_slots = used;
+    }
     (void)this->unlock_internal(lock_acquired);
+    this->set_error(result);
     return ;
 }
 
@@ -766,9 +787,15 @@ void game_inventory::set_weight_limit(int32_t limit) noexcept
         this->set_error(lock_result);
         return ;
     }
-    if (this->_weight_limit != limit && this->bump_revision() == FT_ERR_SUCCESS)
-        this->_weight_limit = limit;
+    int32_t result = FT_ERR_SUCCESS;
+    if (this->_weight_limit != limit)
+    {
+        result = this->bump_revision();
+        if (result == FT_ERR_SUCCESS)
+            this->_weight_limit = limit;
+    }
     (void)this->unlock_internal(lock_acquired);
+    this->set_error(result);
     return ;
 }
 
@@ -790,10 +817,15 @@ void game_inventory::set_current_weight(int32_t weight) noexcept
         this->set_error(lock_result);
         return ;
     }
-    if (this->_current_weight != weight
-        && this->bump_revision() == FT_ERR_SUCCESS)
-        this->_current_weight = weight;
+    int32_t result = FT_ERR_SUCCESS;
+    if (this->_current_weight != weight)
+    {
+        result = this->bump_revision();
+        if (result == FT_ERR_SUCCESS)
+            this->_current_weight = weight;
+    }
     (void)this->unlock_internal(lock_acquired);
+    this->set_error(result);
     return ;
 }
 
@@ -863,6 +895,8 @@ int32_t game_inventory::add_item_transactional(
     const ft_sharedptr<game_item> &item, uint64_t expected_revision,
     ft_bool check_revision, int32_t *inserted_slot_out) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_inventory::add_item");
     game_inventory staged_inventory;
     ft_size_t source_count;
     ft_size_t source_index;
@@ -870,8 +904,6 @@ int32_t game_inventory::add_item_transactional(
     ft_bool lock_acquired;
     int32_t result;
 
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_inventory::add_item");
     if (this->check_item_valid(item) == FT_FALSE)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
     if (inserted_slot_out != ft_nullptr
@@ -910,7 +942,7 @@ int32_t game_inventory::add_item_transactional(
     {
         if (source_item->value)
         {
-            ft_sharedptr<game_item> copied_item(new game_item());
+            ft_sharedptr<game_item> copied_item(new (std::nothrow) game_item());
 
             if (!copied_item)
                 result = FT_ERR_NO_MEMORY;
@@ -1057,6 +1089,10 @@ int32_t game_inventory::transfer_to(game_inventory &destination,
     uint64_t transaction_id,
     game_inventory_transfer_result *result_out) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_inventory::transfer_to source");
+    errno_abort_if_uninitialised_or_destroyed(destination._initialised_state,
+        "game_inventory::transfer_to destination");
     using item_map = ft_map<int32_t, ft_sharedptr<game_item> >;
     item_map staged_source;
     item_map staged_destination;
@@ -1109,10 +1145,6 @@ int32_t game_inventory::transfer_to(game_inventory &destination,
     requested_quantity = quantity;
     cache_entry = ft_nullptr;
     cache_replay = FT_FALSE;
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_inventory::transfer_to source");
-    errno_abort_if_uninitialised_or_destroyed(destination._initialised_state,
-        "game_inventory::transfer_to destination");
     first_inventory = this;
     second_inventory = &destination;
     if (std::less<const game_inventory *>()(second_inventory, first_inventory))
@@ -1615,7 +1647,7 @@ int32_t game_inventory::add_item_in_place(
             return (FT_ERR_FULL);
         }
 #endif
-        ft_sharedptr<game_item> new_item(new game_item());
+        ft_sharedptr<game_item> new_item(new (std::nothrow) game_item());
         int32_t amount_to_add;
 
         if (!new_item)
@@ -1874,6 +1906,8 @@ int32_t game_inventory::remove_item_quantity(int32_t item_id,
     uint64_t transaction_scope_id, uint64_t transaction_id,
     game_inventory_quantity_result *result_out) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_inventory::remove_item_quantity");
     typedef std::pair<uint64_t, uint64_t> transaction_key;
     std::map<transaction_key, QuantityRemoveCacheEntry>::iterator cached;
     QuantityRemoveCacheEntry staged = {};
@@ -1881,8 +1915,6 @@ int32_t game_inventory::remove_item_quantity(int32_t item_id,
     int32_t error_code = FT_ERR_SUCCESS;
     ft_bool lock_acquired = FT_FALSE;
 
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_inventory::remove_item_quantity");
     if (result_out == nullptr || item_id <= 0 || quantity <= 0
         || transaction_scope_id == 0U || transaction_id == 0U)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
@@ -2049,4 +2081,9 @@ const char *game_inventory::get_error_str() const noexcept
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
             "game_inventory::get_error_str");
     return (ft_strerror(this->get_error()));
+}
+
+uint8_t game_inventory::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

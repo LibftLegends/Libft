@@ -1,5 +1,7 @@
 # Storage local operation failure cases
 
+[Storage local operations draft registrations](storage_local_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Each row exercises a separate path with an initialized store. Check the concrete failure site before comparing data, metrics, and callback observations. Use a private store and a scoped lock override on a thread-safe store without a background worker. Reset fault hooks before checking recovery.
 
 | ID | Status | Test case |

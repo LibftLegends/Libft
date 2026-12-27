@@ -7,6 +7,7 @@ int32_t ft_dom_find_path(const ft_dom_node *root, const ft_string &path, const f
     if (!root || !out_node)
         return (FT_ERR_INVALID_ARGUMENT);
     *out_node = ft_nullptr;
+    (void)root->get_children();
     const char *segment = path.c_str();
     if (!segment)
         return (FT_ERR_INVALID_ARGUMENT);

@@ -200,8 +200,7 @@ int32_t logger_redact_log_value(const s_log_redaction_snapshot *snapshot,
 
 int32_t logger_prepare_redacted_context(ft_string &text, ft_string &context)
 {
-    if (text.is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    (void)text.size();
     s_log_redaction_snapshot *snapshot;
     int32_t error = logger_acquire_redaction_snapshot(snapshot);
     if (error != FT_ERR_SUCCESS)
@@ -225,10 +224,7 @@ int32_t logger_apply_redactions(ft_string &text,
     ft_size_t entry_index;
     int32_t error_code_value;
 
-    if (!rules.is_initialised())
-        return (FT_ERR_NOT_INITIALISED);
-    if (!text.is_initialised())
-        return (FT_ERR_NOT_INITIALISED);
+    (void)text.size();
     rule_count = rules.size();
     error_code_value = rules.get_error();
     if (error_code_value != FT_ERR_SUCCESS)

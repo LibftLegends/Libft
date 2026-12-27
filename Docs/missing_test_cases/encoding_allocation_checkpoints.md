@@ -1,5 +1,7 @@
 # Encoding allocation fixture reconciliation
 
+[Windows verification and case index](encoding_implementation_batch.md) covers all 105 planned cases and five earlier test corrections. The inventory below records the original review.
+
 The [source](../../Modules/Encoding/encoding.cpp) uses one ordinary CMA allocation for each listed call. The [current test controller](../../Test/Test/test_cma_failure_injection.hpp) can fail the next ordinary allocation and report operation counts and live slots. These recipes tighten ten already accepted cases. They add no new registrations.
 
 | Existing ID | Valid nonempty call | Intended allocation size in bytes |

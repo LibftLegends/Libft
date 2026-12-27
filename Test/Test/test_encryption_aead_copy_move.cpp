@@ -187,6 +187,7 @@ FT_TEST(test_encryption_aead_validates_lengths_and_recovers_from_invalid_argumen
     ft_size_t written = 0;
     encryption_aead_context context;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize());
+    FT_ASSERT_EQ(FT_CLASS_STATE_INITIALISED, context._initialised_state);
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, context.initialize_encrypt(key, sizeof(key),
         iv, unrepresentable_length + 12U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, context.initialize_encrypt(key, sizeof(key),

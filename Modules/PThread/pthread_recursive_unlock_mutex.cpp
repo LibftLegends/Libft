@@ -25,10 +25,23 @@ int pt_recursive_mutex::unlock_uninstrumented() const
     owner = this->_owner.load(std::memory_order_relaxed);
     if (!pt_thread_equal(owner, thread_id))
         return (FT_ERR_INVALID_ARGUMENT);
+#ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_fail_unlock_for_test == this)
+    {
+        pt_recursive_mutex_fail_unlock_for_test = ft_nullptr;
+        return (FT_ERR_SYS_MUTEX_UNLOCK_FAILED);
+    }
+#endif
     current_depth = this->_lock_depth.load(std::memory_order_relaxed);
     if (current_depth > 1)
     {
         this->_lock_depth.store(current_depth - 1, std::memory_order_relaxed);
+#ifdef LIBFT_TEST_BUILD
+        if (pt_recursive_mutex_transition_for_test)
+            pt_recursive_mutex_transition_for_test(this, false);
+        if (pt_after_recursive_unlock_for_test)
+            return (pt_after_recursive_unlock_for_test(this));
+#endif
         return (FT_ERR_SUCCESS);
     }
     this->_lock_depth.store(0, std::memory_order_relaxed);
@@ -52,6 +65,12 @@ int pt_recursive_mutex::unlock_uninstrumented() const
     }
     (void)pt_lock_tracking::notify_released(thread_id,
             static_cast<const void *>(this));
+#ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_transition_for_test)
+        pt_recursive_mutex_transition_for_test(this, false);
+    if (pt_after_recursive_unlock_for_test)
+        return (pt_after_recursive_unlock_for_test(this));
+#endif
     return (FT_ERR_SUCCESS);
 }
 

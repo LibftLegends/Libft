@@ -120,6 +120,12 @@ static void *test_cma_failure_allocate(ft_size_t size, void *user_data)
 
     if (controller == ft_nullptr)
         return (ft_nullptr);
+    const ft_size_t request = controller->allocation_attempts;
+    if (request < 32U)
+    {
+        controller->request_bytes[request] = size;
+        controller->live_before_request[request] = controller->allocation_slots;
+    }
     controller->allocation_attempts += 1U;
     if (test_cma_failure_should_fail(controller, TEST_CMA_FAILURE_ALLOCATE,
             controller->allocation_attempts) == FT_TRUE)

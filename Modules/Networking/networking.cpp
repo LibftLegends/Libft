@@ -19,6 +19,13 @@ SocketConfig::SocketConfig() noexcept
     return ;
 }
 
+void SocketConfig::require_active() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "SocketConfig::require_active");
+    return ;
+}
+
 int32_t SocketConfig::move(SocketConfig &other) noexcept
 {
     return (this->initialize(static_cast<SocketConfig &&>(other)));

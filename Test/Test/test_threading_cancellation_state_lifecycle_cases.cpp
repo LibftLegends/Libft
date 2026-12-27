@@ -1,6 +1,6 @@
 #include "test_lifecycle_guard_fixture.hpp"
 #include "../../Modules/Template/move.hpp"
-#include "../../Modules/Threading/cancellation.hpp"
+#include "test_cancellation_probe.hpp"
 
 FT_TEST(test_threading_cancellation_state_can_stg01_u_register_callback)
 {
@@ -174,6 +174,7 @@ FT_TEST(test_threading_cancellation_state_can_sl02_destroy_fresh)
 {
     ft_cancellation_state owner;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, cancellation_probe::state(owner));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
     return (1);
 }

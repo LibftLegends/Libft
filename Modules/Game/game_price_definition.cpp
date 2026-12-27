@@ -15,16 +15,16 @@ game_price_definition::game_price_definition() noexcept
       _maximum_value(0), _mutex(ft_nullptr),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
 game_price_definition::~game_price_definition() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return ;
+    const int32_t previous = game_price_definition::_last_error;
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
+    this->set_error(previous);
     return ;
 }
 
@@ -48,7 +48,8 @@ int32_t game_price_definition::initialize(const game_price_definition &other) no
         return (FT_ERR_INVALID_STATE);
     }
     if (&other == this)
-        return (this->set_error(FT_ERR_SUCCESS));
+        return (FT_ERR_SUCCESS);
+    const int32_t source_error = other.get_error();
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         const int32_t destroy_error = this->destroy();
@@ -56,17 +57,20 @@ int32_t game_price_definition::initialize(const game_price_definition &other) no
             return (destroy_error);
     }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
-    {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (this->set_error(FT_ERR_SUCCESS));
+    else
+    {
+        int32_t result = this->initialize();
+        if (result == FT_ERR_SUCCESS)
+            result = this->copy_values(other);
+        if (result != FT_ERR_SUCCESS)
+        {
+            (void)this->destroy();
+            return (this->set_error(result));
+        }
     }
-    this->_item_id = other._item_id;
-    this->_rarity = other._rarity;
-    this->_base_value = other._base_value;
-    this->_minimum_value = other._minimum_value;
-    this->_maximum_value = other._maximum_value;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    return (this->set_error(FT_ERR_SUCCESS));
+    this->set_error(source_error);
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t game_price_definition::initialize(game_price_definition &&other) noexcept
@@ -93,7 +97,16 @@ int32_t game_price_definition::move(game_price_definition &other) noexcept
     if (initialize_error != FT_ERR_SUCCESS)
         return (initialize_error);
     if (other._initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (other.destroy());
+    {
+        const int32_t source_error = other.get_error();
+        const int32_t result = other.destroy();
+        if (result != FT_ERR_SUCCESS)
+        {
+            (void)this->destroy();
+            return (this->set_error(result));
+        }
+        this->set_error(source_error);
+    }
     return (FT_ERR_SUCCESS);
 }
 
@@ -179,6 +192,8 @@ int32_t game_price_definition::disable_thread_safety() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    if (this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     destroy_error = this->_mutex->destroy();
     delete this->_mutex;
     this->_mutex = ft_nullptr;
@@ -243,11 +258,27 @@ int32_t game_price_definition::copy_values(const game_price_definition &other) n
     if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(other._initialised_state,
             "game_price_definition::copy_values source");
-    this->_item_id = other._item_id;
-    this->_rarity = other._rarity;
-    this->_base_value = other._base_value;
-    this->_minimum_value = other._minimum_value;
-    this->_maximum_value = other._maximum_value;
+    if (this == &other)
+        return (this->set_error(FT_ERR_SUCCESS));
+    ft_bool lock_acquired;
+    int32_t result = other.lock_internal(&lock_acquired);
+    if (result != FT_ERR_SUCCESS)
+        return (this->set_error(result));
+    const int32_t item_id = other._item_id;
+    const int32_t rarity = other._rarity;
+    const int32_t base_value = other._base_value;
+    const int32_t minimum_value = other._minimum_value;
+    const int32_t maximum_value = other._maximum_value;
+    (void)other.unlock_internal(lock_acquired);
+    result = this->lock_internal(&lock_acquired);
+    if (result != FT_ERR_SUCCESS)
+        return (this->set_error(result));
+    this->_item_id = item_id;
+    this->_rarity = rarity;
+    this->_base_value = base_value;
+    this->_minimum_value = minimum_value;
+    this->_maximum_value = maximum_value;
+    (void)this->unlock_internal(lock_acquired);
     return (this->set_error(FT_ERR_SUCCESS));
 }
 
@@ -255,15 +286,24 @@ int32_t game_price_definition::get_item_id() const noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::get_item_id");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return (0);
+    const int32_t value = this->_item_id;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
-    return (this->_item_id);
+    return (value);
 }
 
 void game_price_definition::set_item_id(int32_t item_id) noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::set_item_id");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return ;
     this->_item_id = item_id;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
     return ;
 }
@@ -272,15 +312,24 @@ int32_t game_price_definition::get_rarity() const noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::get_rarity");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return (0);
+    const int32_t value = this->_rarity;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
-    return (this->_rarity);
+    return (value);
 }
 
 void game_price_definition::set_rarity(int32_t rarity) noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::set_rarity");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return ;
     this->_rarity = rarity;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
     return ;
 }
@@ -289,15 +338,24 @@ int32_t game_price_definition::get_base_value() const noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::get_base_value");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return (0);
+    const int32_t value = this->_base_value;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
-    return (this->_base_value);
+    return (value);
 }
 
 void game_price_definition::set_base_value(int32_t base_value) noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::set_base_value");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return ;
     this->_base_value = base_value;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
     return ;
 }
@@ -306,15 +364,24 @@ int32_t game_price_definition::get_minimum_value() const noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::get_minimum_value");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return (0);
+    const int32_t value = this->_minimum_value;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
-    return (this->_minimum_value);
+    return (value);
 }
 
 void game_price_definition::set_minimum_value(int32_t minimum_value) noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::set_minimum_value");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return ;
     this->_minimum_value = minimum_value;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
     return ;
 }
@@ -323,15 +390,24 @@ int32_t game_price_definition::get_maximum_value() const noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::get_maximum_value");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return (0);
+    const int32_t value = this->_maximum_value;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
-    return (this->_maximum_value);
+    return (value);
 }
 
 void game_price_definition::set_maximum_value(int32_t maximum_value) noexcept
 {
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_price_definition::set_maximum_value");
+    ft_bool lock_acquired;
+    if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
+        return ;
     this->_maximum_value = maximum_value;
+    (void)this->unlock_internal(lock_acquired);
     this->set_error(FT_ERR_SUCCESS);
     return ;
 }

@@ -2,6 +2,7 @@
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 #include "../Basic/limits.hpp"
+#include "compatebility_socket_test_hooks.hpp"
 #include <algorithm>
 #include <cerrno>
 #include <cstdint>
@@ -40,16 +41,16 @@ int32_t cmp_socket_set_io_timeout(intptr_t socket_handle, int32_t milliseconds)
 #if defined(_WIN32) || defined(_WIN64)
     const SOCKET descriptor = static_cast<SOCKET>(socket_handle);
     const char *timeout = reinterpret_cast<const char *>(&milliseconds);
-    if (setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, timeout, sizeof(milliseconds)) != 0
-        || setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, timeout, sizeof(milliseconds)) != 0)
+    if (CSK_NATIVE(setsockopt)(descriptor, SOL_SOCKET, SO_RCVTIMEO, timeout, sizeof(milliseconds)) != 0
+        || CSK_NATIVE(setsockopt)(descriptor, SOL_SOCKET, SO_SNDTIMEO, timeout, sizeof(milliseconds)) != 0)
         return (FT_ERR_CONFIGURATION);
 #else
     const int32_t descriptor = static_cast<int32_t>(socket_handle);
     timeval timeout{};
     timeout.tv_sec = milliseconds / 1000;
     timeout.tv_usec = (milliseconds % 1000) * 1000;
-    if (setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) != 0
-        || setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0)
+    if (CSK_NATIVE(setsockopt)(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) != 0
+        || CSK_NATIVE(setsockopt)(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0)
         return (FT_ERR_CONFIGURATION);
 #endif
     return (FT_ERR_SUCCESS);
@@ -100,7 +101,7 @@ int32_t cmp_socket_send_all(intptr_t socket_handle, const void *buffer,
     {
         const int32_t send_length = static_cast<int32_t>(
             std::min(length - total_sent, static_cast<ft_size_t>(FT_INT32_MAX)));
-        const int64_t chunk = ::send(socket_descriptor, data + total_sent, send_length, flags);
+        const int64_t chunk = CSK_NATIVE(send)(socket_descriptor, data + total_sent, send_length, flags);
         if (chunk < 0)
         {
 #if defined(_WIN32) || defined(_WIN64)

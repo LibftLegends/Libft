@@ -21,12 +21,17 @@
 class ft_thread_pool
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct pool_probe;
+#endif
         ft_vector<ft_thread>            _workers;
         ft_queue<ft_function<void()> >  _tasks;
         ft_size_t                       _configured_thread_count;
         ft_size_t                       _max_tasks;
         std::atomic<ft_bool>              _stop;
-        ft_size_t                       _active;
+        std::atomic<ft_size_t>          _active;
+        std::atomic<int32_t>            _worker_error{FT_ERR_SUCCESS};
+        void record_worker_error(int32_t error) noexcept;
         std::atomic<uint32_t>             _work_epoch;
         std::atomic<uint32_t>             _idle_epoch;
         mutable pt_recursive_mutex      *_work_mutex;
@@ -145,6 +150,7 @@ void ft_thread_pool::submit(Function &&function)
 template <typename Function>
 void ft_thread_pool::submit(Function &&function, const ft_cancellation_token &token)
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_thread_pool::submit");
     if (token.is_cancellation_requested())
     {
         set_error(FT_ERR_SUCCESS);

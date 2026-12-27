@@ -1,5 +1,9 @@
 # Runtime block handle contract and rooted asset read
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 These rows extend [the registry and placement review](voxel_api_blocks_followup.md). The runtime handle stores `_initialised_state` and owns a counted reference. Its initialized-state getter preconditions follow `Libft/AGENTS.md`. `is_valid()` remains a safe query; `voxel_acquire_block` is an initializing producer. Start D fixtures with a real acquired block and then destroy it.
 
 | ID | Operation | Setup and assertion |

@@ -1,5 +1,7 @@
 # Compatebility thread wait and wake wrappers
 
+See [implementation and verification results](compat_wait_batch.md) for the current status of this original plan.
+
 This review adds **39 ordinary MISSING cases**, **one provisional case**, and **two existing-body corrections**. The implementations are stand-alone helpers with internal wait-registration bookkeeping. No historical MISSING rows are retired.
 
 The [platform implementations](../../Modules/Compatebility/Compatebility_pthread.cpp) were checked against the [PThread wait wrappers](../../Modules/PThread/pthread_thread_wait.cpp), [direct wait tests](../../Test/Test/test_pthread_thread_wait.cpp), and [ordinary thread tests](../../Test/Test/test_pthread_thread.cpp). The direct fast-path tests already reach the platform helper through the public wrappers. They cover null for both waits and wake-one, changed values for both waits, and the unchanged-value zero timeout.

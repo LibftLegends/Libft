@@ -1,5 +1,7 @@
 # Crypto stateless primitives follow-up
 
+[Crypto primitives draft registrations](crypto_primitives_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source-only inventory of `crypto_primitives.hpp` stateless hashing, HMAC, HKDF, and wipe APIs. Checked the public declarations and implementations against registered `FT_TEST` bodies in `Libft/Test/Test/test_crypto_*.cpp` and reconciled with `crypto_lifecycle_backend.md`. The lifecycle document already records SHA-256 reinitialization and successful move as missing rows (CRY-L06 and CRY-L07); they are not duplicated here. Existing SHA-256, RFC HMAC/HKDF, output-size, and null-input coverage is credited only where a registered assertion exists. No code/tests/build/rollup edits or test runs.
 
 | ID | Status | Method/site | Exact FT_TEST specification |

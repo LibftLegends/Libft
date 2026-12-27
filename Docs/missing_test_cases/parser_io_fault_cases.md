@@ -1,5 +1,7 @@
 # Parser local I/O and assignment fault cases
 
+[Parser I/O and assignment draft registrations](parser_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [document backend source](../../Modules/Parser/parser_document_backend.cpp) and [DOM node](../../Modules/Parser/parser_dom_node.cpp) provide the case-specific branches. Existing [backend tests](../../Test/Test/test_parser_document_backend.cpp) cover ordinary transfer, failure before adopting read data, and memory input errors, and [allocation and I/O cases](parser_allocation_and_io_cases.md) already cover the file sink's short or interrupted write paths and other attribute allocation sites.
 
 For lock faults, scope the existing recursive mutex override to the selected call, with the owner and all companions initialized. For the file faults, add narrowly scoped test-build seams at the actual calls to open, descriptor size, seek, read and close. Retain the native test-owned temporary file, count calls and descriptor identity, and use real positive read bytes for any returned progress. Close the real descriptor once when reporting an injected close error. Reset configuration before a normal retry. Use the CMA test controller to identify the exact allocation attempt and inspect live allocations before cleaning up the test fixture.

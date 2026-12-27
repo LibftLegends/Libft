@@ -13,12 +13,19 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <cstdlib>
+#include <filesystem>
+#if defined(_WIN32) || defined(_WIN64)
+# include <windows.h>
+#endif
 
 struct filesystem_walk_test_context
 {
     ft_size_t entries;
     ft_bool saw_file;
     ft_bool saw_directory;
+    const char *expected_file = ft_nullptr;
+    const char *expected_directory = ft_nullptr;
 };
 
 struct filesystem_walk_failure_context
@@ -39,10 +46,14 @@ static int32_t filesystem_walk_test_callback(const char *path, ft_bool is_direct
     context->entries++;
     if (is_directory == FT_TRUE)
     {
+        if (context->expected_directory && ft_strcmp(path, context->expected_directory) != 0)
+            return (FT_ERR_INVALID_PATH);
         context->saw_directory = FT_TRUE;
     }
     else
     {
+        if (context->expected_file && ft_strcmp(path, context->expected_file) != 0)
+            return (FT_ERR_INVALID_PATH);
         context->saw_file = FT_TRUE;
     }
     return (FT_ERR_SUCCESS);
@@ -86,9 +97,11 @@ FT_TEST(test_filesystem_path_wrappers)
     normalized = filesystem_normalize_path("alpha//beta/../gamma.txt");
     FT_ASSERT(normalized != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, normalized->get_error());
+    FT_ASSERT(*normalized == "alpha/gamma.txt");
     joined = filesystem_join_path("alpha", "beta.txt");
     FT_ASSERT(joined != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, joined->get_error());
+    FT_ASSERT(*joined == "alpha/beta.txt");
     extension = filesystem_extension(joined->c_str());
     FT_ASSERT(extension != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, extension->get_error());
@@ -96,6 +109,7 @@ FT_TEST(test_filesystem_path_wrappers)
     stem = filesystem_stem(joined->c_str());
     FT_ASSERT(stem != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stem->get_error());
+    FT_ASSERT(*stem == "beta");
     FT_ASSERT_EQ(FT_TRUE, filesystem_has_extension(joined->c_str(), ".txt"));
     FT_ASSERT_EQ(FT_TRUE, filesystem_is_relative("alpha/beta"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, normalized->destroy());
@@ -114,9 +128,28 @@ FT_TEST(test_filesystem_temp_path_uses_prefix_and_extension)
     ft_string path;
     int32_t error_code;
 
+    // CPATH-21
+#if defined(_WIN32) || defined(_WIN64)
+    char directory[MAX_PATH + 1] = {};
+    const DWORD length = GetTempPathA(MAX_PATH + 1, directory);
+    FT_ASSERT(length > 0 && length <= MAX_PATH);
+#else
+    const char *directory = std::getenv("TMPDIR");
+    if (!directory || !*directory)
+        directory = std::getenv("TEMP");
+    if (!directory || !*directory)
+        directory = std::getenv("TMP");
+    if (!directory || !*directory)
+        directory = "/tmp";
+#endif
+    const std::string expected = (std::filesystem::path(directory)
+        / "libft_fs_test_").lexically_normal().generic_string();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, path.initialize());
     error_code = filesystem_temp_path("libft_fs_test", "tmp", &path);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, path.get_error());
+    FT_ASSERT(std::string(path.c_str()).compare(0, expected.size(), expected) == 0);
+    FT_ASSERT_EQ(std::string::npos, std::string(path.c_str()).find('/', expected.size()));
     FT_ASSERT_EQ(FT_TRUE, filesystem_has_extension(path.c_str(), ".tmp"));
     return (1);
 }
@@ -212,8 +245,11 @@ FT_TEST(test_filesystem_walk_recursive_visits_children)
     context.entries = 0;
     context.saw_file = FT_FALSE;
     context.saw_directory = FT_FALSE;
+    context.expected_file = child_file->c_str();
+    context.expected_directory = child_directory->c_str();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, filesystem_walk_recursive(root_path.c_str(),
             filesystem_walk_test_callback, &context));
+    FT_ASSERT_EQ(2U, context.entries);
     FT_ASSERT_EQ(FT_TRUE, context.saw_file);
     FT_ASSERT_EQ(FT_TRUE, context.saw_directory);
     (void)file_delete(child_file->c_str());
@@ -334,7 +370,7 @@ FT_TEST(test_filesystem_atomic_write_rejects_null_data_with_size)
 
 FT_TEST(test_filesystem_atomic_write_reports_open_failure_for_missing_parent)
 {
-    FT_ASSERT_NE(FT_ERR_ALREADY_EXISTS, filesystem_atomic_write(
+    FT_ASSERT_EQ(FT_ERR_IO, filesystem_atomic_write(
             "/tmp/libft_missing_parent_for_atomic_write/value.txt", "x", 1));
     return (1);
 }

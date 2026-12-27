@@ -749,6 +749,8 @@ int32_t game_recipe_blueprint::initialize() noexcept
 int32_t game_recipe_blueprint::initialize(int32_t recipe_id, int32_t result_item_id,
     const ft_vector<game_crafting_ingredient> &ingredients) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(ingredients.is_initialised(),
+        "game_recipe_blueprint::initialize");
     int32_t result = this->initialize();
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -994,6 +996,8 @@ void game_recipe_blueprint::set_ingredients(const ft_vector<game_crafting_ingred
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_recipe_blueprint::set_ingredients");
+    errno_abort_if_uninitialised_or_destroyed(ingredients.is_initialised(),
+        "game_recipe_blueprint::set_ingredients");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -1434,6 +1438,8 @@ int32_t game_loadout_blueprint::initialize() noexcept
 int32_t game_loadout_blueprint::initialize(int32_t loadout_id,
     const ft_vector<game_loadout_entry> &entries) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(entries.is_initialised(),
+        "game_loadout_blueprint::initialize");
     int32_t result = this->initialize();
     if (result != FT_ERR_SUCCESS)
         return (result);
@@ -1614,6 +1620,8 @@ void game_loadout_blueprint::set_entries(const ft_vector<game_loadout_entry> &en
     int32_t lock_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_loadout_blueprint::set_entries");
+    errno_abort_if_uninitialised_or_destroyed(entries.is_initialised(),
+        "game_loadout_blueprint::set_entries");
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
@@ -1941,12 +1949,12 @@ int32_t game_data_catalog::register_item_definition(const game_item_definition &
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_data_catalog::register_item_definition");
+    errno_abort_if_uninitialised_or_destroyed(definition._initialised_state,
+        "game_data_catalog::register_item_definition");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result == FT_ERR_SUCCESS)
     {
-        errno_abort_if_uninitialised_or_destroyed(definition._initialised_state,
-            "game_data_catalog::register_item_definition source");
         game_item_definition snapshot;
         result = snapshot.initialize(definition);
         if (result == FT_ERR_SUCCESS)
@@ -1962,6 +1970,8 @@ int32_t game_data_catalog::register_item_definition(const game_item_definition &
 int32_t game_data_catalog::register_recipe(const game_recipe_blueprint &recipe) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_data_catalog::register_recipe");
+    errno_abort_if_uninitialised_or_destroyed(recipe._initialised_state,
         "game_data_catalog::register_recipe");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
@@ -1983,6 +1993,8 @@ int32_t game_data_catalog::register_recipe(const game_recipe_blueprint &recipe) 
 int32_t game_data_catalog::register_loadout(const game_loadout_blueprint &loadout) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_data_catalog::register_loadout");
+    errno_abort_if_uninitialised_or_destroyed(loadout._initialised_state,
         "game_data_catalog::register_loadout");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);

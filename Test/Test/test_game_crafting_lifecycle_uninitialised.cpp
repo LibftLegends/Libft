@@ -28,9 +28,14 @@ static void game_crafting_register_recipe(game_crafting &value)
 static void game_crafting_craft_item(game_crafting &value)
 {
     game_inventory inventory;
-    ft_sharedptr<game_item> result;
+    ft_sharedptr<game_item> output;
 
-    (void)value.craft_item(inventory, 1, result);
+    if (inventory.initialize() != FT_ERR_SUCCESS
+        || output.initialize(new game_item()) != FT_ERR_SUCCESS
+        || output->initialize() != FT_ERR_SUCCESS)
+        return ;
+    output->set_item_id(23);
+    (void)value.craft_item(inventory, 1, output);
     return ;
 }
 
@@ -87,7 +92,7 @@ FT_TEST(test_game_crafting_register_recipe_uninitialised_aborts)
 
 FT_TEST(test_game_crafting_craft_item_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_crafting>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_crafting>(
                         game_crafting_craft_item));
     return (1);
 }

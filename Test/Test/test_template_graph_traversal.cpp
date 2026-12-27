@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Template/graph.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <array>
@@ -81,7 +82,11 @@ FT_TEST(test_ft_graph_dense_dfs_visits_each_vertex_once)
     FT_ASSERT_EQ(NODE_COUNT, count);
     FT_ASSERT_EQ(FT_TRUE, in_order);
 
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     ft_graph<uint32_t> oversized(FT_SYSTEM_SIZE_MAX);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, oversized.initialize());
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, oversized.get_error());
+    FT_ASSERT_EQ(0U, heap.control.allocation_attempts);
     return (1);
 }

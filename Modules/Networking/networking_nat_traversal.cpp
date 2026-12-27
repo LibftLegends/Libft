@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "networking_nat_traversal.hpp"
 #ifdef LIBFT_TEST_BUILD
 # include "networking_test_hooks.hpp"
@@ -122,12 +123,19 @@ networking_nat_peer_ticket::~networking_nat_peer_ticket() noexcept
     return ;
 }
 
+void networking_nat_peer_ticket::require_active(const char *operation) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, operation);
+    return ;
+}
+
 int32_t networking_nat_peer_ticket::initialize() noexcept
 {
     int32_t result;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_nat_peer_ticket::initialize", "already initialised");
     result = this->candidates.initialize();
     if (result != FT_ERR_SUCCESS)
     {
@@ -171,10 +179,18 @@ int32_t networking_nat_peer_ticket::move(networking_nat_peer_ticket &other) noex
 {
     int32_t error_code;
 
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_nat_peer_ticket::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     error_code = this->destroy();
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -279,7 +295,8 @@ int32_t networking_nat_relay_datagram_io::initialize(
     const networking_message_endpoint &relay_endpoint) noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_nat_relay_datagram_io::initialize", "already initialised");
     if (networking_nat_endpoint_valid(relay_endpoint) == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
     this->_relay_io = &relay_io;
@@ -307,11 +324,21 @@ int32_t networking_nat_relay_datagram_io::destroy() noexcept
 int32_t networking_nat_relay_datagram_io::move(
     networking_nat_relay_datagram_io &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_nat_relay_datagram_io::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
-    (void)this->destroy();
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
+    int32_t destroy_result = this->destroy();
+    if (destroy_result != FT_ERR_SUCCESS)
+        return (destroy_result);
     this->_relay_io = other._relay_io;
     this->_relay_endpoint = other._relay_endpoint;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
@@ -325,8 +352,9 @@ int32_t networking_nat_relay_datagram_io::send_datagram(
     const networking_message_endpoint &destination, const uint8_t *data,
     ft_size_t size) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || this->_relay_io == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_relay_datagram_io::send_datagram");
+    if (this->_relay_io == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     if (networking_nat_same_endpoint(destination, this->_relay_endpoint)
         == FT_FALSE)
@@ -340,6 +368,8 @@ int32_t networking_nat_relay_datagram_io::receive_datagram(
     networking_message_endpoint &source, uint8_t *data, ft_size_t capacity,
     ft_size_t *received_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_relay_datagram_io::receive_datagram");
     int32_t result;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
@@ -366,6 +396,8 @@ int32_t networking_nat_relay_datagram_io::receive_datagram(
 
 uint64_t networking_nat_relay_datagram_io::now_milliseconds() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_relay_datagram_io::now_milliseconds");
     if (this->_relay_io == ft_nullptr)
         return (0U);
     return (this->_relay_io->now_milliseconds());
@@ -404,10 +436,11 @@ networking_nat_traversal::~networking_nat_traversal() noexcept
 int32_t networking_nat_traversal::initialize(uint64_t local_peer_id,
     uint32_t deadline_milliseconds) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_nat_traversal::initialize", "already initialised");
     int32_t result;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     if (local_peer_id == 0U || deadline_milliseconds == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->_local_peer_id = local_peer_id;
@@ -543,10 +576,18 @@ int32_t networking_nat_traversal::move(networking_nat_traversal &other) noexcept
 {
     int32_t error_code;
 
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_nat_traversal::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     error_code = this->destroy();
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -600,8 +641,8 @@ int32_t networking_nat_traversal::move(networking_nat_traversal &other) noexcept
 int32_t networking_nat_traversal::add_local_candidate(
     const networking_nat_candidate &candidate) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::add_local_candidate");
     if (networking_nat_endpoint_valid(candidate.endpoint) == FT_FALSE
         || networking_nat_candidate_type_valid(candidate.type) == FT_FALSE
         || candidate.component == 0U)
@@ -626,6 +667,8 @@ int32_t networking_nat_traversal::add_local_candidate(
 int32_t networking_nat_traversal::gather_candidates(
     networking_nat_candidate_provider &provider) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::gather_candidates");
     ft_vector<networking_nat_candidate> gathered_candidates;
     int32_t result;
 
@@ -760,7 +803,9 @@ int32_t networking_nat_traversal::select_pair() noexcept
 int32_t networking_nat_traversal::set_peer_ticket(const networking_nat_peer_ticket &ticket,
     uint64_t now_milliseconds) noexcept
 {
-    (void)ticket;
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::set_peer_ticket");
+    ticket.require_active("networking_nat_traversal::set_peer_ticket");
     (void)now_milliseconds;
     return (FT_ERR_UNSUPPORTED_TYPE);
 }
@@ -768,14 +813,16 @@ int32_t networking_nat_traversal::set_peer_ticket(const networking_nat_peer_tick
 int32_t networking_nat_traversal::set_peer_ticket(const networking_nat_peer_ticket &ticket,
     uint64_t now_milliseconds, networking_nat_ticket_verifier &verifier) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::set_peer_ticket");
+    ticket.require_active("networking_nat_traversal::set_peer_ticket");
     ft_vector<networking_nat_candidate> new_remote_candidates;
     ft_bool new_relay_available;
     int32_t result;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_ERR_NOT_INITIALISED);
-    if (ticket.is_initialised() == FT_FALSE
-        || ticket.peer_id == 0U || ticket.attempt_id == 0U
+    if (ticket.peer_id == 0U || ticket.attempt_id == 0U
         || ticket.expires_at <= now_milliseconds || ticket.signature.empty())
         return (FT_ERR_PERMISSION_DENIED);
     const ft_size_t count = ticket.candidates.size();
@@ -843,8 +890,8 @@ int32_t networking_nat_traversal::set_peer_ticket(const networking_nat_peer_tick
 int32_t networking_nat_traversal::begin(uint64_t now_milliseconds,
     networking_nat_probe_io &probe_io) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::begin");
     if (this->_attempt_id == 0U || this->select_pair() != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_STATE);
     if (NETWORKING_TEST_SHOULD_FAIL(NETWORKING_TEST_NAT_PROBE)
@@ -862,6 +909,8 @@ int32_t networking_nat_traversal::probe_next(uint64_t now_milliseconds,
     uint32_t minimum_interval_milliseconds,
     networking_nat_probe_io &probe_io) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::probe_next");
     uint32_t sent_probes;
     int32_t result;
 
@@ -875,6 +924,8 @@ int32_t networking_nat_traversal::probe_batch(uint64_t now_milliseconds,
     uint32_t minimum_interval_milliseconds, uint32_t maximum_probes,
     networking_nat_probe_io &probe_io, uint32_t &sent_probes) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::probe_batch");
     ft_size_t local_index;
     ft_size_t remote_index;
     int32_t result;
@@ -922,6 +973,8 @@ int32_t networking_nat_traversal::probe_batch(uint64_t now_milliseconds,
 int32_t networking_nat_traversal::fallback_to_relay(
     uint64_t now_milliseconds, networking_nat_relay_io &relay_io) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::fallback_to_relay");
     networking_message_endpoint relay_endpoint;
     int32_t result;
 
@@ -955,8 +1008,8 @@ int32_t networking_nat_traversal::fallback_to_relay(
 int32_t networking_nat_traversal::mark_direct_path_lost(
     uint64_t now_milliseconds) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::mark_direct_path_lost");
     if (this->_direct_path_valid == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     if (now_milliseconds < this->_started_at)
@@ -975,8 +1028,8 @@ int32_t networking_nat_traversal::mark_direct_path_lost(
 int32_t networking_nat_traversal::mark_relay_path_lost(
     uint64_t now_milliseconds) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::mark_relay_path_lost");
     if (this->_using_relay == FT_FALSE)
         return (FT_ERR_INVALID_STATE);
     if (now_milliseconds < this->_started_at)
@@ -995,6 +1048,8 @@ int32_t networking_nat_traversal::mark_relay_path_lost(
 int32_t networking_nat_traversal::send_keepalive(
     networking_nat_probe_io &probe_io) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::send_keepalive");
     int32_t result;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
@@ -1018,8 +1073,8 @@ int32_t networking_nat_traversal::mark_probe_success(
     const networking_message_endpoint &local,
     const networking_message_endpoint &remote, uint64_t attempt_id) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::mark_probe_success");
     if (networking_nat_endpoint_valid(local) == FT_FALSE
         || networking_nat_endpoint_valid(remote) == FT_FALSE
         || attempt_id == 0U)
@@ -1093,8 +1148,8 @@ int32_t networking_nat_traversal::mark_probe_success(
 int32_t networking_nat_traversal::get_selected_pair(networking_nat_candidate &local,
     networking_nat_candidate &remote) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::get_selected_pair");
     if (this->_probing != FT_FALSE && this->_direct_path_valid == FT_FALSE
         && this->_using_relay == FT_FALSE)
         return (FT_ERR_NOT_FOUND);
@@ -1111,6 +1166,8 @@ int32_t networking_nat_traversal::get_selected_pair(networking_nat_candidate &lo
 
 ft_bool networking_nat_traversal::needs_relay(uint64_t now_milliseconds) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::needs_relay");
     if (this->_direct_path_valid != FT_FALSE
         || this->_using_relay != FT_FALSE)
         return (FT_FALSE);
@@ -1122,10 +1179,14 @@ ft_bool networking_nat_traversal::needs_relay(uint64_t now_milliseconds) const n
 
 ft_bool networking_nat_traversal::has_direct_path() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::has_direct_path");
     return (this->_direct_path_valid);
 }
 
 ft_bool networking_nat_traversal::using_relay() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_nat_traversal::using_relay");
     return (this->_using_relay);
 }

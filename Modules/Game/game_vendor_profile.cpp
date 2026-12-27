@@ -15,16 +15,16 @@ game_vendor_profile::game_vendor_profile() noexcept
       _mutex(ft_nullptr),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
 game_vendor_profile::~game_vendor_profile() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return ;
+    const int32_t previous = game_vendor_profile::_last_error;
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
+    this->set_error(previous);
     return ;
 }
 
@@ -87,6 +87,8 @@ int32_t game_vendor_profile::move(game_vendor_profile &other) noexcept
 {
     if (&other == this)
         return (FT_ERR_SUCCESS);
+    if (other._mutex != ft_nullptr && other._mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     const int32_t result = this->initialize(static_cast<const game_vendor_profile &>(other));
     if (result != FT_ERR_SUCCESS || other._initialised_state != FT_CLASS_STATE_INITIALISED)
         return (result);
@@ -140,6 +142,8 @@ int32_t game_vendor_profile::destroy() noexcept
         return (FT_ERR_SUCCESS);
     }
     disable_error = this->disable_thread_safety();
+    if (disable_error == FT_ERR_THREAD_BUSY)
+        return (this->set_error(disable_error));
     this->_vendor_id = 0;
     this->_buy_markup = 1.0;
     this->_sell_multiplier = 1.0;
@@ -189,6 +193,8 @@ int32_t game_vendor_profile::disable_thread_safety() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    if (this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     old_mutex = this->_mutex;
     this->_mutex = ft_nullptr;
     destroy_error = old_mutex->destroy();
@@ -262,9 +268,10 @@ void game_vendor_profile::write_values(const profile_values &values) noexcept
 
 int32_t game_vendor_profile::copy_values(const game_vendor_profile &other) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (this->initialize(other));
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_vendor_profile::copy_values destination");
+    errno_abort_if_uninitialised_or_destroyed(other._initialised_state,
+        "game_vendor_profile::copy_values source");
     if (this == &other)
         return (this->set_error(FT_ERR_SUCCESS));
     profile_values values;

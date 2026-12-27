@@ -3,6 +3,11 @@
 
 #include "json.hpp"
 
+int32_t json_add_item_to_group_checked(json_group *group, json_item *item);
+int32_t json_append_group_checked(json_group **head, json_group *new_group);
+int32_t json_reader_get_error(void);
+int32_t json_stream_last_error(void);
+
 // Transfer the CMA buffers to the node on success. The caller retains them on failure.
 json_item *json_create_item_owned(char *key, char *value);
 json_group *json_create_group_owned(char *name);

@@ -1,5 +1,9 @@
 # PThread rwlock native failures and buffer growth
 
+[PThread native rwlock boundaries draft registrations](pthread_native_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[PThread rwlock and buffer outcomes draft registrations](pthread_buffers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This review adds **20 MISSING cases** (four lifecycle, 16 ordinary) and **two existing-body corrections**, with no historical MISSING retirements. The formerly provisional native destroy and buffer allocation cases in the [original rwlock and buffer audit](pthread_rwlock_buffer.md) are specified here and counted once.
 
 The [rwlock implementation](../../Modules/PThread/pthread_rwlock.cpp) and [buffer storage helper](../../Modules/PThread/pt_buffer.hpp) were matched to the [strategy tests](../../Test/Test/test_pthread_rwlock_writer_queue.cpp), [native wrapper test](../../Test/Test/test_pthread_rwlock.cpp), [reader spill test](../../Test/Test/test_pthread_rwlock_reader_spill.cpp), and [direct buffer test](../../Test/Test/test_pthread_buffer.cpp). Most strategy tests assert ordering and outcomes under valid native operations. The existing failure body injects before native initialization, wait, and wake. Use bounded fixture cleanup and avoid intentionally leaving live waiters or owned resources during teardown.

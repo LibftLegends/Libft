@@ -1,5 +1,7 @@
 # Time module owner and test-body reconciliation
 
+All [66 owner, synchronization, sleep and benchmark cases](time_owner_batch.md) passed on Windows and Linux.
+
 Static review of the current native Windows checkout. This sheet focuses on the public time state owners declared in `Modules/Time/time.hpp` and their lifecycle/state APIs, with `time_timer` and `time_fps` class owners included. Test evidence is exact assertion-bearing `FT_TEST` bodies across `Test/Test/test_time_*.cpp`; source inclusion does not establish that a native job compiled or ran the tests. No code, tests, or builds were changed or run. Timer/sleep elapsed-time scenarios are recorded as existing evidence only; no timing-sensitive proposal is added.
 
 ## Declaration to body map

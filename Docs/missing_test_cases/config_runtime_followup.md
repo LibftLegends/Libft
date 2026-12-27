@@ -1,6 +1,8 @@
 # Config reload, environment and watcher follow-up
 
-The [runtime aliases](../../Modules/Config/config_runtime.cpp), [environment importer](../../Modules/Config/config_parse.cpp) and [watcher](../../Modules/File/file_watch.cpp) establish the specific boundaries below. The [existing Config tests](../../Test/Test/test_config.cpp) already have single-reload and watcher creation bodies. The [duplicate Config test shim](../../Test/Test/link_shims.cpp) can shadow the production symbols. Apply the existing CFP-S01 linkage repair and verify the link target before treating alias or watcher results as production evidence.
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
+The [runtime aliases](../../Modules/Config/config_runtime.cpp), [environment importer](../../Modules/Config/config_parse.cpp) and [watcher](../../Modules/File/file_watch.cpp) establish the specific boundaries below. The [existing Config tests](../../Test/Test/test_config.cpp) already have single-reload and watcher creation bodies. The [CFP-S01 verification](config_persistence_boundaries.md#existing-evidence-that-needs-repair) confirms these tests link to the production runtime.
 
 ## Reload
 

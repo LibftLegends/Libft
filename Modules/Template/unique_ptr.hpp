@@ -245,12 +245,15 @@ ft_uniqueptr<ManagedType>::ft_uniqueptr(ManagedType *pointer, ft_bool array_type
     int32_t previous_error;
 
     previous_error = _last_error;
-    if (this->initialize(pointer, array_type, array_size) != FT_ERR_SUCCESS)
+    const int32_t error = this->initialize(pointer, array_type, array_size);
+    if (error != FT_ERR_SUCCESS)
     {
         if (array_type)
             delete[] pointer;
         else
             delete pointer;
+        (void)set_error(error);
+        return ;
     }
     (void)set_error(previous_error);
     return ;

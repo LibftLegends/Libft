@@ -5,6 +5,9 @@
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <cstdio>
+#include "test_parser_dom_fixture.hpp"
+#include "../../Modules/Encryption/encryption_file_test.hpp"
+#include "../../Modules/File/file_utils.hpp"
 
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
@@ -64,12 +67,21 @@ FT_TEST(test_be_save_game_open_failure_sets_errno)
 
 FT_TEST(test_be_save_game_write_failure_sets_errno)
 {
-    int save_result;
+    char path[512]{};
+    const auto fd = test_create_temp_file_from_template(path, sizeof(path), "save_failure_XXXXXX");
+    FT_ASSERT(fd >= 0);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, file_close_descriptor(fd));
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
+    encryption_file_probe::trace log;
+    int32_t save_result;
 
     be_set_save_game_hooks(ft_nullptr, mock_write_failure);
-    save_result = be_save_game("be_save_game_write.txt", "data", "key");
+    save_result = be_save_game(path, "data", "key");
     be_set_save_game_hooks(ft_nullptr, ft_nullptr);
-    std::remove("be_save_game_write.txt");
+    std::remove(path);
+    FT_ASSERT_EQ(1, log.closes);
+    FT_ASSERT_EQ(0U, heap.control.allocation_slots);
     FT_ASSERT_EQ(FT_ERR_IO, save_result);
     return (1);
 }

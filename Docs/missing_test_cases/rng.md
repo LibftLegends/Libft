@@ -1,5 +1,7 @@
 # RNG declaration and test body audit
 
+[RNG core draft registrations](rng_core_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows, documentation-only source and test-body review. No source/tests/builds were changed or run. Scope is every public declaration in `Modules/RNG/rng.hpp`, `rng_stream.hpp`, `deck.hpp`, and `loot_table.hpp`. Evidence below names actual `FT_TEST` bodies; an identifier alone does not count. IDs are local to this detailed scope: local `RNG-01` covers `ft_random_seed`; historical census `RNG-01` is the distinct `rng_stream::destroy()` repeated-destroy gap now represented by RGS-L03 in the [stream follow-up](rng_stream_lifecycle.md). This local ID does not supersede or merge into the historical lineage. `MISSING` means a concrete source branch/public contract is not asserted by an existing body. `STRENGTHEN-EXISTING` means the fixture reaches the branch but does not assert a relevant postcondition. `PROVISIONAL` marks a source/test mismatch or contract/host-dependent path requiring review. `HOLD` marks a documented candidate excluded from the accepted total pending the stated atomicity review.
 
 ## Deterministic seeded, bounds, and return evidence

@@ -1,5 +1,7 @@
 # Analytics session lifecycle-state inventory
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 Static inventory of the public `analytics_session` receiver methods and the
 public APIs that take an `analytics_session *`. Reconciled with the lifecycle
 rules in `Libft/AGENTS.md`, `analytics.hpp` / `analytics.cpp`, all 38 current

@@ -84,6 +84,10 @@ ft_bool api_request(const char *ip_address, uint16_t port,
     const char *headers, int32_t timeout, ft_bool enable_http2,
     ft_bool *used_http2, const api_retry_policy *retry_policy)
 {
+    if (streaming_handler)
+        streaming_handler->require_active();
+    if (retry_policy)
+        retry_policy->require_active();
     ft_bool http2_used_local;
     ft_bool request_success;
     int32_t error_code = FT_ERR_SUCCESS;
@@ -132,6 +136,10 @@ ft_bool api_request_stream(const char *ip_address, uint16_t port,
     const char *headers, int32_t timeout,
     const api_retry_policy *retry_policy)
 {
+    if (streaming_handler)
+        streaming_handler->require_active();
+    if (retry_policy)
+        retry_policy->require_active();
     if (ft_log_get_api_logging())
     {
         const char *log_ip = "(null)";
@@ -245,6 +253,10 @@ ft_bool api_request_stream_http2(const char *ip_address, uint16_t port,
     const char *headers, int32_t timeout, ft_bool *used_http2,
     const api_retry_policy *retry_policy)
 {
+    if (streaming_handler)
+        streaming_handler->require_active();
+    if (retry_policy)
+        retry_policy->require_active();
     if (used_http2)
         *used_http2 = FT_FALSE;
     if (ft_log_get_api_logging())
@@ -376,6 +388,8 @@ char *api_request_string(const char *ip_address, uint16_t port,
     const char *headers, int32_t *status, int32_t timeout,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (ft_log_get_api_logging())
     {
         const char *log_ip = "(null)";
@@ -503,6 +517,8 @@ char *api_request_string_http2(const char *ip_address, uint16_t port,
     const char *headers, int32_t *status, int32_t timeout, ft_bool *used_http2,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (used_http2)
         *used_http2 = FT_FALSE;
     if (ft_log_get_api_logging())
@@ -814,6 +830,10 @@ ft_bool api_request_stream_host(const char *host, uint16_t port,
     const char *headers, int32_t timeout,
     const api_retry_policy *retry_policy)
 {
+    if (streaming_handler)
+        streaming_handler->require_active();
+    if (retry_policy)
+        retry_policy->require_active();
     if (!host || !method || !path || !streaming_handler)
         return (FT_FALSE);
     const api_transport_hooks *hooks;
@@ -837,6 +857,8 @@ char *api_request_string_host(const char *host, uint16_t port,
     const char *headers, int32_t *status, int32_t timeout,
     const api_retry_policy *retry_policy)
 {
+    if (retry_policy)
+        retry_policy->require_active();
     if (!host || !method || !path)
         return (ft_nullptr);
     const api_transport_hooks *hooks;

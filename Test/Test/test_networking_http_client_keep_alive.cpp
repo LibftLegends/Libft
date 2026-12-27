@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include <cstring>
 #include "../../Modules/Networking/http_client.hpp"
 #include "../../Modules/Networking/http_server.hpp"
 #include "../../Modules/Networking/networking.hpp"
@@ -76,11 +77,15 @@ FT_TEST(test_networking_http_client_reuses_keep_alive_connection)
     server_thread_started = FT_TRUE;
     first_result = http_get("127.0.0.1", "/first", response, false, "54340");
     FT_TEST_REQUIRE(first_result == FT_ERR_SUCCESS);
+    FT_TEST_REQUIRE(std::strncmp(response.c_str(), "HTTP/1.1 200 OK\r\n", 17U) == 0);
+    FT_TEST_REQUIRE(std::strstr(response.c_str(), "\r\n\r\nGET") != ft_nullptr);
     FT_TEST_REQUIRE(http_client_pool_get_idle_count() == 1);
     FT_TEST_REQUIRE(http_client_pool_debug_get_miss_count() > 0);
     response.clear();
     second_result = http_get("127.0.0.1", "/second", response, false, "54340");
     FT_TEST_REQUIRE(second_result == FT_ERR_SUCCESS);
+    FT_TEST_REQUIRE(std::strncmp(response.c_str(), "HTTP/1.1 200 OK\r\n", 17U) == 0);
+    FT_TEST_REQUIRE(std::strstr(response.c_str(), "\r\n\r\nGET") != ft_nullptr);
     FT_TEST_REQUIRE(http_client_pool_debug_get_reuse_count() > 0);
     server_thread.join();
     server_thread_started = FT_FALSE;

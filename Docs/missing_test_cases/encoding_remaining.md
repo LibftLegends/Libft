@@ -1,5 +1,7 @@
 # Encoding remaining uncounted outcomes
 
+[Windows verification and case index](encoding_implementation_batch.md) covers all 105 planned cases and five earlier test corrections. The inventory below records the original review.
+
 Supplemental read-only audit of Encoding outcomes that were not included in the accepted case set in `encoding.md`. Keep these entries separate: this file does not revise the accepted ledger’s 55 MISSING / 1 PROVISIONAL totals or any historical module matrix. The listed MISSING-ADDENDUM cases need owner decision before promotion into an authoritative subtotal.
 
 The audit used the native Windows source tree. No source/tests/builds were changed or run. Exact direct Encoding calls were found only in `test_encoding.cpp` and `test_encoding_base32.cpp`; Basic UTF-8 test bodies exercise lower-level functions, not Encoding TLS.

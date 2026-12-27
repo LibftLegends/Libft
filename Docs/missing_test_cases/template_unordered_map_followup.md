@@ -1,5 +1,7 @@
 # Unordered map lifecycle and capacity audit
 
+[Template unordered map owner draft registrations](template_unordered_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This follow-up accepts 19 missing tests (10 lifecycle, nine ordinary). Each row describes one registration. The 26 previously accepted cases in the [unordered-map ledger](template_unordered_map.md) stay counted there. This follow-up replaces historical TPL-L09, for a net increase of 18 overall and nine lifecycle.
 
 ## Lifecycle cases

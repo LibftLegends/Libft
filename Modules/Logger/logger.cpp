@@ -168,7 +168,11 @@ int32_t ft_logger::initialize(ft_logger &&other) noexcept
             return (error);
     }
     if (pthread_mutex_lock(&g_logger_mutex) != 0)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        this->set_error(FT_ERR_INTERNAL);
         return (FT_ERR_INTERNAL);
+    }
     this->_initialised_state = other._initialised_state;
     this->_mutex = other._mutex;
     this->_thread_safe_enabled = other._thread_safe_enabled;

@@ -102,6 +102,8 @@ int32_t udp_socket::move(udp_socket &other) noexcept
 
 int32_t udp_socket::enable_thread_safety() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "udp_socket::enable_thread_safety");
     int32_t mutex_error;
     pt_recursive_mutex *mutex_pointer;
 
@@ -122,6 +124,8 @@ int32_t udp_socket::enable_thread_safety() noexcept
 
 int32_t udp_socket::disable_thread_safety() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "udp_socket::disable_thread_safety");
     int32_t destroy_error;
     pt_recursive_mutex *mutex_pointer;
 
@@ -179,12 +183,23 @@ int32_t udp_socket::initialize(const udp_socket &other) noexcept
 
 int32_t udp_socket::initialize(udp_socket &&other) noexcept
 {
-    int32_t initialize_error;
+    int32_t result;
 
-    initialize_error = this->initialize(other);
-    if (initialize_error != FT_ERR_SUCCESS)
-        return (initialize_error);
-    (void)other.destroy();
+    errno_abort_if_uninitialised(other._initialised_state, "udp_socket::initialize");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    result = this->destroy();
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->_address = other._address;
+    this->_socket_fd = other._socket_fd;
+    this->_connected = other._connected;
+    this->_mutex = other._mutex;
+    this->_initialised_state = other._initialised_state;
+    other._socket_fd = -1;
+    other._connected = FT_FALSE;
+    other._mutex = ft_nullptr;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
 
@@ -310,6 +325,7 @@ int32_t udp_socket::initialize(const SocketConfig &config)
     int32_t step_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "udp_socket::initialize(config)");
+    config.require_active();
     lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
         return (lock_error);

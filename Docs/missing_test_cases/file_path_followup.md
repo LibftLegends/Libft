@@ -1,5 +1,7 @@
 # File path follow-up
 
+[Verified File public API cases and current results](file_public_implementation_batch.md) are recorded separately from this audit.
+
 ## Scope and evidence
 
 Static audit of the File path join, normalize, relative, parts, and ordinary path predicates against current implementations and the ledgers `file_stdio_path_helpers.md`, `filesystem_canonicalization_ownership.md`, `file_public_api_remaining.md`, `compat_path_followup.md`, and `compat_path_canonicalization.md`. Source reviewed: `Modules/File/file_path_join.cpp`, `file_path_normalize.cpp`, `file_path_relative.cpp`, and `file_path_parts.cpp`; direct File assertions are in `Test/Test/test_file_utils.cpp`, `test_file_path_normalize.cpp`, and `test_file_path_relative.cpp`.

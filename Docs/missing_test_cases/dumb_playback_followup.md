@@ -1,5 +1,7 @@
 # DUMB public playback behavior on Windows
 
+[DUMB playback draft registrations](dumb_playback_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Use the [existing mock wave fixture](../../Test/Test/test_dumb_sound_win32_playback.cpp) with scoped recorders for pause and resume. Initialize devices explicitly and keep any supplied clip alive until playback stops. These cases cover the observable DUMB control behavior. The [Compatibility sound review](compat_sound_devices.md) already tracks Win32 creation, wave write, and native teardown failures.
 
 | ID | Status | Test case |

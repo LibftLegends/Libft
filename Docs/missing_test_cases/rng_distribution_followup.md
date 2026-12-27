@@ -1,5 +1,7 @@
 # RNG density and cumulative distribution review
 
+[RNG distributions and split seeds draft registrations](rng_numeric_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The six functions in [RNG_distribution_functions.cpp](../../Modules/RNG/RNG_distribution_functions.cpp) evaluate gamma, beta and chi-squared densities and cumulative probabilities without consuming random draws. The [existing reference tests](../../Test/Test/test_rng_distribution_coverage.cpp) cover ordinary interior values. An additional body covers three singular densities and three CDF values. This review adds one registration per input and uses closed forms for numerical regressions.
 
 ## Gamma

@@ -1,5 +1,7 @@
 # Observability test census (Windows)
 
+**All cases on this page passed.** See the [Observability results](observability_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Initial static reconciliation of the historical Observability rows and accepted atomic cases against source and real `FT_TEST` bodies, 2026-12-07. No code, tests, or builds were changed or run.
 
 The [broader review](observability_module_review.md) supersedes this note's historical holds and rollup.

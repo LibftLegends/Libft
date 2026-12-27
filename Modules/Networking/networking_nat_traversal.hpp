@@ -30,6 +30,9 @@ struct networking_nat_candidate
 struct networking_nat_peer_ticket
 {
 private:
+#ifdef LIBFT_TEST_BUILD
+    friend struct nat_state_probe;
+#endif
     uint8_t _initialised_state;
 
 public:
@@ -41,6 +44,7 @@ public:
     ft_vector<uint8_t> signature;
 
     networking_nat_peer_ticket() noexcept;
+    void require_active(const char *operation) const noexcept;
     networking_nat_peer_ticket(const networking_nat_peer_ticket &other) noexcept = delete;
     networking_nat_peer_ticket(networking_nat_peer_ticket &&other) noexcept = delete;
     ~networking_nat_peer_ticket() noexcept;
@@ -121,6 +125,9 @@ class networking_nat_relay_io
 class networking_nat_relay_datagram_io : public networking_datagram_io
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+    friend struct nat_state_probe;
+#endif
         uint8_t _initialised_state;
         networking_nat_relay_io *_relay_io;
         networking_message_endpoint _relay_endpoint;
@@ -167,6 +174,9 @@ class networking_nat_ticket_verifier
 class networking_nat_traversal
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+    friend struct nat_state_probe;
+#endif
         uint8_t _initialised_state;
         uint64_t _local_peer_id;
         uint64_t _remote_peer_id;

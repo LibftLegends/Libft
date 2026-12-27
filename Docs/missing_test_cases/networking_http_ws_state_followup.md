@@ -1,5 +1,9 @@
 # HTTP/1 and WebSocket lifecycle state follow-up
 
+[Networking HTTP and WebSocket lifecycle guards draft registrations](networking_web_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP and WebSocket transfers draft registrations](networking_web_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source inventory for public lifecycle receiver and source-state behavior. Each row is an independently asserted test. Fixtures must use actual object lifetimes (`initialize()` / `destroy()`), initialized ordinary arguments, and fixture-owned loopback sockets/listeners. No forged state bytes or malformed protocol input.
 
 ## Receiver state matrix

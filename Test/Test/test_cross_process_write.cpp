@@ -27,6 +27,7 @@
 # include <sys/socket.h>
 #endif
 #include <sys/stat.h>
+#include "../../Modules/Compatebility/compatebility_cross_process_test_hooks.hpp"
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -591,6 +592,50 @@ FT_TEST(test_cross_process_write_memory_rejects_unterminated_name)
     return (1);
 }
 
+namespace
+{
+struct backing_probe
+{
+    inline static thread_local backing_probe *active = ft_nullptr;
+    cmp_cross_native_calls saved = g_cmp_cross_native;
+    int32_t inspected = -1;
+    int32_t checks = 0;
+    int32_t releases = 0;
+    off_t size = -1;
+
+    static int inspect(int fd, struct stat *info) noexcept
+    {
+        ++active->checks;
+        active->inspected = fd;
+        const int result = active->saved.call_fstat(fd, info);
+        if (result == 0)
+            active->size = info->st_size;
+        return (result);
+    }
+
+    static int release(int fd) noexcept
+    {
+        const int result = active->saved.call_close(fd);
+        if (result == 0 && fd == active->inspected)
+            ++active->releases;
+        return (result);
+    }
+
+    backing_probe()
+    {
+        active = this;
+        g_cmp_cross_native.call_fstat = inspect;
+        g_cmp_cross_native.call_close = release;
+    }
+
+    ~backing_probe()
+    {
+        g_cmp_cross_native = saved;
+        active = ft_nullptr;
+    }
+};
+}
+
 FT_TEST(test_cross_process_write_memory_rejects_oversized_mapping)
 {
     cross_process_message message;
@@ -607,11 +652,15 @@ FT_TEST(test_cross_process_write_memory_rejects_oversized_mapping)
     FT_ASSERT_EQ(0, create_shared_memory("/cross_process_short_backing", 8U,
         message, mapping_ptr, mapping, data_offset, error_offset));
     message.remote_memory_size += 4096U;
+    backing_probe probe;
     errno = 0;
     result = cp_write_memory(message,
         reinterpret_cast<const unsigned char *>("payload"), 7U, 0);
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, result);
     FT_ASSERT_EQ(EINVAL, errno);
+    FT_ASSERT_EQ(1, probe.checks);
+    FT_ASSERT_EQ(1, probe.releases);
+    FT_ASSERT_EQ(message.remote_memory_size - 4096U, static_cast<uint64_t>(probe.size));
     FT_ASSERT_EQ(0, pthread_mutex_destroy(
         reinterpret_cast<pthread_mutex_t *>(mapping)));
     FT_ASSERT_EQ(0, munmap(mapping_ptr,

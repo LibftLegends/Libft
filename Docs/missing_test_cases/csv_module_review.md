@@ -1,5 +1,7 @@
 # CSV broader review
 
+[Reconciled 124 earlier checklist registrations](csv_reconciliation.md). The 42 earlier lifecycle cases remain separate.
+
 The broader review is complete for the declarations and implementation in the [CSV build manifest](../../mk/modules/CSV.mk). The [initial lifecycle ledger](csv_document.md), [destructor diagnostic](csv_owner_broader_followup.md), and [ordinary format cases](csv_format_broader_followup.md) account for 90 previously accepted cases.
 
 | Follow-up | Additional cases |

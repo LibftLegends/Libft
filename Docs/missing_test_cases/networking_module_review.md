@@ -1,5 +1,57 @@
 # Networking broader review
 
+[Networking TLS wrappers draft registrations](networking_tls_wrappers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking web recovery draft registrations](networking_web_recovery_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking web owner lifecycle draft registrations](networking_web_owner_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking simulator draft registrations](networking_simulator_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking DNS draft registrations](networking_dns_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking event loop draft registrations](networking_event_loop_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking NAT provider errors draft registrations](networking_nat_provider_errors_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking NAT lifecycle draft registrations](networking_nat_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking NAT and relay receivers draft registrations](networking_nat_receivers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking QUIC session ownership draft registrations](networking_quic_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP/2 facade and streams draft registrations](networking_h2_facade_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking transport cleanup and transfer draft registrations](networking_transport_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking transport duplicate initialization draft registrations](networking_transport_duplicate_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking transport public boundaries draft registrations](networking_transport_public_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking session lifecycle guards draft registrations](networking_session_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking transport and adapter receivers draft registrations](networking_transport_receivers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking socket ownership draft registrations](networking_socket_contracts_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking socket state boundaries draft registrations](networking_socket_state_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP/2 owner lifecycle draft registrations](networking_h2_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP/2 operation guards draft registrations](networking_h2_ops_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP and WebSocket lifecycle guards draft registrations](networking_web_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP and WebSocket transfers draft registrations](networking_web_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking replication outcomes draft registrations](networking_rep_outcomes_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking replication arguments draft registrations](networking_rep_arguments_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking replication owners draft registrations](networking_rep_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking replication receivers draft registrations](networking_rep_receivers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [socket and transport baseline](networking_socket_transport.md) and [HTTP/2 baseline](networking_http2.md) contribute 251 accepted cases. The checklists below add independent lifecycle, ownership and ordinary fault cases. They use local cooperative dependencies and targeted failure selectors.
 
 | Checklist | Additional missing cases | Existing registrations to correct |

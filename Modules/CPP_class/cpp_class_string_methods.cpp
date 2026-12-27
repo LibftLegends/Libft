@@ -1,4 +1,7 @@
 #include "class_string.hpp"
+#include "string_pair_stage.hpp"
+#include <functional>
+#include <utility>
 #include "../CMA/CMA.hpp"
 #include "../Basic/basic.hpp"
 #include "../Errno/errno.hpp"
@@ -358,12 +361,12 @@ int32_t ft_string::clear() noexcept
     {
         int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
         if (lock_error != FT_ERR_SUCCESS)
-            return (lock_error);
-        int32_t result = this->clear_buffer();
+            return (this->set_error(lock_error));
+        int32_t result = this->set_error(this->clear_buffer());
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (result);
     }
-    return (this->clear_buffer());
+    return (this->set_error(this->clear_buffer()));
 }
 
 const char* ft_string::at(ft_size_t index) const noexcept
@@ -455,9 +458,53 @@ ft_bool ft_string::empty() const noexcept
     return (this->size() == 0);
 }
 
+uint8_t ft_string::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
+}
+
 ft_bool ft_string::is_initialised() const noexcept
 {
     return (this->_initialised_state == FT_CLASS_STATE_INITIALISED);
+}
+
+int32_t ft_string_pair_stage::publish(ft_string &left, ft_string &right) noexcept
+{
+    pt_recursive_mutex *lower = left._mutex;
+    pt_recursive_mutex *upper = right._mutex;
+    if (std::less<pt_recursive_mutex *>{}(upper, lower))
+        std::swap(lower, upper);
+    int32_t status = pt_recursive_mutex_lock_if_not_null(lower);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    status = pt_recursive_mutex_lock_if_not_null(upper);
+    if (status != FT_ERR_SUCCESS)
+    {
+        (void)pt_recursive_mutex_unlock_if_not_null(lower);
+        return (status);
+    }
+    status = left.prepare_move_target();
+    if (status == FT_ERR_SUCCESS)
+        status = right.prepare_move_target();
+    if (status == FT_ERR_SUCCESS)
+    {
+        std::swap(left._data, this->_first._data);
+        std::swap(left._length, this->_first._length);
+        std::swap(left._capacity, this->_first._capacity);
+        std::swap(right._data, this->_second._data);
+        std::swap(right._length, this->_second._length);
+        std::swap(right._capacity, this->_second._capacity);
+    }
+    (void)pt_recursive_mutex_unlock_if_not_null(upper);
+    (void)pt_recursive_mutex_unlock_if_not_null(lower);
+    return (status);
+}
+
+int32_t ft_string::prepare_move_target() noexcept
+{
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (this->initialize());
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t ft_string::move(ft_string& other) noexcept
@@ -472,12 +519,9 @@ int32_t ft_string::move(ft_string& other) noexcept
         return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
         return (this->initialize(static_cast<ft_string &&>(other)));
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        int32_t initialize_error = this->initialize();
-        if (initialize_error != FT_ERR_SUCCESS)
-            return (initialize_error);
-    }
+    const int32_t initialize_error = this->prepare_move_target();
+    if (initialize_error != FT_ERR_SUCCESS)
+        return (initialize_error);
     ft_bool self_locked = FT_FALSE;
     ft_bool other_locked = FT_FALSE;
     pt_recursive_mutex *first = this->_mutex;
@@ -661,12 +705,12 @@ int32_t ft_string::resize_length(ft_size_t new_length) noexcept
     {
         int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
         if (lock_error != FT_ERR_SUCCESS)
-            return (lock_error);
-        int32_t result = this->resize_length_buffer(new_length);
+            return (this->set_error(lock_error));
+        int32_t result = this->set_error(this->resize_length_buffer(new_length));
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (result);
     }
-    return (this->resize_length_buffer(new_length));
+    return (this->set_error(this->resize_length_buffer(new_length)));
 }
 
 int32_t ft_string_take_owned_buffer(ft_string &output, char *buffer, ft_size_t length,

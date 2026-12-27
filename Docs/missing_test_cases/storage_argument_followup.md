@@ -1,5 +1,7 @@
 # Storage `kv_store` argument lifecycle follow-up
 
+[Storage argument states draft registrations](storage_arguments_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native-Windows inventory of public `kv_store` arguments whose types have lifecycle state or transferred ownership. Reviewed `Libft/AGENTS.md`, `storage.md`, `kv_store.hpp`, public operation implementations, and actual `Test/Test/test_storage_kv_store*.cpp` bodies. Each missing row is one argument and one lifecycle state. AGENTS lifecycle misuse expectations apply to these object arguments: uninitialized/destroyed lifecycle objects require abort behavior where the API consumes or uses them. Several source paths currently return ordinary error codes instead; those rows record the required assertion and the mismatch. Caller-side store receiver state remains excluded under `storage.md`'s scope note. No source/tests/build/rollup edits and no tests run.
 
 ## New missing cases

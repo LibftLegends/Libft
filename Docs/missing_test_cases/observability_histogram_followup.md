@@ -1,5 +1,7 @@
 # Observability histogram boundary and export cases
 
+**All cases on this page passed.** See the [Observability results](observability_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The [histogram implementation](../../Modules/Observability/observability_histogram.cpp), [declarations](../../Modules/Observability/observability_histogram.hpp) and [registered histogram test bodies](../../Test/Test/test_observability_parser_counters.cpp) establish the branches below. Existing tests assert cumulative bucket behavior, duplicate inclusive bounds, positive infinity, rejection of NaN, reset after activity and long escaped JSON labels.
 
 Use small caller-owned bucket arrays with a stable lifetime, and validate output before discarding the fixture. The histogram is a simple aggregate holding borrowed pointers. Its APIs specify null and count validation through error returns. JSON label export uses the lifetime of each synchronous callback chunk.

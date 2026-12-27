@@ -1,0 +1,76 @@
+# RNG samplers tests awaiting verification
+
+68 registrations are written. No compilation or execution has been attempted for this batch. The verified totals remain unchanged.
+
+The 47 stream cases use same-seed peers or standard-library references. The 21 global sampler cases save and restore the engine and seeded flag. [Test hooks](../../Modules/RNG/rng_sampler_test_hooks.hpp) supply boundary samples and observe lock state. No production algorithm fixes have been attempted.
+
+| Checklist | Registration |
+| --- | --- |
+| [RGSAMP-01](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_exponential_negative](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-02](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_exponential_nan](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-03](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_exponential_infinity](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-04](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_binomial_nan](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-05](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_binomial_single](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-06](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_poisson_negative](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-07](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_poisson_at](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-08](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_poisson_above](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-09](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_poisson_locked](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-10](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_poisson_overflow](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-11](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_gamma_zero_shape](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-12](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_gamma_zero_scale](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-13](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_gamma_locked](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-14](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_beta_zero_alpha](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-15](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_beta_zero_beta](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-16](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_beta_locked](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-17](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_chi_squared_negative](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-18](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_chi_squared_locked](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-19](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_normal_zero_pair](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-20](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_exponential_zero_draw](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RGSAMP-21](rng_global_sampler_followup.md) | [test_rng_global_boundary_random_beta_equal_max](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-01](rng_stream_operation_followup.md) | [test_rng_stream_boundary_reseed_from_string_empty](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-02](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_both_zero](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-03](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_zero_count](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-04](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_zero_faces](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-05](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_negative_count](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-06](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_negative_faces](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-07](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_one_face](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-08](rng_stream_operation_followup.md) | [test_rng_stream_boundary_dice_roll_overflow](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-09](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_float_uniform](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-10](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_exponential_zero](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-11](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_exponential_negative](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-12](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_exponential_nan](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-13](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_exponential_infinity](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-14](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_zero](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-15](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_negative](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-16](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_infinity](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-17](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_below](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-18](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_at](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-19](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_above](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-20](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_zero_trials](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-21](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_zero_probability](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-22](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_certainty](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-23](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_negative_trials](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-24](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_below](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-25](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_above](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-26](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_binomial_nan](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-27](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_geometric_zero](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-28](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_geometric_negative](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-29](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_geometric_above](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-30](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_geometric_certainty](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-31](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_gamma_zero_shape](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-32](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_gamma_negative_shape](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-33](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_gamma_zero_scale](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-34](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_gamma_negative_scale](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-35](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_gamma_infinite_shape](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-36](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_gamma_infinite_scale](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-37](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_zero_alpha](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-38](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_negative_alpha](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-39](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_zero_beta](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-40](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_negative_beta](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-41](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_nan_alpha](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-42](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_infinite_alpha](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-43](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_nan_beta](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-44](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_bounded](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-45](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_chi_squared_finite](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-46](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_poisson_overflow](../../Test/Test/test_rng_sampler_boundaries.cpp) |
+| [RSO-47](rng_stream_operation_followup.md) | [test_rng_stream_boundary_random_beta_equal_max](../../Test/Test/test_rng_sampler_boundaries.cpp) |

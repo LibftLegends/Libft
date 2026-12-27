@@ -76,20 +76,20 @@ void json_item_refresh_numeric_state(json_item *item)
     return ;
 }
 
-void json_add_item_to_group(json_group *group, json_item *item)
+int32_t json_add_item_to_group_checked(json_group *group, json_item *item)
 {
     int32_t lock_error;
 
     if (group == ft_nullptr || item == ft_nullptr)
     {
         json_group_set_error(group, FT_ERR_INVALID_ARGUMENT);
-        return ;
+        return (FT_ERR_INVALID_ARGUMENT);
     }
     if (group->_mutex == ft_nullptr)
-        return ;
+        return (FT_ERR_INVALID_STATE);
     lock_error = pt_recursive_mutex_lock_if_not_null(group->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
-        return ;
+        return (lock_error);
     if (!group->items)
         group->items = item;
     else
@@ -102,6 +102,12 @@ void json_add_item_to_group(json_group *group, json_item *item)
     }
     json_group_set_error_unlocked(group, FT_ERR_SUCCESS);
     (void)pt_recursive_mutex_unlock_if_not_null(group->_mutex);
+    return (FT_ERR_SUCCESS);
+}
+
+void json_add_item_to_group(json_group *group, json_item *item)
+{
+    (void)json_add_item_to_group_checked(group, item);
     return ;
 }
 
@@ -129,18 +135,18 @@ json_group *json_create_json_group(const char *name)
         cma_free(owned_name);
     return (group);
 }
-void json_append_group(json_group **head, json_group *new_group)
+int32_t json_append_group_checked(json_group **head, json_group *new_group)
 {
     int32_t lock_error;
 
     if (head == ft_nullptr || new_group == ft_nullptr)
     {
         json_group_set_error(new_group, FT_ERR_INVALID_ARGUMENT);
-        return ;
+        return (FT_ERR_INVALID_ARGUMENT);
     }
     lock_error = json_group_list_lock_manual();
     if (lock_error != FT_ERR_SUCCESS)
-        return ;
+        return (lock_error);
     if (!(*head))
         *head = new_group;
     else
@@ -153,6 +159,12 @@ void json_append_group(json_group **head, json_group *new_group)
     }
     json_group_set_error(new_group, FT_ERR_SUCCESS);
     (void)json_group_list_unlock_manual();
+    return (FT_ERR_SUCCESS);
+}
+
+void json_append_group(json_group **head, json_group *new_group)
+{
+    (void)json_append_group_checked(head, new_group);
     return ;
 }
 

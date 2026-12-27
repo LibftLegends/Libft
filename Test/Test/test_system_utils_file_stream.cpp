@@ -208,6 +208,8 @@ FT_TEST(test_su_fclose_invalid_descriptor_sets_errno)
     std::memset(file_stream, 0, sizeof(su_file));
     file_stream->_descriptor = -1;
     FT_ASSERT_EQ(-1, su_fclose(file_stream));
+    FT_ASSERT_EQ(FT_FALSE, file_stream->closed);
+    FT_ASSERT_EQ(-1, file_stream->_descriptor);
     std::free(file_stream);
     return (1);
 }

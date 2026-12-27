@@ -1,6 +1,6 @@
 # Game progression storage and lifecycle
 
-**Implemented 116/145**  GAME-PRE-001–047, 058–116 and 126–135. The other 29 cases and five existing registration corrections remain open. [Batch evidence](game_cardgame_1000_implementation_batch.md)
+**Implemented 145/145**  The [first batch](game_cardgame_1000_implementation_batch.md) covers 116 cases. The [current batch](game_spatial_inventory_regression_batch.md) covers the remaining 29 cases and five existing registration corrections.
 
 One registration per row. U, D and I mean default-constructed, destroyed and initialized. To check a receiver, initialize all other lifecycle operands. To check an argument, initialize the receiver except when testing its explicit initialization boundary. Assert the native child abort at the targeted guard. An aborted call that gets there through an unrelated invalid operand is insufficient. Use the existing optional safety queries and idempotent no-mutex cleanup behavior when determining whether a call is an ordinary operation.
 
@@ -55,16 +55,16 @@ The directly relevant registrations were checked in the progress tracker lifecyc
 | GAME-PRE-045 | `game_progress_tracker::move` | source I, destination U | Use distinct live achievement and quest entries. Verify copied independence or transferred entry identity, as applicable. | IMPLEMENTED |
 | GAME-PRE-046 | `game_progress_tracker::move` | source I, destination D | Use distinct live achievement and quest entries. Verify copied independence or transferred entry identity, as applicable. | IMPLEMENTED |
 | GAME-PRE-047 | `game_progress_tracker::move` | active self | Require success and unchanged map entries. | IMPLEMENTED |
-| GAME-PRE-048 | `game_progress_tracker::initialize` | first map allocation fails | Observe the exact achievement map allocation failure, require parent D and no retained child owner, then retry. | OPEN |
-| GAME-PRE-049 | `game_progress_tracker::initialize` | second map allocation fails | Allow achievement map setup, fail quest map allocation, and require cleanup of the first map plus parent D. | OPEN |
-| GAME-PRE-050 | `game_progress_tracker::initialize(copy)` | quest map copy allocation fails | Complete target initialization and achievement-map copy, then deny an oversized quest-map allocation. Preserve source, clean both target maps and require D. | OPEN |
-| GAME-PRE-051 | `game_progress_tracker::initialize(copy)` | source owner lock fails | Set thread safety on the source tracker only. Verify sole lock fault, unchanged source, and D destination. | OPEN |
-| GAME-PRE-052 | `game_progress_tracker::set_achievements` | replacement allocation fails | Deny the exact replacement allocation with a populated source and preserve the original tracker entry. | OPEN |
-| GAME-PRE-053 | `game_progress_tracker::move` | source quest-map lock fails | Enable thread safety only on the source quest map. Deny its lock, after earlier lock checks succeed. Verify D destination and unchanged source maps. | OPEN |
-| GAME-PRE-054 | `game_progress_tracker::destroy` | fresh U | Require success and unchanged U, with both embedded maps inactive. | OPEN |
-| GAME-PRE-055 | `game_progress_tracker::enable_thread_safety` | mutex wrapper allocation fails | Target wrapper allocation. Verify no published mutex and successful retry. | OPEN |
-| GAME-PRE-056 | `game_progress_tracker::enable_thread_safety` | native mutex creation fails | Allow wrapper allocation, consume native mutex failure hook, verify wrapper release and retry. | OPEN |
-| GAME-PRE-057 | `game_progress_tracker::disable_thread_safety` | current owner holds mutex | Require FT_ERR_THREAD_BUSY and preserve live lock and the mutex until explicit unlock. Use the existing same-thread lock-state observation fixture. | OPEN |
+| GAME-PRE-048 | `game_progress_tracker::initialize` | first map allocation fails | Observe the exact achievement map allocation failure, require parent D and no retained child owner, then retry. | IMPLEMENTED |
+| GAME-PRE-049 | `game_progress_tracker::initialize` | second map allocation fails | Allow achievement map setup, fail quest map allocation, and require cleanup of the first map plus parent D. | IMPLEMENTED |
+| GAME-PRE-050 | `game_progress_tracker::initialize(copy)` | quest map copy allocation fails | Complete target initialization and achievement-map copy, then deny an oversized quest-map allocation. Preserve source, clean both target maps and require D. | IMPLEMENTED |
+| GAME-PRE-051 | `game_progress_tracker::initialize(copy)` | source owner lock fails | Set thread safety on the source tracker only. Verify sole lock fault, unchanged source, and D destination. | IMPLEMENTED |
+| GAME-PRE-052 | `game_progress_tracker::set_achievements` | replacement allocation fails | Deny the exact replacement allocation with a populated source and preserve the original tracker entry. | IMPLEMENTED |
+| GAME-PRE-053 | `game_progress_tracker::move` | source quest-map lock fails | Enable thread safety only on the source quest map. Deny its lock, after earlier lock checks succeed. Verify D destination and unchanged source maps. | IMPLEMENTED |
+| GAME-PRE-054 | `game_progress_tracker::destroy` | fresh U | Require success and unchanged U, with both embedded maps inactive. | IMPLEMENTED |
+| GAME-PRE-055 | `game_progress_tracker::enable_thread_safety` | mutex wrapper allocation fails | Target wrapper allocation. Verify no published mutex and successful retry. | IMPLEMENTED |
+| GAME-PRE-056 | `game_progress_tracker::enable_thread_safety` | native mutex creation fails | Allow wrapper allocation, consume native mutex failure hook, verify wrapper release and retry. | IMPLEMENTED |
+| GAME-PRE-057 | `game_progress_tracker::disable_thread_safety` | current owner holds mutex | Require FT_ERR_THREAD_BUSY and preserve live lock and the mutex until explicit unlock. Use the existing same-thread lock-state observation fixture. | IMPLEMENTED |
 | GAME-PRE-058 | `game_reputation::enable_thread_safety` | receiver U | Require the lifecycle abort at this operation before the first normal side effect. | IMPLEMENTED |
 | GAME-PRE-059 | `game_reputation::lock` | receiver U | Require the lifecycle abort at this operation before the first normal side effect. | IMPLEMENTED |
 | GAME-PRE-060 | `game_reputation::unlock` | receiver U | Require the lifecycle abort at this operation before the first normal side effect. | IMPLEMENTED |
@@ -124,15 +124,15 @@ The directly relevant registrations were checked in the progress tracker lifecyc
 | GAME-PRE-114 | `game_reputation::destroy` | receiver U | Require success and unchanged U. | IMPLEMENTED |
 | GAME-PRE-115 | `game_reputation::destroy` | receiver D | Repeat cleanup after real initialized destruction; require success and unchanged D. | IMPLEMENTED |
 | GAME-PRE-116 | `game_reputation::initialize` | receiver D | Reinitialize after explicit destroy; assert counters and both maps reset. | IMPLEMENTED |
-| GAME-PRE-117 | `game_reputation::initialize` | milestones map allocation fails | Require exact first allocation failure and parent D. | OPEN |
-| GAME-PRE-118 | `game_reputation::initialize` | reps map allocation fails | Allow first map, deny second and require no retained allocation and parent D. | OPEN |
-| GAME-PRE-119 | `game_reputation::set_milestones` | replacement map allocation fails | Force the milestone replacement to grow and deny its allocation. Preserve prior entries and totals. | OPEN |
-| GAME-PRE-120 | `game_reputation::initialize(milestone map)` | map-copy allocation fails | Allow both embedded maps to initialize. Fail copying an oversized milestone map, then verify both child allocations were released and require D. | OPEN |
-| GAME-PRE-121 | `game_reputation::initialize(copy)` | milestone copy allocation fails | Use an oversized source milestone map and ordinary reps map. Fail milestone copy after both target maps initialize. Preserve source and verify target D. | OPEN |
-| GAME-PRE-122 | `game_reputation::initialize(copy)` | source owner lock fails | Enable only the source owner mutex and inject its lock fault. Verify source still usable and destination D. | OPEN |
-| GAME-PRE-123 | `game_reputation::move` | source milestone-map lock fails | Enable only the source milestone map lock, fail it, and verify source maps and D destination. A separate existing body covers the reps-map lock path. | OPEN |
-| GAME-PRE-124 | `game_reputation::enable_thread_safety` | mutex wrapper allocation fails | Target wrapper allocation, verify no published mutex, and retry. | OPEN |
-| GAME-PRE-125 | `game_reputation::enable_thread_safety` | native mutex creation fails | Permit wrapper allocation, consume the existing native hook, verify wrapper cleanup, and retry. | OPEN |
+| GAME-PRE-117 | `game_reputation::initialize` | milestones map allocation fails | Require exact first allocation failure and parent D. | IMPLEMENTED |
+| GAME-PRE-118 | `game_reputation::initialize` | reps map allocation fails | Allow first map, deny second and require no retained allocation and parent D. | IMPLEMENTED |
+| GAME-PRE-119 | `game_reputation::set_milestones` | replacement map allocation fails | Force the milestone replacement to grow and deny its allocation. Preserve prior entries and totals. | IMPLEMENTED |
+| GAME-PRE-120 | `game_reputation::initialize(milestone map)` | map-copy allocation fails | Allow both embedded maps to initialize. Fail copying an oversized milestone map, then verify both child allocations were released and require D. | IMPLEMENTED |
+| GAME-PRE-121 | `game_reputation::initialize(copy)` | milestone copy allocation fails | Use an oversized source milestone map and ordinary reps map. Fail milestone copy after both target maps initialize. Preserve source and verify target D. | IMPLEMENTED |
+| GAME-PRE-122 | `game_reputation::initialize(copy)` | source owner lock fails | Enable only the source owner mutex and inject its lock fault. Verify source still usable and destination D. | IMPLEMENTED |
+| GAME-PRE-123 | `game_reputation::move` | source milestone-map lock fails | Enable only the source milestone map lock, fail it, and verify source maps and D destination. A separate existing body covers the reps-map lock path. | IMPLEMENTED |
+| GAME-PRE-124 | `game_reputation::enable_thread_safety` | mutex wrapper allocation fails | Target wrapper allocation, verify no published mutex, and retry. | IMPLEMENTED |
+| GAME-PRE-125 | `game_reputation::enable_thread_safety` | native mutex creation fails | Permit wrapper allocation, consume the existing native hook, verify wrapper cleanup, and retry. | IMPLEMENTED |
 | GAME-PRE-126 | `game_experience_table::set_levels` | receiver U | Require the lifecycle abort at this operation before the first normal side effect. | IMPLEMENTED |
 | GAME-PRE-127 | `game_experience_table::generate_levels_total` | receiver U | Require the lifecycle abort at this operation before the first normal side effect. | IMPLEMENTED |
 | GAME-PRE-128 | `game_experience_table::generate_levels_scaled` | receiver U | Require the lifecycle abort at this operation before the first normal side effect. | IMPLEMENTED |
@@ -143,21 +143,21 @@ The directly relevant registrations were checked in the progress tracker lifecyc
 | GAME-PRE-133 | `game_experience_table::move` | source I, destination D | Verify the level block and order validity transfer, source becomes D and retains no allocation, and both objects clean up. | IMPLEMENTED |
 | GAME-PRE-134 | `game_experience_table::move` | source U, live destination | Require abort before destroying the destination. | IMPLEMENTED |
 | GAME-PRE-135 | `game_experience_table::move` | active self | Require unchanged table and its heap buffer. | IMPLEMENTED |
-| GAME-PRE-136 | `game_experience_table::resize` | level growth allocation fails | Use a populated table and deny the exact requested larger allocation. Verify original thresholds and lookup remain intact, then retry. | OPEN |
-| GAME-PRE-137 | `game_experience_table::set_levels` | replacement growth fails | Supply a larger sorted level set. Observe and fail its allocation, preserve prior count, buffer and ordering state. | OPEN |
-| GAME-PRE-138 | `game_experience_table::generate_levels_total` | level growth fails | Use ordinary finite settings with a count requiring growth. Deny its allocation, preserve the current table and retry with restored allocations. | OPEN |
-| GAME-PRE-139 | `game_experience_table::generate_levels_scaled` | level growth fails | Observe denial at the scaled entry point after earlier validation. Preserve the current table and retry. | OPEN |
-| GAME-PRE-140 | `game_experience_table::enable_thread_safety` | mutex wrapper allocation fails | Deny exactly the mutex wrapper allocation; leave no pointer and retry. | OPEN |
-| GAME-PRE-141 | `game_experience_table::enable_thread_safety` | native mutex creation fails | Let the wrapper allocation succeed. Consume the native failure hook, verify wrapper cleanup and retry. | OPEN |
-| GAME-PRE-142 | `game_experience_table::destroy` | internal mutex lock fails | Observe the injected lock failure while checking ownership before reattempting cleanup. Preserve the buffer and valid state on this documented retry path. | OPEN |
-| GAME-PRE-143 | `game_progress_tracker::default constructor` | thread-local error already set | On an initialized sibling, query a missing quest and verify the nonzero error. Default-construct a second object and verify the sibling still reports the same error before the second object leaves scope. | OPEN |
-| GAME-PRE-144 | `game_reputation::default constructor` | thread-local error already set | On an initialized sibling, trigger documented counter overflow and verify the nonzero error. Default-construct a second object and verify the sibling still reports the same error before the second object leaves scope. | OPEN |
-| GAME-PRE-145 | `game_experience_table::default constructor` | thread-local error already set | On an initialized sibling, query a value outside the level range and verify the nonzero error. Default-construct a second object and verify the sibling still reports the same error before the second object leaves scope. | OPEN |
+| GAME-PRE-136 | `game_experience_table::resize` | level growth allocation fails | Use a populated table and deny the exact requested larger allocation. Verify original thresholds and lookup remain intact, then retry. | IMPLEMENTED |
+| GAME-PRE-137 | `game_experience_table::set_levels` | replacement growth fails | Supply a larger sorted level set. Observe and fail its allocation, preserve prior count, buffer and ordering state. | IMPLEMENTED |
+| GAME-PRE-138 | `game_experience_table::generate_levels_total` | level growth fails | Use ordinary finite settings with a count requiring growth. Deny its allocation, preserve the current table and retry with restored allocations. | IMPLEMENTED |
+| GAME-PRE-139 | `game_experience_table::generate_levels_scaled` | level growth fails | Observe denial at the scaled entry point after earlier validation. Preserve the current table and retry. | IMPLEMENTED |
+| GAME-PRE-140 | `game_experience_table::enable_thread_safety` | mutex wrapper allocation fails | Deny exactly the mutex wrapper allocation; leave no pointer and retry. | IMPLEMENTED |
+| GAME-PRE-141 | `game_experience_table::enable_thread_safety` | native mutex creation fails | Let the wrapper allocation succeed. Consume the native failure hook, verify wrapper cleanup and retry. | IMPLEMENTED |
+| GAME-PRE-142 | `game_experience_table::destroy` | internal mutex lock fails | Observe the injected lock failure while checking ownership before reattempting cleanup. Preserve the buffer and valid state on this documented retry path. | IMPLEMENTED |
+| GAME-PRE-143 | `game_progress_tracker::default constructor` | thread-local error already set | On an initialized sibling, query a missing quest and verify the nonzero error. Default-construct a second object and verify the sibling still reports the same error before the second object leaves scope. | IMPLEMENTED |
+| GAME-PRE-144 | `game_reputation::default constructor` | thread-local error already set | On an initialized sibling, trigger documented counter overflow and verify the nonzero error. Default-construct a second object and verify the sibling still reports the same error before the second object leaves scope. | IMPLEMENTED |
+| GAME-PRE-145 | `game_experience_table::default constructor` | thread-local error already set | On an initialized sibling, query a value outside the level range and verify the nonzero error. Default-construct a second object and verify the sibling still reports the same error before the second object leaves scope. | IMPLEMENTED |
 
-## Existing registrations to correct
+## Existing registrations corrected
 
-- Initialize achievement and quest arguments in `test_game_progress_tracker_register_achievement_uninitialised_aborts` and `test_game_progress_tracker_register_quest_uninitialised_aborts`. Today each fixture passes an inactive argument as well as an inactive receiver, so a misplaced argument guard can satisfy the test.
-- Separate the bulk replacement fault from owner copy failure in `test_game_reputation_copy_reports_partial_allocation_failure`. The two paths currently share one allocation cap and only report identical error results. Reestablish the fixture and capture the exact allocation failure after both destination maps and the copied milestones succeed for the owner copy portion.
-- Split the independently observable busy move and busy destroy paths in `test_game_experience_table_busy_move_and_destroy_are_retryable`. Restore the lock before assertions. The existing busy tracker body similarly groups the two operations with two lock scopes. Keep the separately targeted native cases as fixture corrections.
+- Both inactive tracker receiver tests now initialize the supporting quest or achievement.
+- Independent reputation tests now deny the exact reps allocation for bulk replacement and owner copy. Each test checks the original data and retries.
+- Experience busy move and destroy have separate registrations. The tracker checks each operation with either the owner or the quest map locked.
 
 **Original audit count.** 145 missing cases, including 141 lifecycle or ownership cases, and five existing-body corrections.

@@ -427,6 +427,13 @@ ssize_t nw_recvfrom(int32_t socket_file_descriptor, void *buffer_value, ft_size_
 
 int32_t nw_close(int32_t socket_file_descriptor)
 {
+#ifdef LIBFT_TEST_BUILD
+    if (socket_file_descriptor >= 0 && socket_file_descriptor == nw_refuse_close_once_for_test)
+    {
+        nw_refuse_close_once_for_test = -1;
+        return (-1);
+    }
+#endif
 #ifdef _WIN32
     if (closesocket(static_cast<SOCKET>(socket_file_descriptor)) == SOCKET_ERROR)
         return (-1);

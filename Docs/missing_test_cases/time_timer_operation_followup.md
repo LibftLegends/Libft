@@ -1,5 +1,7 @@
 # Timer and FPS operation follow-up
 
+All [27 timer, FPS and wall clock cases](time_pacing_batch.md) passed on Windows and Linux.
+
 This static review adds 17 ordinary and four lifecycle cases for [Timer](../../Modules/Time/time_timer.cpp) and [FPS](../../Modules/Time/time_fps.cpp). The [existing lifecycle matrix](time_timer_fps_lifecycle.md) retains the source/destination abort and copy/move cases.
 
 Use an initialized, already configured object for lock rejection. Enable safety before setting the override, allow the targeted public call only, and restore the override before assertions, inspection or teardown. For timing branches use a controlled steady-clock and sleeper seam. Record calls and logical elapsed time without waiting on the system clock.

@@ -1,5 +1,7 @@
 # Printf direct writer follow-up
 
+[Windows verification and case index](printf_implementation_batch.md) covers all 69 planned cases, one additional registration and the FILE test correction. The original review follows.
+
 Scope: direct descriptor and `FILE *` writers in `printf_format.cpp`, `printf_printf.cpp`, and `printf_ft_fprintf.cpp`; static native-Windows workspace review. No source, tests, or builds were changed or run. Existing missing-case inventory is `printf.md`.
 
 ## Direct writer assertions inspected

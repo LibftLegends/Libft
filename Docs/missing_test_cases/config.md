@@ -1,5 +1,7 @@
 # Config test census (Windows)
 
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
 Static reconciliation of the historical Config rows and accepted atomic cases against source and current `FT_TEST` bodies. No source, tests, or builds were changed or run.
 
 ## Accepted cases

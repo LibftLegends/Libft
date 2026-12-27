@@ -63,6 +63,12 @@ FT_TEST(test_rng_stream_seed_sequence_preserves_word_order_and_buffer_bounds)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, rng_stream_seed_sequence(777, 21, buffer + 1U, 5));
     FT_ASSERT_EQ(GUARD, buffer[0]);
     FT_ASSERT_EQ(GUARD, buffer[6]);
+    ft_size_t odd_index = 0U;
+    while (odd_index < 5U)
+    {
+        FT_ASSERT_EQ(EXPECTED[odd_index], buffer[odd_index + 1U]);
+        ++odd_index;
+    }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, rng_stream_seed_sequence(777, 21, buffer + 1U, 6));
     ft_size_t index = 0U;
     while (index < 6U)

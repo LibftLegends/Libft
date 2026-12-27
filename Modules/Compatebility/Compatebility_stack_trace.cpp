@@ -7,6 +7,7 @@
 #include "../File/file_utils.hpp"
 #include "../Printf/printf.hpp"
 #include "compatebility_stack_trace.hpp"
+#include "compatebility_diagnostic_test_hooks.hpp"
 
 #if defined(_WIN32)
 # include <windows.h>
@@ -84,7 +85,7 @@ static void cmp_stack_trace_lookup_linux(const void *address, cmp_linux_stack_fr
     frame.module_path = ft_nullptr;
     frame.status = FT_ERR_NOT_FOUND;
     Dl_info info{};
-    if (address != ft_nullptr && dladdr(address, &info) != 0 && info.dli_fname != ft_nullptr)
+    if (address != ft_nullptr && CMP_DIAG(dladdr)(address, &info) != 0 && info.dli_fname != ft_nullptr)
     {
         frame.module_path = info.dli_fname;
         frame.module_base = reinterpret_cast<uintptr_t>(info.dli_fbase);
@@ -130,46 +131,46 @@ static int32_t cmp_stack_trace_read_linux_line(FILE *stream, char *buffer, ft_si
 static int32_t cmp_stack_trace_spawn_linux(char *const *arguments, FILE *&output, pid_t &child)
 {
     int32_t descriptors[2];
-    if (pipe2(descriptors, O_CLOEXEC) != 0)
+    if (CMP_DIAG(pipe2)(descriptors, O_CLOEXEC) != 0)
         return (FT_ERR_SYSTEM);
     if (descriptors[1] == STDOUT_FILENO)
     {
         const int32_t replacement = fcntl(descriptors[1], F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
-        close(descriptors[1]);
+        CMP_DIAG(close)(descriptors[1]);
         if (replacement < 0)
         {
-            close(descriptors[0]);
+            CMP_DIAG(close)(descriptors[0]);
             return (FT_ERR_SYSTEM);
         }
         descriptors[1] = replacement;
     }
-    output = fdopen(descriptors[0], "r");
+    output = CMP_DIAG(fdopen)(descriptors[0], "r");
     if (output == ft_nullptr)
     {
-        close(descriptors[0]);
-        close(descriptors[1]);
+        CMP_DIAG(close)(descriptors[0]);
+        CMP_DIAG(close)(descriptors[1]);
         return (FT_ERR_SYSTEM);
     }
 
     posix_spawn_file_actions_t actions;
-    const int32_t init_status = posix_spawn_file_actions_init(&actions);
+    const int32_t init_status = CMP_DIAG(posix_spawn_file_actions_init)(&actions);
     int32_t status = init_status;
     if (status == 0)
         status = posix_spawn_file_actions_addclose(&actions, descriptors[0]);
     if (status == 0)
-        status = posix_spawn_file_actions_adddup2(&actions, descriptors[1], STDOUT_FILENO);
+        status = CMP_DIAG(posix_spawn_file_actions_adddup2)(&actions, descriptors[1], STDOUT_FILENO);
     if (status == 0)
         status = posix_spawn_file_actions_addclose(&actions, descriptors[1]);
     if (status == 0)
         status = posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
     if (status == 0)
-        status = posix_spawnp(&child, arguments[0], &actions, ft_nullptr, arguments, environ);
+        status = CMP_DIAG(posix_spawnp)(&child, arguments[0], &actions, ft_nullptr, arguments, environ);
     if (init_status == 0)
-        posix_spawn_file_actions_destroy(&actions);
-    close(descriptors[1]);
+        CMP_DIAG(posix_spawn_file_actions_destroy)(&actions);
+    CMP_DIAG(close)(descriptors[1]);
     if (status != 0)
     {
-        std::fclose(output);
+        CMP_DIAG(fclose)(output);
         if (status == ENOENT)
             return (FT_ERR_NOT_FOUND);
         return (FT_ERR_SYSTEM);
@@ -239,8 +240,8 @@ static void cmp_stack_trace_resolve_linux(cmp_linux_stack_frame *const *frames, 
         else if (std::strcmp(frame.symbol, "??") != 0 || std::strcmp(frame.location, "??:0") != 0)
             frame.status = FT_ERR_SUCCESS;
     }
-    std::fclose(output);
-    while (waitpid(child, ft_nullptr, 0) < 0 && errno == EINTR)
+    CMP_DIAG(fclose)(output);
+    while (CMP_DIAG(waitpid)(child, ft_nullptr, 0) < 0 && errno == EINTR)
     {
     }
     return ;
@@ -414,12 +415,12 @@ static int32_t cmp_stack_trace_symbolize_windows_addr2line(const void *address,
         executable.path, static_cast<uint64_t>(relative_address));
     if (formatted_length < 0 || static_cast<ft_size_t>(formatted_length) >= sizeof(command))
         return (FT_ERR_SYSTEM);
-    FILE *pipe_file = popen(command, "r");
+    FILE *pipe_file = CMP_DIAG(popen)(command, "r");
     if (pipe_file == NULL)
         return (FT_ERR_NOT_FOUND);
     char *symbol_line = ft_fgets(frame.symbol, sizeof(frame.symbol), pipe_file);
     char *location_line = ft_fgets(frame.location, sizeof(frame.location), pipe_file);
-    pclose(pipe_file);
+    CMP_DIAG(pclose)(pipe_file);
     if (symbol_line == NULL || location_line == NULL)
         return (FT_ERR_NOT_FOUND);
     cmp_stack_trace_strip_line_ending(frame.symbol);
@@ -435,8 +436,8 @@ static BOOL CALLBACK    cmp_stack_trace_initialize_windows_symbols(
     HANDLE    process_handle;
 
     process_handle = GetCurrentProcess();
-    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
-    if (SymInitialize(process_handle, NULL, TRUE) == FALSE)
+    CMP_DIAG(SymSetOptions)(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
+    if (CMP_DIAG(SymInitialize)(process_handle, NULL, TRUE) == FALSE)
         g_cmp_stack_trace_windows_symbols_ready = FT_FALSE;
     else
         g_cmp_stack_trace_windows_symbols_ready = FT_TRUE;
@@ -465,7 +466,7 @@ static ft_size_t    cmp_stack_trace_capture_windows(void **frames,
         capture_capacity = static_cast<ULONG>(capacity);
     if (skip_count > static_cast<ft_size_t>(ULONG_MAX))
         skip_count = static_cast<ft_size_t>(ULONG_MAX);
-    captured_count = RtlCaptureStackBackTrace(static_cast<ULONG>(skip_count),
+    captured_count = CMP_DIAG(RtlCaptureStackBackTrace)(static_cast<ULONG>(skip_count),
             capture_capacity, reinterpret_cast<PVOID *>(frames), NULL);
     return (static_cast<ft_size_t>(captured_count));
 }
@@ -493,7 +494,7 @@ static int32_t    cmp_stack_trace_symbolize_dbghelp(const void *address,
     symbol_information->SizeOfStruct = sizeof(SYMBOL_INFO);
     symbol_information->MaxNameLen = MAX_SYM_NAME;
     symbol_displacement = 0;
-    if (SymFromAddr(process_handle, frame_address, &symbol_displacement,
+    if (CMP_DIAG(SymFromAddr)(process_handle, frame_address, &symbol_displacement,
             symbol_information) == FALSE)
         symbol_information = NULL;
     if (symbol_information != NULL)
@@ -524,7 +525,7 @@ static int32_t    cmp_stack_trace_symbolize_dbghelp(const void *address,
     ZeroMemory(&line_information, sizeof(line_information));
     line_information.SizeOfStruct = sizeof(line_information);
     line_displacement = 0;
-    if (SymGetLineFromAddr64(process_handle, frame_address, &line_displacement,
+    if (CMP_DIAG(SymGetLineFromAddr64)(process_handle, frame_address, &line_displacement,
             &line_information) != FALSE && line_information.FileName != NULL)
     {
         if (line_information.LineNumber > 0)
@@ -595,7 +596,7 @@ static int32_t    cmp_stack_trace_symbolize_macos(const void *address,
         return (FT_ERR_INVALID_ARGUMENT);
     symbol_buffer[0] = '\0';
     location_buffer[0] = '\0';
-    if (dladdr(address, &info) == 0 || info.dli_sname == NULL)
+    if (CMP_DIAG(dladdr)(address, &info) == 0 || info.dli_sname == NULL)
         return (FT_ERR_NOT_FOUND);
     symbol_name = info.dli_sname;
     if (symbol_name[0] == '_')
@@ -618,7 +619,7 @@ ft_size_t    cmp_stack_trace_capture(void **frames, ft_size_t capacity,
     if (capacity > CAPTURE_LIMIT - skip_count)
         capacity = CAPTURE_LIMIT - skip_count;
     capture_capacity = capacity + skip_count;
-    captured_count = backtrace(captured_frames, static_cast<int32_t>(capture_capacity));
+    captured_count = CMP_DIAG(backtrace)(captured_frames, static_cast<int32_t>(capture_capacity));
     if (captured_count <= 0 || static_cast<ft_size_t>(captured_count) <= skip_count)
         return (0);
     const ft_size_t copied = static_cast<ft_size_t>(captured_count) - skip_count;
@@ -647,7 +648,7 @@ void    cmp_stack_trace_print(FILE *output_file, void *const *frames,
 
     if (output_file == NULL || frames == NULL || frame_count == 0)
         return ;
-    symbols = backtrace_symbols(const_cast<void *const *>(frames),
+    symbols = CMP_DIAG(backtrace_symbols)(const_cast<void *const *>(frames),
             static_cast<int>(frame_count));
     if (symbols == NULL)
     {
@@ -669,7 +670,7 @@ void    cmp_stack_trace_print(FILE *output_file, void *const *frames,
             symbols[frame_index]);
         frame_index += 1;
     }
-    free(symbols);
+    CMP_DIAG(free)(symbols);
 #elif defined(_WIN32)
     char         symbol_buffer[1024];
     char         location_buffer[1024];
@@ -680,7 +681,7 @@ void    cmp_stack_trace_print(FILE *output_file, void *const *frames,
     frame_index = 0;
     while (frame_index < frame_count)
     {
-        if (cmp_stack_trace_symbolize_address(frames[frame_index],
+        if (CMP_DIAG(cmp_stack_trace_symbolize_address)(frames[frame_index],
                 symbol_buffer, sizeof(symbol_buffer), location_buffer,
                 sizeof(location_buffer)) != FT_ERR_SUCCESS)
         {

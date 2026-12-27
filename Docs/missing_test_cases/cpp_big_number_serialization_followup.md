@@ -1,5 +1,7 @@
 # Big-number serialization follow-up inventory
 
+[CPP_class number formatting and serialization draft registrations](cpp_class_number_formatting_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `cpp_class_big_number_serialization.cpp` and direct `FT_TEST` bodies that call its helpers. This follow-up records distinct, source-backed outcomes not asserted by the existing checklist. No source or test code was changed, and no builds or tests were run.
 
 ## Verified uncovered cases

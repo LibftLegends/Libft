@@ -1,6 +1,7 @@
 #include "rng_stream.hpp"
 #include "../PThread/pthread_internal.hpp"
 #include "rng.hpp"
+#include "rng_sampler_test_hooks.hpp"
 #include "rng_internal.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
@@ -282,7 +283,7 @@ Pair<int32_t, float> rng_stream::random_normal()
 Pair<int32_t, float> rng_stream::random_exponential(float lambda_value)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "rng_stream::random_exponential");
-    if (lambda_value <= 0.0f)
+    if (!std::isfinite(lambda_value) || lambda_value <= 0.0f)
         return (Pair<int32_t, float>(FT_ERR_INVALID_ARGUMENT, 0.0f));
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
@@ -309,7 +310,11 @@ Pair<int32_t,  int32_t> rng_stream::random_poisson(double lambda_value)
         const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
         if (lock_error != FT_ERR_SUCCESS)
             return (Pair<int32_t, int32_t>(lock_error, 0));
+#ifdef LIBFT_TEST_BUILD
+        const int64_t sample = rng_test_poisson(distribution, this->_engine);
+#else
         const int64_t sample = distribution(this->_engine);
+#endif
         (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         if (sample > INT32_MAX)
             return (Pair<int32_t, int32_t>(FT_ERR_OUT_OF_RANGE, 0));
@@ -336,7 +341,7 @@ Pair<int32_t, int32_t> rng_stream::random_binomial(int32_t trial_count, double s
 {
     constexpr double PROBABILITY_EPSILON = std::numeric_limits<double>::epsilon();
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "rng_stream::random_binomial");
-    if (trial_count < 0 || success_probability < 0.0)
+    if (trial_count < 0 || !std::isfinite(success_probability) || success_probability < 0.0)
         return (Pair<int32_t, int32_t>(FT_ERR_INVALID_ARGUMENT, 0));
     if (trial_count == 0)
         return (Pair<int32_t, int32_t>(FT_ERR_SUCCESS, 0));
@@ -412,13 +417,18 @@ Pair<int32_t,  float> rng_stream::random_beta(float alpha, float beta)
     const int32_t lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
     if (lock_error != FT_ERR_SUCCESS)
         return (Pair<int32_t, float>(lock_error, 0.0f));
+#ifdef LIBFT_TEST_BUILD
+    const float alpha_sample = rng_test_gamma(alpha_distribution, this->_engine);
+    const float beta_sample = rng_test_gamma(beta_distribution, this->_engine);
+#else
     const float alpha_sample = alpha_distribution(this->_engine);
     const float beta_sample = beta_distribution(this->_engine);
+#endif
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    const float sum = alpha_sample + beta_sample;
+    const double sum = static_cast<double>(alpha_sample) + beta_sample;
     if (sum <= 0.0f)
         return (Pair<int32_t, float>(FT_ERR_INVALID_STATE, 0.0f));
-    float result = alpha_sample / sum;
+    float result = static_cast<float>(alpha_sample / sum);
     if (result < 0.0f)
         result = 0.0f;
     if (result > 1.0f)

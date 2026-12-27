@@ -99,7 +99,7 @@ FT_TEST(test_api_request_hmac_signature_basic)
         key_buffer[index] = "secret"[index];
         index += 1;
     }
-    signature = "";
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, signature.initialize());
     if (api_sign_request_hmac_sha256(input, key_buffer,
             sizeof(key_buffer), signature) != 0)
         return (0);
@@ -131,7 +131,7 @@ FT_TEST(test_api_request_oauth1_header_hmac_sha256)
     params.version = "1.0";
     params.additional_parameters = extras;
     params.additional_parameter_count = 1;
-    header = "";
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, header.initialize());
     if (api_build_oauth1_authorization_header(params, header) != 0)
         return (0);
     if (header.get_error() != FT_ERR_SUCCESS)
@@ -2118,11 +2118,28 @@ FT_TEST(test_api_request_string_url_success)
 FT_TEST(test_api_request_tls_missing_host_sets_errno)
 {
 #if NETWORKING_HAS_OPENSSL
-    char *result;
-
-    result = api_request_string_tls(ft_nullptr, 443, "GET", "/", ft_nullptr, ft_nullptr, ft_nullptr, 1000);
-    if (result != ft_nullptr)
-        return (0);
+    api_transport_hooks hooks{};
+    static thread_local uint32_t calls;
+    calls = 0;
+    hooks.request_string_tls = [](auto...) -> char *
+    {
+        ++calls;
+        return (ft_nullptr);
+    };
+    api_transport_hooks prior{};
+    const auto *installed = api_get_transport_hooks();
+    if (installed)
+        prior = *installed;
+    api_set_transport_hooks(&hooks);
+    int32_t status = 733;
+    char *result = api_request_string_tls(ft_nullptr, 443, "GET", "/", ft_nullptr, ft_nullptr, &status, 1000);
+    if (installed)
+        api_set_transport_hooks(&prior);
+    else
+        api_clear_transport_hooks();
+    FT_ASSERT(result == ft_nullptr);
+    FT_ASSERT_EQ(733, status);
+    FT_ASSERT_EQ(0U, calls);
 #endif
     return (1);
 }
@@ -2513,8 +2530,12 @@ FT_TEST(test_http2_stream_manager_flow_control)
     window_value = manager.get_local_window(1);
     FT_ASSERT_EQ(static_cast<uint32_t>(4), window_value);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, manager.get_error());
+    const auto remote_before = manager.get_remote_window(1U);
+    const auto connection_before = manager.get_connection_remote_window();
     FT_ASSERT(!manager.reserve_send_window(1, 16));
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, manager.get_error());
+    FT_ASSERT_EQ(remote_before, manager.get_remote_window(1U));
+    FT_ASSERT_EQ(connection_before, manager.get_connection_remote_window());
     FT_ASSERT(manager.reserve_send_window(1, 6));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, manager.get_error());
     window_value = manager.get_remote_window(1);
@@ -2738,6 +2759,7 @@ FT_TEST(test_api_request_http2_plain_fallback)
 FT_TEST(test_api_request_retry_policy_success)
 {
     api_retry_policy retry_policy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_policy.initialize());
     char *body;
     int status_value;
     api_transport_hooks hooks;
@@ -2767,6 +2789,7 @@ FT_TEST(test_api_request_retry_policy_exhaustion)
     ft_thread server_thread;
     ft_thread watchdog_thread;
     api_retry_policy retry_policy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_policy.initialize());
     std::atomic<bool> test_completed;
     std::atomic<bool> test_timed_out;
     char *body;
@@ -2836,6 +2859,7 @@ FT_TEST(test_api_request_retry_policy_timeout)
 {
     ft_thread server_thread;
     api_retry_policy retry_policy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_policy.initialize());
     char *body;
     int status_value;
     int request_errno;
@@ -2865,6 +2889,7 @@ FT_TEST(test_api_request_retry_policy_timeout)
 FT_TEST(test_api_request_circuit_breaker_blocks_after_threshold)
 {
     api_retry_policy retry_policy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_policy.initialize());
     char *body;
     int status_value;
     api_request_circuit_server_context server_context;
@@ -2924,6 +2949,7 @@ FT_TEST(test_api_request_circuit_breaker_blocks_after_threshold)
 FT_TEST(test_api_request_circuit_breaker_half_open_recovers)
 {
     api_retry_policy retry_policy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry_policy.initialize());
     char *body;
     int status_value;
     int request_errno;

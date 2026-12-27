@@ -130,11 +130,15 @@ FT_TEST(test_crypto_session_transcript_and_failure_are_isolated)
     FT_ASSERT(ft_memcmp(first_send, second_send, sizeof(first_send)) != 0);
     ft_memset(first_send, 0xff, sizeof(first_send));
     ft_memset(receive, 0xff, sizeof(receive));
+    ft_memset(send_iv, 0xff, sizeof(send_iv));
+    ft_memset(receive_iv, 0xff, sizeof(receive_iv));
     FT_ASSERT(crypto_derive_session_keys(private_key, zero_peer,
         first_transcript, sizeof(first_transcript), crypto_session_role::CLIENT,
         first_send, receive, send_iv, receive_iv) != FT_ERR_SUCCESS);
     FT_ASSERT_EQ(0, ft_memcmp(first_send, zero_peer, 32U));
     FT_ASSERT_EQ(0, ft_memcmp(receive, zero_peer, 32U));
+    FT_ASSERT_EQ(0, ft_memcmp(send_iv, zero_peer, 12U));
+    FT_ASSERT_EQ(0, ft_memcmp(receive_iv, zero_peer, 12U));
     return (1);
 }
 

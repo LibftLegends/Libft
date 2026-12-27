@@ -1,4 +1,5 @@
 #include "time.hpp"
+#include "time_clock_test_hooks.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Basic/limits.hpp"
 #include "../Compatebility/compatebility_internal.hpp"
@@ -14,7 +15,7 @@ static uint64_t time_active_clock_saturating_add(uint64_t first_value,
 
 static ft_bool time_active_clock_read_now(uint64_t *microseconds_out)
 {
-    if (cmp_active_clock_now_microseconds(microseconds_out)
+    if (TIME_ACTIVE_READ(microseconds_out)
         != FT_ERR_SUCCESS)
         return (FT_FALSE);
     return (FT_TRUE);

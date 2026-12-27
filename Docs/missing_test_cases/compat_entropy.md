@@ -1,5 +1,7 @@
 # Compatebility native entropy
 
+See the [native entropy results](compat_entropy_batch.md) for all 18 passing cases and the close-on-exec fix. The findings below describe the original review.
+
 This slice adds **18 ordinary MISSING cases** and no historical MISSING retirements. The native-call tests are distinct from the existing public-wrapper override tests. No production code, test code, or build configuration changed.
 
 The [platform implementations](../../Modules/Compatebility/Compatebility_rng.cpp) were matched to the [public RNG wrapper](../../Modules/RNG/RNG_secure_bytes.cpp), [Crypto wrapper](../../Modules/Crypto/crypto_random.cpp), and [secure-bytes tests](../../Test/Test/test_rng_secure_bytes.cpp).

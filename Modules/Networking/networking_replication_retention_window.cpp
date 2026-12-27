@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "networking_replication_retention_window.hpp"
 
 networking_replication_retention_window::networking_replication_retention_window() noexcept
@@ -18,7 +19,8 @@ int32_t networking_replication_retention_window::initialize(
     uint32_t maximum_revisions) noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_replication_retention_window::initialize", "already initialised");
     if (maximum_revisions == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->_maximum_revisions = maximum_revisions;
@@ -32,6 +34,8 @@ int32_t networking_replication_retention_window::initialize(
 
 int32_t networking_replication_retention_window::destroy() noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        return (FT_ERR_SUCCESS);
     this->_maximum_revisions = 0U;
     this->_retained_count = 0U;
     this->_oldest_revision = 0U;
@@ -44,10 +48,10 @@ int32_t networking_replication_retention_window::destroy() noexcept
 int32_t networking_replication_retention_window::move(
     networking_replication_retention_window &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_replication_retention_window::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_INVALID_STATE);
     this->_maximum_revisions = other._maximum_revisions;
     this->_retained_count = other._retained_count;
     this->_oldest_revision = other._oldest_revision;
@@ -66,8 +70,8 @@ int32_t networking_replication_retention_window::move(
 int32_t networking_replication_retention_window::append_revision(
     uint64_t revision) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::append_revision");
     if (revision == 0U)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_retained_count > 0U
@@ -88,8 +92,8 @@ int32_t networking_replication_retention_window::append_revision(
 int32_t networking_replication_retention_window::acknowledge(
     uint64_t revision) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::acknowledge");
     if (revision > this->_latest_revision)
         return (FT_ERR_OUT_OF_RANGE);
     if (revision > this->_acknowledged_revision)
@@ -100,8 +104,8 @@ int32_t networking_replication_retention_window::acknowledge(
 ft_bool networking_replication_retention_window::can_replay_from(
     uint64_t base_revision) const noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_FALSE);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::can_replay_from");
     if (this->_retained_count == 0U)
         return (base_revision == this->_latest_revision);
     if (base_revision < this->_oldest_revision - 1U
@@ -113,6 +117,8 @@ ft_bool networking_replication_retention_window::can_replay_from(
 ft_bool networking_replication_retention_window::needs_snapshot(
     uint64_t base_revision) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::needs_snapshot");
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         return (FT_TRUE);
     return (this->can_replay_from(base_revision) == FT_FALSE);
@@ -120,20 +126,28 @@ ft_bool networking_replication_retention_window::needs_snapshot(
 
 uint64_t networking_replication_retention_window::get_oldest_revision() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::get_oldest_revision");
     return (this->_oldest_revision);
 }
 
 uint64_t networking_replication_retention_window::get_latest_revision() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::get_latest_revision");
     return (this->_latest_revision);
 }
 
 uint64_t networking_replication_retention_window::get_acknowledged_revision() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::get_acknowledged_revision");
     return (this->_acknowledged_revision);
 }
 
 uint32_t networking_replication_retention_window::get_retained_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_replication_retention_window::get_retained_count");
     return (this->_retained_count);
 }

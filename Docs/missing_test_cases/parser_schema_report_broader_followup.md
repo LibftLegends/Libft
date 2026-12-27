@@ -1,5 +1,7 @@
 # Parser schema validation branch cases
 
+[Parser schemas and reports draft registrations](parser_schema_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These two ordinary cases use [the schema implementation](../../Modules/Parser/parser_dom_schema.cpp) and existing [DOM fixtures](../../Test/Test/test_parser_dom.cpp). Existing tests cover required absence, a mismatched type, report reuse and validation success.
 
 | ID | Independent test | Expected result |

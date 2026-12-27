@@ -58,7 +58,6 @@ FT_TEST(test_pthread_barrier_destroy_is_idempotent_and_reusable)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, barrier.initialize(2));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, barrier.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, barrier.destroy());
-    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, barrier.arrive_and_wait());
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, barrier.initialize(2));
     worker = ft_thread([&barrier, &passed_count]()

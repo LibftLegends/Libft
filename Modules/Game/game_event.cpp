@@ -201,6 +201,8 @@ int32_t game_event::get_duration() const noexcept
 
 int32_t game_event::get_schedule_values(int32_t &id, int32_t &duration) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_event::get_schedule_values");
     ft_bool lock_acquired;
     const int32_t result = this->lock_internal(&lock_acquired);
     if (result != FT_ERR_SUCCESS)
@@ -508,4 +510,9 @@ int32_t game_event::set_error(int32_t error_code) noexcept
 {
     game_event::_last_error = error_code;
     return (error_code);
+}
+
+uint8_t game_event::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

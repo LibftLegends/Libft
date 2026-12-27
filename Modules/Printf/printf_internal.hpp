@@ -33,5 +33,9 @@ int32_t pf_try_format_custom_specifier(char specifier, va_list *argument_list, f
 void pf_write_ft_string_fd(const ft_string &output, int32_t file_descriptor, ft_size_t *count);
 void pf_write_ft_string_stream(const ft_string &output, FILE *stream, ft_size_t *count);
 int32_t pf_flush_stream(FILE *stream);
+#ifdef LIBFT_TEST_BUILD
+typedef ft_size_t (*t_pf_stream_write_probe)(const char *, ft_size_t, FILE *);
+void pf_set_stream_write_probe(t_pf_stream_write_probe probe);
+#endif
 
 #endif

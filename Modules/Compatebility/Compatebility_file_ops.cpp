@@ -9,8 +9,18 @@
 # include <fcntl.h>
 #endif
 
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_file_ops_test_hooks.hpp"
+# define CMP_FILE_NATIVE(name) g_cmp_file_native.call_##name
+# define CMP_FILE_FS(name) g_cmp_file_native.name
+#else
+# define CMP_FILE_NATIVE(name) ::name
+# define CMP_FILE_FS(name) std::filesystem::name
+#endif
+
 #if defined(LIBFT_TEST_BUILD)
 static int32_t g_test_file_sync_failure = FT_ERR_SUCCESS;
+thread_local int32_t cmp_test_file_sync_failures_seen = 0;
 static int32_t g_test_directory_sync_failure = FT_ERR_SUCCESS;
 
 void cmp_test_set_file_sync_failure(int32_t error_code)
@@ -118,7 +128,8 @@ int32_t cmp_file_exists(const char *path, int32_t *exists_out,
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    file_attributes = GetFileAttributesA(native_path);
+    file_attributes = CMP_FILE_NATIVE(GetFileAttributesA)(native_path);
+    last_error = GetLastError();
     cma_free(native_path);
     if (file_attributes != INVALID_FILE_ATTRIBUTES)
     {
@@ -133,7 +144,6 @@ int32_t cmp_file_exists(const char *path, int32_t *exists_out,
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    last_error = GetLastError();
     if (last_error != 0)
         error_code = cmp_file_error_to_errno(static_cast<int32_t>(last_error));
     else
@@ -162,7 +172,7 @@ int32_t cmp_file_delete(const char *path, int32_t *error_code_out)
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    file_attributes = GetFileAttributesA(native_path);
+    file_attributes = CMP_FILE_NATIVE(GetFileAttributesA)(native_path);
     if (file_attributes != INVALID_FILE_ATTRIBUTES
         && (file_attributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
     {
@@ -171,14 +181,14 @@ int32_t cmp_file_delete(const char *path, int32_t *error_code_out)
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (DeleteFileA(native_path) != 0)
+    if (CMP_FILE_NATIVE(DeleteFileA)(native_path) != 0)
     {
         cma_free(native_path);
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
-    cma_free(native_path);
     last_error = GetLastError();
+    cma_free(native_path);
     if (last_error != 0)
         error_code = cmp_file_error_to_errno(static_cast<int32_t>(last_error));
     else
@@ -199,7 +209,7 @@ static DWORD cmp_move_native_file(const char *source_path, const char *destinati
     DWORD last_error = ERROR_SUCCESS;
     while (attempt < maximum_attempts)
     {
-        if (MoveFileExA(source_path, destination_path, flags))
+        if (CMP_FILE_NATIVE(MoveFileExA)(source_path, destination_path, flags))
             return (ERROR_SUCCESS);
         last_error = GetLastError();
         if (last_error != ERROR_SHARING_VIOLATION && last_error != ERROR_LOCK_VIOLATION
@@ -207,14 +217,14 @@ static DWORD cmp_move_native_file(const char *source_path, const char *destinati
             break ;
         if (last_error == ERROR_ACCESS_DENIED)
         {
-            const DWORD attributes = GetFileAttributesA(destination_path);
+            const DWORD attributes = CMP_FILE_NATIVE(GetFileAttributesA)(destination_path);
             if (attributes != INVALID_FILE_ATTRIBUTES
                 && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0U)
                 break ;
         }
         ++attempt;
         if (attempt < maximum_attempts)
-            Sleep(1U);
+            CMP_FILE_NATIVE(Sleep)(1U);
     }
     return (last_error);
 }
@@ -336,7 +346,7 @@ int32_t cmp_file_copy(const char *source_path, const char *destination_path, int
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    destination_attributes = GetFileAttributesA(native_destination_path);
+    destination_attributes = CMP_FILE_NATIVE(GetFileAttributesA)(native_destination_path);
     if (destination_attributes != INVALID_FILE_ATTRIBUTES
         && (destination_attributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
     {
@@ -346,16 +356,16 @@ int32_t cmp_file_copy(const char *source_path, const char *destination_path, int
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (CopyFileA(native_source_path, native_destination_path, 0))
+    if (CMP_FILE_NATIVE(CopyFileA)(native_source_path, native_destination_path, 0))
     {
         cma_free(native_source_path);
         cma_free(native_destination_path);
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    last_error = GetLastError();
     cma_free(native_source_path);
     cma_free(native_destination_path);
-    last_error = GetLastError();
     if (last_error != 0)
         error_code = cmp_file_error_to_errno(static_cast<int32_t>(last_error));
     else
@@ -393,14 +403,14 @@ int32_t cmp_file_create_directory(const char *path, mode_t mode, int32_t *error_
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (CreateDirectoryA(native_path, ft_nullptr))
+    if (CMP_FILE_NATIVE(CreateDirectoryA)(native_path, ft_nullptr))
     {
         cma_free(native_path);
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
-    cma_free(native_path);
     last_error = GetLastError();
+    cma_free(native_path);
     if (last_error != 0)
         error_code = cmp_file_error_to_errno(static_cast<int32_t>(last_error));
     else
@@ -424,7 +434,7 @@ int32_t cmp_file_get_type(const char *path, file_type *type_out,
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    file_attributes = GetFileAttributesA(path);
+    file_attributes = CMP_FILE_NATIVE(GetFileAttributesA)(path);
     if (file_attributes == INVALID_FILE_ATTRIBUTES)
     {
         last_error = GetLastError();
@@ -459,8 +469,8 @@ int32_t cmp_file_read_metadata(const char *path, cmp_file_metadata &metadata)
     const int32_t type_error = cmp_file_get_type(path, &metadata.type, ft_nullptr);
     if (type_error != FT_ERR_SUCCESS || metadata.type == FILE_TYPE_MISSING)
         return (type_error);
-    struct _stat file_info;
-    if (_stat(path, &file_info) == 0)
+    struct _stat64 file_info;
+    if (CMP_FILE_NATIVE(_stat64)(path, &file_info) == 0)
     {
         metadata.size = static_cast<ft_size_t>(file_info.st_size);
         metadata.permissions = static_cast<mode_t>(file_info.st_mode);
@@ -484,8 +494,8 @@ int32_t cmp_file_get_size_and_mtime(const char *path, ft_size_t *size_out,
     if (path != ft_nullptr && (size_out != ft_nullptr
         || modification_time_out != ft_nullptr))
     {
-        struct _stat metadata;
-        if (_stat(path, &metadata) == 0)
+        struct _stat64 metadata;
+        if (CMP_FILE_NATIVE(_stat64)(path, &metadata) == 0)
         {
             if (size_out != ft_nullptr)
                 *size_out = static_cast<ft_size_t>(metadata.st_size);
@@ -493,6 +503,8 @@ int32_t cmp_file_get_size_and_mtime(const char *path, ft_size_t *size_out,
                 *modification_time_out = static_cast<t_time>(metadata.st_mtime);
             error_code = FT_ERR_SUCCESS;
         }
+        else if (errno == ENOENT)
+            error_code = FT_ERR_NOT_FOUND;
         else if (errno != 0)
             error_code = cmp_file_error_to_errno(errno);
     }
@@ -516,7 +528,7 @@ int32_t cmp_file_get_modification_time(const char *path, t_time *modification_ti
 int32_t cmp_file_get_permissions(const char *path, mode_t *mode_out, int32_t *error_code_out)
 {
     int32_t error_code;
-    struct _stat file_info;
+    struct _stat64 file_info;
 
     if (path == ft_nullptr || mode_out == ft_nullptr)
     {
@@ -524,7 +536,7 @@ int32_t cmp_file_get_permissions(const char *path, mode_t *mode_out, int32_t *er
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (_stat(path, &file_info) == 0)
+    if (CMP_FILE_NATIVE(_stat64)(path, &file_info) == 0)
     {
         *mode_out = static_cast<mode_t>(file_info.st_mode);
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
@@ -565,7 +577,7 @@ int32_t cmp_file_set_permissions(const char *path, int32_t owner_permissions,
     if ((owner_permissions & 2) != 0 || (group_permissions & 2) != 0
         || (other_permissions & 2) != 0)
         windows_mode |= _S_IWRITE;
-    if (_chmod(path, windows_mode) == 0)
+    if (CMP_FILE_NATIVE(_chmod)(path, windows_mode) == 0)
     {
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
@@ -637,7 +649,7 @@ int32_t cmp_file_exists(const char *path, int32_t *exists_out,
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (stat(path, &stat_buffer) == 0)
+    if (CMP_FILE_NATIVE(stat)(path, &stat_buffer) == 0)
     {
         if (S_ISREG(stat_buffer.st_mode))
         {
@@ -666,13 +678,13 @@ int32_t cmp_file_delete(const char *path, int32_t *error_code_out)
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (stat(path, &path_status) == 0 && S_ISDIR(path_status.st_mode))
+    if (CMP_FILE_NATIVE(lstat)(path, &path_status) == 0 && S_ISDIR(path_status.st_mode))
     {
         error_code = FT_ERR_INVALID_OPERATION;
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (unlink(path) == 0)
+    if (CMP_FILE_NATIVE(unlink)(path) == 0)
     {
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
@@ -690,7 +702,7 @@ int32_t cmp_file_replace_atomic(const char *source_path, const char *destination
     if (global_force_cross_device_move == FT_TRUE)
         return (FT_ERR_INVALID_OPERATION);
 #endif
-    if (rename(source_path, destination_path) == 0)
+    if (CMP_FILE_NATIVE(rename)(source_path, destination_path) == 0)
         return (FT_ERR_SUCCESS);
     if (errno == EXDEV)
         return (FT_ERR_INVALID_OPERATION);
@@ -717,7 +729,7 @@ int32_t cmp_file_move(const char *source_path, const char *destination_path, int
         if (global_force_cross_device_move == FT_FALSE)
 #endif
         {
-            if (rename(source_path, destination_path) == 0)
+            if (CMP_FILE_NATIVE(rename)(source_path, destination_path) == 0)
             {
                 cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
                 return (FT_ERR_SUCCESS);
@@ -729,11 +741,13 @@ int32_t cmp_file_move(const char *source_path, const char *destination_path, int
                 return (error_code);
             }
         }
-        destination_is_directory = std::filesystem::is_directory(destination_path,
+        destination_is_directory = CMP_FILE_FS(is_directory)(destination_path,
             directory_error_code);
         if (directory_error_code.value() != 0
             && directory_error_code.value()
-                != static_cast<int32_t>(std::errc::not_a_directory))
+                != static_cast<int32_t>(std::errc::not_a_directory)
+            && directory_error_code.value()
+                != static_cast<int32_t>(std::errc::no_such_file_or_directory))
         {
             cmp_set_error_code(error_code_out,
                 cmp_file_error_to_errno(directory_error_code.value()));
@@ -744,11 +758,11 @@ int32_t cmp_file_move(const char *source_path, const char *destination_path, int
             cmp_set_error_code(error_code_out, FT_ERR_INVALID_OPERATION);
             return (FT_ERR_INVALID_OPERATION);
         }
-        std::filesystem::copy_file(source_path, destination_path,
+        CMP_FILE_FS(copy_file)(source_path, destination_path,
             std::filesystem::copy_options::overwrite_existing, copy_error_code);
         if (copy_error_code.value() == 0)
         {
-            if (unlink(source_path) == 0)
+            if (CMP_FILE_NATIVE(unlink)(source_path) == 0)
             {
                 cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
                 return (FT_ERR_SUCCESS);
@@ -756,17 +770,13 @@ int32_t cmp_file_move(const char *source_path, const char *destination_path, int
             delete_errno = errno;
             std::error_code remove_error_code;
 
-            std::filesystem::remove(destination_path, remove_error_code);
+            CMP_FILE_FS(remove)(destination_path, remove_error_code);
             cmp_set_error_code(error_code_out, cmp_file_error_to_errno(delete_errno));
             return (cmp_file_error_to_errno(delete_errno));
         }
-        if (copy_error_code.value() != 0)
-        {
-            int32_t copy_value;
-
-            copy_value = copy_error_code.value();
-            cmp_set_error_code(error_code_out, cmp_file_error_to_errno(copy_value));
-        }
+        const int32_t copy_error = cmp_file_error_to_errno(copy_error_code.value());
+        cmp_set_error_code(error_code_out, copy_error);
+        return (copy_error);
     }
     catch (const std::bad_alloc &)
     {
@@ -778,7 +788,6 @@ int32_t cmp_file_move(const char *source_path, const char *destination_path, int
         cmp_set_error_code(error_code_out, FT_ERR_INTERNAL);
         return (FT_ERR_INTERNAL);
     }
-    return (FT_ERR_INTERNAL);
 }
 
 int32_t cmp_file_copy(const char *source_path, const char *destination_path, int32_t *error_code_out)
@@ -796,7 +805,7 @@ int32_t cmp_file_copy(const char *source_path, const char *destination_path, int
     }
     try
     {
-        destination_is_directory = std::filesystem::is_directory(destination_path,
+        destination_is_directory = CMP_FILE_FS(is_directory)(destination_path,
             directory_error_code);
         if (directory_error_code.value() == 0
             && destination_is_directory != FT_FALSE)
@@ -814,7 +823,7 @@ int32_t cmp_file_copy(const char *source_path, const char *destination_path, int
             cmp_set_error_code(error_code_out, error_code);
             return (error_code);
         }
-        std::filesystem::copy_file(source_path, destination_path,
+        CMP_FILE_FS(copy_file)(source_path, destination_path,
             std::filesystem::copy_options::overwrite_existing, copy_error_code);
         if (copy_error_code.value() == 0)
         {
@@ -898,7 +907,7 @@ int32_t cmp_file_get_type(const char *path, file_type *type_out,
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (lstat(path, &stat_buffer) != 0)
+    if (CMP_FILE_NATIVE(lstat)(path, &stat_buffer) != 0)
     {
         if (errno == ENOENT || errno == ENOTDIR)
         {
@@ -926,7 +935,7 @@ int32_t cmp_file_read_metadata(const char *path, cmp_file_metadata &metadata)
     struct stat file_info;
     if (path == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (lstat(path, &file_info) != 0)
+    if (CMP_FILE_NATIVE(lstat)(path, &file_info) != 0)
     {
         if (errno != ENOENT && errno != ENOTDIR)
         {
@@ -939,7 +948,7 @@ int32_t cmp_file_read_metadata(const char *path, cmp_file_metadata &metadata)
     }
     metadata.type = cmp_file_type_from_mode(file_info.st_mode);
     metadata.details_error = FT_ERR_SUCCESS;
-    if (metadata.type == FILE_TYPE_SYMLINK && stat(path, &file_info) != 0)
+    if (metadata.type == FILE_TYPE_SYMLINK && CMP_FILE_NATIVE(stat)(path, &file_info) != 0)
     {
         metadata.details_error = cmp_file_error_to_errno(errno);
         return (FT_ERR_SUCCESS);
@@ -961,7 +970,7 @@ int32_t cmp_file_get_size_and_mtime(const char *path, ft_size_t *size_out,
         || modification_time_out != ft_nullptr))
     {
         struct stat metadata;
-        if (stat(path, &metadata) == 0)
+        if (CMP_FILE_NATIVE(stat)(path, &metadata) == 0)
         {
             if (size_out != ft_nullptr)
                 *size_out = static_cast<ft_size_t>(metadata.st_size);
@@ -969,6 +978,8 @@ int32_t cmp_file_get_size_and_mtime(const char *path, ft_size_t *size_out,
                 *modification_time_out = ft_platform_cast<t_time>(metadata.st_mtime);
             error_code = FT_ERR_SUCCESS;
         }
+        else if (errno == ENOENT)
+            error_code = FT_ERR_NOT_FOUND;
         else if (errno != 0)
             error_code = cmp_file_error_to_errno(errno);
     }
@@ -1000,7 +1011,7 @@ int32_t cmp_file_get_permissions(const char *path, mode_t *mode_out, int32_t *er
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (stat(path, &file_info) == 0)
+    if (CMP_FILE_NATIVE(stat)(path, &file_info) == 0)
     {
         *mode_out = file_info.st_mode;
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
@@ -1050,7 +1061,7 @@ int32_t cmp_file_set_permissions(const char *path, int32_t owner_permissions,
         mode_value |= S_IWOTH;
     if ((other_permissions & 1) != 0)
         mode_value |= S_IXOTH;
-    if (chmod(path, mode_value) == 0)
+    if (CMP_FILE_NATIVE(chmod)(path, mode_value) == 0)
     {
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
@@ -1071,6 +1082,7 @@ int32_t cmp_file_sync(int32_t file_descriptor, int32_t *error_code_out)
 #if defined(LIBFT_TEST_BUILD)
     if (g_test_file_sync_failure != FT_ERR_SUCCESS)
     {
+        ++cmp_test_file_sync_failures_seen;
         cmp_set_error_code(error_code_out, g_test_file_sync_failure);
         return (g_test_file_sync_failure);
     }
@@ -1082,7 +1094,7 @@ int32_t cmp_file_sync(int32_t file_descriptor, int32_t *error_code_out)
         cmp_set_error_code(error_code_out, FT_ERR_INVALID_HANDLE);
         return (FT_ERR_INVALID_HANDLE);
     }
-    if (FlushFileBuffers(file_handle) == 0)
+    if (CMP_FILE_NATIVE(FlushFileBuffers)(file_handle) == 0)
     {
         error_code = cmp_file_error_to_errno(static_cast<int32_t>(GetLastError()));
         cmp_set_error_code(error_code_out, error_code);
@@ -1113,12 +1125,13 @@ int32_t cmp_file_sync(int32_t file_descriptor, int32_t *error_code_out)
 #if defined(LIBFT_TEST_BUILD)
     if (g_test_file_sync_failure != FT_ERR_SUCCESS)
     {
+        ++cmp_test_file_sync_failures_seen;
         cmp_set_error_code(error_code_out, g_test_file_sync_failure);
         return (g_test_file_sync_failure);
     }
 #endif
 
-    if (fsync(file_descriptor) == 0)
+    if (CMP_FILE_NATIVE(fsync)(file_descriptor) == 0)
     {
         cmp_set_error_code(error_code_out, FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
@@ -1153,14 +1166,14 @@ int32_t cmp_file_sync_directory(const char *path, int32_t *error_code_out)
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    if (fsync(directory_descriptor) != 0)
+    if (CMP_FILE_NATIVE(fsync)(directory_descriptor) != 0)
     {
         error_code = cmp_file_error_to_errno(errno);
-        (void)cmp_close(directory_descriptor);
+        (void)CMP_FILE_NATIVE(cmp_close)(directory_descriptor);
         cmp_set_error_code(error_code_out, error_code);
         return (error_code);
     }
-    error_code = cmp_close(directory_descriptor);
+    error_code = CMP_FILE_NATIVE(cmp_close)(directory_descriptor);
     if (error_code != FT_ERR_SUCCESS)
     {
         cmp_set_error_code(error_code_out, error_code);

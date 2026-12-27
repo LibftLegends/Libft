@@ -1,5 +1,9 @@
 # ft_file operation and ownership follow-up
 
+[CPP_class file operations draft registrations](cpp_class_file_operations_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class file lifecycle draft registrations](cpp_class_file_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [implementation](../../Modules/CPP_class/cpp_class_file.cpp), [existing owner inventory](file_owner.md), and direct [lifecycle](../../Test/Test/test_cpp_class_file_lifecycle.cpp) and [copy/move bodies](../../Test/Test/test_cpp_class_file_copy_move.cpp) were reconciled. The current abort matrix already invokes seek and formatted output on both inactive receiver states. Its mutex methods are separate. The large-position seek, self-move, ordinary descriptor transfer and copy cases also retain their existing evidence or IDs.
 
 ## Lifecycle and ownership

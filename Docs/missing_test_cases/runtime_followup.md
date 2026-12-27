@@ -18,6 +18,8 @@ Historical GPGR parents remain **4 MISSING**: GP-L08, GP-L09, GP-O05, and GP-O06
 
 ## Scripting
 
+**All planned Scripting cases passed.** See the [Scripting results](scripting_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 Historical Scripting parents remain **9 MISSING**: SC-L06, SC-L07, and SC-O06 through SC-O12. SCR-L01 remains additive and does not retire any historical parent.
 
 | Historical scope | Status / next safe test body | Expected assertions / evidence |

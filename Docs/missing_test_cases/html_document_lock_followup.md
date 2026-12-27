@@ -1,5 +1,7 @@
 # HTML document operation-lock cases
 
+[HTML documents draft registrations](html_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [document implementation](../../Modules/HTML/html_document.cpp) and [registered document tests](../../Test/Test/test_html_document_thread_safety.cpp) establish the initialized success and owner transitions. The current tests inject outer allocation failure for mutex setup. They do not inject the recursive lock error during an operation.
 
 Use a populated I document and the existing recursive mutex override, scoped to one method call. For the final three cases use a real default destination and only the source mutex enabled, so the first effective mutex acquisition is the source. Pick a lock error distinct from `FT_ERR_INTERNAL`. Capture `get_error()` immediately after the failing call and verify the exact diagnostic per [AGENTS.md](../../AGENTS.md#_last_error-contract). The implementation currently returns fallback values without storing the diagnostic in several of these methods. Reset the override before querying unchanged state, verifying allocation paths or running a normal retry.

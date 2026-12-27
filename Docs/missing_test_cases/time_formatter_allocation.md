@@ -1,5 +1,7 @@
 # Time formatter allocation tests
 
+All [13 display and allocation cases](time_display_batch.md) passed on Windows and Linux.
+
 `time_format_rfc3339` and `time_format_duration` format into local arrays before passing their results to `time_format_make_string` in [time_format.cpp](../../Modules/Time/time_format.cpp). That helper allocates the owning `ft_string`, then initializes its backing buffer. Failure at either site returns null. Neither public formatter provides an error output or exposes the destroyed temporary owner's diagnostic. Existing [formatter tests](../../Test/Test/test_time_rfc3339_duration.cpp) assert the formatted bytes and ownership on success.
 
 | Case ID | Failure site and fixture | Assertions |

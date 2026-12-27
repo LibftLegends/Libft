@@ -52,6 +52,10 @@ FT_TEST(test_compatebility_cma_platform_maps_protects_restores_and_unmaps)
     int32_t unmap_status;
     void *memory_pointer;
     ft_bool payload_matches;
+#if defined(_WIN32) || defined(_WIN64)
+    MEMORY_BASIC_INFORMATION blocked = {};
+    MEMORY_BASIC_INFORMATION restored = {};
+#endif
 
     page_size = 0U;
     page_size_status = cmp_cma_get_page_size(&page_size);
@@ -67,9 +71,17 @@ FT_TEST(test_compatebility_cma_platform_maps_protects_restores_and_unmaps)
         std::memcpy(memory_pointer, expected_bytes, sizeof(expected_bytes));
         protect_none_status = cmp_cma_memory_protect_none(memory_pointer,
             page_size);
+#if defined(_WIN32) || defined(_WIN64)
+        VirtualQuery(memory_pointer, &blocked, sizeof(blocked));
+#endif
         if (protect_none_status == FT_ERR_SUCCESS)
             restore_status = cmp_cma_memory_protect_read_write(memory_pointer,
                 page_size);
+#if defined(_WIN32) || defined(_WIN64)
+        VirtualQuery(memory_pointer, &restored, sizeof(restored));
+        if (restored.Protect != PAGE_READWRITE)
+            restore_status = FT_ERR_INVALID_STATE;
+#endif
         if (restore_status == FT_ERR_SUCCESS)
         {
             std::memcpy(observed_bytes, memory_pointer,
@@ -85,6 +97,10 @@ FT_TEST(test_compatebility_cma_platform_maps_protects_restores_and_unmaps)
     FT_ASSERT(memory_pointer != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, protect_none_status);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, restore_status);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(PAGE_NOACCESS, blocked.Protect);
+    FT_ASSERT_EQ(PAGE_READWRITE, restored.Protect);
+#endif
     FT_ASSERT_EQ(FT_TRUE, payload_matches);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, unmap_status);
     return (1);

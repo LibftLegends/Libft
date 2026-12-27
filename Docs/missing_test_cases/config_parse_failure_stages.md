@@ -1,5 +1,7 @@
 # Config INI parse failure stages
 
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
 These cases follow the [INI parse entry point](../../Modules/Config/config_parse.cpp) and existing [Config tests](../../Test/Test/test_config.cpp). The earlier [Config inventory](config.md) covers exact first and later value allocation failures. The new cases fail different stages and preserve the parser's pointer return contract.
 
 Use valid, private temporary fixture files. For the stream failures, stage a test-only seam that supplies both the selected read result and the observed stream error indicator. Returning null from the read seam alone would falsely emulate clean EOF. Observe the actual close exactly once and use a real incomplete buffer prefix for the pending-line case. For allocation failures, compare the exact request and live allocations before any fixture reset; use the [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp).

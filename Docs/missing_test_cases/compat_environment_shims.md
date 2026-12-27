@@ -1,5 +1,7 @@
 # Compatibility environment shims: focused test census
 
+See [implementation and verification results](compat_environment_batch.md) for the current status of this original plan.
+
 Source-only inventory of the three internal Compatebility endpoints declared in `Modules/Compatebility/compatebility_internal.hpp:178–180` and implemented in `Compatebility_system.cpp:677–787`. `System_utils` wrappers and environment snapshot/sandbox semantics are cross-referenced where they exercise the same native branch; they are not counted again. This is native Windows source inspection only. No tests/builds were run.
 
 The System_utils environment contract and existing wrapper coverage are recorded in [`system_utils_process_env.md`](system_utils_process_env.md). `Libft/AGENTS.md` requires function-family test files to follow module-prefixed names; suggested registrations below therefore belong in a focused Compatebility environment test file. These `cmp_*` declarations are in an internal header, so candidates cover their low-level contract without claiming a public API addition.
@@ -35,7 +37,7 @@ The System_utils environment contract and existing wrapper coverage are recorded
 
 ## Native boundary and counting notes
 
-There is no `cmp_setenv` failure hook. Do not prescribe invalid names as a portable OS-failure trigger: the implementation validates null, empty, and `=` first, and successful native environment mutation depends on process/platform limits. CENV-06 remains provisional until a safe deterministic seam or exact native failure contract is evidenced. The unsetenv and putenv hooks are deterministic test-only injection points, but the registered assertions exercise them through System_utils wrappers; the returned caller outcome is covered and should not be duplicated as a direct low-level failure case. CENV-12 separately records the forced-putenv hook cleanup weakness. The four direct low-level argument guards (CENV-01..04, CENV-07, CENV-10) are distinct assertions because the wrapper guards mask the corresponding native entry checks.
+At the time of this audit there was no `cmp_setenv` failure hook. Do not prescribe invalid names as a portable OS-failure trigger: the implementation validates null, empty, and `=` first, and successful native environment mutation depends on process/platform limits. CENV-06 is now verified using the test-only callback. The unsetenv and putenv hooks are deterministic test-only injection points, but the registered assertions exercise them through System_utils wrappers; the returned caller outcome is covered and should not be duplicated as a direct low-level failure case. CENV-13 separately records the forced-putenv hook cleanup weakness. The six direct low-level argument guards (CENV-01..04, CENV-07, CENV-10) are distinct assertions because the wrapper guards mask the corresponding native entry checks.
 
 **Count:** 13 IDs total: 6 MISSING, 1 STRENGTHEN, 4 COVERED, 1 PROVISIONAL, and 1 ALIAS excluded from count (12 countable rows). The six missing direct guard assertions are CENV-01..04, CENV-07, and CENV-10. No platform execution is inferred.
 

@@ -12,16 +12,16 @@ game_currency_rate::game_currency_rate() noexcept
       _mutex(ft_nullptr),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
 game_currency_rate::~game_currency_rate() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return ;
+    const int32_t previous = game_currency_rate::_last_error;
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         (void)this->destroy();
+    this->set_error(previous);
     return ;
 }
 
@@ -76,6 +76,8 @@ int32_t game_currency_rate::move(game_currency_rate &other) noexcept
 {
     if (&other == this && other._initialised_state != FT_CLASS_STATE_UNINITIALISED)
         return (this->set_error(FT_ERR_SUCCESS));
+    if (other._mutex != ft_nullptr && other._mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     const int32_t result = this->initialize(static_cast<const game_currency_rate &>(other));
     if (result != FT_ERR_SUCCESS || other._initialised_state != FT_CLASS_STATE_INITIALISED)
         return (result);
@@ -119,6 +121,8 @@ int32_t game_currency_rate::destroy() noexcept
         return (FT_ERR_SUCCESS);
     }
     disable_error = this->disable_thread_safety();
+    if (disable_error == FT_ERR_THREAD_BUSY)
+        return (this->set_error(disable_error));
     this->_currency_id = 0;
     this->_rate_to_base = 1.0;
     this->_display_precision = 2;
@@ -166,6 +170,8 @@ int32_t game_currency_rate::disable_thread_safety() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    if (this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     destroy_error = this->_mutex->destroy();
     delete this->_mutex;
     this->_mutex = ft_nullptr;

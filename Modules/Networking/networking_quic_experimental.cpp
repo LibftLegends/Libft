@@ -235,6 +235,11 @@ ft_bool    quic_experimental_session::derive_keys(SSL *ssl_session, ft_bool outb
         if (initialise_error != FT_ERR_SUCCESS)
             return (FT_FALSE);
     }
+#ifdef LIBFT_TEST_BUILD
+    quic_observed_for_test = quic_provider_step::configure;
+    if (quic_failure_for_test == quic_provider_step::configure)
+        return (FT_FALSE);
+#endif
     if (!networking_tls_export_aead_keys(ssl_session, outbound,
             this->_send_key, this->_send_iv, this->_receive_key, this->_receive_iv))
         return (FT_FALSE);
@@ -318,6 +323,11 @@ ft_bool    quic_experimental_session::encrypt_datagram(const quic_datagram_plain
         return (FT_FALSE);
     unsigned char *ciphertext_pointer = out_ciphertext.begin();
     unsigned char *tag_pointer = ciphertext_pointer + payload_length;
+#ifdef LIBFT_TEST_BUILD
+    quic_observed_for_test = quic_provider_step::encrypt;
+    if (quic_failure_for_test == quic_provider_step::encrypt)
+        return (FT_FALSE);
+#endif
     if (!encryption_aead_encrypt(this->_send_key.begin(), this->_send_key.size(),
             nonce, nonce_length, plaintext.associated_data,
             plaintext.associated_data_length, plaintext.payload, payload_length,
@@ -363,6 +373,11 @@ ft_bool    quic_experimental_session::decrypt_datagram(const ft_vector<unsigned 
         if (out_plaintext.get_error() != FT_ERR_SUCCESS)
             return (FT_FALSE);
     }
+#ifdef LIBFT_TEST_BUILD
+    quic_observed_for_test = quic_provider_step::decrypt;
+    if (quic_failure_for_test == quic_provider_step::decrypt)
+        return (FT_FALSE);
+#endif
     if (!encryption_aead_decrypt(this->_receive_key.begin(), this->_receive_key.size(),
             nonce, nonce_length, associated_data, associated_data_length,
             ciphertext_pointer, payload_length, tag_pointer,

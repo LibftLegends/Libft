@@ -18,10 +18,14 @@ struct s_geometry_wait_record
     const void *requested_object;
 };
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_bool geometry_fail_wait_insert = FT_FALSE;
+#endif
+
 static pt_mutex g_geometry_tracker_mutex;
 static std::vector<s_geometry_wait_record> g_geometry_wait_records;
 static std::once_flag g_geometry_tracker_init_once;
-static uint32_t g_geometry_tracker_init_error = FT_ERR_SUCCESS;
+static int32_t g_geometry_tracker_init_error = FT_ERR_SUCCESS;
 
 static void geometry_lock_tracker_initialize_mutex_once()
 {
@@ -29,19 +33,19 @@ static void geometry_lock_tracker_initialize_mutex_once()
     return ;
 }
 
-static uint32_t geometry_lock_tracker_ensure_mutex_initialised()
+static int32_t geometry_lock_tracker_ensure_mutex_initialised()
 {
     std::call_once(g_geometry_tracker_init_once,
         geometry_lock_tracker_initialize_mutex_once);
     return (g_geometry_tracker_init_error);
 }
 
-static uint32_t geometry_lock_tracker_register_wait(pt_thread_id_type thread_identifier,
+static int32_t geometry_lock_tracker_register_wait(pt_thread_id_type thread_identifier,
         const void *owned_object, const void *requested_object,
         ft_bool &out_cycle_detected)
 {
-    uint32_t lock_error;
-    uint32_t initialize_error;
+    int32_t lock_error;
+    int32_t initialize_error;
 
     initialize_error = geometry_lock_tracker_ensure_mutex_initialised();
     if (initialize_error != FT_ERR_SUCCESS)
@@ -73,6 +77,13 @@ static uint32_t geometry_lock_tracker_register_wait(pt_thread_id_type thread_ide
         record.requested_object = requested_object;
         try
         {
+#ifdef LIBFT_TEST_BUILD
+            if (geometry_fail_wait_insert)
+            {
+                geometry_fail_wait_insert = FT_FALSE;
+                throw std::bad_alloc();
+            }
+#endif
             g_geometry_wait_records.push_back(record);
         }
         catch (const std::bad_alloc &)
@@ -102,8 +113,8 @@ static uint32_t geometry_lock_tracker_register_wait(pt_thread_id_type thread_ide
 
 static void geometry_lock_tracker_clear_wait(pt_thread_id_type thread_identifier)
 {
-    uint32_t lock_error;
-    uint32_t initialize_error;
+    int32_t lock_error;
+    int32_t initialize_error;
 
     initialize_error = geometry_lock_tracker_ensure_mutex_initialised();
     if (initialize_error != FT_ERR_SUCCESS)
@@ -162,12 +173,12 @@ static void geometry_lock_tracker_sleep_backoff()
     return ;
 }
 
-uint32_t geometry_lock_tracker_lock_pair(const void *first_object, const void *second_object,
+int32_t geometry_lock_tracker_lock_pair(const void *first_object, const void *second_object,
         pt_recursive_mutex &first_mutex, pt_recursive_mutex &second_mutex)
 {
     if (first_object == second_object)
     {
-        uint32_t self_error;
+        int32_t self_error;
 
         self_error = pt_recursive_mutex_lock_if_not_null(&first_mutex);
         if (self_error != FT_ERR_SUCCESS)
@@ -201,13 +212,13 @@ uint32_t geometry_lock_tracker_lock_pair(const void *first_object, const void *s
     attempt_count = 0;
     while (attempt_count < 8192)
     {
-        uint32_t lower_error;
+        int32_t lower_error;
 
         lower_error = pt_recursive_mutex_lock_if_not_null(ordered_first_mutex);
         if (lower_error != FT_ERR_SUCCESS)
             return (lower_error);
         ft_bool cycle_detected;
-        uint32_t wait_error;
+        int32_t wait_error;
 
         cycle_detected = FT_FALSE;
         wait_error = geometry_lock_tracker_register_wait(THREAD_ID,
@@ -217,7 +228,7 @@ uint32_t geometry_lock_tracker_lock_pair(const void *first_object, const void *s
             (void)pt_recursive_mutex_unlock_if_not_null(ordered_first_mutex);
             return (wait_error);
         }
-        uint32_t upper_error;
+        int32_t upper_error;
 
         upper_error = pt_recursive_mutex_lock_if_not_null(ordered_second_mutex);
         (void)cycle_detected;

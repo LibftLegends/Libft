@@ -1,5 +1,7 @@
 # Analytics in-memory exporter follow-up
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 Evidence comes from the three [Analytics exporter implementations](../../Modules/Analytics/analytics.cpp) and existing [registered test bodies](../../Test/Test/test_analytics.cpp). The current bodies establish normal frame/trace/CSV success, full-width counters, and early unregistered-region errors in JSON. The cases below exercise valid lifecycle-class arguments. Inactive session and output argument expectations remain in the separate lifecycle inventory.
 
 Use small initialized sessions and ordinary named regions. Track the temporary `ft_string` growth with the existing CMA failure controller. Select one reallocation by its observed stage and size. Record object ownership and compare the caller's seeded output before controller cleanup. A handled failure must preserve previous output and a clean retry must succeed.

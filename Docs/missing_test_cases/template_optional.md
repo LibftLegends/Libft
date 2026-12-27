@@ -1,5 +1,7 @@
 # Optional test inventory
 
+[Template optional draft registrations](template_optional_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#template_optional-14) lists 14 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 Windows verification on 2026-12-19 covered 17 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_optional-17) lists their IDs and registrations and supersedes their original missing labels below.

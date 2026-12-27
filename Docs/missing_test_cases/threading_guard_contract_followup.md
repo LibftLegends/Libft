@@ -1,5 +1,11 @@
 # Threading lock management and typed arguments
 
+[Threading RAII acquisitions and rollback draft registrations](threading_raii_acquire_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading guard arguments and release draft registrations](threading_guard_release_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading unique lock ownership draft registrations](threading_unique_locks_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [lock guard inventory](threading_lock_guards.md) records independent ownership assertions and several compile or contract holds. These specifications promote selected holds and cover live mutex and guard arguments separately. The [unique lock](../../Modules/Threading/unique_lock.hpp) currently declares its move assignment deleted and also defines it, while `move_from` delegates to that assignment. The [RAII guard header](../../Modules/Threading/lock_guard.hpp) refers to pair-lock types and helpers that are absent from the source tree. Standalone header compilation is a prerequisite for the runtime tests and remains the static check GR-X01.
 
 Use the [native lifecycle fixture](errno_diagnostic_cases.md) and real mutex classes. U means default uninitialized, D means explicitly destroyed with the C++ owner still alive, and I means initialized. Keep the receiver and other arguments valid for the named operation. Use a scoped, exact release seam when a mutex must remain held after a reported error. Measure ownership and native depth before cleanup and never destroy a still-held test mutex.

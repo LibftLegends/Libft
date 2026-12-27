@@ -15,7 +15,11 @@
 
 class ft_sound_device_alsa : public ft_sound_device
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         snd_pcm_t               *_pcm_handle;
         snd_pcm_uframes_t       _period_frames;
         ft_size_t               _bytes_per_frame;

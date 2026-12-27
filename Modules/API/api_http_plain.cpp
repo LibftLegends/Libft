@@ -481,9 +481,11 @@ ft_bool api_http_stream_process_chunked_buffer(ft_string &buffer,
     ft_bool &final_chunk_sent, const api_streaming_handler *streaming_handler,
     int32_t &error_code)
 {
+    const char *const begin = buffer.c_str();
+    if (streaming_handler)
+        streaming_handler->require_active();
     if (final_chunk_sent)
         return (FT_TRUE);
-    const char *const begin = buffer.c_str();
     const char *const end = begin + buffer.size();
     const char *cursor = begin;
     while (cursor < end)

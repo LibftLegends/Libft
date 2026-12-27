@@ -1,5 +1,9 @@
 # Voxel generation runtime argument-state cases
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 Each row names one public operation, one lifecycle operand, and one state. U means default-constructed; D means initialized and explicitly destroyed; I means initialized. Pass an ordinary seed, coordinate, template or stage mask as appropriate. For script execution, use an initialized script containing a valid callback expression and a valid asset root. Each non-target lifecycle operand should be fully initialized. Assert the child reached the targeted API and that the abort came from its lifecycle precondition rather than a nested mutation. Shared helpers may enforce the precondition if they do so before any side effects. A distinct public overload still gets a direct test.
 
 The explicit coordinate argument itself is in the [coordinate and persistence review](voxel_coordinate_persistence_followup.md). Separate [receiver probes](voxel_generation_broader_followup.md) cover the generation config and context methods. The ordinary config-validity predicate reads configuration contents and requires an active input. `voxel_generation_context_is_initialised` is a state-only query. A differently typed config source to the context initializer requires an active config. Destroyed-source propagation applies to same-type copy and move operations.

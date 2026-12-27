@@ -1,5 +1,7 @@
 # TLS client initialization, cleanup, and move cases
 
+[API TLS owner failures draft registrations](api_owner_failures_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These specifications cover the OpenSSL-enabled `api_tls_client` in [tls_client.hpp](../../Modules/API/tls_client.hpp) and [api_tls_client.cpp](../../Modules/API/api_tls_client.cpp). The existing [in-memory TLS test](../../Test/Test/test_encryption_aead.cpp:365) initializes the client members directly, moves twice into default receivers, and destroys the resulting client. It has no assertions for an initialized destination, repeated destroy in either nonactive state, or these injected failure sites.
 
 ## Fixture

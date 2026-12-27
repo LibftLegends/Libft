@@ -1,5 +1,9 @@
 # GetNextLine C API case ledger
 
+[All 18 file wrapper cases](get_next_line_wrapper_batch.md) passed on Windows and Linux.
+
+[13 cache, read and join cases plus two support tests](get_next_line_cache_batch.md) passed on Windows and Linux. The support tests are separate from the production count.
+
 This ledger supplements [`get_next_line.md`](get_next_line.md). It covers the production C functions in `GetNextLine/get_next_line.hpp` that are outside the 36-case `gnl_stream` / FND-09/10 count, and adds only nonoverlapping `get_next_line` cases. No source, test, or build files were edited or run.
 
 The count below records the original intake. The current [descriptor cache](get_next_line_cache_followup.md) and [file wrapper](get_next_line_file_wrapper_followup.md) follow-ups accept additional cases and resolve several provisional rows. See the [scope matrix](../missing_test_scope_matrix.md) for the current accepted total.

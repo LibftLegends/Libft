@@ -14,12 +14,21 @@ static char *cmp_path_copy_canonical(const char *source, ft_size_t length)
     if (output == ft_nullptr)
         return (ft_nullptr);
     (void)ft_memcpy(output, source, length + 1);
+#if defined(_WIN32) || defined(_WIN64)
+    // POSIX realpath can return literal backslashes within a filename.
     cmp_normalize_slashes(output);
+#endif
     return (output);
 }
 
 #if defined(_WIN32) || defined(_WIN64)
 # include <windows.h>
+# ifdef LIBFT_TEST_BUILD
+#  include "compatebility_directory_test_hooks.hpp"
+#  define CMP_CANONICAL_CALL(name) g_cmp_directory_native.call_##name
+# else
+#  define CMP_CANONICAL_CALL(name) ::name
+# endif
 
 int32_t cmp_path_canonical(const char *path, char **output_path)
 {
@@ -39,10 +48,10 @@ int32_t cmp_path_canonical(const char *path, char **output_path)
         OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (path_handle == INVALID_HANDLE_VALUE)
         return (cmp_file_error_to_errno(static_cast<int32_t>(GetLastError())));
-    written_size = GetFinalPathNameByHandleA(path_handle, resolved_path,
+    written_size = CMP_CANONICAL_CALL(GetFinalPathNameByHandleA)(path_handle, resolved_path,
         static_cast<DWORD>(sizeof(resolved_path)), FILE_NAME_NORMALIZED);
     path_error = GetLastError();
-    CloseHandle(path_handle);
+    CMP_CANONICAL_CALL(CloseHandle)(path_handle);
     if (written_size == 0)
         return (cmp_file_error_to_errno(static_cast<int32_t>(path_error)));
     if (written_size >= sizeof(resolved_path))

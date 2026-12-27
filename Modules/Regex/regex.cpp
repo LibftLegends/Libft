@@ -1,4 +1,15 @@
 #include "regex.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "regex_test_hooks.hpp"
+
+thread_local regex_test_callback g_regex_before_operation = ft_nullptr;
+
+static void regex_test_before(regex_test_stage stage)
+{
+    if (g_regex_before_operation)
+        g_regex_before_operation(stage);
+}
+#endif
 #include <locale>
 #include <new>
 #include <regex>
@@ -24,6 +35,9 @@ static int32_t regex_compile_pattern(const char *pattern,
         if (length > REGEX_CACHE_PATTERN_LIMIT || ft_memchr(pattern, '{', length) != ft_nullptr
             || std::locale() != std::locale::classic())
         {
+#ifdef LIBFT_TEST_BUILD
+            regex_test_before(regex_test_stage::uncached);
+#endif
             *compiled_regex = std::regex(pattern, std::regex_constants::ECMAScript);
             return (FT_ERR_SUCCESS);
         }
@@ -38,6 +52,9 @@ static int32_t regex_compile_pattern(const char *pattern,
             if (entry.populated == FT_TRUE && entry.length == length
                 && ft_memcmp(entry.pattern, pattern, length) == 0)
             {
+#ifdef LIBFT_TEST_BUILD
+                regex_test_before(regex_test_stage::hit);
+#endif
                 *compiled_regex = entry.compiled;
                 recent = index;
                 return (FT_ERR_SUCCESS);
@@ -45,12 +62,20 @@ static int32_t regex_compile_pattern(const char *pattern,
             ++slot;
         }
 
+#ifdef LIBFT_TEST_BUILD
+        regex_test_before(regex_test_stage::miss);
+#endif
         *compiled_regex = std::regex(pattern, std::regex_constants::ECMAScript);
         if (compiled_regex->getloc() == std::locale::classic())
         {
+#ifdef LIBFT_TEST_BUILD
+            regex_test_before(regex_test_stage::insert);
+#endif
+            // Finish the potentially throwing copy before replacing a live cache entry.
+            std::regex replacement(*compiled_regex);
             recent ^= 1U;
             regex_pattern_cache &entry = cache[recent];
-            entry.compiled = *compiled_regex;
+            entry.compiled.swap(replacement);
             (void)ft_memcpy(entry.pattern, pattern, length);
             entry.length = length;
             entry.populated = FT_TRUE;
@@ -94,6 +119,9 @@ int32_t regex_is_match(const char *pattern, const char *text,
         return (compile_error);
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        regex_test_before(regex_test_stage::match);
+#endif
         if (std::regex_match(text, compiled_regex))
             match_result = FT_TRUE;
         else
@@ -125,6 +153,9 @@ int32_t regex_search(const char *pattern, const char *text,
         return (compile_error);
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        regex_test_before(regex_test_stage::search);
+#endif
         if (std::regex_search(text, compiled_regex))
             found_result = FT_TRUE;
         else
@@ -158,11 +189,17 @@ int32_t regex_count_matches(const char *pattern, const char *text,
     try
     {
         const char *text_end = text + ft_strlen_size_t(text);
+#ifdef LIBFT_TEST_BUILD
+        regex_test_before(regex_test_stage::iterator);
+#endif
         std::cregex_iterator match_iterator(text, text_end, compiled_regex);
         const std::cregex_iterator match_end;
         while (match_iterator != match_end)
         {
             ++count;
+#ifdef LIBFT_TEST_BUILD
+            regex_test_before(regex_test_stage::advance);
+#endif
             ++match_iterator;
         }
     }
@@ -189,13 +226,14 @@ int32_t regex_replace_all(const char *pattern, const char *replacement,
     if (pattern == ft_nullptr || replacement == ft_nullptr || text == ft_nullptr
         || output == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    if (output->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
     compile_error = regex_compile_pattern(pattern, &compiled_regex);
     if (compile_error != FT_ERR_SUCCESS)
         return (compile_error);
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        regex_test_before(regex_test_stage::replace);
+#endif
         replaced_text = std::regex_replace(text, compiled_regex, replacement);
     }
     catch (const std::bad_alloc &)
@@ -244,6 +282,9 @@ int32_t regex_capture_groups(const char *pattern, const char *text,
         return (compile_error);
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        regex_test_before(regex_test_stage::capture);
+#endif
         if (std::regex_search(text, match_result, compiled_regex) == false)
         {
             *capture_count = 0U;

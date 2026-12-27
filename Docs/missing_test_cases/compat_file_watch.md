@@ -1,5 +1,7 @@
 # Compatebility native file-watch failures
 
+[Native results and pending BSD verification](compat_file_watch_batch.md) are recorded separately from this audit.
+
 This review adds **20 ordinary MISSING cases** and no historical MISSING retirements. The [native watch backend](../../Modules/Compatebility/Compatebility_file_watch.cpp) was matched to the [public owner](../../Modules/File/file_watch.cpp), the [owner audit](file_watch_owner.md), and the [existing file-watch bodies](../../Test/Test/test_file_watch.cpp). The public event test covers delivery, callback-driven stop, and restart using a live directory. It does not assert which native resource was acquired or released at a failed call.
 
 Drive the internal adapters with narrow native-call shims around fixture-owned resources. Record resource identity and acquisition, release, cancellation, and wait order. For startup failures, assert that the designated call was reached and later startup calls were skipped. For wait failures, seed the event output and assert it remains untouched. Follow the header's ownership rule by ending the waiter before releasing native resources. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

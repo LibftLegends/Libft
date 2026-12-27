@@ -93,7 +93,7 @@ double rng_gamma_pdf(double shape, double scale, double value)
 {
     if (shape <= 0.0 || scale <= 0.0 || value < 0.0)
         return (0.0);
-    if (std::fabs(value) <= RNG_DENSITY_EPSILON)
+    if (value <= 0.0)
         return (rng_gamma_lower_density(shape, scale));
     return (rng_gamma_density(value, shape - 1.0, scale,
         shape * std::log(scale), std::lgamma(shape)));
@@ -103,18 +103,56 @@ double rng_gamma_cdf(double shape, double scale, double value)
 {
     if (shape <= 0.0 || scale <= 0.0 || value <= 0.0)
         return (0.0);
-    const int32_t segment_total = rng_simpson_segment_total((value / scale) * 128.0);
-    const double lower_density = rng_gamma_lower_density(shape, scale);
-    const double shape_minus_one = shape - 1.0;
-    const double scaled_log_scale = shape * std::log(scale);
-    const double log_gamma = std::lgamma(shape);
-    const auto integrand = [=](double point)
+    const double scaled = value / scale;
+    if (std::isinf(scaled))
+        return (1.0);
+    if (!(scaled > 0.0))
+        return (0.0);
+    const double factor = std::exp(shape * std::log(scaled) - scaled - std::lgamma(shape));
+    constexpr double tolerance = 8.0 * std::numeric_limits<double>::epsilon();
+    int32_t index = 1;
+
+    // Sum the lower incomplete gamma series near zero.
+    if (scaled < shape + 1.0)
     {
-        if (std::fabs(point) <= RNG_DENSITY_EPSILON)
-            return (lower_density);
-        return (rng_gamma_density(point, shape_minus_one, scale, scaled_log_scale, log_gamma));
-    };
-    return (rng_simpson_integral(value, segment_total, integrand));
+        double term = 1.0 / shape;
+        double sum = term;
+
+        while (index <= 100000)
+        {
+            term *= scaled / (shape + index);
+            sum += term;
+            if (term <= sum * tolerance)
+                break ;
+            ++index;
+        }
+        return (std::fmin(1.0, sum * factor));
+    }
+    // Evaluate the upper tail by continued fraction to avoid a growing series.
+    constexpr double minimum = std::numeric_limits<double>::min() / tolerance;
+    double offset = scaled - shape + 1.0;
+    double numerator = 1.0 / minimum;
+    double reciprocal = 1.0 / offset;
+    double fraction = reciprocal;
+
+    while (index <= 100000)
+    {
+        const double coefficient = index * (shape - index);
+        offset += 2.0;
+        reciprocal = offset + coefficient * reciprocal;
+        numerator = offset + coefficient / numerator;
+        if (std::fabs(reciprocal) < minimum)
+            reciprocal = minimum;
+        if (std::fabs(numerator) < minimum)
+            numerator = minimum;
+        reciprocal = 1.0 / reciprocal;
+        const double ratio = reciprocal * numerator;
+        fraction *= ratio;
+        if (std::fabs(ratio - 1.0) <= tolerance)
+            break ;
+        ++index;
+    }
+    return (std::fmax(0.0, 1.0 - factor * fraction));
 }
 
 static double rng_beta_boundary_density(double boundary_shape, double other_shape)
@@ -144,7 +182,7 @@ static double rng_beta_density(double value, double alpha_minus_one, double beta
 
 double rng_beta_pdf(double alpha, double beta, double value)
 {
-    if (alpha <= 0.0 || beta <= 0.0)
+    if (alpha <= 0.0 || beta <= 0.0 || value < 0.0 || value > 1.0)
         return (0.0);
     if (value <= 0.0)
         return (rng_beta_boundary_density(alpha, beta));

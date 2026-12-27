@@ -9,10 +9,19 @@
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/PThread/recursive_mutex.hpp"
 #include <cstring>
-#ifndef LIBFT_TEST_BUILD
-#endif
+#include "test_cma_failure_injection.hpp"
 
-FT_TEST(test_buffer_byte_buffer_sized_append_commits_only_complete_writes)
+struct buffer_allocation_scope
+{
+    test_cma_failure_controller controller = {};
+
+    ~buffer_allocation_scope()
+    {
+        test_cma_failure_controller_destroy(controller);
+    }
+};
+
+FT_TEST(test_buffer_byte_buffer_sized_append_in_place_error)
 {
     ft_byte_buffer buffer;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(8U, FT_FALSE));
@@ -26,21 +35,92 @@ FT_TEST(test_buffer_byte_buffer_sized_append_commits_only_complete_writes)
             return (result);
         return (FT_ERR_IO);
     };
-    const auto short_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
-    {
-        return (tail.append_u32_le(0xAABBCCDDU));
-    };
-    const auto complete_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
-    {
-        return (tail.append_u64_le(0xAABBCCDDEEFF7788ULL));
-    };
+    buffer_allocation_scope scope;
+    test_cma_failure_controller &controller = scope.controller;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
     FT_ASSERT_EQ(FT_ERR_IO, ft_byte_buffer_append_sized(buffer, 4U, fail_writer, ft_nullptr));
-    FT_ASSERT_EQ(FT_ERR_IO, ft_byte_buffer_append_sized(buffer, 8U, fail_writer, ft_nullptr));
-    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, ft_byte_buffer_append_sized(buffer, 8U, short_writer, ft_nullptr));
+    FT_ASSERT_EQ(0U, controller.allocation_attempts);
+    FT_ASSERT_EQ(0U, controller.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_end(controller));
     FT_ASSERT_EQ(original_storage, buffer.data());
     FT_ASSERT_EQ(4U, buffer.size());
     FT_ASSERT_EQ(8U, buffer.capacity());
     FT_ASSERT_EQ(2U, buffer.read_position());
+    const uint8_t expected[] = {0x78U, 0x56U, 0x34U, 0x12U};
+    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), expected, sizeof(expected)));
+    return (1);
+}
+
+FT_TEST(test_buffer_byte_buffer_sized_append_growth_error)
+{
+    ft_byte_buffer buffer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(8U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append_u32_le(0x12345678U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.set_read_position(2U));
+    const uint8_t *original_storage = buffer.data();
+    const auto fail_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
+    {
+        const int32_t result = tail.append_u32_le(0xAABBCCDDU);
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+        return (FT_ERR_IO);
+    };
+    buffer_allocation_scope scope;
+    test_cma_failure_controller &controller = scope.controller;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    FT_ASSERT_EQ(FT_ERR_IO, ft_byte_buffer_append_sized(buffer, 8U, fail_writer, ft_nullptr));
+    FT_ASSERT_EQ(1U, controller.allocation_attempts);
+    FT_ASSERT_EQ(0U, controller.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_end(controller));
+    FT_ASSERT_EQ(original_storage, buffer.data());
+    FT_ASSERT_EQ(4U, buffer.size());
+    FT_ASSERT_EQ(8U, buffer.capacity());
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    const uint8_t expected[] = {0x78U, 0x56U, 0x34U, 0x12U};
+    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), expected, sizeof(expected)));
+    return (1);
+}
+
+FT_TEST(test_buffer_byte_buffer_sized_append_growth_short_write)
+{
+    ft_byte_buffer buffer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(8U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append_u32_le(0x12345678U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.set_read_position(2U));
+    const uint8_t *original_storage = buffer.data();
+    const auto short_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
+    {
+        return (tail.append_u32_le(0xAABBCCDDU));
+    };
+    buffer_allocation_scope scope;
+    test_cma_failure_controller &controller = scope.controller;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, ft_byte_buffer_append_sized(buffer, 8U, short_writer, ft_nullptr));
+    FT_ASSERT_EQ(1U, controller.allocation_attempts);
+    FT_ASSERT_EQ(0U, controller.allocation_slots);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_end(controller));
+    FT_ASSERT_EQ(original_storage, buffer.data());
+    FT_ASSERT_EQ(4U, buffer.size());
+    FT_ASSERT_EQ(8U, buffer.capacity());
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    const uint8_t expected[] = {0x78U, 0x56U, 0x34U, 0x12U};
+    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), expected, sizeof(expected)));
+    return (1);
+}
+
+FT_TEST(test_buffer_byte_buffer_sized_append_commits_only_complete_writes)
+{
+    ft_byte_buffer buffer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(8U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append_u32_le(0x12345678U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.set_read_position(2U));
+    const auto complete_writer = [](ft_byte_buffer &tail, void *) noexcept -> int32_t
+    {
+        return (tail.append_u64_le(0xAABBCCDDEEFF7788ULL));
+    };
     FT_ASSERT_EQ(FT_ERR_SUCCESS, ft_byte_buffer_append_sized(buffer, 8U, complete_writer, ft_nullptr));
     FT_ASSERT_EQ(2U, buffer.read_position());
     FT_ASSERT_EQ(12U, buffer.size());
@@ -389,26 +469,12 @@ FT_TEST(test_buffer_byte_buffer_shrink_to_fit_reduces_capacity)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(32, FT_FALSE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append("abc", 3));
     FT_ASSERT_EQ(32, buffer.capacity());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.set_read_position(2U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.shrink_to_fit());
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), "abc", 3U));
     FT_ASSERT_EQ(3, buffer.capacity());
     FT_ASSERT_EQ(3, buffer.size());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
-    return (1);
-}
-
-FT_TEST(test_buffer_byte_buffer_self_append_keeps_source_after_growth)
-{
-    ft_byte_buffer buffer;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(16U, FT_FALSE));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append("0123456789abcdef", 16U));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.consume(2U));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append(buffer.data() + 2U, 5U));
-    FT_ASSERT_EQ(21U, buffer.size());
-    FT_ASSERT_EQ(2U, buffer.read_position());
-    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), "0123456789abcdef23456", 21U));
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append_buffer(buffer));
-    FT_ASSERT_EQ(42U, buffer.size());
-    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), buffer.data() + 21U, 21U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
     return (1);
 }
@@ -424,14 +490,78 @@ FT_TEST(test_buffer_byte_buffer_self_prepend_preserves_cursor_and_failure)
     FT_ASSERT_EQ(2U, buffer.read_position());
     FT_ASSERT_EQ(0, std::memcmp(buffer.data(), "abcde", 5U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
+    return (1);
+}
+
+FT_TEST(test_buffer_byte_buffer_raw_span_growth)
+{
+    buffer_allocation_scope scope;
+    test_cma_failure_controller &controller = scope.controller;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    // CMA's fallback allocates the replacement before freeing the original.
+    controller.hooks.reallocate = ft_nullptr;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&controller.hooks));
+    ft_byte_buffer buffer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(16U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append("0123456789abcdef", 16U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.consume(2U));
+    const uintptr_t before = reinterpret_cast<uintptr_t>(buffer.data());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append(buffer.data() + 2U, 5U));
+    FT_ASSERT(before != reinterpret_cast<uintptr_t>(buffer.data()));
+    FT_ASSERT_EQ(21U, buffer.size());
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), "0123456789abcdef23456", 21U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
+    FT_ASSERT_EQ(0U, controller.allocation_slots);
+    return (1);
+}
+
+FT_TEST(test_buffer_byte_buffer_self_append_keeps_source_after_growth)
+{
+    buffer_allocation_scope scope;
+    test_cma_failure_controller &controller = scope.controller;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    // CMA's fallback allocates the replacement before freeing the original.
+    controller.hooks.reallocate = ft_nullptr;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&controller.hooks));
+    ft_byte_buffer buffer;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(21U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append("0123456789abcdef23456", 21U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.consume(2U));
+    const uintptr_t before = reinterpret_cast<uintptr_t>(buffer.data());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append_buffer(buffer));
+    FT_ASSERT(before != reinterpret_cast<uintptr_t>(buffer.data()));
+    FT_ASSERT_EQ(42U, buffer.size());
+    FT_ASSERT_EQ(2U, buffer.read_position());
+    FT_ASSERT_EQ(0, std::memcmp(buffer.data(), "0123456789abcdef234560123456789abcdef23456", 42U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
+    FT_ASSERT_EQ(0U, controller.allocation_slots);
+    return (1);
+}
+
+FT_TEST(test_buffer_byte_buffer_self_prepend_moves_storage)
+{
+    buffer_allocation_scope scope;
+    test_cma_failure_controller &controller = scope.controller;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(controller));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(controller));
+    // CMA's fallback allocates the replacement before freeing the original.
+    controller.hooks.reallocate = ft_nullptr;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_backend(&controller.hooks));
+    ft_byte_buffer buffer;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize(5U, FT_FALSE));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.append("abcde", 5U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.consume(2U));
+    const uintptr_t before = reinterpret_cast<uintptr_t>(buffer.data());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.prepend_buffer(buffer));
-    FT_ASSERT_EQ(7U, buffer.read_position());
+    FT_ASSERT(before != reinterpret_cast<uintptr_t>(buffer.data()));
     FT_ASSERT_EQ(10U, buffer.size());
+    FT_ASSERT_EQ(7U, buffer.read_position());
     FT_ASSERT_EQ(0, std::memcmp(buffer.data(), "abcdeabcde", 10U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
+    FT_ASSERT_EQ(0U, controller.allocation_slots);
     return (1);
 }
 

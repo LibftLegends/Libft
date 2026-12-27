@@ -41,7 +41,7 @@ class quaternion
         int32_t initialize(double scalar_w, double x_component, double y_component, double z_component) noexcept;
         int32_t initialize(const quaternion &other) noexcept;
         int32_t initialize(quaternion &&other) noexcept;
-        uint32_t destroy() noexcept;
+        int32_t destroy() noexcept;
         int32_t move(quaternion &other) noexcept;
         double      get_w() const;
         double      get_x() const;
@@ -52,8 +52,8 @@ class quaternion
         quaternion  conjugate() const;
         double      length() const;
         quaternion  normalize() const;
-        uint32_t enable_thread_safety() noexcept;
-        uint32_t disable_thread_safety() noexcept;
+        int32_t enable_thread_safety() noexcept;
+        int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;
         int32_t get_error() const noexcept;
         const char *get_error_str() const noexcept;

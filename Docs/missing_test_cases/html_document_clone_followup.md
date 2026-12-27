@@ -1,5 +1,7 @@
 # HTML document clone allocation cases
 
+[HTML documents draft registrations](html_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [document clone](../../Modules/HTML/html_document.cpp) and [node constructors](../../Modules/HTML/html_node.cpp) allocate each node and its owned strings in order. The [vector](../../Modules/Template/vector.hpp) holds eight inline deferred sibling frames. The current [deep-copy test](../../Test/Test/test_html_document_thread_safety.cpp) checks cleanup after the first frame allocation is denied by a size cap. It does not independently select the node, attribute, or later vector requests.
 
 Use the [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp) on an otherwise idle test. Allocate the source tree before enabling failure. Confirm each exact ordinal and request size, then check no live clone allocations remain before ending the fixture. The failed destination must be D with no root, the exact error must be `FT_ERR_NO_MEMORY`, and the source tree must remain unchanged. After recording failure, reset the hook and verify the same destination can be initialized with an independent copy. Use real owned nodes and short ordinary names.

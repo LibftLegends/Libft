@@ -1,5 +1,9 @@
 # Math linear algebra operation lock failures
 
+[Math single locks and transforms draft registrations](math_unary_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Math binary lock errors draft registrations](math_binary_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [vector sources](../../Modules/Math/math_linear_algebra_vector2.cpp), [vector3 methods](../../Modules/Math/math_linear_algebra_vector3.cpp), [vector4 methods](../../Modules/Math/math_linear_algebra_vector4.cpp), [matrix methods](../../Modules/Math/math_linear_algebra.cpp), and [quaternion methods](../../Modules/Math/math_linear_algebra_quaternion.cpp) define exact acquisition sites. Existing [recursive mutex tests](../../Test/Test/test_math_linear_algebra_recursive_mutex.cpp) exercise mutex recursion, and [lock order stress tests](../../Test/Test/test_math_linear_algebra_lock_order_stress.cpp) exercise successful operations. Those bodies do not inject selected lock failures. Existing lifecycle copy/move failures belong to [the owner inventory](math_owners.md).
 
 Use the [address- and occurrence-selected mutex fixture](cpp_big_number_arithmetic_locks.md). Identify the target by real mutex pointer and enable synchronization at setup. Record actual acquisitions and releases. Clear any injection before calling getters to verify unchanged operands and exact retry output. Observe the error through a live operand before getters replace it. A by-value default failure object is UNINITIALISED, so check state using test-build fields, without calling guarded getters on it. Check scalar fallback zero and exact error separately.

@@ -245,6 +245,11 @@ void game_equipment::unlock_internal(ft_bool lock_acquired) const noexcept
 int32_t game_equipment::equip(int32_t slot, const ft_sharedptr<game_item> &item) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_equipment::equip");
+    errno_abort_if_uninitialised_or_destroyed(item.get_lifecycle_state(),
+        "game_equipment::equip");
+    if (item)
+        errno_abort_if_uninitialised_or_destroyed(item->get_lifecycle_state(),
+            "game_equipment::equip");
     ft_bool lock_acquired = FT_FALSE;
     const int32_t lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)

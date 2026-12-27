@@ -1,4 +1,6 @@
 #include "../test_internal.hpp"
+#include "test_cmp_directory_fixture.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
 #include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -40,14 +42,26 @@ FT_TEST(test_file_cmp_dir_open_null_path)
 
 FT_TEST(test_file_cmp_dir_open_allocation_failure)
 {
-    file_dir *directory_stream;
-    int error_code = FT_ERR_SUCCESS;
-
-    cma_set_alloc_limit(1);
-    directory_stream = cmp_dir_open(".", &error_code);
-    FT_ASSERT_EQ(ft_nullptr, directory_stream);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, error_code);
-    cma_set_alloc_limit(0);
+    directory_probe p;
+    FT_ASSERT(p.create());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    g_cma_malloc_failure_for_test = {};
+    p.stream = cmp_dir_open(p.root, &p.status);
+    const cma_malloc_failure denied = g_cma_malloc_failure_for_test;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(ft_nullptr, p.stream);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, p.status);
+    FT_ASSERT_EQ(1U, denied.allocation_limit);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(std::strlen(p.root) + 3U, denied.size);
+    FT_ASSERT_EQ(0, p.opens);
+    FT_ASSERT_EQ(0, p.closes);
+#else
+    FT_ASSERT_EQ(sizeof(file_dir), denied.size);
+    FT_ASSERT_EQ(1, p.opens);
+    FT_ASSERT_EQ(1, p.closes);
+    FT_ASSERT(p.released);
+#endif
     return (1);
 }
 

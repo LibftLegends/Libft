@@ -1,5 +1,7 @@
 # Object pool test inventory
 
+[Template pool draft registrations](template_pool_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#template_pool-13) lists 13 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 Reviewed `Modules/Template/pool.hpp`, its two vector owners and the three registered direct test files. U means default-constructed, I initialized, and D explicitly destroyed for the pool owner. `Pool<T>::Object` defaults to an initialized empty handle and has distinct move operations. Each ID denotes one registration.

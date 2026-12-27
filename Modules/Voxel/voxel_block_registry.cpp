@@ -19,6 +19,13 @@
 #include <new>
 #include <pthread.h>
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_bool g_voxel_fail_reference_lock = FT_FALSE;
+thread_local ft_bool g_voxel_fail_asset_read = FT_FALSE;
+thread_local ft_bool g_voxel_failed_asset_closed = FT_FALSE;
+static thread_local su_file *g_voxel_failed_asset = ft_nullptr;
+#endif
+
 static constexpr uint32_t VOXEL_RUNTIME_BLOCK_ID_BASE =
     static_cast<uint32_t>(VOXEL_BUILTIN_BLOCK_COUNT);
 
@@ -318,8 +325,6 @@ int32_t voxel_runtime_block_handle::initialize(
 {
     pt_mutex *mutex_pointer;
 
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
@@ -327,6 +332,8 @@ int32_t voxel_runtime_block_handle::initialize(
             "called with uninitialised source object");
         return (FT_ERR_INVALID_STATE);
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         if (this->destroy() != FT_ERR_SUCCESS)
@@ -338,9 +345,17 @@ int32_t voxel_runtime_block_handle::initialize(
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
     }
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     mutex_pointer = voxel_runtime_get_mutex();
     if (mutex_pointer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
+#ifdef LIBFT_TEST_BUILD
+    if (g_voxel_fail_reference_lock)
+    {
+        g_voxel_fail_reference_lock = FT_FALSE;
+        return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    }
+#endif
     if (pt_mutex_lock_if_not_null(mutex_pointer) != FT_ERR_SUCCESS)
         return (FT_ERR_SYS_MUTEX_LOCK_FAILED);
     this->_block = other._block;
@@ -363,10 +378,7 @@ int32_t voxel_runtime_block_handle::destroy() noexcept
     uint32_t references;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_SUCCESS);
-    }
     mutex_pointer = voxel_runtime_get_mutex();
     if (mutex_pointer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
@@ -389,8 +401,6 @@ int32_t voxel_runtime_block_handle::move(
 {
     int32_t error_code;
 
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
@@ -398,6 +408,8 @@ int32_t voxel_runtime_block_handle::move(
             "called with uninitialised source object");
         return (FT_ERR_INVALID_STATE);
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     error_code = this->destroy();
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -418,6 +430,8 @@ ft_bool voxel_runtime_block_handle::is_valid() const noexcept
 
 uint32_t voxel_runtime_block_handle::get_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_runtime_block_handle::get_id");
     if (this->is_valid() == FT_FALSE)
         return (0U);
     return (this->_block->block_id);
@@ -426,6 +440,8 @@ uint32_t voxel_runtime_block_handle::get_id() const noexcept
 const voxel_block_metadata *voxel_runtime_block_handle::get_metadata()
     const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_runtime_block_handle::get_metadata");
     if (this->is_valid() == FT_FALSE)
         return (ft_nullptr);
     return (&this->_block->metadata);
@@ -433,6 +449,8 @@ const voxel_block_metadata *voxel_runtime_block_handle::get_metadata()
 
 const char *voxel_runtime_block_handle::get_name() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_runtime_block_handle::get_name");
     if (this->is_valid() == FT_FALSE)
         return (ft_nullptr);
     return (this->_block->name.c_str());
@@ -441,6 +459,8 @@ const char *voxel_runtime_block_handle::get_name() const noexcept
 const char *voxel_runtime_block_handle::get_asset_path(
     voxel_block_asset_face face) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_runtime_block_handle::get_asset_path");
     if (this->is_valid() == FT_FALSE
         || face >= VOXEL_BLOCK_ASSET_FACE_COUNT)
         return (ft_nullptr);
@@ -450,6 +470,8 @@ const char *voxel_runtime_block_handle::get_asset_path(
 const uint8_t *voxel_runtime_block_handle::get_asset_data(
     voxel_block_asset_face face, ft_size_t *size_out) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_runtime_block_handle::get_asset_data");
     if (size_out == ft_nullptr)
         return (ft_nullptr);
     *size_out = 0U;
@@ -500,6 +522,14 @@ static int32_t voxel_runtime_read_asset(uint8_t *destination,
     ft_size_t length, void *user_data) noexcept
 {
     su_file *file_stream = static_cast<su_file *>(user_data);
+#ifdef LIBFT_TEST_BUILD
+    if (g_voxel_fail_asset_read)
+    {
+        g_voxel_fail_asset_read = FT_FALSE;
+        g_voxel_failed_asset = file_stream;
+        return (FT_ERR_IO);
+    }
+#endif
     if (su_fread(destination, 1U, length, file_stream) != length)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
@@ -533,7 +563,16 @@ static int32_t voxel_runtime_load_asset(const char *path,
     if (error_code == FT_ERR_SUCCESS)
         error_code = asset_data.initialize_from_reader(
             static_cast<ft_size_t>(file_size_long), voxel_runtime_read_asset, file_stream);
-    if (su_fclose(file_stream) != 0 && error_code == FT_ERR_SUCCESS)
+#ifdef LIBFT_TEST_BUILD
+    const ft_bool failed_read = (g_voxel_failed_asset == file_stream);
+    g_voxel_failed_asset = ft_nullptr;
+#endif
+    const auto close_result = su_fclose(file_stream);
+#ifdef LIBFT_TEST_BUILD
+    if (failed_read)
+        g_voxel_failed_asset_closed = (close_result == 0);
+#endif
+    if (close_result != 0 && error_code == FT_ERR_SUCCESS)
         error_code = FT_ERR_IO;
     return (error_code);
 }

@@ -711,6 +711,16 @@ uint8_t *encoding_hex_decode(const char *input, ft_size_t input_size,
     return (output);
 }
 
+int32_t encoding_percent_allocation_size(ft_size_t input_size, ft_size_t escaped_count,
+    ft_size_t &allocation_size) noexcept
+{
+    if (input_size >= FT_SYSTEM_SIZE_MAX
+        || escaped_count > (FT_SYSTEM_SIZE_MAX - 1U - input_size) / 2U)
+        return (FT_ERR_OUT_OF_RANGE);
+    allocation_size = input_size + escaped_count * 2U + 1U;
+    return (FT_ERR_SUCCESS);
+}
+
 char *encoding_percent_encode(const uint8_t *input, ft_size_t input_size)
 {
     const char *digits;
@@ -736,13 +746,14 @@ char *encoding_percent_encode(const uint8_t *input, ft_size_t input_size)
         escaped_count += (PERCENT_UNRESERVED.values[input[input_index]] != FT_TRUE);
         input_index++;
     }
-    if (escaped_count > (FT_SYSTEM_SIZE_MAX - 1U - input_size) / 2U)
+    const int32_t size_error = encoding_percent_allocation_size(input_size,
+        escaped_count, output_size);
+    if (size_error != FT_ERR_SUCCESS)
     {
-        encoding_set_error(FT_ERR_OUT_OF_RANGE);
+        encoding_set_error(size_error);
         return (ft_nullptr);
     }
-    output_size = input_size + escaped_count * 2U;
-    output = static_cast<char *>(cma_malloc(output_size + 1));
+    output = static_cast<char *>(cma_malloc(output_size));
     if (output == ft_nullptr)
     {
         encoding_set_error(FT_ERR_NO_MEMORY);

@@ -4,6 +4,9 @@
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 #include <cstdio>
+#ifdef LIBFT_TEST_BUILD
+# include "file_stdio_test_hooks.hpp"
+#endif
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
@@ -47,10 +50,14 @@ static int32_t file_write_buffer(FILE *file_stream, const char *data,
 
     if (file_stream == ft_nullptr || (data == ft_nullptr && size > 0))
         return (FT_ERR_INVALID_POINTER);
+    auto write_bytes = std::fwrite;
+#ifdef LIBFT_TEST_BUILD
+    write_bytes = g_file_stdio.write;
+#endif
     written_total = 0;
     while (written_total < size)
     {
-        written_now = std::fwrite(data + written_total, 1,
+        written_now = write_bytes(data + written_total, 1,
                 size - written_total, file_stream);
         if (written_now == 0)
             return (FT_ERR_IO);
@@ -87,15 +94,21 @@ int32_t file_read_all(const char *path, ft_string &output)
     file_size_long = 0;
     file_size = 0;
     content_pointer = ft_nullptr;
-    if (std::fseek(file_stream, 0, SEEK_END) != 0)
+    auto seek_stream = std::fseek;
+    auto tell_stream = std::ftell;
+#ifdef LIBFT_TEST_BUILD
+    seek_stream = g_file_stdio.seek;
+    tell_stream = g_file_stdio.tell;
+#endif
+    if (seek_stream(file_stream, 0, SEEK_END) != 0)
         error_code = FT_ERR_IO;
     if (error_code == FT_ERR_SUCCESS)
     {
-        file_size_long = std::ftell(file_stream);
+        file_size_long = tell_stream(file_stream);
         if (file_size_long < 0)
             error_code = FT_ERR_IO;
     }
-    if (error_code == FT_ERR_SUCCESS && std::fseek(file_stream, 0, SEEK_SET) != 0)
+    if (error_code == FT_ERR_SUCCESS && seek_stream(file_stream, 0, SEEK_SET) != 0)
         error_code = FT_ERR_IO;
     if (error_code == FT_ERR_SUCCESS)
     {
@@ -192,7 +205,13 @@ int32_t file_write_all_to_descriptor(int32_t file_descriptor,
     while (total_written < size)
     {
         bytes_written = 0;
-        error_code = cmp_write(file_descriptor, data + total_written,
+#ifdef LIBFT_TEST_BUILD
+        if (file_replace_test_hooks::write)
+            error_code = file_replace_test_hooks::write(file_descriptor, data + total_written,
+                size - total_written, &bytes_written);
+        else
+#endif
+            error_code = cmp_write(file_descriptor, data + total_written,
                 size - total_written, &bytes_written);
         if (error_code != FT_ERR_SUCCESS)
             return (error_code);

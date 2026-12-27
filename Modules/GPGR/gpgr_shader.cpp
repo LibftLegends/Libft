@@ -156,6 +156,8 @@ int32_t ft_gpu_shader::uniform(const char *name) const noexcept
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
         errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
             "ft_gpu_shader::uniform");
+    if (name == ft_nullptr)
+        return (-1);
     return (glGetUniformLocation(this->_program, name));
 }
 

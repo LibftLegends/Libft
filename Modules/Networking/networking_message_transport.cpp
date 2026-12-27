@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "message_transport.hpp"
 #include "networking_event_loop_internal.hpp"
 #include "networking_handshake.hpp"
@@ -1703,11 +1704,13 @@ networking_udp_datagram_io::~networking_udp_datagram_io() noexcept
 
 int32_t networking_udp_datagram_io::initialize(const SocketConfig &configuration) noexcept
 {
+    configuration.require_active();
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_udp_datagram_io::initialize", "already initialised");
     SocketConfig local_configuration;
     int32_t error_code;
 
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     error_code = local_configuration.initialize(configuration);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
@@ -1722,7 +1725,7 @@ int32_t networking_udp_datagram_io::initialize(const SocketConfig &configuration
         return (error_code);
     }
     this->_connected = FT_FALSE;
-    if (local_configuration._type == SocketType::CLIENT)
+    if (configuration._type == SocketType::CLIENT)
         this->_connected = FT_TRUE;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_ERR_SUCCESS);
@@ -1741,10 +1744,18 @@ int32_t networking_udp_datagram_io::destroy() noexcept
 
 int32_t networking_udp_datagram_io::move(networking_udp_datagram_io &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_udp_datagram_io::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     (void)this->destroy();
     if (this->_socket.move(other._socket) != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);
@@ -1758,6 +1769,8 @@ int32_t networking_udp_datagram_io::send_datagram(
     const networking_message_endpoint &destination, const uint8_t *data,
     ft_size_t size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_udp_datagram_io::send_datagram");
     ssize_t result;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
@@ -1778,6 +1791,8 @@ int32_t networking_udp_datagram_io::send_datagram(
 int32_t networking_udp_datagram_io::receive_datagram(networking_message_endpoint &source,
     uint8_t *data, ft_size_t capacity, ft_size_t *received_size) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_udp_datagram_io::receive_datagram");
     ssize_t result;
     socklen_t address_length;
 
@@ -1815,6 +1830,8 @@ uint64_t networking_udp_datagram_io::now_milliseconds() const noexcept
 int32_t networking_udp_datagram_io::wait_readable(
     int32_t timeout_milliseconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_udp_datagram_io::wait_readable");
     fd_set read_set;
     timeval timeout;
     int32_t socket_fd;
@@ -1868,7 +1885,8 @@ networking_message_connection::~networking_message_connection() noexcept
 int32_t networking_message_connection::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_message_connection::initialize", "already initialised");
     this->_transport = ft_nullptr;
     this->_connection_id = 0U;
     this->_generation = 0U;
@@ -1887,10 +1905,18 @@ int32_t networking_message_connection::destroy() noexcept
 
 int32_t networking_message_connection::move(networking_message_connection &other) noexcept
 {
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_message_connection::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     (void)this->destroy();
     this->_transport = other._transport;
     this->_connection_id = other._connection_id;
@@ -1903,6 +1929,11 @@ int32_t networking_message_connection::move(networking_message_connection &other
 void networking_message_connection::bind(networking_message_transport *transport,
     uint64_t connection_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::bind");
+    if (transport)
+        errno_abort_if_uninitialised_or_destroyed(transport->_initialised_state,
+            "networking_message_transport::bind");
     uint64_t generation;
 
     generation = 0U;
@@ -1915,6 +1946,11 @@ void networking_message_connection::bind(networking_message_transport *transport
 void networking_message_connection::bind(networking_message_transport *transport,
     uint64_t connection_id, uint64_t generation) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::bind");
+    if (transport)
+        errno_abort_if_uninitialised_or_destroyed(transport->_initialised_state,
+            "networking_message_transport::bind");
     this->_transport = transport;
     this->_connection_id = connection_id;
     this->_generation = generation;
@@ -1924,7 +1960,9 @@ void networking_message_connection::bind(networking_message_transport *transport
 int32_t networking_message_connection::send_message(const void *data, ft_size_t size,
     const networking_message_send_options &options) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED || this->_transport == ft_nullptr)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::send_message");
+    if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->send_connection_message(this->_connection_id,
         this->_generation, data, size, options));
@@ -1932,6 +1970,8 @@ int32_t networking_message_connection::send_message(const void *data, ft_size_t 
 
 int32_t networking_message_connection::close() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::close");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->close_connection(this->_connection_id,
@@ -1942,6 +1982,8 @@ int32_t networking_message_connection::close() noexcept
 int32_t networking_message_connection::close(
     networking_message_close_reason reason, const char *debug_text) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::close");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->close_connection(this->_connection_id,
@@ -1952,6 +1994,8 @@ int32_t networking_message_connection::close(
 int32_t networking_message_connection::abort(
     networking_message_close_reason reason) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::abort");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->close_connection(this->_connection_id,
@@ -1962,6 +2006,8 @@ int32_t networking_message_connection::abort(
 int32_t networking_message_connection::update_key_epoch(
     uint64_t next_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::update_key_epoch");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->update_connection_key_epoch(
@@ -1971,6 +2017,8 @@ int32_t networking_message_connection::update_key_epoch(
 int32_t networking_message_connection::request_key_update(
     uint64_t next_epoch) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::request_key_update");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->request_connection_key_update(
@@ -1981,6 +2029,8 @@ int32_t networking_message_connection::configure_lane(uint8_t lane,
     uint32_t priority_weight,
     uint32_t reserved_bandwidth_bytes_per_second) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::configure_lane");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->configure_connection_lane(this->_connection_id,
@@ -1991,6 +2041,8 @@ int32_t networking_message_connection::configure_lane(uint8_t lane,
 int32_t networking_message_connection::set_queue_limits(
     uint32_t maximum_queued_bytes) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::set_queue_limits");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->set_connection_queue_limits(this->_connection_id,
@@ -1999,6 +2051,8 @@ int32_t networking_message_connection::set_queue_limits(
 
 int32_t networking_message_connection::flush() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::flush");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->flush_connection(this->_connection_id,
@@ -2025,6 +2079,8 @@ networking_message_connection_state networking_message_connection::get_state() c
 int32_t networking_message_connection::get_statistics(
     networking_message_statistics &statistics) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::get_statistics");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->get_connection_statistics(this->_connection_id,
@@ -2034,6 +2090,8 @@ int32_t networking_message_connection::get_statistics(
 int32_t networking_message_connection::get_remote_identity(
     networking_message_peer_identity &identity) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_connection::get_remote_identity");
     if (this->_transport == ft_nullptr)
         return (FT_ERR_NOT_INITIALISED);
     return (this->_transport->get_connection_identity(this->_connection_id,
@@ -2234,6 +2292,8 @@ void networking_message_transport::close_worker_read_loop() noexcept
 
 int32_t networking_message_transport::dispatch_callbacks() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::dispatch_callbacks");
     if (this->_worker_thread_created.load(std::memory_order_acquire)
         != FT_FALSE
         && this->_worker_native_id.load(std::memory_order_acquire)
@@ -2425,6 +2485,8 @@ void networking_message_transport::worker_loop() noexcept
 
 int32_t networking_message_transport::start_worker() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::start_worker");
     int32_t result;
     int32_t lock_result;
 
@@ -2637,14 +2699,15 @@ int32_t networking_message_transport::initialize(
     const networking_message_transport_config &configuration,
     networking_datagram_io &io) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state,
+            "networking_message_transport::initialize", "already initialised");
     int32_t thread_safety_result;
     int32_t result;
 
     if (this->_destroy_in_progress.load(std::memory_order_acquire)
         != FT_FALSE)
         return (FT_ERR_THREAD_BUSY);
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_ALREADY_INITIALISED);
     if (this->_generation == UINT64_MAX)
         return (FT_ERR_FULL);
     if (configuration.maximum_datagram_size < NETWORKING_MESSAGE_HEADER_SIZE
@@ -2861,8 +2924,18 @@ int32_t networking_message_transport::move(networking_message_transport &other) 
     int32_t result;
     uint64_t next_connection_id;
 
+    errno_abort_if_uninitialised(other._initialised_state,
+        "networking_message_transport::move");
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        int32_t destroy_result = this->destroy();
+
+        if (destroy_result == FT_ERR_SUCCESS)
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (destroy_result);
+    }
     lock_result = pt_recursive_mutex_lock_if_not_null(other._mutex);
     if (lock_result != FT_ERR_SUCCESS)
         return (lock_result);
@@ -3090,6 +3163,8 @@ networking_message_transport::find_handshaking_client(
 int32_t networking_message_transport::listen(
     const networking_message_endpoint &local) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::listen");
     int32_t lock_result;
 
     if (this->should_queue_commands() != FT_FALSE)
@@ -3123,6 +3198,8 @@ int32_t networking_message_transport::listen(
 
 int32_t networking_message_transport::accept(uint64_t connection_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::accept");
     int32_t lock_result;
     connection_record *connection;
     int32_t result;
@@ -3172,6 +3249,8 @@ int32_t networking_message_transport::accept(uint64_t connection_id) noexcept
 int32_t networking_message_transport::reject(uint64_t connection_id,
     networking_message_close_reason reason) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::reject");
     int32_t lock_result;
     connection_record *connection;
 
@@ -3213,6 +3292,8 @@ int32_t networking_message_transport::connect(
     const networking_message_endpoint &remote,
     networking_message_connection &connection) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::connect");
     return (this->open_connection(remote, connection));
 }
 
@@ -3220,6 +3301,8 @@ int32_t networking_message_transport::connect_peer(
     const networking_message_peer_connect_ticket &ticket,
     networking_message_connection &connection) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::connect_peer");
     (void)ticket;
     (void)connection;
     return (FT_ERR_UNSUPPORTED_TYPE);
@@ -3230,6 +3313,8 @@ int32_t networking_message_transport::connect_peer(
     networking_message_peer_ticket_verifier &verifier,
     networking_message_connection &connection) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::connect_peer");
     int32_t lock_result;
     uint32_t candidate_index;
     uint32_t selected_index;
@@ -3293,6 +3378,8 @@ int32_t networking_message_transport::open_connection(
     const networking_message_endpoint &remote,
     networking_message_connection &connection) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::open_connection");
     int32_t lock_result;
     connection_record *record;
     int32_t result;
@@ -6933,6 +7020,8 @@ int32_t networking_message_transport::process_datagram_impl(
 
 int32_t networking_message_transport::poll(int32_t timeout_milliseconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::poll");
     ft_bool wait_supported;
     return (this->poll_waiting(timeout_milliseconds, wait_supported));
 }
@@ -6980,6 +7069,8 @@ int32_t networking_message_transport::poll_waiting(int32_t timeout_milliseconds,
 int32_t networking_message_transport::set_event_callback(
     networking_message_event_callback callback, void *user_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::set_event_callback");
     int32_t lock_result;
 
     if (this->should_queue_commands() != FT_FALSE)
@@ -7008,6 +7099,8 @@ int32_t networking_message_transport::set_event_callback(
 
 int32_t networking_message_transport::poll() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::poll");
     int32_t lock_result;
     uint8_t buffer[65536];
     networking_message_endpoint source;
@@ -7100,6 +7193,8 @@ int32_t networking_message_transport::receive_message_locked(networking_received
 
 int32_t networking_message_transport::receive_message(networking_received_message &message) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::receive_message");
     const int32_t lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
         return (lock_result);
@@ -7114,6 +7209,8 @@ int32_t networking_message_transport::receive_messages(
     networking_received_message *messages, ft_size_t capacity,
     ft_size_t &received_count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::receive_messages");
     const int32_t lock_result = this->lock_transport();
     if (lock_result != FT_ERR_SUCCESS)
         return (lock_result);
@@ -7144,6 +7241,8 @@ int32_t networking_message_transport::receive_messages(
 int32_t networking_message_transport::receive_event(
     networking_message_event &event) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::receive_event");
     int32_t lock_result;
 
     lock_result = this->lock_transport();
@@ -7172,6 +7271,8 @@ int32_t networking_message_transport::receive_event(
 int32_t networking_message_transport::get_statistics(uint64_t connection_id,
     networking_message_statistics &statistics) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::get_statistics");
     return (this->get_connection_statistics(connection_id,
         this->_generation, statistics));
 }
@@ -7266,6 +7367,8 @@ int32_t networking_message_transport::test_set_connection_next_packet(
 
 int32_t networking_message_transport::export_observability() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::export_observability");
     int32_t lock_result;
     networking_message_statistics aggregate;
     networking_message_statistics current;
@@ -7432,6 +7535,8 @@ int32_t networking_message_transport::export_observability() const noexcept
 int32_t networking_message_transport::get_connection(uint64_t connection_id,
     networking_message_connection &connection) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "networking_message_transport::get_connection");
     int32_t lock_result;
 
     lock_result = this->lock_transport();

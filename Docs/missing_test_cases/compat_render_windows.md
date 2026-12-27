@@ -1,5 +1,9 @@
 # Compatebility native rendering windows
 
+[Eight macOS rendering cases](compat_render_drafts.md) passed on the Intel runner. The original audit follows.
+
+See the [software window results](compat_render_batch.md) for current Compatebility test coverage.
+
 This review adds **28 ordinary MISSING cases** and no historical MISSING retirements. The cases target the platform software-window ownership and presentation boundaries. The [Win32](../../Modules/Compatebility/Compatebility_dumb_render_win32.cpp), [X11](../../Modules/Compatebility/Compatebility_dumb_render_linux_x11.cpp), and [macOS](../../Modules/Compatebility/Compatebility_dumb_render_platform_macos.mm) sources were matched to the [DUMB render owner](../../Modules/DUMB/dumb_render.cpp), its [registered lifecycle tests](../../Test/Test/test_dumb_lifecycle.cpp), and the [standalone Win32 lifecycle check](../../Test/Efficiency/Standalone/check_dumb_render_win32_lifecycle.cpp).
 
 Use narrowly scoped native-call shims and track each acquired resource by identity. Seed caller outputs and verify they remain as supplied until the adapter publishes a complete result. Validate call order, release, and error source after injecting failures. A fixture should avoid opening an on-screen window. The existing Win32 standalone check uses a private desktop for actual windows and checks buffer preservation on move, present, window-specific close, destruction, and reopening. The registered lifecycle tests mostly target the DUMB object's initialized and destroyed states. POSIX backends have source and test-body evidence only under the current Windows-only execution requirement.

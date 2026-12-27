@@ -1,5 +1,7 @@
 # System_utils descriptor stream cases
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md#descriptor-streams-and-resource-tracers) are recorded separately from this original audit.
+
 Reviewed the [System_utils contract](../../Modules/System_utils/README.md), [stream implementation](../../Modules/System_utils/System_utils_file_stream.cpp), [native descriptor implementation](../../Modules/Compatebility/Compatebility_file_io.cpp), and the actual bodies in [stream tests](../../Test/Test/test_system_utils_file_stream.cpp), [additional tests](../../Test/Test/test_system_utils_additional_coverage.cpp), and [file utility tests](../../Test/Test/test_system_utils_file_utils.cpp). Each ID denotes one test registration. Current bodies cover ordinary open/read/write/close, negative descriptor close, null and size-zero guards, open allocation and mutex creation failures, and large seeks on the Windows CRT descriptor path.
 
 Use unique temporary files. Marked-closed cases use a still-allocated wrapper. Restore its flag before final cleanup. For operations that destroy the stream on unexpected success, check the return before touching the pointer again. Lock-error cases require an actual stream mutex and the test-only `pt_mutex_lock_override_error_code` set to `FT_ERR_SYS_MUTEX_LOCK_FAILED`. Restore hooks before assertions or cleanup.

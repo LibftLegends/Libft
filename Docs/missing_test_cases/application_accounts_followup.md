@@ -1,5 +1,7 @@
 # Application account and approval follow-up
 
+[Application accounts and approvals draft registrations](application_accounts_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source and registered `FT_TEST` body inventory, 2026-12-08. Documentation only; no tests/builds run. Reviewed `Libft/AGENTS.md`, `Modules/Application/application_auth_service.hpp/.cpp`, `Modules/Application/application_settings.hpp/.cpp`, `Modules/Application/README.md`, `missing_test_cases/application_lifecycle.md`, and exact bodies in the `test_application_auth_service*.cpp` files.
 
 Scope is the ordinary public account boundary and approval configuration: registration/removal, account-state outputs, and storage-to-settings consistency. Use a temporary database owned by the test and ordinary fixture usernames/passwords. Do not reproduce access to external accounts, malformed attack inputs, or path-validation behavior.

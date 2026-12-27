@@ -525,6 +525,8 @@ int32_t game_crafting_ingredient::initialize_tag(int32_t tag_id,
 
 int32_t game_crafting_ingredient::get_tag_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::get_tag_id");
     ft_bool lock_acquired = FT_FALSE;
     if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return (0);
@@ -535,6 +537,8 @@ int32_t game_crafting_ingredient::get_tag_id() const noexcept
 
 uint32_t game_crafting_ingredient::get_alternative_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::get_alternative_count");
     ft_bool lock_acquired = FT_FALSE;
     if (this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return (0U);
@@ -545,6 +549,8 @@ uint32_t game_crafting_ingredient::get_alternative_count() const noexcept
 
 int32_t game_crafting_ingredient::get_alternative_item_id(uint32_t index) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::get_alternative_item_id");
     ft_bool lock_acquired = FT_FALSE;
     if (index >= MAX_ALTERNATIVE_ITEM_IDS || this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return (0);
@@ -555,6 +561,8 @@ int32_t game_crafting_ingredient::get_alternative_item_id(uint32_t index) const 
 
 ft_bool game_crafting_ingredient::matches_item_id(int32_t item_id) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::matches_item_id");
     ft_bool lock_acquired = FT_FALSE;
     if (item_id <= 0 || this->lock_internal(&lock_acquired) != FT_ERR_SUCCESS)
         return (FT_FALSE);
@@ -675,6 +683,8 @@ ft_bool game_crafting_ingredient::is_thread_safe() const noexcept
 
 int32_t game_crafting_ingredient::get_item_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::get_item_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t item_id;
@@ -694,6 +704,8 @@ int32_t game_crafting_ingredient::get_item_id() const noexcept
 
 void game_crafting_ingredient::set_item_id(int32_t item_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::set_item_id");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -718,6 +730,8 @@ void game_crafting_ingredient::set_item_id(int32_t item_id) noexcept
 
 int32_t game_crafting_ingredient::get_count() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::get_count");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t count;
@@ -737,6 +751,8 @@ int32_t game_crafting_ingredient::get_count() const noexcept
 
 void game_crafting_ingredient::set_count(int32_t count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::set_count");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -760,6 +776,8 @@ void game_crafting_ingredient::set_count(int32_t count) noexcept
 
 int32_t game_crafting_ingredient::get_rarity() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::get_rarity");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t rarity;
@@ -779,6 +797,8 @@ int32_t game_crafting_ingredient::get_rarity() const noexcept
 
 void game_crafting_ingredient::set_rarity(int32_t rarity) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting_ingredient::set_rarity");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -974,6 +994,10 @@ int32_t game_crafting::register_recipe(int32_t recipe_id,
     ft_vector<game_crafting_ingredient> &&ingredients,
     ft_bool initially_unlocked) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::register_recipe");
+    errno_abort_if_uninitialised_or_destroyed(ingredients.is_initialised(),
+        "game_crafting::register_recipe");
     ft_vector<game_crafting_ingredient> copied_ingredients;
     ft_size_t ingredient_index;
     ft_size_t ingredient_count;
@@ -987,7 +1011,6 @@ int32_t game_crafting::register_recipe(int32_t recipe_id,
     }
 
     lock_acquired = FT_FALSE;
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_crafting::register_recipe");
     lock_error = this->lock_internal(&lock_acquired);
     if (lock_error != FT_ERR_SUCCESS)
     {
@@ -1077,6 +1100,15 @@ int32_t game_crafting::register_recipe(int32_t recipe_id,
     const std::vector<game_crafting_byproduct> &byproducts,
     ft_bool initially_unlocked) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::register_recipe");
+    errno_abort_if_uninitialised_or_destroyed(ingredients.is_initialised(),
+        "game_crafting::register_recipe");
+    errno_abort_if_uninitialised_or_destroyed(output_definition.get_lifecycle_state(),
+        "game_crafting::register_recipe");
+    if (output_definition)
+        errno_abort_if_uninitialised_or_destroyed(output_definition->get_lifecycle_state(),
+            "game_crafting::register_recipe");
     game_crafting_output_snapshot output = {};
     game_inventory_item_snapshot definition;
     ft_size_t byproduct_index;
@@ -1084,7 +1116,6 @@ int32_t game_crafting::register_recipe(int32_t recipe_id,
     int32_t result;
 
     if (!output_definition || output_quantity <= 0
-        || output_definition->_initialised_state != FT_CLASS_STATE_INITIALISED
         || byproducts.size() > GAME_CRAFTING_MAX_BYPRODUCTS
         || (initially_unlocked != FT_TRUE && initially_unlocked != FT_FALSE))
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
@@ -1406,27 +1437,22 @@ int32_t game_crafting::query_recipe_at_station(int32_t recipe_id,
     ft_bool inventory_locked;
     int32_t result;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::query_recipe_at_station");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_crafting::query_recipe_at_station");
     if (query_result == ft_nullptr || missing_groups == ft_nullptr
         || station_id < 0)
         return (FT_ERR_INVALID_ARGUMENT);
+    errno_abort_if_uninitialised_or_destroyed(missing_groups->is_initialised(),
+        "game_crafting::query_recipe_at_station");
     query_result->found = FT_FALSE;
     query_result->known = FT_FALSE;
     query_result->craftable = FT_FALSE;
     query_result->station_available = FT_FALSE;
     query_result->missing_group_count = 0U;
     query_result->missing_units = 0;
-    if (missing_groups->is_initialised() == FT_CLASS_STATE_INITIALISED)
-        missing_groups->clear();
-    else
-    {
-        result = missing_groups->initialize();
-        if (result != FT_ERR_SUCCESS)
-            return (result);
-    }
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_crafting::query_recipe");
-    if (inventory._initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_STATE);
+    missing_groups->clear();
 
     crafting_locked = FT_FALSE;
     inventory_locked = FT_FALSE;
@@ -1572,25 +1598,20 @@ int32_t game_crafting::query_recipe_at_station_snapshot(int32_t recipe_id,
     int32_t result;
     ft_bool crafting_locked = FT_FALSE;
 
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::query_recipe_at_station_snapshot");
     if (query_result == ft_nullptr || missing_groups == ft_nullptr
         || station_id < 0 || batch_count <= 0)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
+    errno_abort_if_uninitialised_or_destroyed(missing_groups->is_initialised(),
+        "game_crafting::query_recipe_at_station_snapshot");
     query_result->found = FT_FALSE;
     query_result->known = FT_FALSE;
     query_result->craftable = FT_FALSE;
     query_result->station_available = FT_FALSE;
     query_result->missing_group_count = 0U;
     query_result->missing_units = 0;
-    if (missing_groups->is_initialised() == FT_CLASS_STATE_INITIALISED)
-        missing_groups->clear();
-    else
-    {
-        result = missing_groups->initialize();
-        if (result != FT_ERR_SUCCESS)
-            return (this->set_error(result));
-    }
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_crafting::query_recipe_at_station_snapshot");
+    missing_groups->clear();
     if (inventory_snapshot.weight_limit < 0
         || inventory_snapshot.current_weight < 0
         || inventory_snapshot.next_slot < 0)
@@ -1995,6 +2016,10 @@ int32_t game_crafting::prepare_craft_internal(const game_inventory &inventory,
     game_crafting_prepared *prepared, ft_bool include_outputs,
     game_crafting_output_snapshot *output_out) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::prepare_craft_internal");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_crafting::prepare_craft_internal");
     Pair<int32_t, ft_vector<game_crafting_ingredient>> *recipe_entry;
     Pair<int32_t, ft_bool> *unlock_entry;
     game_inventory staged;
@@ -2015,8 +2040,6 @@ int32_t game_crafting::prepare_craft_internal(const game_inventory &inventory,
         result = prepared->initialize();
     if (result != FT_ERR_SUCCESS)
         return (this->set_error(result));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_crafting::prepare_craft");
     crafting_locked = FT_FALSE;
     inventory_locked = FT_FALSE;
     result = this->lock_internal(&crafting_locked);
@@ -2197,9 +2220,15 @@ int32_t game_crafting::commit_craft(game_inventory &inventory,
     ft_bool map_locked = FT_FALSE;
     int32_t result;
 
-    if (prepared == ft_nullptr
-        || prepared->_initialised_state != FT_CLASS_STATE_INITIALISED
-        || prepared->_ready != FT_TRUE)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::commit_craft");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_crafting::commit_craft");
+    if (prepared == ft_nullptr)
+        return (this->set_error(FT_ERR_INVALID_ARGUMENT));
+    errno_abort_if_uninitialised_or_destroyed(prepared->_initialised_state,
+        "game_crafting::commit_craft");
+    if (prepared->_ready != FT_TRUE)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
     result = inventory.lock(&inventory_locked);
     if (result != FT_ERR_SUCCESS)
@@ -2311,9 +2340,16 @@ int32_t game_crafting::commit_craft(game_inventory &inventory,
 int32_t game_crafting::craft_item(game_inventory &inventory, int32_t recipe_id,
     const ft_sharedptr<game_item> &output) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_crafting::craft_item");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_crafting::craft_item");
+    errno_abort_if_uninitialised_or_destroyed(output.get_lifecycle_state(),
+        "game_crafting::craft_item");
     if (!output)
         return (this->set_error(FT_ERR_INVALID_ARGUMENT));
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_crafting::craft_item");
+    errno_abort_if_uninitialised_or_destroyed(output->get_lifecycle_state(),
+        "game_crafting::craft_item");
     ft_bool crafting_locked = FT_FALSE;
     int32_t result = this->lock_internal(&crafting_locked);
     if (result != FT_ERR_SUCCESS)

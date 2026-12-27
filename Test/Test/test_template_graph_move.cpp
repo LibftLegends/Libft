@@ -80,7 +80,7 @@ FT_TEST(test_ft_graph_move_assignment_resets_source_mutex)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, neighbor_vector.initialize());
     destination_graph.add_vertex(1);
     destination_graph.add_vertex(2);
-    destination_graph.add_edge(0, 1);
+    destination_graph.add_edge(1, 0);
     FT_ASSERT_EQ(0, destination_graph.enable_thread_safety());
     FT_ASSERT(destination_graph.is_thread_safe());
 

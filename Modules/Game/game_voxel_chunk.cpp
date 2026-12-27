@@ -431,21 +431,29 @@ int32_t game_voxel_chunk_section::set_block(uint16_t local_index,
 
 ft_bool game_voxel_chunk_section::is_uniform() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::is_uniform");
     return (this->_indices == ft_nullptr);
 }
 
 ft_bool game_voxel_chunk_section::is_materialized() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::is_materialized");
     return (this->_indices != ft_nullptr);
 }
 
 uint32_t game_voxel_chunk_section::get_uniform_block() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::get_uniform_block");
     return (this->_uniform_block_id);
 }
 
 uint16_t game_voxel_chunk_section::get_palette_size() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::get_palette_size");
     if (this->_indices == ft_nullptr)
         return (1);
     return (this->_palette_size);
@@ -454,6 +462,8 @@ uint16_t game_voxel_chunk_section::get_palette_size() const noexcept
 uint32_t game_voxel_chunk_section::get_palette_block(
     uint8_t palette_index) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::get_palette_block");
     if (this->_indices == ft_nullptr)
         return (this->_uniform_block_id);
     if (palette_index >= this->_palette_size)
@@ -464,6 +474,10 @@ uint32_t game_voxel_chunk_section::get_palette_block(
 int32_t game_voxel_chunk_section::serialize(
     ft_byte_buffer &buffer) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_voxel_chunk_section::serialize");
+    errno_abort_if_uninitialised_or_destroyed(buffer.get_lifecycle_state(),
+        "game_voxel_chunk_section::serialize buffer");
     if (this->_indices == ft_nullptr)
     {
         uint8_t bytes[GAME_VOXEL_UNIFORM_SECTION_BYTES];
@@ -491,6 +505,8 @@ int32_t game_voxel_chunk_section::serialize(
 int32_t game_voxel_chunk_section::deserialize(
     ft_byte_buffer &buffer) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(buffer.get_lifecycle_state(),
+        "game_voxel_chunk_section::deserialize buffer");
     return (this->deserialize_from(buffer));
 }
 
@@ -2360,11 +2376,13 @@ int32_t game_voxel_chunk::serialize(ft_byte_buffer &buffer) const noexcept
     ft_byte_buffer temporary_buffer;
     int32_t error_code;
 
-    errno_abort_if_uninitialised(this->_initialised_state,
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_voxel_chunk::serialize");
+    errno_abort_if_uninitialised_or_destroyed(buffer.get_lifecycle_state(),
+        "game_voxel_chunk::serialize buffer");
     if (this->_access_lock == ft_nullptr)
         return (this->set_error(FT_ERR_INVALID_STATE));
-    if (buffer.is_initialised() && !buffer.is_thread_safe())
+    if (!buffer.is_thread_safe())
     {
         const int32_t lock_error = pt_rwlock_strategy_rdlock(this->_access_lock);
         if (lock_error != FT_ERR_SUCCESS)
@@ -2488,6 +2506,8 @@ int32_t game_voxel_chunk::serialize_internal(
 
 int32_t game_voxel_chunk::deserialize(ft_byte_buffer &buffer) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(buffer.get_lifecycle_state(),
+        "game_voxel_chunk::deserialize buffer");
     return (this->deserialize_from(buffer));
 }
 

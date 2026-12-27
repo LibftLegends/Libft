@@ -5,7 +5,6 @@
 #include <functional>
 
 static constexpr double FFT_TWO_PI = 6.283185307179586476925286766559;
-static constexpr double FFT_CONVOLUTION_ZERO_THRESHOLD = 1e-12;
 
 template <ft_size_t Count, typename Operation>
 static int32_t math_fft_with_locked_vectors(const ft_vector<double> *(&vectors)[Count],
@@ -261,10 +260,7 @@ int32_t math_convolution(const ft_vector<double> &first,
         ft_size_t index = 0U;
         while (index < result_length)
         {
-            double value = first_real[index];
-            if (std::fabs(value) < FFT_CONVOLUTION_ZERO_THRESHOLD)
-                value = 0.0;
-            output[index] = value;
+            output[index] = first_real[index];
             index += 1U;
         }
         return (FT_ERR_SUCCESS);

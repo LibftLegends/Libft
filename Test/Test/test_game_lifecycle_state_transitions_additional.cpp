@@ -259,11 +259,13 @@ FT_TEST(test_economy_table_lifecycle_initialize_destroy_success)
     return (1);
 }
 
-FT_TEST(test_economy_table_lifecycle_destroy_uninitialised_invalid_state)
+FT_TEST(test_economy_table_lifecycle_destroy_uninitialised_allows_first_initialization)
 {
     game_economy_table table;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, table._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, table.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.get_error());
     return (1);
 }

@@ -53,6 +53,10 @@ FT_TEST(test_file_write_all_atomic_cleans_up_after_failed_replacement)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_create_directories(target, 0700));
     FT_ASSERT_NE(FT_ERR_SUCCESS, file_write_all_atomic(target, "data", 4));
     FT_ASSERT_EQ(FILE_TYPE_DIRECTORY, file_get_type(target));
+    FT_ASSERT_NE(FT_ERR_SUCCESS, filesystem_atomic_write(target, "data", 4U));
+    FT_ASSERT_EQ(FILE_TYPE_DIRECTORY, file_get_type(target));
+    FT_ASSERT_NE(FT_ERR_SUCCESS, file_replace_safe(target, "data", 4U));
+    FT_ASSERT_EQ(FILE_TYPE_DIRECTORY, file_get_type(target));
 
     ft_vector<ft_string> entries;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, entries.initialize());

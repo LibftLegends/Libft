@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "config_test_hooks.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/pthread_internal.hpp"
 #include <new>
@@ -13,9 +14,17 @@ int32_t config_entry_prepare_thread_safety(config_entry *entry)
         return (FT_ERR_INVALID_ARGUMENT);
     if (entry->mutex)
         return (FT_ERR_SUCCESS);
+#ifdef LIBFT_TEST_BUILD
+    if (config_test_hooks::before_entry_mutex)
+        config_test_hooks::before_entry_mutex(entry);
+#endif
     mutex_pointer = new (std::nothrow) pt_mutex();
     if (!mutex_pointer)
         return (FT_ERR_NO_MEMORY);
+#ifdef LIBFT_TEST_BUILD
+    if (config_test_hooks::before_entry_initialize)
+        config_test_hooks::before_entry_initialize();
+#endif
     initialize_error = mutex_pointer->initialize();
     if (initialize_error != FT_ERR_SUCCESS)
     {

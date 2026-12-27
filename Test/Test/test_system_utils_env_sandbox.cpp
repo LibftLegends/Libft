@@ -7,6 +7,8 @@
 #include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "compatebility_system_test_hooks.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
+#include "test_cma_failure_injection.hpp"
 
 #include "../../Modules/Basic/limits.hpp"
 #include "../../Modules/PThread/mutex.hpp"
@@ -28,11 +30,15 @@ FT_TEST(test_su_environment_snapshot_failed_recapture_preserves_previous_values)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, su_setenv(name, "before", 1));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, su_environment_snapshot_capture(&snapshot));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    g_cma_malloc_failure_for_test = {};
     const int32_t unchanged_status = su_environment_snapshot_capture(&snapshot);
+    const cma_malloc_failure unchanged = g_cma_malloc_failure_for_test;
     (void)cma_set_alloc_limit(0U);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, su_setenv(name, "after", 1));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    g_cma_malloc_failure_for_test = {};
     const int32_t changed_status = su_environment_snapshot_capture(&snapshot);
+    const cma_malloc_failure changed = g_cma_malloc_failure_for_test;
     (void)cma_set_alloc_limit(0U);
     ft_bool found_previous = FT_FALSE;
     ft_size_t index = 0U;
@@ -44,6 +50,13 @@ FT_TEST(test_su_environment_snapshot_failed_recapture_preserves_previous_values)
         ++index;
     }
     (void)su_unsetenv(name);
+    FT_ASSERT_EQ(ft_nullptr, unchanged.phase);
+    FT_ASSERT(changed.phase && ft_strcmp(changed.phase, "allocation limit") == 0);
+    FT_ASSERT_EQ(1U, changed.allocation_limit);
+    ft_size_t slots = snapshot.entries.size();
+    if (slots < 9U)
+        slots = 9U;
+    FT_ASSERT_EQ(slots * sizeof(ft_string), changed.size);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, unchanged_status);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, changed_status);
     FT_ASSERT_EQ(FT_TRUE, found_previous);
@@ -153,9 +166,14 @@ FT_TEST(test_su_environment_invalid_first_entry_is_rejected_before_allocation)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, snapshot.entries.push_back(ft_move(invalid)));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, su_setenv(NAME, "present", 1));
 
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    test_cma_failure_controller memory{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(memory));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(memory));
     const int32_t status = su_environment_snapshot_restore(&snapshot);
-    (void)cma_set_alloc_limit(0U);
+    const ft_size_t attempts = memory.allocation_attempts;
+    const int32_t cleanup = test_cma_failure_controller_end(memory);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cleanup);
+    FT_ASSERT_EQ(0U, attempts);
     const char *value = su_getenv(NAME);
     const ft_bool preserved = value != ft_nullptr && ft_strcmp(value, "present") == 0;
     (void)su_unsetenv(NAME);

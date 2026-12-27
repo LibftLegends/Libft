@@ -1,3 +1,4 @@
+#include "encryption_file_test.hpp"
 #include "encryption.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../CMA/CMA.hpp"
@@ -18,10 +19,20 @@ const char *be_get_encryption_key(void)
     ft_size_t written = 0;
     while (written < KEY_LENGTH)
     {
+#ifdef LIBFT_TEST_BUILD
+        if (encryption_file_probe::entropy(random_bytes, sizeof(random_bytes)) != FT_ERR_SUCCESS)
+#else
         if (rng_secure_bytes(random_bytes, sizeof(random_bytes)) != FT_ERR_SUCCESS)
+#endif
         {
             (void)cmp_secure_memzero(random_bytes, sizeof(random_bytes));
+#ifdef LIBFT_TEST_BUILD
+            encryption_file_probe::observe(random_bytes, sizeof(random_bytes));
+#endif
             (void)cmp_secure_memzero(key, KEY_LENGTH + 1U);
+#ifdef LIBFT_TEST_BUILD
+            encryption_file_probe::observe(key, KEY_LENGTH + 1U);
+#endif
             cma_free(key);
             return (ft_nullptr);
         }

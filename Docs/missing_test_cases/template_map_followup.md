@@ -1,5 +1,7 @@
 # Map allocation and ownership follow-up
 
+[Template map followup draft registrations](template_map_followup_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed `Modules/Template/map.hpp` against the [map guard census](template_map.md), map lookup and thread-safety registrations, and allocator failure bodies. This intake adds no duplicate of the 67 already accepted map guard cases. U means default-constructed, I initialized, and D explicitly destroyed. Each new ID denotes one registration.
 
 ## Lifecycle and transfer

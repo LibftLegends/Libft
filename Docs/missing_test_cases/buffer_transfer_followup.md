@@ -1,5 +1,7 @@
 # Buffer transfer and cursor follow-up
 
+[Verified Buffer results and case index](buffer_implementation_batch.md) cover the 219 planned cases and BUF-OP-22a/b. The review labels below record the original audit.
+
 Windows static source/test-body audit, 2026-12-07. Scope: direct byte-buffer read/write, transfer, cursor/position, view/search, shrink, and overwrite operations. Lifecycle setup, typed serialization, and thread-safety enable/disable are excluded. Existing cases in `buffer.md` and `foundation_baseline.md` remain authoritative for argument validation, allocation failure, and already-listed transfer lock scenarios. No source, tests, builds, or WSL commands were run.
 
 ## Lock failure cases absent from the existing inventories

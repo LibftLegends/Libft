@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_cma_failure_injection.hpp"
 #include "../../Modules/HTML/html_document.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -90,11 +91,26 @@ FT_TEST(test_html_document_copies_deep_tree_and_resumes_siblings)
     ft_size_t free_count_before = 0;
     ft_size_t free_count_after = 0;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocation_count_before, &free_count_before));
-    cma_set_alloc_limit(sizeof(html_node) + sizeof(html_attr));
+    test_cma_failure_controller control{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(control));
+    const auto armed = test_cma_failure_controller_fail_on_call(control, TEST_CMA_FAILURE_ALLOCATE, 19U);
     const int32_t failed_copy = copy.initialize(source);
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocation_count_after, &free_count_after));
+    const auto remaining = control.allocation_slots;
+    const auto denied = control.denied_size;
+    const auto attempts = control.allocation_attempts;
+    const auto ended = test_cma_failure_controller_end(control);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, armed);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ended);
+    FT_ASSERT_EQ(19U, attempts);
+    FT_ASSERT_EQ(16U * 2U * sizeof(html_node *), denied);
+    FT_ASSERT_EQ(0U, remaining);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed_copy);
+    cma_set_alloc_limit(sizeof(html_node) + sizeof(html_attr));
+    const auto capped_copy = copy.initialize(source);
+    cma_set_alloc_limit(0);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, capped_copy);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&allocation_count_after, &free_count_after));
     FT_ASSERT(allocation_count_after - allocation_count_before >= 8);
     FT_ASSERT_EQ(allocation_count_after - allocation_count_before, free_count_after - free_count_before);
     FT_ASSERT_EQ(ft_nullptr, copy.get_root());

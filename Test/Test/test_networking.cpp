@@ -165,6 +165,7 @@ struct http_stream_handler_state
 {
     int         status_code;
     ft_bool     finished;
+    uint32_t    finishes;
     int32_t     body_error;
     ft_string   headers;
     ft_string   body;
@@ -269,6 +270,7 @@ static void test_http_streaming_handler(int status_code, const ft_string &header
         return ;
     if (finished != FT_FALSE)
     {
+        ++state->finishes;
         state->finished = FT_TRUE;
         return ;
     }
@@ -737,6 +739,7 @@ FT_TEST(test_http_client_streaming_chunks)
         goto cleanup;
     usleep(50000);
     handler_state.status_code = 0;
+    handler_state.finishes = 0U;
     handler_state.finished = FT_FALSE;
     handler_state.body_error = FT_ERR_SUCCESS;
     if (handler_state.headers.initialize() != FT_ERR_SUCCESS)
@@ -753,7 +756,7 @@ FT_TEST(test_http_client_streaming_chunks)
         return (0);
     if (handler_state.status_code != 200)
         return (0);
-    if (handler_state.finished == FT_FALSE)
+    if (handler_state.finished == FT_FALSE || handler_state.finishes != 1U)
         return (0);
     if (ft_strcmp(handler_state.headers.c_str(), "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n") != 0)
         return (0);

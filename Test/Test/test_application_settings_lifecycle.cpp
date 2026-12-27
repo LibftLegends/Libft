@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_parser_dom_fixture.hpp"
 #include "../../Modules/Application/application_settings.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -40,10 +41,16 @@ FT_TEST(test_application_settings_location_preserves_both_paths_when_allocation_
 {
     application_settings settings;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, settings.initialize("old-root", "old.json"));
-    cma_set_alloc_limit(3);
-    const int32_t result = settings.set_database_location("x", "requires-more-memory.json");
-    cma_set_alloc_limit(0);
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, result);
+    {
+        parser_heap heap;
+        FT_ASSERT_EQ(1, heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny(2U));
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY,
+            settings.set_database_location("x", "requires-more-memory.json"));
+        FT_ASSERT_EQ(2U, heap.control.allocation_attempts);
+        FT_ASSERT(heap.control.denied_size > 3U);
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
     ft_string root;
     ft_string relative_path;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, settings.get_database_root_path(root));

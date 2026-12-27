@@ -1,5 +1,13 @@
 # Networking message transport lifecycle follow-up
 
+[Networking transport cleanup and transfer draft registrations](networking_transport_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking transport public boundaries draft registrations](networking_transport_public_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking session lifecycle guards draft registrations](networking_session_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking transport and adapter receivers draft registrations](networking_transport_receivers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Native Windows source-to-test inventory for the message transport owners, datagram adapters, handshake, and secure channel. Fixtures should be deterministic and local: the in-memory datagram pair, valid loopback-shaped endpoints, generated handshake hello pairs, and fixed key/IV bytes. No external peers or hostile protocol inputs are part of these specs.
 
 The lifecycle authority is [Libft/AGENTS.md](../../AGENTS.md). Ordinary operations on inactive lifecycle receivers must take the lifecycle abort path, and destroyed move sources propagate a destroyed destination; current Networking return-code branches that conflict with this contract are mismatches to exercise, not accepted expectations. Safe state-query methods remain exceptions. Reconcile this with [networking_socket_transport.md](networking_socket_transport.md): NET-T01 through NET-T06 already own duplicate-initialize cases for the transport, connection handle, handshake, secure channel, UDP adapter, and simulated adapter. They are excluded below because the baseline now records the required duplicate-initialize abort and current source mismatch. Existing tests also already cover transport reinitialize after destroy, transport move invalidating stale handles, live connection handle moves, handshake live-buffer move, secure-channel move success/failure, simulator queued-datagram move/reuse, transport allocation transactionality, handshake failure-state clearing, and secure-channel rotation/output failures.

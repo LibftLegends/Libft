@@ -1,0 +1,70 @@
+# Template unique ptr tests awaiting verification
+
+62 registrations are written. No compilation or execution has been attempted for this batch. The verified totals remain unchanged.
+
+
+
+| Checklist | Registration |
+| --- | --- |
+| [UP-G10D](template_unique_ptr.md) | [test_template_up_g10d](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-G10U](template_unique_ptr.md) | [test_template_up_g10u](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L03](template_unique_ptr.md) | [test_template_up_l03](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L04](template_unique_ptr.md) | [test_template_up_l04](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L05](template_unique_ptr.md) | [test_template_up_l05](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L06](template_unique_ptr.md) | [test_template_up_l06](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L07](template_unique_ptr.md) | [test_template_up_l07](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L08](template_unique_ptr.md) | [test_template_up_l08](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L09](template_unique_ptr.md) | [test_template_up_l09](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L10](template_unique_ptr.md) | [test_template_up_l10](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L11](template_unique_ptr.md) | [test_template_up_l11](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L12](template_unique_ptr.md) | [test_template_up_l12](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L13](template_unique_ptr.md) | [test_template_up_l13](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L14](template_unique_ptr.md) | [test_template_up_l14](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L15](template_unique_ptr.md) | [test_template_up_l15](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L16](template_unique_ptr.md) | [test_template_up_l16](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L17](template_unique_ptr.md) | [test_template_up_l17](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L18](template_unique_ptr.md) | [test_template_up_l18](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L19](template_unique_ptr.md) | [test_template_up_l19](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L20](template_unique_ptr.md) | [test_template_up_l20](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L21](template_unique_ptr.md) | [test_template_up_l21](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L22](template_unique_ptr.md) | [test_template_up_l22](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L23](template_unique_ptr.md) | [test_template_up_l23](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L24](template_unique_ptr.md) | [test_template_up_l24](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L25](template_unique_ptr.md) | [test_template_up_l25](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L26](template_unique_ptr.md) | [test_template_up_l26](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L27](template_unique_ptr.md) | [test_template_up_l27](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L28](template_unique_ptr.md) | [test_template_up_l28](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L29](template_unique_ptr.md) | [test_template_up_l29](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-L30](template_unique_ptr.md) | [test_template_up_l30](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O01](template_unique_ptr.md) | [test_template_up_o01](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O02](template_unique_ptr.md) | [test_template_up_o02](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O03](template_unique_ptr.md) | [test_template_up_o03](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O04](template_unique_ptr.md) | [test_template_up_o04](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O05](template_unique_ptr.md) | [test_template_up_o05](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O06](template_unique_ptr.md) | [test_template_up_o06](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O07](template_unique_ptr.md) | [test_template_up_o07](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O08](template_unique_ptr.md) | [test_template_up_o08](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O09](template_unique_ptr.md) | [test_template_up_o09](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O10](template_unique_ptr.md) | [test_template_up_o10](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O11](template_unique_ptr.md) | [test_template_up_o11](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O12](template_unique_ptr.md) | [test_template_up_o12](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O13](template_unique_ptr.md) | [test_template_up_o13](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O14](template_unique_ptr.md) | [test_template_up_o14](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O15](template_unique_ptr.md) | [test_template_up_o15](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O16](template_unique_ptr.md) | [test_template_up_o16](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O17](template_unique_ptr.md) | [test_template_up_o17](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O18](template_unique_ptr.md) | [test_template_up_o18](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O19](template_unique_ptr.md) | [test_template_up_o19](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O20](template_unique_ptr.md) | [test_template_up_o20](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O21](template_unique_ptr.md) | [test_template_up_o21](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O22](template_unique_ptr.md) | [test_template_up_o22](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O23](template_unique_ptr.md) | [test_template_up_o23](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O24](template_unique_ptr.md) | [test_template_up_o24](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O25](template_unique_ptr.md) | [test_template_up_o25](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O26](template_unique_ptr.md) | [test_template_up_o26](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O27](template_unique_ptr.md) | [test_template_up_o27](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O28](template_unique_ptr.md) | [test_template_up_o28](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O29](template_unique_ptr.md) | [test_template_up_o29](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O30](template_unique_ptr.md) | [test_template_up_o30](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O31](template_unique_ptr.md) | [test_template_up_o31](../../Test/Test/test_template_unique_ptr_draft.cpp) |
+| [UP-O32](template_unique_ptr.md) | [test_template_up_o32](../../Test/Test/test_template_unique_ptr_draft.cpp) |

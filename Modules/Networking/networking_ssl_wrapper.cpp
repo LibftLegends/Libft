@@ -2,6 +2,10 @@
 #include <climits>
 #if NETWORKING_HAS_OPENSSL
 
+#ifdef LIBFT_TEST_BUILD
+thread_local uint32_t ssl_write_calls_for_test = 0U;
+#endif
+
 static ssize_t ssl_translate_result(SSL *ssl, int32_t result, int32_t &ssl_error)
 {
     if (result > 0)
@@ -24,6 +28,9 @@ ssize_t networking_ssl_write_with_status(SSL *ssl, const void *buffer,
         ssl_error = SSL_ERROR_SSL;
         return (-1);
     }
+#ifdef LIBFT_TEST_BUILD
+    ++ssl_write_calls_for_test;
+#endif
     const int32_t result = SSL_write(ssl, buffer, static_cast<int32_t>(length));
     return (ssl_translate_result(ssl, result, ssl_error));
 }

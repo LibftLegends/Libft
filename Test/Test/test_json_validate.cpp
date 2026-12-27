@@ -84,6 +84,9 @@ FT_TEST(test_json_validate_schema_missing_field)
     schema._error_code = FT_ERR_SUCCESS;
     bool result = json_validate_schema(group, schema);
     FT_ASSERT_EQ(false, result);
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, age_field._error_code);
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, schema._error_code);
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, group->_error_code);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, json_schema_field_disable_thread_safety(&age_field));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, json_schema_field_disable_thread_safety(&name_field));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, json_schema_disable_thread_safety(&schema));

@@ -100,21 +100,15 @@ FT_TEST(test_string_view_preserves_signed_order_after_equal_binary_prefix)
 
 FT_TEST(test_string_view_substr_oob)
 {
-    char    *buffer;
-    buffer = static_cast<char*>(cma_malloc(6));
-    buffer[0] = 'w';
-    buffer[1] = 'o';
-    buffer[2] = 'r';
-    buffer[3] = 'l';
-    buffer[4] = 'd';
-    buffer[5] = '\0';
-    ft_string_view<char> view(buffer);
-    ft_string_view<char> substring;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, substring.initialize());
-    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, view.substr(10, 2, substring));
-    FT_ASSERT_EQ(0u, substring.size());
-    FT_ASSERT_EQ(0u, substring.size());
-    cma_free(buffer);
+    char data[] = "abcde";
+    ft_string_view<char> owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(data));
+    char saved[] = "xyz";
+    ft_string_view<char> result;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result.initialize(saved));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, owner.substr(10U, 2U, result));
+    FT_ASSERT(result.data() == saved);
+    FT_ASSERT_EQ(3U, result.size());
     return (1);
 }
 

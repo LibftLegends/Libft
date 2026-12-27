@@ -1,5 +1,9 @@
 # Storage store transfer and lifecycle queries
 
+[Storage transfer faults draft registrations](storage_transfer_faults_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Storage store transitions draft registrations](storage_store_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These are store-level cases. Entry and record ownership are tracked separately. Use the [native lifecycle child fixture](errno_diagnostic_cases.md) for aborts. For transfer errors use live source data, capture the failing call and all prior successful work, then prove the source can still serve its original data and the destination is destroyed. Observe old-destination cleanup before scope exit.
 
 | ID | Status | Test case |

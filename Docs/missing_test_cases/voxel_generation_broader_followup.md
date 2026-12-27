@@ -1,5 +1,9 @@
 # Voxel generation configuration and scripting follow-up
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 Reconciliation of [`voxel_configuration.md`](voxel_configuration.md), [`voxel_nested_config_lifecycle.md`](voxel_nested_config_lifecycle.md), the declarations in `Modules/Voxel/voxel_config.hpp`, `voxel_generation.hpp`, and `voxel_scripting_bridge.hpp`, their implementations, and the matching `FT_TEST` bodies. This inventory covers generation config/context and the Voxel scripting bridge/runtime only. It does not change either source inventory, the broader Voxel census, source files, or tests. No tests were run.
 
 Each proposed row below is one independently runnable `FT_TEST` for one method, state, argument, or ordinary fault. Use initialized supporting objects and fixed ordinary values so the behavior under review is the only expected failure. U means default constructed; D means initialized, then destroyed while the object remains alive.

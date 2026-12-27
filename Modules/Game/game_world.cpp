@@ -152,7 +152,6 @@ game_world::game_world() noexcept
     _vendor_profile(), _upgrade(),
     _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -358,16 +357,43 @@ int32_t game_world::move(game_world &other) noexcept
         this->set_error(other.get_error());
         return (FT_ERR_SUCCESS);
     }
-    this->_event_scheduler = other._event_scheduler;
-    this->_world_registry = other._world_registry;
-    this->_replay_session = other._replay_session;
-    this->_economy_table = other._economy_table;
-    this->_crafting = other._crafting;
-    this->_dialogue_table = other._dialogue_table;
-    this->_world_region = other._world_region;
-    this->_quest = other._quest;
-    this->_vendor_profile = other._vendor_profile;
-    this->_upgrade = other._upgrade;
+    // Retain every component before releasing any source ownership.
+    int32_t transfer_error = this->_event_scheduler.initialize(other._event_scheduler);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_world_registry.initialize(other._world_registry);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_replay_session.initialize(other._replay_session);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_economy_table.initialize(other._economy_table);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_crafting.initialize(other._crafting);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_dialogue_table.initialize(other._dialogue_table);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_world_region.initialize(other._world_region);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_quest.initialize(other._quest);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_vendor_profile.initialize(other._vendor_profile);
+    if (transfer_error == FT_ERR_SUCCESS)
+        transfer_error = this->_upgrade.initialize(other._upgrade);
+    if (transfer_error != FT_ERR_SUCCESS)
+    {
+        // Only release our references. The components still belong to other.
+        (void)this->_upgrade.destroy();
+        (void)this->_vendor_profile.destroy();
+        (void)this->_quest.destroy();
+        (void)this->_world_region.destroy();
+        (void)this->_dialogue_table.destroy();
+        (void)this->_crafting.destroy();
+        (void)this->_economy_table.destroy();
+        (void)this->_replay_session.destroy();
+        (void)this->_world_registry.destroy();
+        (void)this->_event_scheduler.destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        this->set_error(transfer_error);
+        return (transfer_error);
+    }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._event_scheduler.reset();
     other._world_registry.reset();
@@ -387,6 +413,11 @@ int32_t game_world::move(game_world &other) noexcept
 void game_world::schedule_event(const ft_sharedptr<game_event> &event) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::schedule_event");
+    errno_abort_if_uninitialised_or_destroyed(event.get_lifecycle_state(),
+        "game_world::schedule_event");
+    if (event)
+        errno_abort_if_uninitialised_or_destroyed(event->get_lifecycle_state(),
+            "game_world::schedule_event");
     if (!event)
     {
         this->set_error(FT_ERR_GAME_GENERAL_ERROR);
@@ -404,6 +435,14 @@ void game_world::schedule_event(const ft_sharedptr<game_event> &event) noexcept
 void game_world::update_events(ft_sharedptr<game_world> &self, int32_t ticks, const char *log_file_path, ft_string *log_buffer) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::update_events");
+    errno_abort_if_uninitialised_or_destroyed(self.get_lifecycle_state(),
+        "game_world::update_events");
+    if (self)
+        errno_abort_if_uninitialised_or_destroyed(self->get_lifecycle_state(),
+            "game_world::update_events");
+    if (log_buffer != ft_nullptr && !log_buffer->is_initialised())
+        errno_abort_lifecycle(this->_initialised_state, "game_world::update_events",
+            "log buffer is not initialised");
     if (!self)
     {
         this->set_error(FT_ERR_GAME_GENERAL_ERROR);
@@ -648,6 +687,10 @@ int32_t game_world::save_to_file(const char *file_path, const game_character &ch
     int32_t error_code;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::save_to_file");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_world::save_to_file");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_world::save_to_file");
     if (this->propagate_scheduler_state_error() == FT_TRUE)
         return (this->get_error());
     error_code = FT_ERR_SUCCESS;
@@ -671,6 +714,10 @@ int32_t game_world::load_from_file(const char *file_path, game_character &charac
     int32_t restore_result;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::load_from_file");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_world::load_from_file");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_world::load_from_file");
     groups = json_read_from_file(file_path);
     if (!groups)
     {
@@ -688,6 +735,12 @@ int32_t game_world::save_to_store(kv_store &store, const char *slot_key, const g
     char *serialized_state;
     int32_t error_code;
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::save_to_store");
+    errno_abort_if_uninitialised_or_destroyed(store.get_lifecycle_state(),
+        "game_world::save_to_store");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_world::save_to_store");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_world::save_to_store");
     if (slot_key == ft_nullptr)
     {
         this->set_error(FT_ERR_INVALID_ARGUMENT);
@@ -732,6 +785,12 @@ int32_t game_world::load_from_store(kv_store &store, const char *slot_key, game_
     int32_t restore_result;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::load_from_store");
+    errno_abort_if_uninitialised_or_destroyed(store.get_lifecycle_state(),
+        "game_world::load_from_store");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_world::load_from_store");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_world::load_from_store");
     if (slot_key == ft_nullptr)
     {
         this->set_error(FT_ERR_INVALID_ARGUMENT);
@@ -765,6 +824,10 @@ int32_t game_world::save_to_buffer(ft_string &out_buffer, const game_character &
     int32_t error_code;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::save_to_buffer");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_world::save_to_buffer");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_world::save_to_buffer");
     if (this->propagate_scheduler_state_error() == FT_TRUE)
         return (this->get_error());
     error_code = FT_ERR_SUCCESS;
@@ -795,6 +858,10 @@ int32_t game_world::load_from_buffer(const char *buffer, game_character &charact
     int32_t parse_error;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::load_from_buffer");
+    errno_abort_if_uninitialised_or_destroyed(character.get_lifecycle_state(),
+        "game_world::load_from_buffer");
+    errno_abort_if_uninitialised_or_destroyed(inventory.get_lifecycle_state(),
+        "game_world::load_from_buffer");
     if (buffer == ft_nullptr)
     {
         this->set_error(FT_ERR_INVALID_ARGUMENT);
@@ -821,6 +888,8 @@ int32_t game_world::plan_route(const game_map3d &grid,
 {
     game_pathfinding finder;
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_world::plan_route");
+    errno_abort_if_uninitialised_or_destroyed(grid.get_lifecycle_state(),
+        "game_world::plan_route");
     if (start_x >= grid.get_width() || start_y >= grid.get_height()
         || start_z >= grid.get_depth() || goal_x >= grid.get_width()
         || goal_y >= grid.get_height() || goal_z >= grid.get_depth())
@@ -1091,4 +1160,9 @@ int32_t game_world::restore_from_groups(json_group *groups, game_character &char
     game_world_clear_event_handles(scheduled_events);
     this->set_error(FT_ERR_SUCCESS);
     return (FT_ERR_SUCCESS);
+}
+
+uint8_t game_world::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
 }

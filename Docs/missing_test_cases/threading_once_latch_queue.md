@@ -1,5 +1,11 @@
 # Once, countdown latch and thread-safe queue cases
 
+[Threading waiter handoff and barrier draft registrations](threading_handoff_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading queue allocation and transfer draft registrations](threading_queue_transfer_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading concurrency lifecycle draft registrations](threading_concurrency_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#threading_once_latch_queue-26) lists 26 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 Source evidence comes from [threading_concurrency.cpp](../../Modules/Threading/threading_concurrency.cpp) and [concurrency.hpp](../../Modules/Threading/concurrency.hpp). Existing bodies are [once](../../Test/Test/test_pthread_once.cpp), [countdown latch](../../Test/Test/test_pthread_countdown_latch.cpp), and [thread-safe queue](../../Test/Test/test_pthread_thread_safe_queue.cpp). The queue is the std::deque-backed `ft_thread_safe_queue<T>`, separate from `ft_blocking_queue<T>` in the scheduler. Each ID denotes one registration. U is default-constructed, I is successfully initialized and D follows checked explicit destruction.

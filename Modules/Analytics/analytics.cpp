@@ -1,12 +1,15 @@
 #include "analytics.hpp"
+#include "analytics_test_io.hpp"
 #include <charconv>
 #include <chrono>
 #include <limits>
+#include <new>
 #include <type_traits>
 #include <thread>
 
 #include "../CMA/CMA.hpp"
 #include "../Errno/errno.hpp"
+#include "../Errno/errno_internal.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Basic/limits.hpp"
 #include "../Template/algorithm.hpp"
@@ -63,6 +66,28 @@ static int32_t analytics_write_trace_record(Writer write, const analytics_trace_
         event.thread_id, "}", suffix));
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local analytics_test_io analytics_io = {};
+#endif
+
+static int32_t analytics_flush_file(std::FILE *stream) noexcept
+{
+#ifdef LIBFT_TEST_BUILD
+    if (analytics_io.flush != ft_nullptr)
+        return (analytics_io.flush(stream));
+#endif
+    return (std::fflush(stream));
+}
+
+static int32_t analytics_close_file(std::FILE *stream) noexcept
+{
+#ifdef LIBFT_TEST_BUILD
+    if (analytics_io.close != ft_nullptr)
+        return (analytics_io.close(stream));
+#endif
+    return (std::fclose(stream));
+}
+
 static int32_t analytics_write_file(std::FILE *output_file,
     const char *data, ft_size_t data_size) noexcept
 {
@@ -78,8 +103,14 @@ static int32_t analytics_write_file(std::FILE *output_file,
     while (written_size < data_size)
     {
         remaining_size = data_size - written_size;
-        remaining_size = std::fwrite(write_data + written_size, 1U,
-            remaining_size, output_file);
+#ifdef LIBFT_TEST_BUILD
+        if (analytics_io.write != ft_nullptr)
+            remaining_size = analytics_io.write(write_data + written_size,
+                remaining_size, output_file);
+        else
+#endif
+            remaining_size = std::fwrite(write_data + written_size, 1U,
+                remaining_size, output_file);
         if (remaining_size == 0U)
             return (FT_ERR_IO);
         written_size += remaining_size;
@@ -385,8 +416,20 @@ int32_t analytics_default_session_config(
     return (FT_ERR_SUCCESS);
 }
 
+class analytics_session_guard
+{
+    public:
+        static void require_active(const analytics_session *session, const char *method) noexcept
+        {
+            if (session != ft_nullptr)
+                errno_abort_if_uninitialised_or_destroyed(session->_initialised_state, method);
+            return ;
+        }
+};
+
 int32_t analytics_runtime_register_regions(analytics_session *session) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_runtime_register_regions");
     uint32_t region_index;
     int32_t error_code;
     uint64_t gate_state;
@@ -400,16 +443,27 @@ int32_t analytics_runtime_register_regions(analytics_session *session) noexcept
         != ft_nullptr
         || (gate_state & FT_ANALYTICS_RUNTIME_GATE_ACTIVE_MASK) != 0U)
         return (FT_ERR_ALREADY_INITIALISED);
+    std::lock_guard<std::mutex> session_lock(session->_mutex);
+    const uint32_t required = static_cast<uint32_t>(analytics_runtime_region::COUNT);
+    if (session->_region_count > FT_ANALYTICS_MAX_REGIONS - required)
+        return (FT_ERR_INVALID_ARGUMENT);
+    const uint32_t first = session->_region_count;
     region_index = 0U;
-    while (region_index < static_cast<uint32_t>(
-            analytics_runtime_region::COUNT))
+    while (region_index < required)
     {
-        error_code = session->register_region(
+        error_code = session->register_region_locked(
             analytics_runtime_region_name(
                 static_cast<analytics_runtime_region>(region_index)),
             "libft_runtime", &g_analytics_runtime_region_ids[region_index]);
         if (error_code != FT_ERR_SUCCESS)
+        {
+            while (session->_region_count > first)
+            {
+                session->_region_count--;
+                session->_regions[session->_region_count].registered = FT_FALSE;
+            }
             return (error_code);
+        }
         region_index += 1U;
     }
     g_analytics_runtime_session.store(session, std::memory_order_release);
@@ -560,9 +614,10 @@ int32_t analytics_session::initialize(
 {
     uint32_t index;
 
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state, "analytics_session::initialize",
+            "called while object is already initialised");
     std::lock_guard<std::mutex> lock(this->_mutex);
-    if (this->_initialised_state == 2U)
-        return (FT_ERR_INVALID_STATE);
     index = 0U;
     while (index < FT_ANALYTICS_MAX_REGIONS)
     {
@@ -592,7 +647,10 @@ int32_t analytics_session::initialize(
     this->_buffer_count = configuration.buffer_count;
     if (this->_buffer_count == 0U)
         this->_buffer_count = FT_ANALYTICS_EXPORT_BUFFER_COUNT;
-    if (this->_buffer_count > FT_ANALYTICS_MAX_EXPORT_BUFFER_COUNT)
+    if (this->_buffer_count > FT_ANALYTICS_MAX_EXPORT_BUFFER_COUNT
+        || (configuration.output_format != analytics_output_format::NONE
+            && configuration.output_format != analytics_output_format::CSV
+            && configuration.output_format != analytics_output_format::JSONL))
     {
         this->_initialised_state = 1U;
         return (FT_ERR_INVALID_ARGUMENT);
@@ -675,7 +733,7 @@ int32_t analytics_session::initialize(
         if (this->_world_output_file == ft_nullptr)
         {
             if (this->_output_file != ft_nullptr)
-                std::fclose(this->_output_file);
+                analytics_close_file(this->_output_file);
             cma_free(this->_export_buffers);
             this->_export_buffers = ft_nullptr;
             this->_output_file = ft_nullptr;
@@ -693,9 +751,9 @@ int32_t analytics_session::initialize(
         if (exporter_error != FT_ERR_SUCCESS)
         {
             if (this->_output_file != ft_nullptr)
-                std::fclose(this->_output_file);
+                analytics_close_file(this->_output_file);
             if (this->_world_output_file != ft_nullptr)
-                std::fclose(this->_world_output_file);
+                analytics_close_file(this->_world_output_file);
             this->_output_file = ft_nullptr;
             this->_world_output_file = ft_nullptr;
             cma_free(this->_export_buffers);
@@ -734,20 +792,20 @@ int32_t analytics_session::destroy() noexcept
     this->_frame_duration_total = 0U;
     if (this->_output_file != ft_nullptr)
     {
-        if (std::fflush(this->_output_file) != 0
+        if (analytics_flush_file(this->_output_file) != 0
             && stop_error == FT_ERR_SUCCESS)
             stop_error = FT_ERR_IO;
-        if (std::fclose(this->_output_file) != 0
+        if (analytics_close_file(this->_output_file) != 0
             && stop_error == FT_ERR_SUCCESS)
             stop_error = FT_ERR_IO;
         this->_output_file = ft_nullptr;
     }
     if (this->_world_output_file != ft_nullptr)
     {
-        if (std::fflush(this->_world_output_file) != 0
+        if (analytics_flush_file(this->_world_output_file) != 0
             && stop_error == FT_ERR_SUCCESS)
             stop_error = FT_ERR_IO;
-        if (std::fclose(this->_world_output_file) != 0
+        if (analytics_close_file(this->_world_output_file) != 0
             && stop_error == FT_ERR_SUCCESS)
             stop_error = FT_ERR_IO;
         this->_world_output_file = ft_nullptr;
@@ -767,19 +825,19 @@ int32_t analytics_session::destroy() noexcept
 
 int32_t analytics_session::start_exporter() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::start_exporter");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
     return (this->start_exporter_internal());
 }
 
 int32_t analytics_session::set_world_active(ft_bool active) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::set_world_active");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
     if (active == FT_FALSE)
         this->_world_active = FT_FALSE;
     else
@@ -801,6 +859,8 @@ uint64_t analytics_session::clock_now() const noexcept
 
 uint64_t analytics_session::now_nanoseconds() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::now_nanoseconds");
     return (this->clock_now());
 }
 
@@ -814,6 +874,11 @@ int32_t analytics_session::start_exporter_internal() noexcept
     this->_export_stop = FT_FALSE;
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        analytics_io.worker_attempts++;
+        if (analytics_io.fail_worker_start)
+            throw std::bad_alloc();
+#endif
         this->_export_thread = std::thread(&analytics_session::export_worker_main,
             this);
     }
@@ -849,18 +914,18 @@ void analytics_session::export_worker_main() noexcept
         this->_export_condition.wait(lock, [this]() noexcept
         {
             return (this->_export_stop != FT_FALSE
-                || this->_completed_buffer_count != 0U);
+                || this->_completed_buffer_count != 0U
+                || (this->_buffer_count == 1U && this->_export_buffers[0].frame_count != 0U));
         });
         if (this->_export_stop != FT_FALSE)
             break ;
         lock.unlock();
-        if (this->flush_exports() != FT_ERR_SUCCESS)
-            this->_export_error.store(FT_ERR_IO, std::memory_order_release);
+        // The drain records the specific error, including serialization failures.
+        (void)this->flush_exports();
         lock.lock();
     }
     lock.unlock();
-    if (this->flush_exports() != FT_ERR_SUCCESS)
-        this->_export_error.store(FT_ERR_IO, std::memory_order_release);
+    (void)this->flush_exports();
     return ;
 }
 
@@ -911,8 +976,16 @@ int32_t analytics_session::write_trace_to_output(
 int32_t analytics_session::register_region(const char *name,
     const char *category, uint32_t *region_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::register_region");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
+    return (this->register_region_locked(name, category, region_id));
+}
+
+int32_t analytics_session::register_region_locked(const char *name,
+    const char *category, uint32_t *region_id) noexcept
+{
     if (this->_initialised_state != 2U || name == ft_nullptr
         || region_id == ft_nullptr || this->_region_count
             >= FT_ANALYTICS_MAX_REGIONS)
@@ -938,10 +1011,10 @@ int32_t analytics_session::register_region(const char *name,
 int32_t analytics_session::set_export_callback(
     analytics_export_callback callback, void *user_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::set_export_callback");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
     this->_export_callback = callback;
     this->_export_user_data = user_data;
     return (FT_ERR_SUCCESS);
@@ -950,10 +1023,10 @@ int32_t analytics_session::set_export_callback(
 int32_t analytics_session::set_trace_callback(analytics_trace_callback callback,
     void *user_data) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::set_trace_callback");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
     this->_trace_callback = callback;
     this->_trace_user_data = user_data;
     return (FT_ERR_SUCCESS);
@@ -961,8 +1034,8 @@ int32_t analytics_session::set_trace_callback(analytics_trace_callback callback,
 
 int32_t analytics_session::set_enabled(ft_bool enabled) noexcept
 {
-    if (this->_initialised_state != 2U)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::set_enabled");
     if (enabled == FT_FALSE)
         this->_enabled.store(FT_FALSE, std::memory_order_release);
     else
@@ -997,6 +1070,8 @@ void analytics_session::record_region_sample_locked(uint32_t region_id,
 int32_t analytics_session::record_scope(uint32_t region_id,
     uint64_t inclusive_nanoseconds, uint64_t exclusive_nanoseconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::record_scope");
     this->_mutex.lock();
     if (this->_initialised_state != 2U
         || this->_enabled.load(std::memory_order_acquire) == FT_FALSE
@@ -1048,6 +1123,8 @@ int32_t analytics_session::record_scope_batch(const uint32_t *region_ids,
     const uint64_t *inclusive_nanoseconds,
     const uint64_t *exclusive_nanoseconds, uint32_t count) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::record_scope_batch");
     if (count > FT_ANALYTICS_MAX_THREAD_EVENTS
         || ((region_ids == ft_nullptr || inclusive_nanoseconds == ft_nullptr
             || exclusive_nanoseconds == ft_nullptr) && count != 0U))
@@ -1075,6 +1152,8 @@ int32_t analytics_session::record_thread_scopes(const analytics_thread_state &th
 
 int32_t analytics_session::note_dropped_scope() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::note_dropped_scope");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
     if (this->_initialised_state != 2U
@@ -1087,6 +1166,8 @@ int32_t analytics_session::note_dropped_scope() noexcept
 int32_t analytics_session::get_region_statistics(uint32_t region_id,
     analytics_region_statistics *statistics) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::get_region_statistics");
     uint64_t samples[FT_ANALYTICS_MAX_SAMPLES];
     uint32_t sample_count;
     analytics_region_statistics result;
@@ -1115,6 +1196,8 @@ int32_t analytics_session::get_region_statistics(uint32_t region_id,
 int32_t analytics_session::get_region_name(uint32_t region_id,
     const char **name) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::get_region_name");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
     if (this->_initialised_state != 2U || name == ft_nullptr
@@ -1128,6 +1211,8 @@ int32_t analytics_session::get_region_name(uint32_t region_id,
 int32_t analytics_session::get_region_percentile(uint32_t region_id,
     uint32_t percentile, uint64_t *nanoseconds) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::get_region_percentile");
     uint64_t samples[FT_ANALYTICS_MAX_SAMPLES];
     uint32_t sample_count;
     {
@@ -1242,12 +1327,16 @@ int32_t analytics_session::rotate_active_buffer_locked() noexcept
 int32_t analytics_session::publish_frame(
     const analytics_frame_statistics &frame) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::publish_frame");
     return (this->publish_frame(frame, this->is_world_active()));
 }
 
 int32_t analytics_session::publish_frame(
     const analytics_frame_statistics &frame, ft_bool world_active) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::publish_frame");
     analytics_frame_statistics enriched_frame;
     uint32_t index;
     int32_t result;
@@ -1269,8 +1358,9 @@ int32_t analytics_session::publish_frame(
             export_frame = FT_FALSE;
         rotated = FT_FALSE;
         if (export_frame != FT_FALSE
-            && this->_export_buffers[this->_active_buffer_index].frame_count
-            >= this->_frame_capacity)
+            && (this->_active_buffer_index == this->_exporter_buffer_index
+                || this->_export_buffers[this->_active_buffer_index].frame_count
+                    >= this->_frame_capacity))
         {
             if (this->rotate_active_buffer_locked() != FT_ERR_SUCCESS)
             {
@@ -1330,7 +1420,8 @@ int32_t analytics_session::publish_frame(
              * retry the handoff under the configured overflow policy.
              */
             if (this->_exporter_started != FT_FALSE
-                && this->rotate_active_buffer_locked() == FT_ERR_SUCCESS)
+                && (this->_buffer_count == 1U
+                    || this->rotate_active_buffer_locked() == FT_ERR_SUCCESS))
                 rotated = FT_TRUE;
         }
         result = FT_ERR_SUCCESS;
@@ -1343,6 +1434,8 @@ int32_t analytics_session::publish_frame(
 int32_t analytics_session::get_latest_frame(
     analytics_frame_statistics *frame) const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::get_latest_frame");
     std::lock_guard<std::mutex> lock(this->_mutex);
 
     if (this->_initialised_state != 2U || frame == ft_nullptr)
@@ -1356,6 +1449,8 @@ int32_t analytics_session::get_latest_frame(
 int32_t analytics_session::publish_trace(
     const analytics_trace_event &event) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::publish_trace");
     return (this->publish_trace(event, this->is_world_active()));
 }
 
@@ -1363,7 +1458,8 @@ int32_t analytics_session::enqueue_trace_locked(const analytics_trace_event &eve
     ft_bool world_active, ft_bool &rotated) noexcept
 {
     analytics_export_buffer *active_buffer = &this->_export_buffers[this->_active_buffer_index];
-    if (active_buffer->trace_count >= this->_trace_capacity)
+    if (this->_active_buffer_index == this->_exporter_buffer_index
+        || active_buffer->trace_count >= this->_trace_capacity)
     {
         if (this->rotate_active_buffer_locked() != FT_ERR_SUCCESS)
         {
@@ -1382,6 +1478,8 @@ int32_t analytics_session::enqueue_trace_locked(const analytics_trace_event &eve
 int32_t analytics_session::publish_trace(
     const analytics_trace_event &event, ft_bool world_active) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::publish_trace");
     ft_bool rotated = FT_FALSE;
     this->_mutex.lock();
     if (this->_initialised_state != 2U
@@ -1454,6 +1552,8 @@ ft_bool analytics_session::should_capture_trace(uint64_t frame_number) const
 
 int32_t analytics_session::flush_exports() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "analytics_session::flush_exports");
     this->_export_drain_mutex.lock();
     const int32_t result = this->drain_export_buffers();
     this->_export_drain_mutex.unlock();
@@ -1484,20 +1584,31 @@ int32_t analytics_session::drain_export_buffers() noexcept
             // A callback can reenter flush_exports on the draining thread.
             if (this->_exporter_buffer_index != FT_ANALYTICS_INVALID_BUFFER_INDEX)
                 return (FT_ERR_SUCCESS);
-            if (this->_completed_buffer_count == 0U
-                && this->rotate_active_buffer_locked() != FT_ERR_SUCCESS)
-                break;
-            if (this->_completed_buffer_count == 0U)
-                break;
-            export_buffer_index = this->_completed_buffer_indices[0];
-            event_index = 1U;
-            while (event_index < this->_completed_buffer_count)
+            // With one buffer, lend it directly to the drain until callbacks finish.
+            if (this->_buffer_count == 1U)
             {
-                this->_completed_buffer_indices[event_index - 1U]
-                    = this->_completed_buffer_indices[event_index];
-                event_index += 1U;
+                if (this->_export_buffers[0].frame_count == 0U
+                    && this->_export_buffers[0].trace_count == 0U)
+                    break ;
+                export_buffer_index = 0U;
             }
-            this->_completed_buffer_count -= 1U;
+            else
+            {
+                if (this->_completed_buffer_count == 0U
+                    && this->rotate_active_buffer_locked() != FT_ERR_SUCCESS)
+                    break;
+                if (this->_completed_buffer_count == 0U)
+                    break;
+                export_buffer_index = this->_completed_buffer_indices[0];
+                event_index = 1U;
+                while (event_index < this->_completed_buffer_count)
+                {
+                    this->_completed_buffer_indices[event_index - 1U]
+                        = this->_completed_buffer_indices[event_index];
+                    event_index += 1U;
+                }
+                this->_completed_buffer_count -= 1U;
+            }
             this->_exporter_buffer_index = export_buffer_index;
             export_callback = this->_export_callback;
             export_user_data = this->_export_user_data;
@@ -1660,6 +1771,7 @@ int32_t analytics_now_nanoseconds(uint64_t *timestamp) noexcept
 int32_t analytics_begin_frame(analytics_session *session,
     uint64_t frame_number) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_begin_frame");
     analytics_thread_state *thread_state;
 
     if (session == ft_nullptr || session->is_enabled() == FT_FALSE)
@@ -1684,6 +1796,7 @@ int32_t analytics_begin_frame(analytics_session *session,
 
 int32_t analytics_end_frame(analytics_session *session) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_end_frame");
     analytics_thread_state *thread_state;
     analytics_frame_statistics frame;
     uint64_t end_nanoseconds;
@@ -1721,6 +1834,7 @@ int32_t analytics_end_frame(analytics_session *session) noexcept
 
 int32_t analytics_end_thread_frame(analytics_session *session) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_end_thread_frame");
     analytics_thread_state *thread_state;
     analytics_frame_statistics frame;
     int32_t record_error;
@@ -1757,6 +1871,7 @@ int32_t analytics_end_thread_frame(analytics_session *session) noexcept
 int32_t analytics_begin_scope(analytics_session *session,
     uint32_t region_id) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_begin_scope");
     uint64_t start_nanoseconds;
 
     if (session == ft_nullptr)
@@ -1769,6 +1884,7 @@ int32_t analytics_begin_scope(analytics_session *session,
 int32_t analytics_begin_scope_at(analytics_session *session,
     uint32_t region_id, uint64_t start_nanoseconds) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_begin_scope_at");
     analytics_thread_state *thread_state;
 
     if (session == ft_nullptr || session->is_enabled() == FT_FALSE)
@@ -1800,6 +1916,7 @@ int32_t analytics_begin_scope_at(analytics_session *session,
 
 int32_t analytics_end_scope(analytics_session *session) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_end_scope");
     uint64_t end_nanoseconds;
 
     if (session == ft_nullptr)
@@ -1812,6 +1929,7 @@ int32_t analytics_end_scope(analytics_session *session) noexcept
 int32_t analytics_end_scope_at(analytics_session *session,
     uint64_t end_nanoseconds) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_end_scope_at");
     analytics_thread_state *thread_state;
     analytics_scope_frame scope;
     uint64_t inclusive_nanoseconds;
@@ -1861,6 +1979,7 @@ int32_t analytics_end_scope_at(analytics_session *session,
 int32_t analytics_begin_flow(analytics_session *session, uint64_t flow_id,
     uint32_t region_id, analytics_flow_token *token) noexcept
 {
+    analytics_session_guard::require_active(session, "analytics_begin_flow");
     const char *region_name;
 
     if (session == ft_nullptr || token == ft_nullptr || flow_id == 0U
@@ -1906,6 +2025,10 @@ int32_t analytics_end_flow(const analytics_flow_token &token) noexcept
 int32_t analytics_export_frame_json(const analytics_session &session,
     const analytics_frame_statistics &frame, ft_string *output) noexcept
 {
+    analytics_session_guard::require_active(&session, "analytics_export_frame_json session");
+    if (output != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(output->get_lifecycle_state(),
+            "analytics_export_frame_json output");
     if (output == ft_nullptr || frame.breakdown_count > FT_ANALYTICS_MAX_FRAME_BREAKDOWN)
         return (FT_ERR_INVALID_ARGUMENT);
     ft_string temporary;
@@ -1944,6 +2067,10 @@ int32_t analytics_export_trace_json(const analytics_session &session,
     const analytics_trace_event *events, uint32_t event_count,
     ft_string *output) noexcept
 {
+    analytics_session_guard::require_active(&session, "analytics_export_trace_json session");
+    if (output != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(output->get_lifecycle_state(),
+            "analytics_export_trace_json output");
     if (output == ft_nullptr || (events == ft_nullptr && event_count != 0U))
         return (FT_ERR_INVALID_ARGUMENT);
     ft_string temporary;
@@ -1975,6 +2102,10 @@ int32_t analytics_export_trace_json(const analytics_session &session,
 int32_t analytics_export_frame_csv(const analytics_session &session,
     const analytics_frame_statistics &frame, ft_string *output) noexcept
 {
+    analytics_session_guard::require_active(&session, "analytics_export_frame_csv session");
+    if (output != ft_nullptr)
+        errno_abort_if_uninitialised_or_destroyed(output->get_lifecycle_state(),
+            "analytics_export_frame_csv output");
     if (output == ft_nullptr || frame.breakdown_count > FT_ANALYTICS_MAX_FRAME_BREAKDOWN)
         return (FT_ERR_INVALID_ARGUMENT);
     ft_string temporary;

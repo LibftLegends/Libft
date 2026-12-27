@@ -1,5 +1,7 @@
 # Observability task scheduler bridge failure stages
 
+**All cases on this page passed.** See the [Observability results](observability_batch.md) for individual tests, platform coverage and fixes. The original findings and missing counts below describe the pre-fix baseline.
+
 The [bridge implementation](../../Modules/Observability/observability_task_scheduler_bridge.cpp) owns a plain mutex, map and one scheduler trace registration. The [registered bridge tests](../../Test/Test/test_observability_task_scheduler_bridge.cpp) exercise valid asynchronous/cancelled events and initialization races. The [scheduler trace registry](../../Modules/Threading/threading_task_scheduler_tracing.cpp) uses an inline vector and copies callbacks before invoking them. The [map implementation](../../Modules/Template/unordered_map.hpp) acquires element buffer, occupancy buffer and an optional mutex during setup.
 
 First-use faults need distinct native child invocations because bridge setup currently uses `pthread_once`. The current once semantics after a failed attempt are a separate retry-policy question. Verify exact allocator requests with the CMA controller and use named plain/recursive allocation overrides for each native mutex. Do not rely on a cap that might reject the earlier bridge mutex or another thread's setup. For span insertion, emit small deterministic events into a registry with just the bridge callback so allocating an emitter snapshot cannot consume the map fault.

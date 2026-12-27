@@ -1,5 +1,7 @@
 # System_utils file descriptor I/O coverage
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md#descriptor-io) are recorded separately from this original audit.
+
 Scope: public `su_open[_with_error]`, `su_read[_with_error]`, `su_write[_with_error]`, and `su_close`, including their direct native shim calls and cross-module consumers. I read the authoritative `Libft/AGENTS.md` System_utils compatibility exception, module README/API, wrapper implementations, the complete `test_system_utils_file_io.cpp` cases, and the named cross-consumer tests below. No code/tests were changed or run.
 
 ## Contract and call path
@@ -22,7 +24,7 @@ Statuses: **C** = current assertion directly or through a named consumer covers 
 | IO-C02 | `su_read_with_error` → native success | Same test opens read-only; asserts one byte, `FT_ERR_SUCCESS`, and byte contents. | C |
 | IO-M01 | `su_read_with_error` null error output | Source immediately returns `-1` when `error_code_out == nullptr`; no direct test asserts no I/O/consistent invalid-output result. | M |
 | IO-M02 | `su_read_with_error` with null buffer | `cmp_read` rejects a null buffer; no direct `su_read_with_error` assertion checks `-1` and `FT_ERR_INVALID_ARGUMENT` in the output. | M |
-| IO-M23 | `su_read_with_error` with count above native limit | `cmp_read` rejects count greater than `FT_INT32_MAX`; no direct wrapper assertion checks `-1` and `FT_ERR_OUT_OF_RANGE` in the output. | M |
+| IO-M23 | `su_read_with_error` with count above native limit | `cmp_read` rejects count greater than `FT_INT32_MAX` on Windows or the maximum `ssize_t` on POSIX; no direct wrapper assertion checks `-1` and `FT_ERR_OUT_OF_RANGE` in the output. | M |
 | IO-P01 | `su_read_internal` retry on `EINTR` / `EAGAIN` | The retry branch is present, but no read-side syscall/interrupt hook exists. Native pipe timing/signals would not reliably isolate each retry site. | P |
 | IO-C03 | `su_write` zero-progress failure | `test_system_utils_file_io.cpp:test_su_write_reports_zero_progress` installs a callback that returns zero; asserts `-1` and exactly one hook call. It uses the legacy no-error-output wrapper. | C |
 | IO-C04 | `su_write_with_error` `EAGAIN` retry exhaustion | `test_system_utils_file_io.cpp:test_su_write_limits_would_block_retries` callback returns `EAGAIN` on calls 1–11; asserts `-1`, 11 calls, and mapped `EAGAIN` output. This proves ten retries after the first attempt. | C |

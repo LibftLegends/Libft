@@ -7,6 +7,7 @@
 #include "../Basic/limits.hpp"
 
 #ifdef LIBFT_TEST_BUILD
+thread_local t_su_read_syscall_hook g_su_read_for_test = ft_nullptr;
 static std::atomic<t_su_write_syscall_hook> g_su_write_syscall_hook{ft_nullptr};
 
 void    su_set_write_syscall_hook(t_su_write_syscall_hook hook)
@@ -45,8 +46,15 @@ static int64_t su_read_internal(int32_t file_descriptor, void *buffer,
     {
         int64_t bytes_read_value;
         int32_t system_error;
-        const int32_t error_code = cmp_read(file_descriptor, buffer, count,
-            &bytes_read_value, &system_error);
+        int32_t error_code;
+#ifdef LIBFT_TEST_BUILD
+        if (g_su_read_for_test)
+            error_code = g_su_read_for_test(file_descriptor, buffer, count,
+                &bytes_read_value, &system_error);
+        else
+#endif
+            error_code = cmp_read(file_descriptor, buffer, count,
+                &bytes_read_value, &system_error);
         if (error_code_out != ft_nullptr)
             *error_code_out = error_code;
         if (error_code == FT_ERR_SUCCESS)
@@ -115,7 +123,10 @@ static int64_t su_write_internal(int32_t file_descriptor,
             if (write_result < 0)
             {
                 system_error = errno;
-                error_code = cmp_map_system_error_to_ft(system_error);
+                if (system_error == EIO)
+                    error_code = FT_ERR_IO;
+                else
+                    error_code = cmp_map_system_error_to_ft(system_error);
                 if (error_code == FT_ERR_SUCCESS)
                     error_code = FT_ERR_IO;
             }

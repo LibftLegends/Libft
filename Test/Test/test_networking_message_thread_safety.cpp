@@ -506,10 +506,25 @@ FT_TEST(test_networking_message_transport_serializes_concurrent_send_close)
 
 FT_TEST(test_networking_message_transport_start_racing_destroy_is_safe)
 {
-    networking_test_idle_datagram_io io;
+    struct starting_io : networking_test_idle_datagram_io
+    {
+        mutable std::atomic<ft_bool> starting{FT_FALSE};
+        std::atomic<ft_bool> destroying{FT_FALSE};
+
+        int32_t worker_read_descriptor() const noexcept override
+        {
+            // start_worker holds the transport lock. Wait for destroy to contend for it.
+            this->starting.store(FT_TRUE);
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (!this->destroying.load() && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::yield();
+            if (!this->destroying.load())
+                this->starting.store(FT_FALSE);
+            return (-1);
+        }
+    } io;
     networking_message_transport_config configuration;
     networking_message_transport transport;
-    std::atomic<ft_bool> begin_lifecycle(FT_FALSE);
     std::atomic<int32_t> start_result(FT_ERR_INTERNAL);
     std::atomic<int32_t> destroy_result(FT_ERR_INTERNAL);
     std::thread starter;
@@ -521,21 +536,30 @@ FT_TEST(test_networking_message_transport_start_racing_destroy_is_safe)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, transport.initialize(configuration, io));
     starter = std::thread([&]() noexcept
     {
-        while (begin_lifecycle.load(std::memory_order_acquire) == FT_FALSE)
-            std::this_thread::yield();
         start_result.store(transport.start_worker(), std::memory_order_release);
         return ;
     });
     destroyer = std::thread([&]() noexcept
     {
-        while (begin_lifecycle.load(std::memory_order_acquire) == FT_FALSE)
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!io.starting.load() && std::chrono::steady_clock::now() < deadline)
             std::this_thread::yield();
+        static thread_local starting_io *observed;
+        observed = &io;
+        const auto previous = pt_recursive_mutex_attempt_for_test;
+        pt_recursive_mutex_attempt_for_test = [](const pt_recursive_mutex *) -> int32_t
+        {
+            observed->destroying.store(FT_TRUE);
+            return (FT_ERR_SUCCESS);
+        };
         destroy_result.store(transport.destroy(), std::memory_order_release);
+        pt_recursive_mutex_attempt_for_test = previous;
+        observed = ft_nullptr;
         return ;
     });
-    begin_lifecycle.store(FT_TRUE, std::memory_order_release);
     starter.join();
     destroyer.join();
+    FT_ASSERT(io.starting.load() && io.destroying.load());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destroy_result.load(std::memory_order_acquire));
     FT_ASSERT(start_result.load(std::memory_order_acquire) == FT_ERR_SUCCESS
         || start_result.load(std::memory_order_acquire) == FT_ERR_THREAD_BUSY

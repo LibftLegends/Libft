@@ -1,5 +1,7 @@
 # YAML broader review
 
+[Reconciled 110 earlier checklist registrations](yaml_reconciliation.md). The 31 earlier lifecycle cases remain separate.
+
 The broader source and registered-test review is complete for the six compiled files in the [YAML manifest](../../mk/modules/YAML.mk). The [initial lifecycle ledger](yaml_document.md) and [ownership follow-up](yaml_owner_broader_followup.md) account for 56 previously accepted cases.
 
 | Follow-up | Additional cases |

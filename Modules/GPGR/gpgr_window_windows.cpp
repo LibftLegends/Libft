@@ -1,13 +1,19 @@
 #if defined(_WIN32)
 
 #include "gpgr_window_windows.hpp"
+#include "gpgr_window_test_hooks.hpp"
 #include "../Basic/basic.hpp"
+#include "../Compatebility/compatebility_internal.hpp"
 #include "../Errno/errno_internal.hpp"
 
 #define WIN32_LEAN_AND_MEAN
 
 class ft_gpu_window_windows : public ft_gpu_window
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#endif
+    int32_t release_native() noexcept;
     HWND _hwnd;
     HDC _dc;
     HGLRC _ctx;
@@ -125,6 +131,19 @@ class ft_gpu_window_windows : public ft_gpu_window
         }
 };
 
+#ifdef LIBFT_TEST_BUILD
+gpgr_window_snapshot gpgr_window_inspect(const ft_gpu_window &owner) noexcept
+{
+    const auto &window = static_cast<const ft_gpu_window_windows &>(owner);
+    return (gpgr_window_snapshot{window._hwnd, window._dc, window._ctx, window._initialised_state});
+}
+
+ft_size_t gpgr_window_owner_size() noexcept
+{
+    return (sizeof(ft_gpu_window_windows));
+}
+#endif
+
 static LRESULT CALLBACK gpgr_window_proc(HWND hwnd, UINT msg, WPARAM wparam,
     LPARAM lparam)
 {
@@ -195,7 +214,7 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = class_name;
 
-    if (RegisterClassA(&wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+    if (GPW_NATIVE(RegisterClassA)(&wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         return (FT_FALSE);
 
     DWORD style;
@@ -213,7 +232,8 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
     else
         style = WS_OVERLAPPEDWINDOW;
     RECT rect = {0, 0, width, height};
-    AdjustWindowRect(&rect, style, FALSE);
+    if (!GPW_NATIVE(AdjustWindowRect)(&rect, style, FALSE))
+        return (FT_FALSE);
 
     this->_width = width;
     this->_height = height;
@@ -231,7 +251,7 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
         window_y = 0;
     }
 
-    this->_hwnd = CreateWindowExA(0, class_name, title, style,
+    this->_hwnd = GPW_NATIVE(CreateWindowExA)(0, class_name, title, style,
         window_x, window_y, rect.right - rect.left,
         rect.bottom - rect.top, nullptr, nullptr, instance, this);
     if (this->_hwnd == nullptr)
@@ -240,10 +260,10 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
         return (FT_FALSE);
     }
 
-    this->_dc = GetDC(this->_hwnd);
+    this->_dc = GPW_NATIVE(GetDC)(this->_hwnd);
     if (this->_dc == nullptr)
     {
-        (void)destroy();
+        (void)this->release_native();
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_FALSE);
     }
@@ -259,57 +279,96 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
     pfd.cStencilBits = 8;
     pfd.iLayerType = PFD_MAIN_PLANE;
 
-    int32_t pixel_format = ChoosePixelFormat(this->_dc, &pfd);
-    if (pixel_format == 0 || SetPixelFormat(this->_dc, pixel_format, &pfd) == FALSE)
+    int32_t pixel_format = GPW_NATIVE(ChoosePixelFormat)(this->_dc, &pfd);
+    if (pixel_format == 0 || GPW_NATIVE(SetPixelFormat)(this->_dc, pixel_format, &pfd) == FALSE)
     {
-        (void)destroy();
+        (void)this->release_native();
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_FALSE);
     }
 
-    this->_ctx = wglCreateContext(this->_dc);
-    if (this->_ctx == nullptr || wglMakeCurrent(this->_dc, this->_ctx) == FALSE)
+    this->_ctx = GPW_NATIVE(wglCreateContext)(this->_dc);
+    if (this->_ctx == nullptr || GPW_NATIVE(wglMakeCurrent)(this->_dc, this->_ctx) == FALSE)
     {
-        (void)destroy();
+        (void)this->release_native();
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_FALSE);
     }
 
-    if (gpgr_load_gl_functions() == FT_FALSE)
+    if (GPW_NATIVE(gpgr_load_gl_functions)() == FT_FALSE)
     {
-        (void)destroy();
+        (void)this->release_native();
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_FALSE);
     }
 
-    ShowWindow(this->_hwnd, SW_SHOW);
-    UpdateWindow(this->_hwnd);
+#ifdef LIBFT_TEST_BUILD
+    if (!g_gpgr_window_calls.hidden)
+#endif
+    {
+        ShowWindow(this->_hwnd, SW_SHOW);
+        UpdateWindow(this->_hwnd);
+    }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     return (FT_TRUE);
 }
 
-int32_t ft_gpu_window_windows::destroy() noexcept
+static void gpgr_record_cleanup_error(int32_t &status) noexcept
 {
-    if (this->_ctx != nullptr)
+    const DWORD error = GetLastError();
+    if (status != FT_ERR_SUCCESS)
+        return ;
+    if (error == ERROR_SUCCESS)
+        status = FT_ERR_INTERNAL;
+    else
+        status = cmp_map_system_error_to_ft(static_cast<int32_t>(error));
+}
+
+int32_t ft_gpu_window_windows::release_native() noexcept
+{
+    int32_t status = FT_ERR_SUCCESS;
+    if (this->_ctx != ft_nullptr)
     {
         if (wglGetCurrentContext() == this->_ctx)
-            wglMakeCurrent(nullptr, nullptr);
-        wglDeleteContext(this->_ctx);
-        this->_ctx = nullptr;
+        {
+            SetLastError(ERROR_SUCCESS);
+            if (!GPW_NATIVE(wglMakeCurrent)(ft_nullptr, ft_nullptr))
+                gpgr_record_cleanup_error(status);
+        }
+        SetLastError(ERROR_SUCCESS);
+        if (!GPW_NATIVE(wglDeleteContext)(this->_ctx))
+            gpgr_record_cleanup_error(status);
+        this->_ctx = ft_nullptr;
     }
-    if (this->_dc != nullptr && this->_hwnd != nullptr)
+    if (this->_dc != ft_nullptr && this->_hwnd != ft_nullptr)
     {
-        ReleaseDC(this->_hwnd, this->_dc);
-        this->_dc = nullptr;
+        SetLastError(ERROR_SUCCESS);
+        if (!GPW_NATIVE(ReleaseDC)(this->_hwnd, this->_dc))
+            gpgr_record_cleanup_error(status);
+        this->_dc = ft_nullptr;
     }
-    if (this->_hwnd != nullptr)
+    if (this->_hwnd != ft_nullptr)
     {
         ft_dumb_controls_win32_unregister_capture_window(this->_hwnd);
-        DestroyWindow(this->_hwnd);
-        this->_hwnd = nullptr;
+        SetLastError(ERROR_SUCCESS);
+        if (!GPW_NATIVE(DestroyWindow)(this->_hwnd))
+        {
+            gpgr_record_cleanup_error(status);
+            if (IsWindow(this->_hwnd))
+                (void)SetWindowLongPtrA(this->_hwnd, GWLP_USERDATA, 0);
+        }
+        this->_hwnd = ft_nullptr;
     }
+    return (status);
+}
+
+int32_t ft_gpu_window_windows::destroy() noexcept
+{
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
+    const int32_t status = this->release_native();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (FT_ERR_SUCCESS);
+    return (status);
 }
 
 int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
@@ -327,17 +386,23 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
     if (other_window._initialised_state == FT_CLASS_STATE_INITIALISED
         && this->_ctx != nullptr && wglGetCurrentContext() == this->_ctx)
     {
-        if (!wglMakeCurrent(other_window._dc, other_window._ctx))
-            return (FT_ERR_INTERNAL);
-        if (!gpgr_load_gl_functions())
+        if (!GPW_NATIVE(wglMakeCurrent)(other_window._dc, other_window._ctx))
         {
-            if (wglMakeCurrent(this->_dc, this->_ctx))
-                (void)gpgr_load_gl_functions();
+            (void)this->destroy();
+            return (FT_ERR_INTERNAL);
+        }
+        if (!GPW_NATIVE(gpgr_load_gl_functions)())
+        {
+            (void)this->destroy();
+            // The source still owns the current context. Restore its dispatch table.
+            if (!GPW_NATIVE(gpgr_load_gl_functions)())
+                (void)GPW_NATIVE(wglMakeCurrent)(ft_nullptr, ft_nullptr);
             return (FT_ERR_INTERNAL);
         }
     }
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    const int32_t cleanup_status = this->destroy();
+    if (cleanup_status != FT_ERR_SUCCESS)
+        return (cleanup_status);
     if (other_window._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_hwnd = nullptr;
@@ -355,9 +420,12 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
         return (FT_ERR_SUCCESS);
     }
     SetLastError(ERROR_SUCCESS);
-    if (SetWindowLongPtrA(other_window._hwnd, GWLP_USERDATA,
+    if (GPW_NATIVE(SetWindowLongPtrA)(other_window._hwnd, GWLP_USERDATA,
             reinterpret_cast<LONG_PTR>(this)) == 0 && GetLastError() != ERROR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_INTERNAL);
+    }
     this->_hwnd = other_window._hwnd;
     this->_dc = other_window._dc;
     this->_ctx = other_window._ctx;
@@ -394,6 +462,8 @@ uint32_t ft_gpu_window_windows::primary_press_count() const noexcept
 
 void ft_gpu_window_windows::poll_events() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_window_windows::poll_events");
     MSG msg;
 
     this->_primary_presses = 0U;
@@ -409,6 +479,8 @@ void ft_gpu_window_windows::poll_events() noexcept
 
 void ft_gpu_window_windows::swap_buffers() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_window_windows::swap_buffers");
     if (this->_dc != nullptr)
         SwapBuffers(this->_dc);
 }

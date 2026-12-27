@@ -6,6 +6,7 @@
 #include <atomic>
 #include <mutex>
 #include "../CPP_class/class_string.hpp"
+#include "../Errno/errno.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include "../Template/pair.hpp"
 #include "../Template/vector.hpp"
@@ -31,7 +32,11 @@ struct s_compress_stream_options_snapshot;
 
 class t_compress_stream_options
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         std::size_t                            _input_buffer_size;
         std::size_t                            _output_buffer_size;
         t_compress_stream_progress_callback    _progress_callback;
@@ -45,13 +50,11 @@ class t_compress_stream_options
         std::atomic<ft_bool>                    _thread_safety_enabled;
         mutable std::mutex                      _thread_safety_transition_mutex;
         uint8_t                                 _initialised_state;
-        static const uint8_t                    _state_uninitialised = 0;
-        static const uint8_t                    _state_destroyed = 1;
-        static const uint8_t                    _state_initialised = 2;
 
-        void    abort_lifecycle_error(const char *method_name,
-                    const char *reason) const;
-        void    abort_if_not_initialised(const char *method_name) const;
+        friend void ft_compress_stream_apply_speed_preset(t_compress_stream_options *options);
+        friend void ft_compress_stream_apply_ratio_preset(t_compress_stream_options *options);
+        void    prepare_preset();
+        int     disable_thread_safety(const std::lock_guard<std::mutex> &transition_lock);
         int     lock_for_access() const;
         int     unlock_for_access() const;
 
@@ -91,9 +94,6 @@ class t_compress_stream_options
         Pair<int, int> get_memory_level() const;
         Pair<int, int> get_strategy() const;
         int         snapshot(struct s_compress_stream_options_snapshot *snapshot) const;
-#ifdef LIBFT_TEST_BUILD
-        pt_recursive_mutex *get_mutex_for_validation() const;
-#endif
 };
 
 int              ft_compress_stream_with_options(int input_file_descriptor, int output_file_descriptor, const t_compress_stream_options *options);

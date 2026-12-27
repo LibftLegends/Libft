@@ -1,5 +1,7 @@
 # `ft_bitset` remaining standalone and lifecycle cases
 
+[CPP_class bitset draft registrations](cpp_class_bitset_followup_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static inventory from the native Windows workspace, 2026-12-07. Documentation only; no tests, builds, or source changes. Sources reviewed: `Modules/CPP_class/bitset.hpp`, `Modules/CPP_class/cpp_class_bitset.cpp`, the three direct `FT_TEST` files named below, `AGENTS.md`, and `Docs/missing_test_cases/cpp_bitset_followup.md`. The previous follow-up records ten missing scenarios; this note adds only cases not already listed there. The previously documented no-mutex lock, repeated enable, copy/move into initialized receiver, and destroyed-source copy/move scenarios are not repeated.
 
 ## Existing direct test evidence

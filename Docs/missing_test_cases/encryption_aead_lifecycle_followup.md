@@ -1,5 +1,7 @@
 # AEAD copy, move and state transitions
 
+[Encryption aead lifecycle draft registrations](encryption_aead_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [prior AEAD ledger](encryption.md) specifies ordinary receiver guards and representative copy and move paths. This follow-up splits the remaining typed source and destination cases against the [lifecycle contract](../../AGENTS.md). Use actual initialized contexts, a bounded known-answer fixture and the [native lifecycle child fixture](errno_diagnostic_cases.md). An uninitialized source must abort before destroying a valid receiver. An explicitly destroyed source may propagate its state through lifecycle copy and move. Every case uses a live object, and an inactive source is never represented by a dangling pointer.
 
 U means default uninitialized, D means explicitly destroyed, and I means successfully initialized. For I source transfer use a configured context with a partly processed valid local message. When a destination already holds a context, observe its old EVP handle released once before asserting its new state. Compare source and destination handle identity only while those handles are live.

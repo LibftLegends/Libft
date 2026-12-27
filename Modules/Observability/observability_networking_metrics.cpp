@@ -51,6 +51,8 @@ int32_t observability_networking_metrics_record(const ft_networking_observabilit
         return (FT_ERR_SUCCESS);
 
     ft_networking_observability_sample exported_sample = sample;
+    if (exported_sample.success == FT_FALSE && exported_sample.error_code == FT_ERR_SUCCESS)
+        exported_sample.error_code = FT_ERR_INTERNAL;
     if (exported_sample.error_tag == ft_nullptr)
     {
         if (exported_sample.error_code == FT_ERR_SUCCESS)
@@ -58,8 +60,6 @@ int32_t observability_networking_metrics_record(const ft_networking_observabilit
         else
             exported_sample.error_tag = ft_strerror(exported_sample.error_code);
     }
-    if (exported_sample.success == FT_FALSE && exported_sample.error_code == FT_ERR_SUCCESS)
-        exported_sample.error_code = FT_ERR_INTERNAL;
     exporter(exported_sample);
     return (FT_ERR_SUCCESS);
 }

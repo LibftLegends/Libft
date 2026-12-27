@@ -1,5 +1,9 @@
 # Vector and unordered map case reconciliation
 
+[Template vector draft registrations](template_vector_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Template unordered map owner draft registrations](template_unordered_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This pass admits 41 independent cases. Unordered map contributes 12 lifecycle and 21 ordinary cases. Vector contributes three lifecycle and five ordinary cases. No historical MISSING parent is retired.
 
 ## Unordered map lifecycle

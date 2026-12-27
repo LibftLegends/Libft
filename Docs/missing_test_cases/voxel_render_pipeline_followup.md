@@ -1,5 +1,9 @@
 # Voxel Mesh, Shadow, and Lighting Follow-up
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 Bounded API and FT_TEST inventory for `chunk_mesh`, `voxel_shadow`, and `voxel_light_*` rendering support only. Reviewed `Libft/AGENTS.md`, the public headers and implementations under `Modules/Voxel`, `voxel_registration_and_placement.md`, and every direct mesh, shadow, and lighting test body. Direct bodies inspected: `test_voxel_mesh.cpp` (26 registrations), `test_voxel_shadow.cpp` (3), `test_voxel_lighting.cpp` (19), and `test_voxel_lighting_mesh_boundaries.cpp` (4). No tests, builds, source, or rollups were changed.
 
 Each row is one independent missing FT_TEST outcome. Lifecycle rows use ordinary stack receivers and distinguish U (uninitialized) from D (destroyed) explicitly; where current code conflicts with the shared lifecycle contract, mark the row provisional until the source contract is reconciled. Ordinary rows are valid initialized fixtures or bounded input/fault scenarios.

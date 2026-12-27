@@ -1,5 +1,7 @@
 # Networking HTTP/2 facade and stream follow-up
 
+[Networking HTTP/2 facade and streams draft registrations](networking_h2_facade_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source-only inventory of public HTTP/2 free-function facade behavior and initialized `http2_stream_manager` operations outside the existing `networking_http2.md` lifecycle/guard rows. Reconciled registered bodies in `test_api_request.cpp`, `test_api_http2_streaming.cpp`, and standalone `test_http2_{frame_codec,header_codec,settings,stream_append}.cpp`. No code/tests/build/rollup edits or runs. This uses the native Windows source contracts and ordinary valid local fixtures; no malformed protocol or exploit reproduction is proposed.
 
 Cross-prefix coverage credited: API-prefixed tests already verify frame and header round trips (`test_http2_frame_roundtrip`, `test_http2_header_compression_roundtrip`), normal stream append/read/close, flow control, priority reassignment, and settings application. Standalone tests add exact wire bytes, truncated decode state preservation, header allocation failure/retry, stream append allocation rollback/retry, stream close/removal behavior, and ALPN configuration. The API streaming integration has a successful local server fixture in `test_api_http_plain_http2_streaming_success`; `test_api_request_http2_plain_fallback` covers the HTTP/1 fallback path. These do not assert the additional rows below.

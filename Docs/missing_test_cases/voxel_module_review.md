@@ -1,5 +1,9 @@
 # Voxel broader review
 
+[Completed implementation and verification](voxel_implementation_batch.md) / [Test names by case ID](voxel_implementation_index.md)
+
+The original review below records the planning baseline.
+
 The broader review matches public declarations and the relevant test bodies for generation, configuration, coordinate ownership, persistence, runtime registration, mesh, lighting and shadow processing. The Game-side chunk/region owner tests belong to Game. Tests of Voxel functions that accept those owners belong here.
 
 | Checklist | Lifecycle and ownership | Ordinary regressions | Accepted additions |
@@ -14,6 +18,6 @@ The broader review matches public declarations and the relevant test bodies for 
 | [Generation runtime entry points and config arguments](voxel_generation_runtime_arguments.md) | 76 | 0 | 76 |
 | **Total** | **602** | **108** | **710** |
 
-The 49 registry/placement cases replace the earlier 17-row slice. An exact native read case replaces the remaining VX-O07 grouped entry, and the audited configuration guard and state cases replace VX-L13. VX-O06 and VX-O08 were previously replaced. Eight named existing registrations need changes in the configuration, scripting, coordinate and JSON evidence. Use the registration reconciliation for their identities.
+The 49 registry/placement cases replace the earlier 17-row slice. An exact native read case replaces the remaining VX-O07 grouped entry, and the audited configuration guard and state cases replace VX-L13. VX-O06 and VX-O08 were previously replaced. Eight named existing registrations received corrections in the configuration, scripting, coordinate and JSON evidence. Use the registration reconciliation for their identities.
 
-The coordinate setter can partially commit when the second axis is invalid or fails allocation. Configuration receivers and required lifecycle arguments need consistent guard order, before allocations, callbacks or output changes. The lighting getter currently derives a section index without checking the coordinate bounds used by the setter. Probe real objects and the named allocation or native call stages. Binary-file atomic replacement and the behavior of an invalid section-index reference remain design decisions. Native Windows builds and execution follow the review checkpoint.
+The coordinate setter now preserves both axes and the cached hash on invalid input or allocation failure. Generation guards run before callbacks or output changes. Out-of-bounds light samples return zero. Binary-file atomic replacement and the behavior of an invalid section-index reference remain outside this batch.

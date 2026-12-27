@@ -2,6 +2,10 @@
 #include "../../Modules/GPGR/ft_gpu_window.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
+#if defined(_WIN32) && defined(LIBFT_TEST_BUILD)
+# include "../../Modules/GPGR/gpgr_window_test_hooks.hpp"
+#endif
+
 static ft_gpu_window *g_gpgr_test_window_pointer = nullptr;
 
 static int32_t gpgr_window_expect_uninitialised_abort(
@@ -104,6 +108,9 @@ FT_TEST(test_gpgr_window_destroy_is_safe_before_initialization)
     FT_ASSERT(window_pointer != nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, window_pointer->destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, window_pointer->destroy());
+#if defined(_WIN32) && defined(LIBFT_TEST_BUILD)
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, gpgr_window_inspect(*window_pointer).state);
+#endif
     delete window_pointer;
     return (1);
 }
@@ -133,10 +140,25 @@ FT_TEST(test_gpgr_window_uninitialised_mouse_getters_abort)
 {
     FT_ASSERT_EQ(1, gpgr_window_expect_uninitialised_abort(
         gpgr_window_get_mouse_x_uninitialised));
+    return (1);
+}
+
+FT_TEST(test_gpgr_window_uninitialised_get_mouse_y_aborts)
+{
     FT_ASSERT_EQ(1, gpgr_window_expect_uninitialised_abort(
         gpgr_window_get_mouse_y_uninitialised));
+    return (1);
+}
+
+FT_TEST(test_gpgr_window_uninitialised_was_mouse_clicked_aborts)
+{
     FT_ASSERT_EQ(1, gpgr_window_expect_uninitialised_abort(
         gpgr_window_was_mouse_clicked_uninitialised));
+    return (1);
+}
+
+FT_TEST(test_gpgr_window_uninitialised_primary_press_count_aborts)
+{
     FT_ASSERT_EQ(1, gpgr_window_expect_uninitialised_abort(
         gpgr_window_primary_press_count_uninitialised));
     return (1);
@@ -196,6 +218,7 @@ FT_TEST(test_gpgr_window_factory_creates_independent_windows)
     return (1);
 }
 
+#if !defined(_WIN32) || !defined(LIBFT_TEST_BUILD)
 FT_TEST(test_gpgr_window_move_destroyed_source)
 {
     ft_gpu_window *source_window;
@@ -212,3 +235,4 @@ FT_TEST(test_gpgr_window_move_destroyed_source)
     delete destination_window;
     return (1);
 }
+#endif

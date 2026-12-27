@@ -1,5 +1,7 @@
 # `ft_file` low-level API test checklist
 
+[CPP_class file owners draft registrations](cpp_class_file_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## Scope and counting rules
 
 This checklist covers `ft_file` lifecycle, descriptor ownership, `open`/`close`, `read`, `write`/`write_buffer`, and `copy_to`/`copy_to_with_buffer`. It does not expand `seek`, formatted `printf`, or thread-safety stress beyond descriptor cleanup on destroy. One row is one independently runnable `FT_TEST` behavior; each MISSING row should become its own registration. Tests may keep multiple assertions together when they prove the same behavior.

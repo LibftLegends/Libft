@@ -79,6 +79,13 @@ int32_t cmp_translate_path_to_portable(const char *path, char **output_path)
     return (cmp_translate_windows_path(path, output_path, '\\', '/', FT_FALSE));
 }
 
+#ifdef LIBFT_TEST_BUILD
+# include "compatebility_directory_test_hooks.hpp"
+# define CMP_DIRECTORY_CALL(name) g_cmp_directory_native.call_##name
+#else
+# define CMP_DIRECTORY_CALL(name) ::name
+#endif
+
 int32_t cmp_get_temp_directory(char **output_path)
 {
     char *native_directory;
@@ -89,7 +96,7 @@ int32_t cmp_get_temp_directory(char **output_path)
     if (output_path == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
     *output_path = ft_nullptr;
-    path_length = GetTempPathA(MAX_PATH + 1, windows_temp_directory_path);
+    path_length = CMP_DIRECTORY_CALL(GetTempPathA)(MAX_PATH + 1, windows_temp_directory_path);
     if (path_length > 0 && path_length <= MAX_PATH)
     {
         windows_temp_directory_path[path_length] = '\0';
@@ -99,7 +106,7 @@ int32_t cmp_get_temp_directory(char **output_path)
         *output_path = native_directory;
         return (FT_ERR_SUCCESS);
     }
-    directory = su_getenv("TMPDIR");
+    directory = CMP_DIRECTORY_CALL(su_getenv)("TMPDIR");
     if (directory != ft_nullptr && directory[0] != '\0')
     {
         native_directory = cmp_duplicate_path_string(directory);
@@ -108,7 +115,7 @@ int32_t cmp_get_temp_directory(char **output_path)
         *output_path = native_directory;
         return (FT_ERR_SUCCESS);
     }
-    directory = su_getenv("TEMP");
+    directory = CMP_DIRECTORY_CALL(su_getenv)("TEMP");
     if (directory != ft_nullptr && directory[0] != '\0')
     {
         native_directory = cmp_duplicate_path_string(directory);
@@ -117,7 +124,7 @@ int32_t cmp_get_temp_directory(char **output_path)
         *output_path = native_directory;
         return (FT_ERR_SUCCESS);
     }
-    directory = su_getenv("TMP");
+    directory = CMP_DIRECTORY_CALL(su_getenv)("TMP");
     if (directory != ft_nullptr && directory[0] != '\0')
     {
         native_directory = cmp_duplicate_path_string(directory);

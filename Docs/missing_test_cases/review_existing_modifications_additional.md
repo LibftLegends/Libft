@@ -40,11 +40,11 @@ These correction targets supplement the existing-registration ledgers. Reconcile
 | `test_thread_pool_move_constructor_preserves_execution` | [test_thread_pool.cpp](../../Test/Test/test_thread_pool.cpp#L147) | [Case review](thread_pool_lifecycle.md) |
 | `test_threading_pool_can_retry_after_worker_storage_allocation_fails` | [test_thread_pool.cpp](../../Test/Test/test_thread_pool.cpp#L211) | [Case review](threading_pool_operations_followup.md) |
 | `test_task_scheduler_queue_failure_releases_mutex` | [test_task_scheduler.cpp](../../Test/Test/test_task_scheduler.cpp#L218) | [Case review](threading_scheduler_submission_failures.md) |
-| `test_voxel_generation_config_lifecycle_and_mutator_methods` | [test_voxel_generator.cpp](../../Test/Test/test_voxel_generator.cpp#L2097) | [Case review](voxel_generation_broader_followup.md) |
-| `test_voxel_context_signatures_match_direct_hashes_for_each_policy` | [test_voxel_generator.cpp](../../Test/Test/test_voxel_generator.cpp#L2297) | [Case review](voxel_generation_broader_followup.md) |
-| `test_voxel_generation_context_freezes_world_policy` | [test_voxel_generator.cpp](../../Test/Test/test_voxel_generator.cpp#L2357) | [Case review](voxel_generation_broader_followup.md) |
-| `test_voxel_script_execute_rejects_invalid_arguments` | [test_terrain_script_execute.cpp](../../Test/Test/test_terrain_script_execute.cpp#L57) | [Case review](voxel_generation_broader_followup.md) |
-| `test_voxel_script_execute_uses_custom_runtime_when_selected` | [test_terrain_script_execute.cpp](../../Test/Test/test_terrain_script_execute.cpp#L95) | [Case review](voxel_generation_broader_followup.md) |
-| `test_voxel_runtime_block_registration_loads_assets` | [test_terrain_runtime_blocks.cpp](../../Test/Test/test_terrain_runtime_blocks.cpp#L14) | [Case review](voxel_generation_broader_followup.md) |
+| `test_voxel_generation_config_lifecycle_and_mutator_methods` | [test_voxel_generator.cpp](../../Test/Test/test_voxel_generator.cpp#L2097) | [Corrected](voxel_implementation_batch.md) / [Case review](voxel_generation_broader_followup.md) |
+| `test_voxel_context_signatures_match_direct_hashes_for_each_policy` | [test_voxel_generator.cpp](../../Test/Test/test_voxel_generator.cpp#L2297) | [Corrected](voxel_implementation_batch.md) / [Case review](voxel_generation_broader_followup.md) |
+| `test_voxel_generation_context_freezes_world_policy` | [test_voxel_generator.cpp](../../Test/Test/test_voxel_generator.cpp#L2357) | [Corrected](voxel_implementation_batch.md) / [Case review](voxel_generation_broader_followup.md) |
+| `test_voxel_script_execute_rejects_invalid_arguments` | [test_terrain_script_execute.cpp](../../Test/Test/test_terrain_script_execute.cpp#L57) | [Corrected](voxel_implementation_batch.md) / [Case review](voxel_generation_broader_followup.md) |
+| `test_voxel_script_execute_uses_custom_runtime_when_selected` | [test_terrain_script_execute.cpp](../../Test/Test/test_terrain_script_execute.cpp#L95) | [Corrected](voxel_implementation_batch.md) / [Case review](voxel_generation_broader_followup.md) |
+| `test_voxel_runtime_block_registration_loads_assets` | [test_terrain_runtime_blocks.cpp](../../Test/Test/test_terrain_runtime_blocks.cpp#L14) | [Corrected](voxel_implementation_batch.md) / [Case review](voxel_generation_broader_followup.md) |
 
 **Verified identities:** 42.

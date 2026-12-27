@@ -1,4 +1,6 @@
 #include "rng_internal.hpp"
+#include "rng_provider_test_hooks.hpp"
+#include "rng_sampler_test_hooks.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 #include "../PThread/pthread_internal.hpp"
@@ -11,6 +13,13 @@ std::mt19937 g_random_engine;
 std::atomic<ft_bool> g_random_engine_seeded(FT_FALSE);
 
 static pt_mutex *g_random_engine_mutex = ft_nullptr;
+
+#ifdef LIBFT_TEST_BUILD
+pt_mutex *rng_engine_mutex_for_test()
+{
+    return (g_random_engine_mutex);
+}
+#endif
 
 int32_t rng_enable_random_engine_thread_safety(void)
 {
@@ -82,8 +91,15 @@ void ft_seed_random_engine_with_entropy(void)
     {
         if (g_random_engine_seeded.load(std::memory_order_relaxed) == FT_FALSE)
         {
-            std::random_device random_device;
-            rng_seed_random_engine_unlocked(random_device());
+#ifdef LIBFT_TEST_BUILD
+            if (rng_entropy_for_test)
+                rng_seed_random_engine_unlocked(rng_entropy_for_test());
+            else
+#endif
+            {
+                std::random_device random_device;
+                rng_seed_random_engine_unlocked(random_device());
+            }
         }
     }
     catch (...)

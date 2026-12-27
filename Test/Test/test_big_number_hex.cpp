@@ -136,6 +136,8 @@ FT_TEST(test_big_number_hex_parser_reports_malformed_inputs_with_zero_result)
     return (1);
 }
 
+#include "test_parser_dom_fixture.hpp"
+
 FT_TEST(test_big_number_base_conversion_retries_after_failed_workspace)
 {
     ft_big_number number;
@@ -159,12 +161,23 @@ FT_TEST(test_big_number_base_conversion_retries_after_failed_workspace)
     FT_ASSERT_EQ(0, std::strcmp(number.c_str(), "42"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, number.assign_base(hexadecimal, 16));
 
-    cma_set_alloc_limit(500U);
-    ft_string *failed_format = number.to_string_base(16);
-    const int32_t format_error = number.get_error();
-    cma_set_alloc_limit(0U);
-    delete failed_format;
-    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, format_error);
+    {
+        parser_heap heap;
+        FT_ASSERT(heap.begin());
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, heap.deny());
+        auto *failed = number.to_string_base(16);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, number.get_error());
+        FT_ASSERT_EQ(724U, heap.control.denied_size);
+        FT_ASSERT(failed != ft_nullptr);
+        FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failed->get_error());
+        delete failed;
+        FT_ASSERT_EQ(0U, heap.control.allocation_slots);
+    }
+    auto *retry = number.to_string_base(16);
+    FT_ASSERT(retry != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, retry->get_error());
+    FT_ASSERT_EQ(0, ft_strcmp(retry->c_str(), hexadecimal));
+    delete retry;
     ft_string *formatted = big_number_to_hex_string(number);
     FT_ASSERT(formatted != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, formatted->get_error());

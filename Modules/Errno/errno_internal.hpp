@@ -21,6 +21,8 @@ struct errno_flush_probe
 };
 
 extern thread_local errno_flush_probe *g_errno_flush_probe;
+using errno_lifecycle_observer = void (*)(uint8_t, const char *, const char *) noexcept;
+extern thread_local errno_lifecycle_observer g_errno_lifecycle_observer;
 #endif
 
 int32_t errno_write_stderr(const char *string) noexcept;

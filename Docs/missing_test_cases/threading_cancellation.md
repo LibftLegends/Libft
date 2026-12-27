@@ -1,5 +1,9 @@
 # Cancellation state, source, token and async cases
 
+[Threading asynchronous cancellation draft registrations](threading_async_cancellation_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Threading cancellation owners draft registrations](threading_cancellation_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#threading_cancellation-48) lists 48 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 Evidence comes from [cancellation.hpp](../../Modules/Threading/cancellation.hpp), [threading_cancellation.cpp](../../Modules/Threading/threading_cancellation.cpp), [concurrency.hpp](../../Modules/Threading/concurrency.hpp), [callback tests](../../Test/Test/test_template_cancellation_callbacks.cpp), and [async cancellation tests](../../Test/Test/test_pthread_async_cancellation.cpp). The direct bodies verify one state move from I to U, late token callback, source cancellation and numeric/text error queries already gated on the expected states. Async value tests verify an active token and a pre-cancelled token. Each new ID denotes one test registration. U is default constructed, I is initialized and D follows checked explicit destruction.

@@ -1466,7 +1466,9 @@ int32_t event_loop_lock(event_loop *loop, ft_bool *lock_acquired)
 {
     if (lock_acquired != ft_nullptr)
         *lock_acquired = FT_FALSE;
-    if (loop == ft_nullptr || loop->mutex == ft_nullptr)
+    if (loop == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (loop->mutex == ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     if (pt_mutex_lock_if_not_null(loop->mutex) != FT_ERR_SUCCESS)
         return (FT_ERR_THREAD_BUSY);

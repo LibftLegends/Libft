@@ -1,5 +1,7 @@
 # System_utils process, signal, and environment audit
 
+[Verified cases and platform coverage](system_utils_implementation_batch.md) are recorded separately from this original audit.
+
 Native Windows source-only audit. This sheet supplements [`system_utils_file_io.md`](system_utils_file_io.md) and does not repeat its 39 descriptor/file-I/O scenarios. I read `Libft/AGENTS.md` System_utils compatibility exceptions, [`system_utils.hpp`](../../Modules/System_utils/system_utils.hpp), the module README, selected implementations, and `FT_TEST` bodies. No source/tests/builds were changed or run. The root graph includes `Test/Test/*.cpp` by wildcard in [`global_test_graph.mk`](../../mk/global_test_graph.mk); that is source inclusion only, not evidence that the suite has built or run natively.
 
 ## Environment and home-directory helpers

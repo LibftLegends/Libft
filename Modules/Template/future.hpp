@@ -25,6 +25,13 @@ class ft_future
         static int32_t set_error(int32_t error_code) noexcept;
 
     public:
+        void require_inactive() const noexcept
+        {
+            if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+                errno_abort_lifecycle(this->_initialised_state,
+                    "ft_future::initialize", "already initialised");
+        }
+
         ft_future();
         ft_future(const ft_future &other) = delete;
         ft_future(ft_future &&other) = delete;
@@ -67,6 +74,13 @@ class ft_future<void>
         static int32_t set_error(int32_t error_code) noexcept;
 
     public:
+        void require_inactive() const noexcept
+        {
+            if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+                errno_abort_lifecycle(this->_initialised_state,
+                    "ft_future<void>::initialize", "already initialised");
+        }
+
         ft_future();
         ft_future(const ft_future &other) = delete;
         ft_future(ft_future &&other) = delete;

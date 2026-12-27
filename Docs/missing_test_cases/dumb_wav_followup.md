@@ -1,5 +1,7 @@
 # DUMB WAV loading and sound factory
 
+[DUMB audio and WAV draft registrations](dumb_audio_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These are individual cases for an initialized `ft_sound_clip` and the public sound factory. Use small ordinary PCM files with known sample bytes in a private Windows test directory. For failed reloads, seed the clip with a valid file and verify sample bytes, address, size, capacity and specification are unchanged. Keep fixture preparation outside the fault scope. Observe the targeted call and cleanup before retrying.
 
 ## File and allocation stages

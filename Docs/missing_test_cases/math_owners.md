@@ -1,5 +1,7 @@
 # Math lifecycle owner test ledger
 
+[Math dual number and spline owners draft registrations](math_owner_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows verification on 2026-12-19 covered 115 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#math_owners-115) lists their IDs and registrations and supersedes their original missing labels below.
 
 This document reconciles lifecycle candidates for `ft_dual_number`, `ft_cubic_spline`, and the seven vector/matrix/quaternion resource owners against public declarations, source, `Libft/AGENTS.md`, and actual `FT_TEST` bodies. It is separate from the helper ledger in `math.md`.

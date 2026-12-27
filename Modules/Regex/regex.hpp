@@ -20,6 +20,8 @@ int32_t     regex_search(const char *pattern, const char *text,
 // Counts non-overlapping ECMAScript matches and writes the count on success.
 int32_t     regex_count_matches(const char *pattern, const char *text,
                 ft_size_t *match_count) noexcept;
+// The caller must initialize output and verify success before calling.
+// ft_string::assign enforces the lifecycle state when storing the result.
 int32_t     regex_replace_all(const char *pattern, const char *replacement,
                 const char *text, ft_string *output) noexcept;
 int32_t     regex_capture_count(const char *pattern,

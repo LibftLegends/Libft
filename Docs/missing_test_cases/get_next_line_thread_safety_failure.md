@@ -1,5 +1,7 @@
 # GetNextLine native mutex allocation case
 
+[29 stream cases](get_next_line_stream_batch.md) passed on Windows and Linux, including FND-10h1 and FND-10h2. Earlier findings below describe the audit baseline.
+
 This supplement resolves `FND-10h2` from `missing_test_case_count.md` and the main GetNextLine audit. It is one additional independently runnable GNL test case; `FND-10h1` (outer CMA-backed nothrow wrapper allocation) is already counted separately. No source, test, tracker, or build files were edited or run.
 
 ## Finding

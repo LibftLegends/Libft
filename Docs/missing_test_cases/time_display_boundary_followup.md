@@ -1,5 +1,7 @@
 # Time display and interval boundaries
 
+All [13 display and allocation cases](time_display_batch.md) passed on Windows and Linux.
+
 The existing [parser review](time_format_parse_followup.md) owns interval argument and parser allocation failures. The [formatter allocation review](time_formatter_allocation.md) owns the shared single-string helper. Interval formatting builds both endpoint texts and allocates its resulting string at two separate sites.
 
 | ID | Independent call or failure | Required assertion |

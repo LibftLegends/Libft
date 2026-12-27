@@ -1,5 +1,26 @@
 # PThread workspaces, atomics, and thread utilities
 
+**Writing progress**  All 200 cases have registrations. The [earlier lifecycle batch](lifecycle_implementation_batch_2026-12.md) covers 29. The other 171 are written and await compilation and execution. PML-S03 and PRN-S01/S02 strengthen earlier tests. The five extra registrations splitting the grouped failure test are excluded from the missing-case total.
+
+- [PThread async submission](pthread_async_drafts.md)
+- [PThread rwlock and buffer outcomes](pthread_buffers_drafts.md)
+- [PThread cancel forwarding](pthread_cancel_drafts.md)
+- [PThread condition variable boundaries](pthread_condition_drafts.md)
+- [PThread join and detach](pthread_joins_drafts.md)
+- [PThread mutex utilities](pthread_mutex_drafts.md)
+- [PThread native rwlock boundaries](pthread_native_drafts.md)
+- [PThread thread start](pthread_start_drafts.md)
+- [PThread synchronization outcomes](pthread_synchronization_drafts.md)
+- [PThread lock tracking](pthread_tracking_drafts.md)
+- [PThread atomic and current thread utilities](pthread_utilities_drafts.md)
+- [PThread workspace lifetime](pthread_workspace_drafts.md)
+
+[PThread async submission draft registrations](pthread_async_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[PThread workspace lifetime draft registrations](pthread_workspace_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[PThread atomic and current thread utilities draft registrations](pthread_utilities_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This review adds **24 MISSING cases** (six workspace lifecycle, 18 ordinary) and no historical MISSING retirements. The [workspace template](../../Modules/PThread/pt_thread_workspace.hpp), [current-thread helpers](../../Modules/PThread/pthread_this_thread.cpp), and [atomic and async declarations](../../Modules/PThread/pthread.hpp) were matched to the [rwlock spill body](../../Test/Test/test_pthread_rwlock_reader_spill.cpp), [thread primitive tests](../../Test/Test/test_pthread_thread.cpp), [promise tests](../../Test/Test/test_promise.cpp), and [cancellation tests](../../Test/Test/test_pthread_async_cancellation.cpp).
 
 ## Thread-local workspaces

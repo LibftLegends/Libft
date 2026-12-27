@@ -7,6 +7,10 @@
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_size_t (*stream_write_window_for_test)(const char *, ft_size_t) = ft_nullptr;
+#endif
+
 ft_size_t ft_file_default_buffer_size(void) noexcept
 {
     return (65536);
@@ -33,8 +37,16 @@ int32_t ft_file_stream_copy_into_buffer(ft_file &source_file, ft_file &destinati
         ft_size_t write_offset = 0;
         while (write_offset < static_cast<ft_size_t>(bytes_read))
         {
-            const ssize_t bytes_written = destination_file.write_buffer(buffer + write_offset,
-                static_cast<ft_size_t>(bytes_read) - write_offset);
+            ft_size_t remaining = static_cast<ft_size_t>(bytes_read) - write_offset;
+#ifdef LIBFT_TEST_BUILD
+            if (stream_write_window_for_test)
+            {
+                const ft_size_t window = stream_write_window_for_test(buffer + write_offset, remaining);
+                if (window < remaining)
+                    remaining = window;
+            }
+#endif
+            const ssize_t bytes_written = destination_file.write_buffer(buffer + write_offset, remaining);
             if (bytes_written <= 0)
                 return (-1);
             write_offset += static_cast<ft_size_t>(bytes_written);

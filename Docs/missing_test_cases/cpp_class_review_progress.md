@@ -1,5 +1,57 @@
 # CPP_class broader review progress
 
+[CPP_class file owners draft registrations](cpp_class_file_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class stream mutexes draft registrations](cpp_class_stream_mutexes_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string transfers draft registrations](cpp_class_string_transfers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data buffer diagnostics draft registrations](cpp_class_data_diagnostics_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data records and proxies draft registrations](cpp_class_data_records_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data buffer lifecycle and locks draft registrations](cpp_class_data_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class data buffer ownership draft registrations](cpp_class_data_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class file stream copy draft registrations](cpp_class_stream_copy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class file output streams draft registrations](cpp_class_output_streams_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class file operations draft registrations](cpp_class_file_operations_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class file lifecycle draft registrations](cpp_class_file_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string input streams draft registrations](cpp_class_string_input_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class descriptor input streams draft registrations](cpp_class_fd_input_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class base input streams draft registrations](cpp_class_input_streams_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string buffers draft registrations](cpp_class_string_buffers_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class number owners and queries draft registrations](cpp_class_number_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class number formatting and serialization draft registrations](cpp_class_number_formatting_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class number arithmetic draft registrations](cpp_class_number_arithmetic_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class number arithmetic locks draft registrations](cpp_class_number_arithmetic_locks_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class number proxies draft registrations](cpp_class_number_proxies_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class bitset draft registrations](cpp_class_bitset_followup_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string proxies draft registrations](cpp_class_string_proxies_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string ownership draft registrations](cpp_class_string_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string mutation results draft registrations](cpp_class_string_mutation_results_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string boundaries draft registrations](cpp_class_string_boundaries_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class string accessors draft registrations](cpp_class_string_accessors_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The broader source and registered-test review is complete for the 14 sources and 12 headers in the [build manifest](../../mk/modules/CPP_class.mk). The inventories document the accepted tests, existing fixture work, and unresolved implementation or contract decisions.
 
 | Manifest family | Evidence and progress |

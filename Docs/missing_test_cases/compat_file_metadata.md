@@ -1,5 +1,7 @@
 # Compatebility file metadata and permissions
 
+[Metadata, mutation and rollback results](compat_file_ops_batch.md) are recorded separately from this audit.
+
 This review adds **18 ordinary MISSING cases** and **two existing-body corrections**. No historical MISSING rows are retired.
 
 The [native file-operation adapters](../../Modules/Compatebility/Compatebility_file_ops.cpp) were matched to the [direct file-operation tests](../../Test/Test/test_compatebility_file_ops.cpp), [file type tests](../../Test/Test/test_file_get_type.cpp), [metadata comparison tests](../../Test/Test/test_file_hash_metadata.cpp), and the [File metadata adapter](../../Modules/File/file_metadata.cpp). Use ordinary fixture files or narrowly scoped native-call shims. Seed output before calling the adapter. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

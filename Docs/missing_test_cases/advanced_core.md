@@ -1,5 +1,7 @@
 # Advanced core coverage census
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 Scope: non-UTF public APIs declared by [`advanced.hpp`](../../Modules/Advanced/advanced.hpp). UTF transform/grapheme rows remain in FND-04 and are not recounted. Review is static on the native Windows workspace; no source, tests, or builds changed or run. Test evidence is from individual `FT_TEST` bodies, including cross-prefix files where the body calls the same Advanced symbol.
 
 The count reconciliation below describes the original slice. The [module review](advanced_module_review.md) lists the remaining result-data allocation and formatting cases and maps all compiled sources. The follow-ups specify additional individual cases and fixture corrections. [Allocation and hash](advanced_allocation_helpers.md) · [Numeric conversion](advanced_numeric_followup.md) · [Join and range](advanced_join_range_followup.md) · [Transforms and wide conversion](advanced_transform_followup.md)

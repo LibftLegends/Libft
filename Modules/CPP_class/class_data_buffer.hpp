@@ -195,7 +195,7 @@ int32_t DataBuffer::read_value(ValueType &value) noexcept
         if (input_stream_initialize_error != FT_ERR_SUCCESS)
             return (input_stream_initialize_error);
         input_stream >> value;
-        return (FT_ERR_SUCCESS);
+        return (input_stream.get_error());
     }
 }
 

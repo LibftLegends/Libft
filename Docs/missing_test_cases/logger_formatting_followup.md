@@ -1,5 +1,7 @@
 # Logger formatting, structured fields and redaction cases
 
+[Logger formatting draft registrations](logger_format_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These independently specified cases come from [variadic and standard formatting](../../Modules/Logger/logger_log_vwrite.cpp), [structured emission](../../Modules/Logger/logger_log_structured.cpp), [context capture](../../Modules/Logger/logger_log_context.cpp), and [redaction update](../../Modules/Logger/logger_log_redaction.cpp). The [existing formatting tests](../../Test/Test/test_logger.cpp) cover common escaping, structured filtering, long structured payloads, and one later redaction snapshot rollback. The [context tests](../../Test/Test/test_logger_context_push_field.cpp) already check array growth and rollback after an invalid field.
 
 Use ordinary synthetic strings and isolated local sinks. Reset the Logger globals and thread-local context around each case. For file-descriptor writes use the existing System_utils test hook and match only the fixture descriptor. Use the CMA test controller to select a request and verify its origin and immediate cleanup. Seed an earlier error where asserting a reset to success. The error status is read from the initialized `ft_logger` instance for its void logging methods.

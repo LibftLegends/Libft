@@ -1,5 +1,7 @@
 # Application Credential and Entropy Follow-up
 
+[Application scratch cleanup draft registrations](application_scratch_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: private credential record construction, entropy-backed token scratch cleanup, and borrowed credential lifetime. This source-only inventory reviewed `Libft/AGENTS.md`, `Modules/Application/application_auth_service.hpp/.cpp`, `Modules/Application/README.md`, registered Application auth tests, `Docs/missing_test_cases/application_session_followup.md`, and `Docs/missing_test_cases/application_lifecycle.md`. It excludes public account registration/removal behavior, transaction rows APP-TX01–TX38, and lifecycle rows. No implementation or test files were changed.
 
 ## Existing-body evidence

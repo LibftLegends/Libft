@@ -2,7 +2,7 @@
 #include "../../Modules/Application/application.hpp"
 #include "../../Modules/Filesystem/filesystem.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
-#include "../../Modules/Time/time.hpp"
+#include "test_application_login_clock.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -38,14 +38,6 @@ static int32_t create_application_database(const char *file_path)
     if (std::fclose(file_pointer) != 0)
         return (FT_ERR_IO);
     return (FT_ERR_SUCCESS);
-}
-
-static std::chrono::system_clock::time_point g_test_authentication_clock_time;
-
-static std::chrono::system_clock::time_point
-    test_authentication_clock_now(void)
-{
-    return (g_test_authentication_clock_time);
 }
 
 static ft_bool parse_login_signal_output(const char *output_buffer, ft_string &token_output)
@@ -189,6 +181,7 @@ FT_TEST(test_application_auth_service_login_signal_timeout_and_descriptor_change
         return (1);
     }
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.register_user("bob", "hunter2"));
+    application_login_clock login_clock;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.set_login_signal_token_timeout_seconds(1));
     timeout_seconds = 0;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.get_login_signal_token_timeout_seconds(timeout_seconds));
@@ -222,13 +215,10 @@ FT_TEST(test_application_auth_service_login_signal_timeout_and_descriptor_change
     if (read_result > 0)
         output_buffer_second[static_cast<size_t>(read_result)] = '\0';
     FT_ASSERT_EQ(FT_TRUE, parse_login_signal_output(output_buffer_second, token_string_second));
-    g_test_authentication_clock_time = std::chrono::system_clock::now();
-    time_set_clock_now_hook(test_authentication_clock_now);
-    g_test_authentication_clock_time += std::chrono::seconds(2);
+    login_clock.advance_seconds(2);
     authenticated = FT_TRUE;
     FT_ASSERT_EQ(FT_ERR_NOT_FOUND, service.authenticate_login_signal_one_time_password("bob", token_string_second.c_str(), authenticated));
     FT_ASSERT_EQ(FT_FALSE, authenticated);
-    time_reset_clock_now_hook();
     FT_ASSERT_EQ(0, close(pipe_second[1]));
     FT_ASSERT_EQ(0, close(pipe_second[0]));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, service.destroy());

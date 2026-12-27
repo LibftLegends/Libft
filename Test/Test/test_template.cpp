@@ -273,6 +273,7 @@ FT_TEST(test_ft_vector_erase_releases_resources)
     {
         ft_vector<vector_destructor_tracker> vector_instance;
 
+        FT_ASSERT_EQ(FT_ERR_SUCCESS, vector_instance.initialize());
         vector_instance.push_back(vector_destructor_tracker(1));
         vector_instance.push_back(vector_destructor_tracker(2));
         vector_instance.push_back(vector_destructor_tracker(3));
@@ -332,7 +333,9 @@ int test_ft_shared_ptr_array(void)
 int test_ft_shared_ptr_add_remove(void)
 {
     ft_sharedptr<int> sp(new int(5));
-    ft_sharedptr<int> copy = sp;
+    ft_sharedptr<int> copy;
+    if (copy.initialize(sp) != FT_ERR_SUCCESS)
+        return (0);
     copy.reset();
     return (sp.use_count() == 1 && copy.get() == ft_nullptr
             && sp.get_error() == FT_ERR_SUCCESS);
@@ -341,7 +344,9 @@ int test_ft_shared_ptr_add_remove(void)
 int test_ft_shared_ptr_reset(void)
 {
     ft_sharedptr<int> sp(new int(5));
-    ft_sharedptr<int> other = sp;
+    ft_sharedptr<int> other;
+    if (other.initialize(sp) != FT_ERR_SUCCESS)
+        return (0);
     sp.reset();
     return (sp.get() == ft_nullptr && other.use_count() == 1 && *other == 5);
 }
@@ -432,15 +437,12 @@ FT_TEST(test_ft_vector_resets_errno_after_successful_push)
 {
     ft_vector<int> vector_instance;
 
-    vector_instance[0];
-    vector_instance.push_back(5);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vector_instance.initialize());
+    (void)vector_instance[0];
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, vector_instance.get_error());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vector_instance.push_back(5));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, vector_instance.get_error());
     FT_ASSERT_EQ(5, vector_instance[0]);
-    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE,
-            vector_instance.get_error());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS,
-            vector_instance.get_error());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS,
-            vector_instance.get_error());
     return (1);
 }
 
@@ -448,13 +450,14 @@ FT_TEST(test_ft_set_resets_errno_after_successful_insert)
 {
     ft_set<int> set_instance;
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, set_instance.initialize());
     FT_ASSERT_EQ(ft_nullptr, set_instance.find(42));
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, set_instance.get_error());
     set_instance.insert(42);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, set_instance.get_error());
     int *found = set_instance.find(42);
     FT_ASSERT(found != ft_nullptr);
-    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, set_instance.get_error());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, set_instance.get_error());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, set_instance.get_error());
+    FT_ASSERT_EQ(42, *found);
     return (1);
 }
 
@@ -462,12 +465,12 @@ FT_TEST(test_ft_stack_resets_errno_after_successful_push)
 {
     ft_stack<int> stack_instance;
 
-    stack_instance.pop();
-    stack_instance.push(7);
-    FT_ASSERT_EQ(7, stack_instance.top());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stack_instance.initialize());
+    (void)stack_instance.pop();
     FT_ASSERT_EQ(FT_ERR_EMPTY, stack_instance.get_error());
+    stack_instance.push(7);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stack_instance.get_error());
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, stack_instance.get_error());
+    FT_ASSERT_EQ(7, stack_instance.top());
     return (1);
 }
 

@@ -1,5 +1,7 @@
 # Config writer failure stages and ownership cases
 
+[Verified Config results and case index](config_implementation_batch.md) cover all 119 planned additions. The original review findings below describe the pre-test state.
+
 Reviewed [Config writer](../../Modules/Config/config_write.cpp), [parser](../../Modules/Config/config_parse.cpp), [entry safety helpers](../../Modules/Config/config_entry_thread_safety.cpp), [File replacement](../../Modules/File/file_security.cpp), [descriptor writes](../../Modules/File/file_read_write.cpp) and existing bodies in [Config tests](../../Test/Test/test_config.cpp) and [File replacement tests](../../Test/Test/test_file_replace_safe.cpp). Each ID denotes one test registration. The existing tests cover normal round trips, interleaved JSON groups, one LF-in-key rejection and selected factory and lock outcomes.
 
 Writer cases should use a unique isolated directory and inspect both target bytes and remaining siblings before cleanup. Initial target data should differ visibly from the new serialization. Synthetic write and close tests need exact stage-only hooks or observers with call counts. In particular, Config writes through direct cmp_write; the existing su_write hook cannot prove this path. Scope a test-only callback to the staged-file helper and keep no-hook behavior a straight call through the existing primitives. Failing close after successfully releasing the fixture descriptor verifies Config's error propagation. An OS failure leaving a descriptor open requires its own platform contract and is still provisional.
@@ -59,7 +61,7 @@ Writer cases should use a unique isolated directory and inspect both target byte
 
 ## Existing evidence that needs repair
 
-**CFP-S01.** The aggregate test wildcard includes [link_shims.cpp](../../Test/Test/link_shims.cpp), which defines `config_save_file`, `config_reload_file`, and `config_watch_file`. The same symbols are in [config_runtime.cpp](../../Modules/Config/config_runtime.cpp), which is already listed in [the Config module targets](../../mk/modules/Config.mk). When the test executable resolves those symbols from the test shim, ordinary alias and watcher cases can pass without exercising the production implementations. Check the test link map or symbols and remove the Config shim duplication once the intended archive path is verified. This is one shared evidence repair for those three bodies.
+**CFP-S01. Verified on Windows.** The test wildcard used to link duplicate definitions from Test/Test/link_shims.cpp before the production archive. The duplicate file was removed. The linker trace now shows references from test_config.o and definitions from verified.a(config_runtime.o) for all three functions in [config_runtime.cpp](../../Modules/Config/config_runtime.cpp). The [existing tests](../../Test/Test/test_config.cpp) exercised save, reload and watcher creation in the production-linked run, which passed **21/21**. The final test object list matches the traced list. See config_link_proof.log and config_proof.log under build/regression_20261219. This repairs evidence for three registrations and adds no new case.
 
 ## Open findings
 

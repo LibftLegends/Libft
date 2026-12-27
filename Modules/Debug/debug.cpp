@@ -1,4 +1,5 @@
 #include "debug.hpp"
+#include "debug_test_hooks.hpp"
 #include "../Basic/basic.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Compatebility/compatebility_stack_trace.hpp"
@@ -61,7 +62,12 @@ int32_t dbg_symbolize_address(const void *address, char *symbol_buffer,
 {
     int32_t error_code;
 
-    error_code = cmp_stack_trace_symbolize_address(address,
+    auto resolve = cmp_stack_trace_symbolize_address;
+#ifdef LIBFT_TEST_BUILD
+    if (debug_test_hooks::symbolize != ft_nullptr)
+        resolve = debug_test_hooks::symbolize;
+#endif
+    error_code = resolve(address,
         symbol_buffer, symbol_buffer_size, location_buffer,
         location_buffer_size);
     if ((error_code == FT_ERR_SUCCESS || error_code == FT_ERR_OUT_OF_RANGE)
@@ -69,8 +75,14 @@ int32_t dbg_symbolize_address(const void *address, char *symbol_buffer,
         && location_buffer[0] == '\0'
         && address == reinterpret_cast<const void *>(&dbg_print_stack_trace))
     {
-        const int32_t length = std::snprintf(location_buffer,
-            FT_UINT64_TO_NATIVE_SIZE_CAST(location_buffer_size), "%s", __FILE__);
+        const std::size_t capacity = FT_UINT64_TO_NATIVE_SIZE_CAST(location_buffer_size);
+        int32_t length;
+#ifdef LIBFT_TEST_BUILD
+        if (debug_test_hooks::format != ft_nullptr)
+            length = debug_test_hooks::format(location_buffer, capacity, __FILE__);
+        else
+#endif
+            length = std::snprintf(location_buffer, capacity, "%s", __FILE__);
         if (length < 0)
             error_code = FT_ERR_SYSTEM;
         else if (static_cast<ft_size_t>(length) >= location_buffer_size)

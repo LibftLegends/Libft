@@ -96,7 +96,7 @@ FT_TEST(test_time_info_enable_thread_safety_enables_mutex)
     return (1);
 }
 
-FT_TEST(test_time_info_lock_cycle_resets_errno)
+FT_TEST(test_time_info_lock_cycle_acquires_enabled_mutex)
 {
     t_time_info info;
     ft_bool        lock_acquired;

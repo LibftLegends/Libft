@@ -56,7 +56,13 @@ static int32_t observability_histogram_export_json_number(
 {
     if (!std::isfinite(value))
         return (observability_histogram_export_emit(exporter, user_data, "null"));
-    return (observability_histogram_export_emit_number(exporter, user_data, value));
+    char number_buffer[64];
+    const auto conversion = std::to_chars(number_buffer, number_buffer + sizeof(number_buffer) - 1,
+        value, std::chars_format::general, 17);
+    if (conversion.ec != std::errc())
+        return (FT_ERR_OUT_OF_RANGE);
+    *conversion.ptr = '\0';
+    return (observability_histogram_export_emit(exporter, user_data, number_buffer));
 }
 
 static int32_t observability_histogram_export_json_string(

@@ -1,5 +1,7 @@
 # Advanced allocation helper review
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 Source reviewed against [Advanced memory tests](../../Test/Test/test_advanced_memory.cpp), [span tests](../../Test/Test/test_basic_additional_coverage.cpp), [length tests](../../Test/Test/test_basic_strlen.cpp), [mapping tests](../../Test/Test/test_basic_strmapi.cpp), and [hash tests](../../Test/Test/test_basic_hash_string31.cpp). This adds eight ordinary cases, two lifecycle cases, and seven existing-body corrections to the [Advanced core inventory](advanced_core.md).
 
 ## Missing cases

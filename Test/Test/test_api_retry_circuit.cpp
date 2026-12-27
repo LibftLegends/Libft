@@ -19,6 +19,7 @@ FT_TEST(test_api_retry_delay_limits_and_overflow)
 FT_TEST(test_api_retry_attempt_settings_share_defaults_and_snapshot)
 {
     api_retry_policy policy;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, policy.initialize());
     const api_retry_attempt_settings absent = api_retry_get_attempt_settings(ft_nullptr);
     const api_retry_attempt_settings default_policy = api_retry_get_attempt_settings(&policy);
     FT_ASSERT_EQ(1, absent.max_attempts);
@@ -30,7 +31,6 @@ FT_TEST(test_api_retry_attempt_settings_share_defaults_and_snapshot)
     FT_ASSERT_EQ(absent.max_delay, default_policy.max_delay);
     FT_ASSERT_EQ(absent.multiplier, default_policy.multiplier);
 
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, policy.initialize());
     policy.set_max_attempts(-4);
     policy.set_initial_delay_ms(-10);
     policy.set_max_delay_ms(-100);

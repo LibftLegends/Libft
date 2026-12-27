@@ -1,5 +1,7 @@
 # Compression options broader follow-up
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 Native Windows static inventory of [`compression.hpp`](../../Modules/Compression/compression.hpp), [`Compression_stream.cpp`](../../Modules/Compression/Compression_stream.cpp), and the exact `FT_TEST` registrations in [`test_compression_stream.cpp`](../../Test/Test/test_compression_stream.cpp). This note extends [`compression.md`](compression.md) and [`compression_options_lifecycle.md`](compression_options_lifecycle.md); it does not replace their rows. No source or test files were changed, and no builds or tests were run.
 
 ## Existing registered coverage

@@ -1,4 +1,6 @@
 #include "../test_internal.hpp"
+#include "test_cmp_directory_fixture.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
 #include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include "../../Modules/Errno/errno.hpp"
@@ -18,20 +20,21 @@
 
 FT_TEST(test_cmp_dir_read_mutex_lock_failure)
 {
-    int32_t error_code = FT_ERR_SUCCESS;
-    file_dir *directory_stream = cmp_dir_open(".", &error_code);
-
-    if (directory_stream == ft_nullptr)
-        return (0);
+    directory_probe p;
+    FT_ASSERT(p.start());
     pt_mutex_lock_override_error_code.store(FT_ERR_SYS_MUTEX_LOCK_FAILED,
         std::memory_order_release);
-    file_dirent *directory_entry = cmp_dir_read(directory_stream, &error_code);
+    file_dirent *entry = cmp_dir_read(p.stream, &p.status);
     pt_mutex_lock_override_error_code.store(FT_ERR_SUCCESS,
         std::memory_order_release);
-    FT_ASSERT_EQ(ft_nullptr, directory_entry);
-    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, error_code);
-    int32_t close_error = cmp_dir_close(directory_stream, &error_code);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, close_error);
+    FT_ASSERT_EQ(ft_nullptr, entry);
+    FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, p.status);
+    FT_ASSERT_EQ(0, p.reads);
+    FT_ASSERT(p.read_name("first.bin"));
+    const int32_t result = cmp_dir_close(p.stream, &p.status);
+    p.stream = ft_nullptr;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+    FT_ASSERT(p.released);
     return (1);
 }
 

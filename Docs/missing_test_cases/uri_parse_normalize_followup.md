@@ -1,5 +1,7 @@
 # URI parse, normalize and component ownership
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 The [parser](../../Modules/URI/uri_parse.cpp) resets the output, identifies the optional scheme and authority, and allocates C strings for the component fields. The [normalizer](../../Modules/URI/uri_normalize.cpp) transforms private copies and allocates the assembled output separately. The [existing parse tests](../../Test/Test/test_uri_parse.cpp) cover a fully populated absolute URI and a relative path with a query. The [existing normalize tests](../../Test/Test/test_uri_normalize.cpp) cover ordinary mixed normalization and successful path buffer reuse. Earlier absence, bracket, and allocation cases retain [their existing IDs](uri.md).
 
 ## Aggregate ownership

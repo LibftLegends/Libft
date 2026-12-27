@@ -1,5 +1,7 @@
 # Plain API request follow-up inventory
 
+[API plain requests draft registrations](api_plain_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source and test-body inventory for the synchronous plain HTTP request path, URL wrappers, transport hooks, HTTP header construction, content-length append, and resolver error mapping. TLS, async, retry-policy, metrics, pool, and signing cases are owned elsewhere and are omitted. Rows below are independent runnable specs; fixtures should use transport hooks and deterministic local allocations, with no external network dependency.
 
 ## Existing coverage checked

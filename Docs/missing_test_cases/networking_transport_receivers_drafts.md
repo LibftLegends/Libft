@@ -1,0 +1,70 @@
+# Networking transport and adapter receivers tests awaiting verification
+
+62 registrations are written. No compilation or execution has been attempted for this batch. The verified totals remain unchanged.
+
+Fresh and destroyed receivers are separate registrations. Output sentinels are inspected at abort. The UDP descriptor query returns the documented invalid descriptor.
+
+| Checklist | Registration |
+| --- | --- |
+| [NET-LC01-D](networking_transport_lifecycle_followup.md) | [test_networking_lc01_d_send_message](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC01-U](networking_transport_lifecycle_followup.md) | [test_networking_lc01_u_send_message](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC02-D](networking_transport_lifecycle_followup.md) | [test_networking_lc02_d_close](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC02-U](networking_transport_lifecycle_followup.md) | [test_networking_lc02_u_close](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC03-D](networking_transport_lifecycle_followup.md) | [test_networking_lc03_d_close](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC03-U](networking_transport_lifecycle_followup.md) | [test_networking_lc03_u_close](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC04-D](networking_transport_lifecycle_followup.md) | [test_networking_lc04_d_abort](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC04-U](networking_transport_lifecycle_followup.md) | [test_networking_lc04_u_abort](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC05-D](networking_transport_lifecycle_followup.md) | [test_networking_lc05_d_update_key_epoch](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC05-U](networking_transport_lifecycle_followup.md) | [test_networking_lc05_u_update_key_epoch](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC06-D](networking_transport_lifecycle_followup.md) | [test_networking_lc06_d_request_key_update](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC06-U](networking_transport_lifecycle_followup.md) | [test_networking_lc06_u_request_key_update](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC07-D](networking_transport_lifecycle_followup.md) | [test_networking_lc07_d_configure_lane](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC07-U](networking_transport_lifecycle_followup.md) | [test_networking_lc07_u_configure_lane](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC08-D](networking_transport_lifecycle_followup.md) | [test_networking_lc08_d_set_queue_limits](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC08-U](networking_transport_lifecycle_followup.md) | [test_networking_lc08_u_set_queue_limits](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC09-D](networking_transport_lifecycle_followup.md) | [test_networking_lc09_d_flush](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC09-U](networking_transport_lifecycle_followup.md) | [test_networking_lc09_u_flush](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC10-D](networking_transport_lifecycle_followup.md) | [test_networking_lc10_d_get_statistics](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC10-U](networking_transport_lifecycle_followup.md) | [test_networking_lc10_u_get_statistics](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC11-D](networking_transport_lifecycle_followup.md) | [test_networking_lc11_d_get_remote_identity](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LC11-U](networking_transport_lifecycle_followup.md) | [test_networking_lc11_u_get_remote_identity](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM01-D](networking_transport_lifecycle_followup.md) | [test_networking_lm01_d_clear_script](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM01-U](networking_transport_lifecycle_followup.md) | [test_networking_lm01_u_clear_script](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM02-D](networking_transport_lifecycle_followup.md) | [test_networking_lm02_d_add_script_action](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM02-U](networking_transport_lifecycle_followup.md) | [test_networking_lm02_u_add_script_action](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM03-D](networking_transport_lifecycle_followup.md) | [test_networking_lm03_d_send_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM03-U](networking_transport_lifecycle_followup.md) | [test_networking_lm03_u_send_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM04-D](networking_transport_lifecycle_followup.md) | [test_networking_lm04_d_receive_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LM04-U](networking_transport_lifecycle_followup.md) | [test_networking_lm04_u_receive_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT01-D](networking_transport_lifecycle_followup.md) | [test_networking_lt01_d_listen](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT01-U](networking_transport_lifecycle_followup.md) | [test_networking_lt01_u_listen](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT02-D](networking_transport_lifecycle_followup.md) | [test_networking_lt02_d_connect](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT02-U](networking_transport_lifecycle_followup.md) | [test_networking_lt02_u_connect](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT03-D](networking_transport_lifecycle_followup.md) | [test_networking_lt03_d_open_connection](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT03-U](networking_transport_lifecycle_followup.md) | [test_networking_lt03_u_open_connection](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT04-D](networking_transport_lifecycle_followup.md) | [test_networking_lt04_d_poll](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT04-U](networking_transport_lifecycle_followup.md) | [test_networking_lt04_u_poll](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT05-D](networking_transport_lifecycle_followup.md) | [test_networking_lt05_d_poll](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT05-U](networking_transport_lifecycle_followup.md) | [test_networking_lt05_u_poll](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT06-D](networking_transport_lifecycle_followup.md) | [test_networking_lt06_d_set_event_callback](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT06-U](networking_transport_lifecycle_followup.md) | [test_networking_lt06_u_set_event_callback](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT07-D](networking_transport_lifecycle_followup.md) | [test_networking_lt07_d_receive_message](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT07-U](networking_transport_lifecycle_followup.md) | [test_networking_lt07_u_receive_message](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT08-D](networking_transport_lifecycle_followup.md) | [test_networking_lt08_d_receive_messages](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT08-U](networking_transport_lifecycle_followup.md) | [test_networking_lt08_u_receive_messages](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT09-D](networking_transport_lifecycle_followup.md) | [test_networking_lt09_d_receive_event](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT09-U](networking_transport_lifecycle_followup.md) | [test_networking_lt09_u_receive_event](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT10-D](networking_transport_lifecycle_followup.md) | [test_networking_lt10_d_start_worker](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT10-U](networking_transport_lifecycle_followup.md) | [test_networking_lt10_u_start_worker](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT11-D](networking_transport_lifecycle_followup.md) | [test_networking_lt11_d_get_connection](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT11-U](networking_transport_lifecycle_followup.md) | [test_networking_lt11_u_get_connection](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT12-D](networking_transport_lifecycle_followup.md) | [test_networking_lt12_d_get_statistics](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LT12-U](networking_transport_lifecycle_followup.md) | [test_networking_lt12_u_get_statistics](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU01-D](networking_transport_lifecycle_followup.md) | [test_networking_lu01_d_send_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU01-U](networking_transport_lifecycle_followup.md) | [test_networking_lu01_u_send_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU02-D](networking_transport_lifecycle_followup.md) | [test_networking_lu02_d_receive_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU02-U](networking_transport_lifecycle_followup.md) | [test_networking_lu02_u_receive_datagram](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU03-D](networking_transport_lifecycle_followup.md) | [test_networking_lu03_d_wait_readable](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU03-U](networking_transport_lifecycle_followup.md) | [test_networking_lu03_u_wait_readable](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU04-D](networking_transport_lifecycle_followup.md) | [test_networking_udp_worker_descriptor_destroyed](../../Test/Test/test_networking_transport_receiver_states.cpp) |
+| [NET-LU04-U](networking_transport_lifecycle_followup.md) | [test_networking_udp_worker_descriptor_uninitialised](../../Test/Test/test_networking_transport_receiver_states.cpp) |

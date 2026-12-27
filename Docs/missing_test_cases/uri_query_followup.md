@@ -1,5 +1,7 @@
 # URI query follow-up inventory
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 ## Scope and result
 
 Reviewed `uri_query_get_value`, `uri_query_has_key`, their shared `uri_query_find_value` helper, the URI README, and every direct `FT_TEST` body calling either public helper. Existing inventory rows in `uri.md` and `uri_remaining.md` were checked against the exact assertions in those bodies.

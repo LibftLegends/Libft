@@ -50,6 +50,9 @@ int64_t su_write_with_error(int32_t file_descriptor, const void *buffer,
             ft_size_t count, int32_t *error_code_out);
 off_t   su_lseek(int32_t file_descriptor, off_t offset, int32_t whence);
 #ifdef LIBFT_TEST_BUILD
+typedef int32_t (*t_su_read_syscall_hook)(int32_t file_descriptor,
+            void *buffer, ft_size_t count, int64_t *bytes, int32_t *system_error);
+extern thread_local t_su_read_syscall_hook g_su_read_for_test;
 typedef int64_t (*t_su_write_syscall_hook)(int32_t file_descriptor,
             const void *buffer, ft_size_t count);
 void    su_set_write_syscall_hook(t_su_write_syscall_hook hook);

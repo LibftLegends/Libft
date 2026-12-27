@@ -152,8 +152,20 @@ static void *cma_malloc_uninstrumented(ft_size_t size)
     return (result);
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_size_t cma_test_request_ordinal{};
+thread_local ft_size_t cma_test_denied_bytes{};
+#endif
+
 void *cma_malloc(ft_size_t size)
 {
+#ifdef LIBFT_TEST_BUILD
+    if (cma_test_request_ordinal && --cma_test_request_ordinal == 0U)
+    {
+        cma_test_denied_bytes = size;
+        return (cma_record_malloc_failure(size, FT_ERR_NO_MEMORY, "scoped allocation"));
+    }
+#endif
 #if defined(LIBFT_ENABLE_ANALYTICS)
     analytics_runtime_scope_token token;
     int32_t analytics_error;

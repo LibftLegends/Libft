@@ -13,7 +13,14 @@
 #ifdef LIBFT_TEST_BUILD
 extern thread_local int32_t pt_cond_init_override_error_for_test;
 extern thread_local bool pt_mutex_fail_native_allocation_for_test;
+inline thread_local void (*pt_before_mutex_native_for_test)(const void *) = ft_nullptr;
+inline thread_local int32_t (*pt_after_mutex_destroy_for_test)(const void *) = ft_nullptr;
+inline thread_local const void *pt_fail_after_broadcast_for_test = ft_nullptr;
+inline thread_local int32_t (*pt_after_condition_disable_for_test)(const void *) = ft_nullptr;
+inline thread_local void (*pt_after_queue_wait_for_test)(const void *) = ft_nullptr;
+inline thread_local void (*pt_mutex_released_for_test)(uintptr_t) = ft_nullptr;
 extern thread_local bool pt_recursive_mutex_fail_native_allocation_for_test;
+inline thread_local void (*pt_recursive_mutex_released_for_test)(uintptr_t) = ft_nullptr;
 #endif
 
 static inline int    pt_mutex_lock_if_not_null(const pt_mutex *mutex_pointer)

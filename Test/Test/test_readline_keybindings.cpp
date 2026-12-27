@@ -56,7 +56,6 @@ FT_TEST(test_readline_custom_key_bindings_dispatch)
     int callback_counter;
     ft_bool key_handled;
 
-    ft_bzero(&state, sizeof(state));
     callback_counter = 0;
     initialize_result = rl_initialize_state(&state);
     if (initialize_result != 0)

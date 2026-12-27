@@ -15,6 +15,9 @@ template<typename ElementType>
 class ft_loot_entry
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct rng_owner_probe;
+#endif
         ElementType *_item;
         int32_t _weight;
         int32_t _rarity;
@@ -63,6 +66,9 @@ template<typename ElementType>
 class ft_loot_table
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct rng_owner_probe;
+#endif
         struct entry
         {
             ElementType *item;
@@ -268,6 +274,8 @@ uint32_t ft_loot_entry<ElementType>::move(ft_loot_entry &other) noexcept
 template<typename ElementType>
 int32_t ft_loot_entry<ElementType>::enable_thread_safety()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::enable_thread_safety");
     pt_recursive_mutex *mutex_pointer;
     int32_t initialize_error;
 
@@ -289,6 +297,8 @@ int32_t ft_loot_entry<ElementType>::enable_thread_safety()
 template<typename ElementType>
 int32_t ft_loot_entry<ElementType>::disable_thread_safety()
 {
+    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        return (FT_ERR_INVALID_STATE);
     int32_t destroy_error;
 
     if (this->_mutex == ft_nullptr)
@@ -332,6 +342,8 @@ void ft_loot_entry<ElementType>::unlock_entry(ft_bool lock_acquired) const noexc
 template<typename ElementType>
 int32_t ft_loot_entry<ElementType>::set_item(ElementType *item) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::set_item");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -347,6 +359,8 @@ int32_t ft_loot_entry<ElementType>::set_item(ElementType *item) noexcept
 template<typename ElementType>
 Pair<int32_t,  ElementType *> ft_loot_entry<ElementType>::get_item() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::get_item");
     ft_bool lock_acquired;
     int32_t lock_error;
     ElementType *item_pointer;
@@ -364,6 +378,8 @@ Pair<int32_t,  ElementType *> ft_loot_entry<ElementType>::get_item() const noexc
 template<typename ElementType>
 int32_t ft_loot_entry<ElementType>::set_weight(int32_t weight) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::set_weight");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -381,6 +397,8 @@ int32_t ft_loot_entry<ElementType>::set_weight(int32_t weight) noexcept
 template<typename ElementType>
 Pair<int32_t,  int32_t> ft_loot_entry<ElementType>::get_weight() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::get_weight");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t weight_value;
@@ -398,6 +416,8 @@ Pair<int32_t,  int32_t> ft_loot_entry<ElementType>::get_weight() const noexcept
 template<typename ElementType>
 int32_t ft_loot_entry<ElementType>::set_rarity(int32_t rarity) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::set_rarity");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -415,6 +435,8 @@ int32_t ft_loot_entry<ElementType>::set_rarity(int32_t rarity) noexcept
 template<typename ElementType>
 Pair<int32_t,  int32_t> ft_loot_entry<ElementType>::get_rarity() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::get_rarity");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t rarity_value;
@@ -432,6 +454,8 @@ Pair<int32_t,  int32_t> ft_loot_entry<ElementType>::get_rarity() const noexcept
 template<typename ElementType>
 Pair<int32_t,  int32_t> ft_loot_entry<ElementType>::get_effective_weight() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_entry::get_effective_weight");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t effective_weight;
@@ -628,6 +652,8 @@ uint32_t ft_loot_table<ElementType>::move(ft_loot_table &other) noexcept
 template<typename ElementType>
 int32_t ft_loot_table<ElementType>::enable_thread_safety()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_loot_table::enable_thread_safety");
     pt_recursive_mutex *mutex_pointer;
     int32_t initialize_error;
 
@@ -649,6 +675,8 @@ int32_t ft_loot_table<ElementType>::enable_thread_safety()
 template<typename ElementType>
 int32_t ft_loot_table<ElementType>::disable_thread_safety()
 {
+    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        return (FT_ERR_INVALID_STATE);
     int32_t destroy_error;
 
     if (this->_mutex == ft_nullptr)

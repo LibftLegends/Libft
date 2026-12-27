@@ -1,5 +1,7 @@
 # Compatebility terminal and write adapters
 
+See [implementation and verification results](compat_terminal_batch.md) for the current status of this original plan.
+
 This review adds **30 ordinary MISSING cases** and **two existing-body corrections**, with no historical MISSING retirements. The [terminal adapter](../../Modules/Compatebility/Compatebility_readline.cpp) and [write adapter](../../Modules/Compatebility/Compatebility_write.cpp) were matched to the ReadLine and System_utils callers and test bodies.
 
 Use an isolated child or scoped native-call shim for raw-mode state. Assert the native operation and argument used at each failure site, then clean up the fixture even if the status differs from the expectation. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

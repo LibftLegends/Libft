@@ -151,6 +151,7 @@ class game_character
     public:
         game_character() noexcept;
         virtual ~game_character() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         int32_t initialize() noexcept;
         int32_t destroy() noexcept;
         // Moving requires exclusive access to both characters and their components.

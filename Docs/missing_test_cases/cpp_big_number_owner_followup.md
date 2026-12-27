@@ -1,5 +1,7 @@
 # Big-number ownership follow-up inventory
 
+[CPP_class number owners and queries draft registrations](cpp_class_number_owners_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: distinct lifecycle and ownership coverage gaps remaining after `cpp_big_number.md`. Formatting and arithmetic are excluded. Rows are one public method + receiver/source state + fault site each. Existing broad statuses are not treated as coverage when their test fixture exercises a different receiver state.
 
 Reviewed `Libft/AGENTS.md` lifecycle, assignment, and thread-safety contracts; the existing big-number ledger; `cpp_class_big_number.cpp` lifecycle and move paths; and the relevant mutex tests. No source, tests, or builds were changed or run.

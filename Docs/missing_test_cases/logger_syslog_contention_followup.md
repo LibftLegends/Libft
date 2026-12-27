@@ -1,5 +1,7 @@
 # Logger contention and syslog wrapper follow-up
 
+[Logger contention draft registrations](logger_contention_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Static Windows-workspace reconciliation of `logger_lock_contention.cpp` and `logger_syslog.cpp` against the public declarations in `logger.hpp`, the actual bodies in `test_logger_lock_contention.cpp` / `test_logger_syslog.cpp`, and [logger.md](logger.md), [observability.md](observability.md), and [compat_diagnostics.md](compat_diagnostics.md). `mk/global_test_graph.mk` includes `Test/Test/*.cpp`; on Windows the syslog file compiles only its unsupported-platform body. No source, tests, builds, or rollups were changed or run. Do not count the native POSIX syslog cases here: `CDI-25–33` already own compatibility backend/native-call coverage, and `OBS-L6` owns shared observability reset/isolation.
 
 ## Incremental lock-contention cases

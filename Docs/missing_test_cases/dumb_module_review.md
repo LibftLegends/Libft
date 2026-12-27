@@ -1,5 +1,13 @@
 # DUMB broader review
 
+[DUMB playback draft registrations](dumb_playback_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[DUMB rendering draft registrations](dumb_render_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[DUMB console, controls and files draft registrations](dumb_io_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[DUMB audio and WAV draft registrations](dumb_audio_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The inventory matches the public DUMB wrappers, audio and render owners, and lifecycle arguments to registered test bodies. Each missing case is a separate registration. Native adapter internals are counted under Compatibility.
 
 | Checklist | Additional missing cases | Existing-body corrections |

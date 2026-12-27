@@ -1,5 +1,11 @@
 # PThread thread primitives
 
+[PThread cancel forwarding draft registrations](pthread_cancel_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[PThread thread start draft registrations](pthread_start_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[PThread join and detach draft registrations](pthread_joins_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This review adds **20 ordinary MISSING cases** and **two existing-body corrections**, with no historical MISSING retirements. The cases target the low-level public thread functions. The [Threading owner cases](thread_owner_barrier_cancel.md) cover separate `ft_thread` object state and token behavior.
 
 The [create](../../Modules/PThread/pthread_thread_create.cpp), [join](../../Modules/PThread/pthread_thread_join.cpp), [detach](../../Modules/PThread/pthread_thread_detach.cpp), and [cancel](../../Modules/PThread/pthread_thread_cancel.cpp) wrappers were matched to the [direct PThread bodies](../../Test/Test/test_pthread_thread.cpp) and [lock-tracking integration](../../Test/Test/test_pthread_lock_tracking.cpp). Scope any native override to the specific thread operation and verify call order and resource identity. Failure shims should avoid terminating live runtime workers. POSIX cases have source and test-body evidence only under the current Windows-only execution requirement.

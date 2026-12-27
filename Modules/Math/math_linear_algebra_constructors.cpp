@@ -205,7 +205,7 @@ int32_t vector2::initialize(const vector2 &other) noexcept
         return (vector2::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -235,7 +235,7 @@ int32_t vector2::move(vector2 &other) noexcept
         return (vector2::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -260,19 +260,19 @@ int32_t vector2::initialize(vector2 &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t vector2::destroy() noexcept
+int32_t vector2::destroy() noexcept
 {
     int32_t disable_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (vector2::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (vector2::set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     this->_x_component = 0.0;
     this->_y_component = 0.0;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (vector2::set_error(static_cast<uint32_t>(disable_error)));
-    return (vector2::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (vector2::set_error(disable_error));
+    return (vector2::set_error(FT_ERR_SUCCESS));
 }
 
 vector2::vector2() noexcept
@@ -349,7 +349,7 @@ int32_t vector3::initialize(const vector3 &other) noexcept
         return (vector3::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -380,7 +380,7 @@ int32_t vector3::move(vector3 &other) noexcept
         return (vector3::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -407,20 +407,20 @@ int32_t vector3::initialize(vector3 &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t vector3::destroy() noexcept
+int32_t vector3::destroy() noexcept
 {
     int32_t disable_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (vector3::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (vector3::set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     this->_x_component = 0.0;
     this->_y_component = 0.0;
     this->_z_component = 0.0;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (vector3::set_error(static_cast<uint32_t>(disable_error)));
-    return (vector3::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (vector3::set_error(disable_error));
+    return (vector3::set_error(FT_ERR_SUCCESS));
 }
 
 vector3::vector3() noexcept
@@ -499,7 +499,7 @@ int32_t vector4::initialize(const vector4 &other) noexcept
         return (vector4::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -531,7 +531,7 @@ int32_t vector4::move(vector4 &other) noexcept
         return (vector4::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -560,12 +560,12 @@ int32_t vector4::initialize(vector4 &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t vector4::destroy() noexcept
+int32_t vector4::destroy() noexcept
 {
     int32_t disable_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (vector4::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (vector4::set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     this->_x_component = 0.0;
     this->_y_component = 0.0;
@@ -573,8 +573,8 @@ uint32_t vector4::destroy() noexcept
     this->_w_component = 0.0;
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (vector4::set_error(static_cast<uint32_t>(disable_error)));
-    return (vector4::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (vector4::set_error(disable_error));
+    return (vector4::set_error(FT_ERR_SUCCESS));
 }
 
 vector4::vector4() noexcept
@@ -656,7 +656,7 @@ int32_t matrix2::initialize(const matrix2 &other) noexcept
         return (matrix2::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -690,7 +690,7 @@ int32_t matrix2::move(matrix2 &other) noexcept
         return (matrix2::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -718,18 +718,18 @@ int32_t matrix2::initialize(matrix2 &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t matrix2::destroy() noexcept
+int32_t matrix2::destroy() noexcept
 {
     int32_t disable_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (matrix2::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (matrix2::set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     linear_algebra_set_identity(this->_m);
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (matrix2::set_error(static_cast<uint32_t>(disable_error)));
-    return (matrix2::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (matrix2::set_error(disable_error));
+    return (matrix2::set_error(FT_ERR_SUCCESS));
 }
 
 matrix2::matrix2() noexcept
@@ -817,7 +817,7 @@ int32_t matrix3::initialize(const matrix3 &other) noexcept
         return (matrix3::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -851,7 +851,7 @@ int32_t matrix3::move(matrix3 &other) noexcept
         return (matrix3::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -879,18 +879,18 @@ int32_t matrix3::initialize(matrix3 &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t matrix3::destroy() noexcept
+int32_t matrix3::destroy() noexcept
 {
     int32_t disable_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (matrix3::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (matrix3::set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     linear_algebra_set_identity(this->_m);
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (matrix3::set_error(static_cast<uint32_t>(disable_error)));
-    return (matrix3::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (matrix3::set_error(disable_error));
+    return (matrix3::set_error(FT_ERR_SUCCESS));
 }
 
 matrix3::matrix3() noexcept
@@ -989,7 +989,7 @@ int32_t matrix4::initialize(const matrix4 &other) noexcept
         return (matrix4::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -1023,7 +1023,7 @@ int32_t matrix4::move(matrix4 &other) noexcept
         return (matrix4::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -1051,18 +1051,18 @@ int32_t matrix4::initialize(matrix4 &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t matrix4::destroy() noexcept
+int32_t matrix4::destroy() noexcept
 {
     int32_t disable_error;
 
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return (matrix4::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (matrix4::set_error(FT_ERR_SUCCESS));
     disable_error = this->disable_thread_safety();
     linear_algebra_set_identity(this->_m);
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (disable_error != FT_ERR_SUCCESS)
-        return (matrix4::set_error(static_cast<uint32_t>(disable_error)));
-    return (matrix4::set_error(static_cast<uint32_t>(FT_ERR_SUCCESS)));
+        return (matrix4::set_error(disable_error));
+    return (matrix4::set_error(FT_ERR_SUCCESS));
 }
 
 matrix4::matrix4() noexcept

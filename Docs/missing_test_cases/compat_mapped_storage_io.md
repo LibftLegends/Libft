@@ -1,5 +1,7 @@
 # Compatebility mapped storage I/O review
 
+See [implementation and verification results](compat_mapped_query_batch.md) for the current status of this original plan.
+
 This pass adds 23 ordinary runtime cases and one strengthening to an existing Storage body. No historical MISSING parent is retired. The cases target the two compatibility entry points in [Compatebility_storage_memory_mapped.cpp](../../Modules/Compatebility/Compatebility_storage_memory_mapped.cpp) and keep caller-level transaction and publication tests in the Storage and File ledgers.
 
 ## Mapped write

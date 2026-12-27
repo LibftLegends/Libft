@@ -1,5 +1,7 @@
 # Thread owner explicit lifecycle migration
 
+[Threading thread lifecycle draft registrations](threading_thread_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [thread wrapper](../../Modules/Threading/thread.hpp) owns a native thread, a heap payload and an optional mutex. [AGENTS.md](../../AGENTS.md) therefore places it under the lifecycle contract even though its current interface uses constructors and a joinable flag. The [thread and pool argument audit](threading_thread_and_pool_argument_followup.md) correctly found no currently reachable explicit U or D state on this class. Those states become reachable after the required migration.
 
 Use explicit initialization for an empty initialized wrapper or a wrapper that starts a callable. Call sites using a default wrapper as an empty destination for a move can still use that state for the explicit initialization or move operation. Preserve valid join, detach and payload-retirement behavior. The [original thread owner tests](thread_owner_barrier_cancel.md) and [startup and transfer cases](threading_thread_start_and_transfer.md) retain their ordinary ownership outcomes. Replace constructor-based setup in those fixtures during migration.

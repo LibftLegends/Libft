@@ -1,5 +1,9 @@
 # Networking HTTP/2 lifecycle case ledger
 
+[Networking HTTP/2 owner lifecycle draft registrations](networking_h2_lifecycle_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Networking HTTP/2 operation guards draft registrations](networking_h2_ops_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `http2_header_field`, `http2_frame`, `http2_settings_state`, and `http2_stream_manager` declared in `Libft/Modules/Networking/http2_client.hpp` and implemented in 
 etworking_http2_client.cpp`. Audited Windows native production contracts and actual FT_TEST bodies, including API-prefixed tests (`test_api_request.cpp`, `test_api_http2_streaming.cpp`). `Libft/AGENTS.md` lifecycle rules apply. This is a count-only ledger; no source/test/build edits or runs.
 

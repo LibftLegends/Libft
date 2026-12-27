@@ -1,5 +1,7 @@
 # Buffer typed serialization and sized append
 
+[Verified Buffer results and case index](buffer_implementation_batch.md) cover the 219 planned cases and BUF-OP-22a/b. The review labels below record the original audit.
+
 This static review compares [the Buffer implementation](../../Modules/Buffer/buffer_byte_buffer.cpp) with [the direct test bodies](../../Test/Test/test_buffer_byte_buffer.cpp) and the [existing Buffer inventory](buffer.md). It adds 41 ordinary cases, two lifecycle cases, and two existing-body corrections. Each ID stands for one independently runnable case.
 
 ## Fixed-width bytes

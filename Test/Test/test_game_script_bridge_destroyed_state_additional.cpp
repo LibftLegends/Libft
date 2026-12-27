@@ -99,7 +99,7 @@ FT_TEST(test_game_script_bridge_destroyed_set_language_aborts)
 
 FT_TEST(test_game_script_bridge_destroyed_set_max_operations_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_script_bridge>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_script_bridge>(
                         bridge_destroyed_set_max_operations));
     return (1);
 }

@@ -1,5 +1,7 @@
 # Command Stack Operations Follow-up
 
+[All 28 planned additions and three existing corrections verified](command_implementation_batch.md). The original review below records the planning baseline.
+
 Scope: ordinary `command_stack` operations, callback failures, storage allocation behavior, and history consistency. Lifecycle/setup and typed ownership cases remain with the separate parent inventory. This is source-only: no tests, builds, implementation, existing inventory, or rollup were changed.
 
 ## Evidence reviewed

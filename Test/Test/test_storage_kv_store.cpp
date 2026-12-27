@@ -173,6 +173,9 @@ FT_TEST(test_kv_store_wrong_key_fails_to_decrypt)
     FT_ASSERT_EQ(0, encrypted_store.kv_flush());
     kv_store failing_store;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, failing_store.initialize(file_path, wrong_key, true));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, failing_store.get_lifecycle_state());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, failing_store.initialize(file_path, encryption_key, FT_TRUE));
+    FT_ASSERT_EQ(0, ft_strcmp("value", failing_store.kv_get("secret")));
     cleanup_paths(directory_path, file_path);
     return (1);
 }

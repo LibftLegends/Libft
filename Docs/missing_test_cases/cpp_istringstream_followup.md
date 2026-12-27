@@ -1,5 +1,7 @@
 # ft_istringstream operation and ownership follow-up
 
+[CPP_class string input streams draft registrations](cpp_class_string_input_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source](../../Modules/CPP_class/cpp_class_istringstream.cpp) and [direct lifecycle tests](../../Test/Test/test_cpp_class_istringstream_lifecycle.cpp) were matched across the base owner, nested string buffer, heap results and public extraction overloads. Existing bodies assert live-source moves into U, I and D receivers, live self-move, retry after a buffer-lock failure, nested allocation failure from U, and numeric extraction without consuming the cursor. The string extraction overload has separate receiver guards.
 
 | ID | Single lifecycle case | Required result |

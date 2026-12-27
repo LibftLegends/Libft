@@ -1,5 +1,7 @@
 # Deck and loot owner lifecycle and failure cases
 
+[RNG deck and loot draft registrations](rng_owner_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [third implementation batch](lifecycle_implementation_batch_2000.md#rng_deck_loot_lifecycle-47) lists 47 additional Windows-tested cases from this inventory. Consult it before selecting open cases. Separate diagnostic and isolation checks remain open where specified.
 
 Sources are `Modules/RNG/deck.hpp`, `loot_table.hpp`, `Modules/Template/vector.hpp`, and `AGENTS.md`. The complete test-tree include search identified `Test/Test/test_rng_deck_shuffle.cpp` and `test_loot_table.cpp`. The deck tests assert initialized-source rvalue moves into fresh/initialized receivers, initialized self-move, destroyed-source copy/move into fresh receivers and reuse after move. The loot-table tests compare seeded copied/moved draws, moved-from size, overflow and one-item results. The table fixture with negative rarity already uses the actual clamp in `add_element` before effective-weight arithmetic, resolving RNG-48. No direct `ft_loot_entry` test was found.

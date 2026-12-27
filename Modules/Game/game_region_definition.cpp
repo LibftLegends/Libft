@@ -173,21 +173,22 @@ int32_t game_region_definition::move(game_region_definition &other) noexcept
 int32_t game_region_definition::initialize(int32_t region_id, const ft_string &name,
     const ft_string &description, int32_t recommended_level) noexcept
 {
+    if (name.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(this->_initialised_state, "game_region_definition::initialize",
+            "name is not initialised");
+    if (description.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(this->_initialised_state, "game_region_definition::initialize",
+            "description is not initialised");
+    // Stage both strings before replacing a region that may own either one.
     ft_string staged_name;
     ft_string staged_description;
-    int32_t result = FT_ERR_INVALID_ARGUMENT;
-
-    // Either argument may refer to a string in this region.
-    if (name.is_initialised() && description.is_initialised())
-    {
-        result = staged_name.initialize();
-        if (result == FT_ERR_SUCCESS)
-            result = staged_description.initialize();
-        if (result == FT_ERR_SUCCESS)
-            result = staged_name.assign(name);
-        if (result == FT_ERR_SUCCESS)
-            result = staged_description.assign(description);
-    }
+    int32_t result = staged_name.initialize();
+    if (result == FT_ERR_SUCCESS)
+        result = staged_description.initialize();
+    if (result == FT_ERR_SUCCESS)
+        result = staged_name.assign(name);
+    if (result == FT_ERR_SUCCESS)
+        result = staged_description.assign(description);
     const int32_t destroy_error = this->destroy();
     if (destroy_error != FT_ERR_SUCCESS)
         return (destroy_error);
@@ -378,12 +379,13 @@ void game_region_definition::set_name(const ft_string &name) noexcept
     ft_bool lock_acquired;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_region_definition::set_name");
+    if (name.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(this->_initialised_state, "game_region_definition::set_name",
+            "name is not initialised");
     const int32_t lock_result = this->lock_internal(&lock_acquired);
     if (lock_result != FT_ERR_SUCCESS)
         return ;
-    int32_t result = FT_ERR_INVALID_ARGUMENT;
-    if (name.is_initialised())
-        result = this->_name.assign(name);
+    const int32_t result = this->_name.assign(name);
     (void)this->unlock_internal(lock_acquired);
     this->set_error(result);
     return ;
@@ -401,12 +403,13 @@ void game_region_definition::set_description(const ft_string &description) noexc
     ft_bool lock_acquired;
 
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_region_definition::set_description");
+    if (description.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(this->_initialised_state, "game_region_definition::set_description",
+            "description is not initialised");
     const int32_t lock_result = this->lock_internal(&lock_acquired);
     if (lock_result != FT_ERR_SUCCESS)
         return ;
-    int32_t result = FT_ERR_INVALID_ARGUMENT;
-    if (description.is_initialised())
-        result = this->_description.assign(description);
+    const int32_t result = this->_description.assign(description);
     (void)this->unlock_internal(lock_acquired);
     this->set_error(result);
     return ;

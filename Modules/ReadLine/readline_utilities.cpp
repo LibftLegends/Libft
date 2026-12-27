@@ -52,23 +52,39 @@ int32_t rl_clear_line_columns(const char *prompt, int32_t buffer_columns)
     if (prompt_result != FT_ERR_SUCCESS)
         return (prompt_result);
     const int64_t total_columns = static_cast<int64_t>(prompt_columns) + buffer_columns;
-    pf_printf("\r");
+    if (pf_printf("\r") < 0)
+        return (FT_ERR_INTERNAL);
     int32_t term_width;
-    int32_t terminal_width_error;
-
-    terminal_width_error = rl_get_terminal_width(&term_width);
-    if (terminal_width_error != FT_ERR_SUCCESS || term_width <= 0)
+    if (rl_get_terminal_width(&term_width) != FT_ERR_SUCCESS || term_width <= 0)
         term_width = 1;
     const int64_t line_count = (total_columns / term_width) + 1;
     int64_t index = 0;
     while (index < line_count)
     {
-        pf_printf("\033[2K");
-        if (index < line_count - 1)
-            pf_printf("\033[A");
-        index++;
+        if (pf_printf("\033[2K") < 0)
+            return (FT_ERR_INTERNAL);
+        if (index < line_count - 1 && pf_printf("\033[A") < 0)
+            return (FT_ERR_INTERNAL);
+        ++index;
     }
-    pf_printf("\r");
+    if (pf_printf("\r") < 0)
+        return (FT_ERR_INTERNAL);
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t rl_redraw_locked(readline_state_t *state, const char *prompt)
+{
+    const int32_t old_columns = state->prev_display_columns;
+    if (rl_update_display_metrics(state) != FT_ERR_SUCCESS)
+        return (FT_ERR_INTERNAL);
+    if (rl_clear_line_columns(prompt, old_columns) != FT_ERR_SUCCESS)
+        return (FT_ERR_INTERNAL);
+    if (pf_printf("%s%s", prompt, state->buffer) < 0)
+        return (FT_ERR_INTERNAL);
+    const int32_t remaining = state->prev_display_columns - state->display_pos;
+    if (remaining > 0 && pf_printf("\033[%dD", remaining) < 0)
+        return (FT_ERR_INTERNAL);
+    fflush(stdout);
     return (FT_ERR_SUCCESS);
 }
 

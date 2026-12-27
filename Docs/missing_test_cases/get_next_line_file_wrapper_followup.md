@@ -1,5 +1,7 @@
 # GetNextLine file wrapper follow-up
 
+[All 18 file wrapper cases](get_next_line_wrapper_batch.md) passed on Windows and Linux.
+
 This static audit covers [the file wrappers](../../Modules/GetNextLine/get_next_line_stream_helpers.cpp), their [compatibility open and close calls](../../Modules/Compatebility/Compatebility_file_io.cpp), and the [direct GetNextLine tests](../../Test/Test/test_get_next_line.cpp). It accepts 13 ordinary cases. Six retain prior provisional IDs from the [C API inventory](get_next_line_c_api.md).
 
 ## Argument validation and open failures

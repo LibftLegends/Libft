@@ -1,5 +1,7 @@
 # RSA bounded correctness follow-up
 
+[Encryption rsa draft registrations](encryption_rsa_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Source-only inventory of `Modules/Encryption/Encryption_rsa.cpp`, `encryption.hpp`, `README.md`, and the actual `FT_TEST` bodies in `Test/Test/test_encryption_rsa.cpp`. Scope is the documented small demonstration RSA API and deterministic ordinary argument/error behavior. No tests or builds were run; no source, test, or build files were changed.
 
 ## Accepted follow-up cases

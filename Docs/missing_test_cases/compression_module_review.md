@@ -1,5 +1,7 @@
 # Compression broader review
 
+[Windows verification and case index](compression_implementation_batch.md) covers all 124 accepted cases and 17 existing tests strengthened. The original review follows.
+
 The source and registered-test review is complete for the three source files in the [Compression manifest](../../mk/modules/Compression.mk). The [public API ledger](compression.md) and [options lifecycle ledger](compression_options_lifecycle.md) supplied the previous 78 accepted cases.
 
 | Area | Follow-up | Additional cases |

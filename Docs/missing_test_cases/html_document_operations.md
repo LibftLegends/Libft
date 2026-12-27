@@ -1,5 +1,7 @@
 # HTML document operation and diagnostic cases
 
+[HTML documents draft registrations](html_document_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 These initialized-receiver cases exercise [public document methods](../../Modules/HTML/html_document.cpp) independently of direct free-function behavior and operation-lock faults. The [registered document tests](../../Test/Test/test_html_document_thread_safety.cpp) already establish successful node creation, appending, and root use in copy/move fixtures. The remaining operations below lack direct assertions for the listed inputs or diagnostic outcomes.
 
 Use initialized documents, bounded singly owned fixtures and an independent FT_TEST per row. Call `get_error()` immediately after the selected operation, before any readback updates it. Seed a stale error through the test-visible setter where the case checks clearing on success. The error-handling rule comes from [AGENTS.md](../../AGENTS.md#_last_error-contract). Where the current pointer or void API returns a fallback for invalid input, the expected diagnostic correction uses `FT_ERR_INVALID_ARGUMENT`. For controlled allocation failure use the [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp) and record the request before verifying cleanup.

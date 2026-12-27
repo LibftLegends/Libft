@@ -135,9 +135,9 @@ FT_TEST(test_game_script_bridge_get_language_uninitialised_is_safe)
     return (1);
 }
 
-FT_TEST(test_game_script_bridge_set_max_operations_uninitialised_is_safe)
+FT_TEST(test_game_script_bridge_set_max_operations_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_script_bridge>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_script_bridge>(
                         game_script_bridge_set_max_operations));
     return (1);
 }

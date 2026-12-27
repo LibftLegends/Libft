@@ -26,7 +26,10 @@ class ft_sound_device
         uint8_t                      _initialised_state;
 
         int32_t                      prepare_thread_safety(void) noexcept;
-        uint32_t                     teardown_thread_safety(void) noexcept;
+        int32_t                     teardown_thread_safety(void) noexcept;
+
+    protected:
+        void require_active(const char *operation) const noexcept;
 
     public:
         ft_sound_device(void);
@@ -55,8 +58,8 @@ class ft_sound_device
          * FT_ERR_INVALID_OPERATION. */
         virtual int32_t start_stream(void);
 
-        uint32_t                     enable_thread_safety() noexcept;
-        uint32_t                     disable_thread_safety() noexcept;
+        int32_t                     enable_thread_safety() noexcept;
+        int32_t                     disable_thread_safety() noexcept;
         ft_bool                      is_thread_safe() const noexcept;
 
 };

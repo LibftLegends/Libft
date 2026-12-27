@@ -1,5 +1,13 @@
 # ReadLine broader review progress
 
+[All 214 accepted cases verified](readline_final_batch.md), including RLR-01 through 29, RDN-01 through 10 and RDL-B06/B07. The original review follows.
+
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
+[Scripted input results](readline_script_batch.md) cover RDU-04 through 11, RDU-21 through 27, RDN-11 through 14, RLEF-01 through 26 and four existing fixture repairs.
+
+[26 Unicode helper cases verified](readline_unicode_batch.md) on Windows and Linux. The original audit is retained below.
+
 The broader source and registered-test review is complete for the families in the [build manifest](../../mk/modules/ReadLine.mk). The [public API baseline](readline.md) and follow-ups record test implementation work, existing fixture corrections and unresolved source or contract decisions.
 
 | Family | Evidence and remaining review |

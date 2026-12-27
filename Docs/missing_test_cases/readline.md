@@ -1,5 +1,9 @@
 # ReadLine public API and lifecycle ledger
 
+[All 214 accepted cases verified](readline_final_batch.md), including RLR-01 through 29, RDN-01 through 10 and RDL-B06/B07. The original review follows.
+
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
 Count-only, native-Windows source-to-test audit of `Libft/Modules/ReadLine/readline.hpp`, the internal state and helper surface in `readline_internal.hpp`, and exact FT_TEST assertions across `Libft/Test/Test/test_readline*.cpp`. It maps explicit return statuses and ownership transitions, separates fixed-capacity registration behavior from allocator failures, and holds platform-sensitive raw-mode policy where no deterministic seam exists.
 
 No source or test files were changed. No builds, tests, or WSL commands were run. All findings are defensive API/lifecycle expectations; no exploit-oriented scenario is included.

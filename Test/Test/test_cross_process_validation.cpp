@@ -118,7 +118,7 @@ FT_TEST(test_cross_process_descriptor_wire_decode_is_transactional)
     }
     std::memset(&message, 0x5a, sizeof(message));
     original = message;
-    std::memset(wire, 0, sizeof(wire));
+    wire[0] ^= 1U;
     result = cmp_cross_process_decode_wire(wire, sizeof(wire), message);
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, result);
     FT_ASSERT(std::memcmp(&message, &original, sizeof(message)) == 0);

@@ -1,5 +1,7 @@
 # JSON tree cleanup and lock cases
 
+[JSON tree helpers and free I/O draft registrations](json_tree_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [source and test review](json_free_tree_followup.md) inventories the free tree API and mutex helpers. These rows are the accepted case count. Track exact owned CMA allocations rather than comparing process-wide totals across unrelated work. For a failed nested native mutex allocation, require the one-shot failure to be consumed and verify the tracked outer object is removed before ending the controller.
 
 | ID | Independent test |

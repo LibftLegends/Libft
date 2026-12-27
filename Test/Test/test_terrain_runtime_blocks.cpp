@@ -55,6 +55,29 @@ FT_TEST(test_voxel_runtime_block_registration_loads_assets)
     FT_ASSERT(asset_data != ft_nullptr);
     FT_ASSERT(asset_size > 0U);
     FT_ASSERT_EQ(static_cast<uint8_t>('b'), asset_data[0]);
+    voxel_runtime_reset_for_tests();
+    return (1);
+}
+
+FT_TEST(test_voxel_runtime_ore_registration_metadata)
+{
+    ft_sharedptr<game_world> world_pointer;
+    game_script_bridge bridge;
+    ft_string script;
+    voxel_generation_config config;
+    game_voxel_chunk chunk;
+    uint32_t block_id;
+    const voxel_block_metadata *metadata;
+
+    voxel_runtime_reset_for_tests();
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, world_pointer.initialize(new game_world()));
+    FT_ASSERT(world_pointer.get() != ft_nullptr);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, world_pointer->initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, bridge.initialize(world_pointer));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_script_register_api(bridge));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, voxel_default_generation_config(config));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, script.initialize());
     constexpr char ORE_SCRIPT[] = "voxel_register_block("
         "\"test:script_ore\", 1, 0, 0, 0, 0, 1, 9, 0, 1, 1,"
         "\"export_values.asset\", \"export_values.asset\", \"export_values.asset\","

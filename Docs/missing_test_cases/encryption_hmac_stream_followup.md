@@ -1,5 +1,7 @@
 # Streaming HMAC owner and provider failure cases
 
+[Encryption hmac stream draft registrations](encryption_hmac_stream_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [public stream type](../../Modules/Encryption/encryption.hpp) owns two OpenSSL handles. The [implementation](../../Modules/Encryption/Encryption_hmac_sha256.cpp) currently releases them through a free cleanup helper and permits implicit shallow copying of the owner fields. Apply explicit lifecycle and noncopyable ownership under [AGENTS.md](../../AGENTS.md). Keep the [documented replace-on-success stream initializer](../../Modules/Encryption/README.md) usable by existing callers. The [provider setup body](../../Test/Test/test_encryption_provider_setup.cpp) proves successful replacement with an empty key, and the [streaming hash body](../../Test/Test/test_encryption_hash_algorithms.cpp) proves incremental known-answer agreement.
 
 Use the [native lifecycle child fixture](errno_diagnostic_cases.md) for all abort assertions. U denotes a default uninitialized stream and D denotes a finalized or explicitly cleaned-up stream whose object remains alive. For provider failures scope the injected return to one actual provider call and record allocations and real free calls before judging cleanup.

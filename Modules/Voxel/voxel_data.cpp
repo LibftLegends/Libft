@@ -4,6 +4,8 @@
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
+#include "voxel_lifecycle_guard.hpp"
+
 #include "../Errno/errno.hpp"
 #include "../Errno/errno_internal.hpp"
 #include "../RNG/rng.hpp"
@@ -54,7 +56,8 @@ voxel_biome_definition::~voxel_biome_definition() noexcept
 int32_t voxel_biome_definition::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_biome_definition::initialize",
+            "called while object is already initialised");
     this->profile.surface_height = 0;
     this->profile.height_variation = 0;
     this->profile.topsoil_depth = 0;
@@ -81,7 +84,8 @@ int32_t voxel_biome_definition::initialize(
     uint32_t index;
 
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_biome_definition::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -156,8 +160,8 @@ ft_bool voxel_biome_definition::is_initialised() const noexcept
 int32_t voxel_biome_definition::set_profile(
     const voxel_biome_profile &value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::set_profile");
     if (value.height_variation < 0 || value.topsoil_depth < 0)
         return (FT_ERR_INVALID_ARGUMENT);
     this->profile = value;
@@ -167,8 +171,8 @@ int32_t voxel_biome_definition::set_profile(
 int32_t voxel_biome_definition::set_block_palette(uint32_t surface_block,
     uint32_t subsurface_block, uint32_t deep_block) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::set_block_palette");
     this->surface_block_id = surface_block;
     this->subsurface_block_id = subsurface_block;
     this->deep_block_id = deep_block;
@@ -178,8 +182,8 @@ int32_t voxel_biome_definition::set_block_palette(uint32_t surface_block,
 int32_t voxel_biome_definition::set_decoration_policy(ft_bool shrubs,
     ft_bool trees, uint32_t shrub_chance, uint32_t tree_chance) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::set_decoration_policy");
     if (shrub_chance > 100U || tree_chance > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->allow_shrubs = shrubs;
@@ -192,8 +196,8 @@ int32_t voxel_biome_definition::set_decoration_policy(ft_bool shrubs,
 int32_t voxel_biome_definition::set_snow_cap_policy(
     ft_bool enabled) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::set_snow_cap_policy");
     this->allow_snow_caps = enabled;
     return (FT_ERR_SUCCESS);
 }
@@ -201,8 +205,8 @@ int32_t voxel_biome_definition::set_snow_cap_policy(
 int32_t voxel_biome_definition::set_mountain_ridge_policy(
     ft_bool enabled) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::set_mountain_ridge_policy");
     this->allow_mountain_ridges = enabled;
     return (FT_ERR_SUCCESS);
 }
@@ -210,8 +214,8 @@ int32_t voxel_biome_definition::set_mountain_ridge_policy(
 int32_t voxel_biome_definition::set_tree_template_override(
     const voxel_tree_template *value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_biome_definition::set_tree_template_override");
     this->tree_template = value;
     return (FT_ERR_SUCCESS);
 }
@@ -233,7 +237,8 @@ voxel_feature_rule::~voxel_feature_rule() noexcept
 int32_t voxel_feature_rule::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_feature_rule::initialize",
+            "called while object is already initialised");
     this->template_data = ft_nullptr;
     this->biome_index = -1;
     this->chance_percent = 0U;
@@ -248,7 +253,8 @@ int32_t voxel_feature_rule::initialize(
     const voxel_feature_rule &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_feature_rule::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -299,8 +305,8 @@ ft_bool voxel_feature_rule::is_initialised() const noexcept
 int32_t voxel_feature_rule::set_template(
     const voxel_tree_template *value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_feature_rule::set_template");
     this->template_data = value;
     return (FT_ERR_SUCCESS);
 }
@@ -308,8 +314,8 @@ int32_t voxel_feature_rule::set_template(
 int32_t voxel_feature_rule::set_biome_range(int32_t biome,
     int32_t minimum, int32_t maximum) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_feature_rule::set_biome_range");
     if (biome < -1 || minimum > maximum)
         return (FT_ERR_INVALID_ARGUMENT);
     this->biome_index = biome;
@@ -320,8 +326,8 @@ int32_t voxel_feature_rule::set_biome_range(int32_t biome,
 
 int32_t voxel_feature_rule::set_chance(uint32_t value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_feature_rule::set_chance");
     if (value > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->chance_percent = value;
@@ -330,8 +336,8 @@ int32_t voxel_feature_rule::set_chance(uint32_t value) noexcept
 
 int32_t voxel_feature_rule::set_requires_dry_land(ft_bool value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_feature_rule::set_requires_dry_land");
     this->requires_dry_land = value;
     return (FT_ERR_SUCCESS);
 }
@@ -355,7 +361,8 @@ voxel_ore_rule::~voxel_ore_rule() noexcept
 int32_t voxel_ore_rule::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_ore_rule::initialize",
+            "called while object is already initialised");
     this->block_id = 0U;
     this->minimum_height = 0;
     this->maximum_height = 0;
@@ -376,7 +383,8 @@ int32_t voxel_ore_rule::initialize() noexcept
 int32_t voxel_ore_rule::initialize(const voxel_ore_rule &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_ore_rule::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -441,8 +449,8 @@ ft_bool voxel_ore_rule::is_initialised() const noexcept
 int32_t voxel_ore_rule::set_range(int32_t minimum,
     int32_t maximum) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_range");
     if (minimum > maximum)
         return (FT_ERR_INVALID_ARGUMENT);
     this->minimum_height = minimum;
@@ -455,8 +463,8 @@ int32_t voxel_ore_rule::set_range(int32_t minimum,
 int32_t voxel_ore_rule::set_depth_range(int32_t minimum_depth_value,
     int32_t maximum_depth_value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_depth_range");
     if (minimum_depth_value < 1
         || minimum_depth_value > maximum_depth_value)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -468,8 +476,8 @@ int32_t voxel_ore_rule::set_depth_range(int32_t minimum_depth_value,
 int32_t voxel_ore_rule::set_vein(uint32_t size,
     uint32_t chance) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_vein");
     if (chance > 100U || (size == 0U && chance != 0U))
         return (FT_ERR_INVALID_ARGUMENT);
     this->vein_size = size;
@@ -488,8 +496,8 @@ int32_t voxel_ore_rule::set_vein(uint32_t size,
 int32_t voxel_ore_rule::set_vein_size_range(uint32_t minimum_size,
     uint32_t maximum_size) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_vein_size_range");
     if (minimum_size == 0U || minimum_size > maximum_size)
         return (FT_ERR_INVALID_ARGUMENT);
     this->vein_size_min = minimum_size;
@@ -501,8 +509,8 @@ int32_t voxel_ore_rule::set_vein_size_range(uint32_t minimum_size,
 int32_t voxel_ore_rule::set_frequency_range(uint32_t minimum_veins,
     uint32_t maximum_veins) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_frequency_range");
     if (minimum_veins > maximum_veins)
         return (FT_ERR_INVALID_ARGUMENT);
     this->veins_per_chunk_min = minimum_veins;
@@ -512,16 +520,16 @@ int32_t voxel_ore_rule::set_frequency_range(uint32_t minimum_veins,
 
 int32_t voxel_ore_rule::set_enabled(ft_bool value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_enabled");
     this->enabled = value;
     return (FT_ERR_SUCCESS);
 }
 
 int32_t voxel_ore_rule::set_ore_replacement(ft_bool value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_ore_rule::set_ore_replacement");
     if (value > FT_TRUE)
         return (FT_ERR_INVALID_ARGUMENT);
     this->allow_ore_replacement = value;
@@ -552,7 +560,8 @@ voxel_underground_structure_config::~voxel_underground_structure_config()
 int32_t voxel_underground_structure_config::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_underground_structure_config::initialize",
+            "called while object is already initialised");
     this->enable_ravines = FT_FALSE;
     this->enable_cave_rooms = FT_FALSE;
     this->ravine_chance_percent = 0U;
@@ -577,7 +586,8 @@ int32_t voxel_underground_structure_config::initialize(
     const voxel_underground_structure_config &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_underground_structure_config::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -649,8 +659,8 @@ ft_bool voxel_underground_structure_config::is_initialised() const noexcept
 int32_t voxel_underground_structure_config::set_enabled(
     ft_bool ravines, ft_bool cave_rooms) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_enabled");
     this->enable_ravines = ravines;
     this->enable_cave_rooms = cave_rooms;
     return (FT_ERR_SUCCESS);
@@ -659,8 +669,8 @@ int32_t voxel_underground_structure_config::set_enabled(
 int32_t voxel_underground_structure_config::set_chances(uint32_t ravine,
     uint32_t cave_room) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_chances");
     if (ravine > 100U || cave_room > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->ravine_chance_percent = ravine;
@@ -671,8 +681,8 @@ int32_t voxel_underground_structure_config::set_chances(uint32_t ravine,
 int32_t voxel_underground_structure_config::set_height_range(
     int32_t minimum, int32_t maximum) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_height_range");
     if (minimum > maximum)
         return (FT_ERR_INVALID_ARGUMENT);
     this->minimum_height = minimum;
@@ -683,8 +693,8 @@ int32_t voxel_underground_structure_config::set_height_range(
 int32_t voxel_underground_structure_config::set_shape(uint32_t width,
     uint32_t depth) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_shape");
     this->ravine_width = width;
     this->ravine_depth = depth;
     return (FT_ERR_SUCCESS);
@@ -694,8 +704,8 @@ int32_t voxel_underground_structure_config::set_cave_shape(
     uint32_t small_radius, uint32_t large_radius,
     uint32_t large_chance) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_cave_shape");
     if (small_radius == 0U || large_radius < small_radius
         || large_radius > 16U || large_chance > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -708,8 +718,8 @@ int32_t voxel_underground_structure_config::set_cave_shape(
 int32_t voxel_underground_structure_config::set_cave_entrances(
     uint32_t chance, uint32_t radius) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_cave_entrances");
     if (chance > 100U || radius == 0U || radius > 8U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->cave_entrance_chance_percent = chance;
@@ -720,8 +730,8 @@ int32_t voxel_underground_structure_config::set_cave_entrances(
 int32_t voxel_underground_structure_config::set_cavern_rooms(
     ft_bool enabled, uint32_t chance, uint32_t radius) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_underground_structure_config::set_cavern_rooms");
     if (enabled == FT_FALSE)
     {
         this->enable_cavern_rooms = FT_FALSE;
@@ -759,7 +769,8 @@ voxel_fluid_config::~voxel_fluid_config() noexcept
 int32_t voxel_fluid_config::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_fluid_config::initialize",
+            "called while object is already initialised");
     this->enable_rivers = FT_FALSE;
     this->enable_lakes = FT_FALSE;
     this->enable_underground_lakes = FT_FALSE;
@@ -783,7 +794,8 @@ int32_t voxel_fluid_config::initialize(
     const voxel_fluid_config &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_fluid_config::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -852,8 +864,8 @@ ft_bool voxel_fluid_config::is_initialised() const noexcept
 int32_t voxel_fluid_config::set_enabled(ft_bool rivers,
     ft_bool lakes) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::set_enabled");
     if ((rivers != FT_FALSE && rivers != FT_TRUE)
         || (lakes != FT_FALSE && lakes != FT_TRUE))
         return (FT_ERR_INVALID_ARGUMENT);
@@ -864,8 +876,8 @@ int32_t voxel_fluid_config::set_enabled(ft_bool rivers,
 
 int32_t voxel_fluid_config::set_underground_lakes_enabled(ft_bool enabled) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::set_underground_lakes_enabled");
     if (enabled != FT_FALSE && enabled != FT_TRUE)
         return (FT_ERR_INVALID_ARGUMENT);
     this->enable_underground_lakes = enabled;
@@ -875,8 +887,8 @@ int32_t voxel_fluid_config::set_underground_lakes_enabled(ft_bool enabled) noexc
 int32_t voxel_fluid_config::set_river_settings(int32_t scale,
     int32_t width) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::set_river_settings");
     if (scale <= 0 || width < 0)
         return (FT_ERR_INVALID_ARGUMENT);
     this->river_noise_scale = scale;
@@ -887,8 +899,8 @@ int32_t voxel_fluid_config::set_river_settings(int32_t scale,
 int32_t voxel_fluid_config::set_lake_settings(int32_t scale,
     uint32_t chance) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::set_lake_settings");
     if (scale <= 0 || chance > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->lake_noise_scale = scale;
@@ -899,8 +911,8 @@ int32_t voxel_fluid_config::set_lake_settings(int32_t scale,
 int32_t voxel_fluid_config::set_surface_water_depths(
     uint32_t river_depth, uint32_t lake_depth) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::set_surface_water_depths");
     if (river_depth == 0U || river_depth > 16U
         || lake_depth == 0U || lake_depth > 16U)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -913,8 +925,8 @@ int32_t voxel_fluid_config::set_underground_lake_settings(uint32_t chance,
     int32_t minimum_y, int32_t maximum_y, uint32_t depth,
     uint32_t floor_thickness, uint32_t roof_thickness) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_fluid_config::set_underground_lake_settings");
     if (chance > 100U || minimum_y < 1 || maximum_y < minimum_y
         || maximum_y >= GAME_VOXEL_CHUNK_HEIGHT || depth == 0U
         || depth > 8U || floor_thickness == 0U || roof_thickness == 0U)
@@ -948,7 +960,8 @@ voxel_layer_config::~voxel_layer_config() noexcept
 int32_t voxel_layer_config::initialize() noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_layer_config::initialize",
+            "called while object is already initialised");
     this->enable_beaches = FT_FALSE;
     this->enable_snow_caps = FT_FALSE;
     this->beach_depth = 0U;
@@ -966,7 +979,8 @@ int32_t voxel_layer_config::initialize(
     const voxel_layer_config &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_layer_config::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -1023,8 +1037,8 @@ ft_bool voxel_layer_config::is_initialised() const noexcept
 int32_t voxel_layer_config::set_enabled(ft_bool beaches,
     ft_bool snow_caps) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_layer_config::set_enabled");
     this->enable_beaches = beaches;
     this->enable_snow_caps = snow_caps;
     return (FT_ERR_SUCCESS);
@@ -1033,8 +1047,8 @@ int32_t voxel_layer_config::set_enabled(ft_bool beaches,
 int32_t voxel_layer_config::set_depths(uint32_t beach,
     uint32_t underwater, uint32_t snow) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_layer_config::set_depths");
     this->beach_depth = beach;
     this->underwater_depth = underwater;
     this->snow_cap_depth = snow;
@@ -1044,8 +1058,8 @@ int32_t voxel_layer_config::set_depths(uint32_t beach,
 int32_t voxel_layer_config::set_snowline(
     int32_t minimum_height_value) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_layer_config::set_snowline");
     if (minimum_height_value < 0)
         return (FT_ERR_INVALID_ARGUMENT);
     this->snow_cap_minimum_height = minimum_height_value;
@@ -1055,8 +1069,8 @@ int32_t voxel_layer_config::set_snowline(
 int32_t voxel_layer_config::set_block_palette(uint32_t beach,
     uint32_t underwater, uint32_t snow) noexcept
 {
-    if (this->is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_layer_config::set_block_palette");
     this->beach_block_id = beach;
     this->underwater_block_id = underwater;
     this->snow_cap_block_id = snow;
@@ -2296,6 +2310,7 @@ ft_bool voxel_block_can_host_ore(uint32_t block_id) noexcept
 int32_t voxel_get_biome_zone_width(
     const voxel_generation_config &config, uint64_t seed_value) noexcept
 {
+    voxel_lifecycle_guard::require_active(config, "voxel_get_biome_zone_width");
     int64_t range;
 
     if (config.enable_biome_size_control == FT_FALSE
@@ -2314,6 +2329,7 @@ int32_t voxel_get_biome_zone_width_for_biome(
     const voxel_generation_config &config, uint64_t seed_value,
     uint32_t biome_index) noexcept
 {
+    voxel_lifecycle_guard::require_active(config, "voxel_get_biome_zone_width_for_biome");
     int32_t minimum_size;
     int32_t maximum_size;
     int64_t range;
@@ -2678,6 +2694,7 @@ static uint32_t voxel_select_climate_biome(uint64_t seed_value,
 uint32_t voxel_select_biome(const voxel_generation_config &config,
     uint64_t seed_value, int32_t world_block_x, int32_t world_block_z) noexcept
 {
+    voxel_lifecycle_guard::require_active(config, "voxel_select_biome");
     uint32_t selected;
 
     if (config.biome_count == 0U)
@@ -2702,6 +2719,7 @@ uint32_t voxel_get_biome_index(const voxel_generation_config &config,
     int32_t world_block_x, int32_t world_block_z,
     const char *seed_string) noexcept
 {
+    voxel_lifecycle_guard::require_active(config, "voxel_get_biome_index");
     return (voxel_select_biome(config, voxel_seed_value(seed_string),
         world_block_x, world_block_z));
 }
@@ -2741,7 +2759,8 @@ int32_t voxel_generation_config::initialize() noexcept
     uint32_t index;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_generation_config::initialize",
+            "called while object is already initialised");
     index = 0U;
     while (index < VOXEL_MAX_CUSTOM_BIOMES)
     {
@@ -2792,7 +2811,8 @@ int32_t voxel_generation_config::initialize(
     const voxel_generation_config &other) noexcept
 {
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_generation_config::initialize",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
@@ -3248,14 +3268,6 @@ int32_t voxel_default_generation_config(
     return (config.initialize());
 }
 
-static int32_t voxel_config_require_initialised(
-    const voxel_generation_config &config) noexcept
-{
-    if (config.is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
-    return (FT_ERR_SUCCESS);
-}
-
 template <uint32_t RequiredReferences>
 static ft_bool voxel_generation_config_has_template_references(
     const voxel_generation_config &config, uint32_t template_index) noexcept
@@ -3297,8 +3309,8 @@ static ft_bool voxel_generation_config_has_template_references(
 
 int32_t voxel_generation_config::set_sea_level(int32_t value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_sea_level");
     this->sea_level = value;
     return (FT_ERR_SUCCESS);
 }
@@ -3306,8 +3318,8 @@ int32_t voxel_generation_config::set_sea_level(int32_t value) noexcept
 int32_t voxel_generation_config::set_noise_scales(int32_t large_scale,
     int32_t detail_scale, int32_t detail_percent) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_noise_scales");
     if (large_scale <= 0 || detail_scale <= 0 || detail_percent < 0
         || detail_percent > 100)
         return (FT_ERR_INVALID_ARGUMENT);
@@ -3320,8 +3332,8 @@ int32_t voxel_generation_config::set_noise_scales(int32_t large_scale,
 int32_t voxel_generation_config::set_biome_size_range(
     int32_t minimum_size, int32_t maximum_size) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_size_range");
     if (minimum_size < VOXEL_BIOME_SIZE_MINIMUM
         || maximum_size < minimum_size
         || maximum_size > VOXEL_BIOME_SIZE_MAXIMUM)
@@ -3334,8 +3346,8 @@ int32_t voxel_generation_config::set_biome_size_range(
 int32_t voxel_generation_config::set_biome_size_control_enabled(
     ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_size_control_enabled");
     if (enabled != FT_FALSE && enabled != FT_TRUE)
         return (FT_ERR_INVALID_ARGUMENT);
     this->enable_biome_size_control = enabled;
@@ -3346,8 +3358,8 @@ int32_t voxel_generation_config::set_biome_size_range_for_biome(
     uint32_t biome_index, int32_t minimum_size,
     int32_t maximum_size) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_size_range_for_biome");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES
         || minimum_size < VOXEL_BIOME_SIZE_MINIMUM
         || maximum_size < minimum_size
@@ -3362,8 +3374,8 @@ int32_t voxel_generation_config::set_biome_size_range_for_biome(
 int32_t voxel_generation_config::set_biome_size_override_enabled(
     uint32_t biome_index, ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_size_override_enabled");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES
         || (enabled != FT_FALSE && enabled != FT_TRUE))
         return (FT_ERR_INVALID_ARGUMENT);
@@ -3374,8 +3386,8 @@ int32_t voxel_generation_config::set_biome_size_override_enabled(
 int32_t voxel_generation_config::set_water_chance_percent(
     uint32_t value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_water_chance_percent");
     if (value > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->water_chance_percent = value;
@@ -3386,8 +3398,8 @@ int32_t voxel_generation_config::set_biome_count(uint32_t value) noexcept
 {
     uint32_t index;
 
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_count");
     if (value == 0U || value > VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     index = this->biome_count;
@@ -3409,8 +3421,8 @@ int32_t voxel_generation_config::set_biome_count(uint32_t value) noexcept
 int32_t voxel_generation_config::set_biome_selector(
     voxel_biome_selector selector, void *user_data) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_selector");
     this->biome_selector = selector;
     this->biome_selector_user_data = user_data;
     return (FT_ERR_SUCCESS);
@@ -3419,8 +3431,8 @@ int32_t voxel_generation_config::set_biome_selector(
 int32_t voxel_generation_config::set_cross_chunk_writer(
     voxel_cross_chunk_block_writer writer, void *user_data) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_cross_chunk_writer");
     this->cross_chunk_block_writer = writer;
     this->cross_chunk_block_writer_user_data = user_data;
     return (FT_ERR_SUCCESS);
@@ -3429,8 +3441,8 @@ int32_t voxel_generation_config::set_cross_chunk_writer(
 int32_t voxel_generation_config::set_cross_chunk_reader(
     voxel_cross_chunk_block_reader reader, void *user_data) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_cross_chunk_reader");
     this->cross_chunk_block_reader = reader;
     this->cross_chunk_block_reader_user_data = user_data;
     return (FT_ERR_SUCCESS);
@@ -3439,8 +3451,9 @@ int32_t voxel_generation_config::set_cross_chunk_reader(
 int32_t voxel_generation_config::set_biome(uint32_t biome_index,
     const voxel_biome_definition &biome) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome");
+    voxel_lifecycle_guard::require_active(biome, "voxel_generation_config::set_biome");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->biomes[biome_index].initialize(biome));
@@ -3449,8 +3462,8 @@ int32_t voxel_generation_config::set_biome(uint32_t biome_index,
 int32_t voxel_generation_config::set_biome_profile(uint32_t biome_index,
     const voxel_biome_profile &profile) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_profile");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->biomes[biome_index].set_profile(profile));
@@ -3472,8 +3485,8 @@ int32_t voxel_generation_config::set_biome_block_palette(
     uint32_t biome_index, uint32_t surface_block, uint32_t subsurface_block,
     uint32_t deep_block) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_block_palette");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->biomes[biome_index].set_block_palette(surface_block,
@@ -3484,8 +3497,8 @@ int32_t voxel_generation_config::set_biome_decoration_policy(
     uint32_t biome_index, ft_bool shrubs, ft_bool trees,
     uint32_t shrub_chance, uint32_t tree_chance) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_decoration_policy");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->biomes[biome_index].set_decoration_policy(shrubs, trees,
@@ -3495,8 +3508,8 @@ int32_t voxel_generation_config::set_biome_decoration_policy(
 int32_t voxel_generation_config::set_biome_snow_caps_enabled(
     uint32_t biome_index, ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_snow_caps_enabled");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->biomes[biome_index].set_snow_cap_policy(enabled));
@@ -3505,8 +3518,8 @@ int32_t voxel_generation_config::set_biome_snow_caps_enabled(
 int32_t voxel_generation_config::set_biome_mountain_ridges_enabled(
     uint32_t biome_index, ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_mountain_ridges_enabled");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->biomes[biome_index].set_mountain_ridge_policy(enabled));
@@ -3518,8 +3531,8 @@ int32_t voxel_generation_config::set_biome_tree_template_override(
     int32_t error_code;
     uint32_t template_index;
 
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_tree_template_override");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     if (value == ft_nullptr)
@@ -3585,12 +3598,11 @@ int32_t voxel_generation_config::set_feature(uint32_t feature_index,
     const voxel_tree_template *old_template;
     ft_bool copy_template = FT_TRUE;
 
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_feature");
+    voxel_lifecycle_guard::require_active(feature, "voxel_generation_config::set_feature");
     if (feature_index >= VOXEL_MAX_FEATURE_RULES)
         return (FT_ERR_OUT_OF_RANGE);
-    if (feature.is_initialised() == FT_FALSE)
-        return (FT_ERR_NOT_INITIALISED);
     old_template = this->features[feature_index].template_data;
     if (feature.template_data == ft_nullptr && old_template != ft_nullptr)
     {
@@ -3666,8 +3678,9 @@ int32_t voxel_generation_config::set_feature(uint32_t feature_index,
 int32_t voxel_generation_config::set_ore_rule(uint32_t ore_index,
     const voxel_ore_rule &ore) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_ore_rule");
+    voxel_lifecycle_guard::require_active(ore, "voxel_generation_config::set_ore_rule");
     if (ore_index >= VOXEL_MAX_ORE_RULES)
         return (FT_ERR_OUT_OF_RANGE);
     return (this->ores[ore_index].initialize(ore));
@@ -3676,31 +3689,34 @@ int32_t voxel_generation_config::set_ore_rule(uint32_t ore_index,
 int32_t voxel_generation_config::set_underground_structures(
     const voxel_underground_structure_config &value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_underground_structures");
+    voxel_lifecycle_guard::require_active(value, "voxel_generation_config::set_underground_structures");
     return (this->underground_structures.initialize(value));
 }
 
 int32_t voxel_generation_config::set_fluids(
     const voxel_fluid_config &value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_fluids");
+    voxel_lifecycle_guard::require_active(value, "voxel_generation_config::set_fluids");
     return (this->fluids.initialize(value));
 }
 
 int32_t voxel_generation_config::set_layers(
     const voxel_layer_config &value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_layers");
+    voxel_lifecycle_guard::require_active(value, "voxel_generation_config::set_layers");
     return (this->layers.initialize(value));
 }
 
 int32_t voxel_generation_config::set_feature_count(uint32_t value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_feature_count");
     if (value > VOXEL_MAX_FEATURE_RULES)
         return (FT_ERR_OUT_OF_RANGE);
     this->feature_count = value;
@@ -3709,8 +3725,8 @@ int32_t voxel_generation_config::set_feature_count(uint32_t value) noexcept
 
 int32_t voxel_generation_config::set_ore_rule_count(uint32_t value) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_ore_rule_count");
     if (value > VOXEL_MAX_ORE_RULES)
         return (FT_ERR_OUT_OF_RANGE);
     this->ore_rule_count = value;
@@ -3720,8 +3736,8 @@ int32_t voxel_generation_config::set_ore_rule_count(uint32_t value) noexcept
 int32_t voxel_generation_config::set_biome_transitions_enabled(
     ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_transitions_enabled");
     this->enable_biome_transitions = enabled;
     return (FT_ERR_SUCCESS);
 }
@@ -3729,8 +3745,8 @@ int32_t voxel_generation_config::set_biome_transitions_enabled(
 int32_t voxel_generation_config::set_biome_transition_settings(
     int32_t noise_scale, uint32_t noise_strength) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_biome_transition_settings");
     if (noise_scale <= 0 || noise_strength > 100U)
         return (FT_ERR_INVALID_ARGUMENT);
     this->biome_transition_noise_scale = noise_scale;
@@ -3741,8 +3757,8 @@ int32_t voxel_generation_config::set_biome_transition_settings(
 int32_t voxel_generation_config::set_mountain_ridges_enabled(
     ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_mountain_ridges_enabled");
     this->enable_mountain_ridges = enabled;
     return (FT_ERR_SUCCESS);
 }
@@ -3750,8 +3766,8 @@ int32_t voxel_generation_config::set_mountain_ridges_enabled(
 int32_t voxel_generation_config::set_erosion_enabled(
     ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_erosion_enabled");
     this->enable_erosion = enabled;
     return (FT_ERR_SUCCESS);
 }
@@ -3759,8 +3775,8 @@ int32_t voxel_generation_config::set_erosion_enabled(
 int32_t voxel_generation_config::set_mountain_ridge_settings(
     int32_t scale, uint32_t strength) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_mountain_ridge_settings");
     if (scale <= 0)
         return (FT_ERR_INVALID_ARGUMENT);
     this->mountain_ridge_scale = scale;
@@ -3771,8 +3787,8 @@ int32_t voxel_generation_config::set_mountain_ridge_settings(
 int32_t voxel_generation_config::set_erosion_settings(
     int32_t scale, uint32_t strength) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_erosion_settings");
     if (scale <= 0)
         return (FT_ERR_INVALID_ARGUMENT);
     this->erosion_noise_scale = scale;
@@ -3783,8 +3799,8 @@ int32_t voxel_generation_config::set_erosion_settings(
 int32_t voxel_generation_config::set_cross_chunk_features_enabled(
     ft_bool enabled) noexcept
 {
-    if (voxel_config_require_initialised(*this) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_config::set_cross_chunk_features_enabled");
     this->allow_cross_chunk_features = enabled;
     return (FT_ERR_SUCCESS);
 }
@@ -4068,6 +4084,7 @@ static uint32_t voxel_configuration_signature(
 uint32_t voxel_generation_config_signature(
     const voxel_generation_config &config) noexcept
 {
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_signature");
     return (voxel_configuration_signature(config, config.allow_cross_chunk_features,
         config.cross_chunk_block_writer != ft_nullptr));
 }
@@ -4099,8 +4116,7 @@ int32_t voxel_generation_config_add_tree_template(
 {
     uint32_t template_index;
 
-    if (voxel_config_require_initialised(config) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_add_tree_template");
     if (template_index_out == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (voxel_template_is_valid(&tree_template) == FT_FALSE)
@@ -4141,8 +4157,7 @@ int32_t voxel_generation_config_remove_tree_template(
     uint32_t old_template_index;
     uint32_t feature_index;
 
-    if (voxel_config_require_initialised(config) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_remove_tree_template");
     if (template_index >= config.tree_template_count
         || config.tree_template_count > VOXEL_MAX_TREE_TEMPLATES)
         return (FT_ERR_OUT_OF_RANGE);
@@ -4215,8 +4230,7 @@ int32_t voxel_generation_config_clear_tree_templates(
 {
     uint32_t index;
 
-    if (voxel_config_require_initialised(config) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_clear_tree_templates");
     index = 0U;
     while (index < VOXEL_MAX_FEATURE_RULES)
     {
@@ -4249,8 +4263,7 @@ int32_t voxel_generation_config_assign_tree_template_to_biome(
 {
     uint32_t index;
 
-    if (voxel_config_require_initialised(config) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_assign_tree_template_to_biome");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES
         || template_index >= config.tree_template_count)
         return (FT_ERR_OUT_OF_RANGE);
@@ -4276,8 +4289,7 @@ int32_t voxel_generation_config_remove_tree_template_from_biome(
     uint32_t index;
     uint32_t kept_count;
 
-    if (voxel_config_require_initialised(config) != FT_ERR_SUCCESS)
-        return (FT_ERR_NOT_INITIALISED);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_remove_tree_template_from_biome");
     if (biome_index >= VOXEL_MAX_CUSTOM_BIOMES)
         return (FT_ERR_OUT_OF_RANGE);
     kept_count = 0U;
@@ -4302,8 +4314,7 @@ int32_t voxel_generation_config_remove_tree_template_from_biome(
 const voxel_tree_template *voxel_generation_config_get_tree_template(
     const voxel_generation_config &config, uint32_t template_index) noexcept
 {
-    if (voxel_config_require_initialised(config) != FT_ERR_SUCCESS)
-        return (ft_nullptr);
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_get_tree_template");
     if (template_index >= config.tree_template_count)
         return (ft_nullptr);
     return (&config.tree_templates[template_index]);
@@ -4326,11 +4337,10 @@ static ft_bool voxel_config_template_reference_is_valid(
 ft_bool voxel_generation_config_is_valid(
     const voxel_generation_config &config) noexcept
 {
+    voxel_lifecycle_guard::require_active(config, "voxel_generation_config_is_valid");
     uint32_t index;
     uint32_t biome_template_index;
 
-    if (config.is_initialised() == FT_FALSE)
-        return (FT_FALSE);
     if (config.biome_count == 0U || config.biome_count > VOXEL_MAX_CUSTOM_BIOMES
         || (config.enable_biome_size_control != FT_FALSE
             && config.enable_biome_size_control != FT_TRUE)
@@ -4505,7 +4515,11 @@ int32_t voxel_generation_context::initialize(
     const voxel_generation_config &config) noexcept
 {
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (FT_ERR_INVALID_OPERATION);
+        errno_abort_lifecycle(this->_initialised_state, "voxel_generation_context::initialize",
+            "called while object is already initialised");
+    if (config.is_initialised() == FT_FALSE)
+        errno_abort_lifecycle(config._initialised_state,
+            "voxel_generation_context::initialize", "inactive configuration");
     if (voxel_generation_config_is_valid(config) == FT_FALSE)
         return (FT_ERR_INVALID_ARGUMENT);
     if (this->_config.initialize(config) != FT_ERR_SUCCESS)
@@ -4536,11 +4550,17 @@ uint32_t voxel_generation_context::move(
     int32_t error_code;
 
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return (FT_ERR_NOT_INITIALISED);
+        errno_abort_lifecycle(other._initialised_state, "voxel_generation_context::move",
+            "called with uninitialised source object");
     if (this == &other)
         return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
         this->destroy();
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     error_code = this->initialize(other._config);
     if (error_code != FT_ERR_SUCCESS)
         return (static_cast<uint32_t>(error_code));
@@ -4557,16 +4577,22 @@ ft_bool voxel_generation_context::is_initialised() const noexcept
 
 const voxel_generation_config &voxel_generation_context::config() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_context::config");
     return (this->_config);
 }
 
 uint32_t voxel_generation_context::configuration_signature() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_context::configuration_signature");
     return (this->_configuration_signature);
 }
 
 uint32_t voxel_generation_context::region_configuration_signature() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "voxel_generation_context::region_configuration_signature");
     return (this->_region_configuration_signature);
 }
 

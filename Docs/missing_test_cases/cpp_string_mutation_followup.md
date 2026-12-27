@@ -1,5 +1,7 @@
 # ft_string mutation failure and publication
 
+[CPP_class string mutation results draft registrations](cpp_class_string_mutation_results_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [mutation implementation](../../Modules/CPP_class/cpp_class_string_methods.cpp) was compared with the [assignment tests](../../Test/Test/test_cpp_class_string_assignment.cpp), [mutex outcomes](../../Test/Test/test_cpp_class_string_mutex_failure_paths.cpp), and [allocation failures](../../Test/Test/test_cpp_class_string_allocation_failure_paths.cpp). Existing CSI, CSA and CSZ IDs cover constructor and aliasing cases. The new rows use a single mutation and verify return status, stored diagnostic, and owner state as appropriate.
 
 For allocation failures, adopt or allocate the original string with the controller active so growth reaches the correct backend. Capture count and live slots before teardown. With a null previous pointer the current controller first enters its reallocation callback and then delegates to its ordinary callback. With real tracked storage, reallocation enters the reallocation callback only. For pair mutations, record lock order and use a selected-mutex or fail-on-second-acquisition seam when required. An always-fail hook can only verify failure of the first real acquisition.

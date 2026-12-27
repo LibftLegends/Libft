@@ -3,6 +3,7 @@
 #include "../../Modules/Advanced/advanced.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/CMA/CMA.hpp"
+#include "../../Modules/CMA/cma_internal.hpp"
 #include "../../Modules/Errno/errno.hpp"
 #include "../../Modules/File/file_watch.hpp"
 #include "../../Modules/Basic/basic.hpp"
@@ -817,10 +818,16 @@ FT_TEST(test_config_merge_can_proceed_when_its_optional_index_cannot_be_allocate
     FT_ASSERT(base != ft_nullptr && overrides != ft_nullptr);
     overrides->entries[16].value = adv_strdup("last override");
     FT_ASSERT(overrides->entries[16].value != ft_nullptr);
+    g_cma_malloc_failure_for_test = {};
     cma_set_alloc_limit(20U * sizeof(config_entry));
     config_data *merged = config_merge(base, overrides);
+    const cma_malloc_failure failure = g_cma_malloc_failure_for_test;
     cma_set_alloc_limit(0U);
-    FT_ASSERT(merged != ft_nullptr);
+    FT_ASSERT_EQ(128U * sizeof(ft_size_t), failure.size);
+    FT_ASSERT_EQ(20U * sizeof(config_entry), failure.allocation_limit);
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, failure.error);
+    FT_ASSERT(failure.phase && ft_strcmp(failure.phase, "allocation limit") == 0);
+    FT_ASSERT(merged && merged->entries);
     FT_ASSERT_EQ(17U, merged->entry_count);
     FT_ASSERT_EQ(0, ft_strcmp("last override", merged->entries[0].value));
     FT_ASSERT_EQ(ft_nullptr, merged->entries[1].value);

@@ -80,7 +80,7 @@ FT_TEST(test_voxel_fluid_levels_round_trip)
         FT_ASSERT_EQ(level, voxel_fluid_level(lava));
         level += 1U;
     }
-    FT_ASSERT_EQ(static_cast<uint32_t>(GAME_VOXEL_AIR_BLOCK),
+    FT_ASSERT_EQ(GAME_VOXEL_AIR_BLOCK,
         voxel_flowing_water_for_level(0U));
     FT_ASSERT(voxel_block_is_water_fluid(VOXEL_GENERATOR_LAVA_BLOCK) == FT_FALSE);
     FT_ASSERT(voxel_block_is_lava_fluid(VOXEL_GENERATOR_WATER_BLOCK) == FT_FALSE);

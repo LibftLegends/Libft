@@ -150,11 +150,12 @@ FT_TEST(test_game_currency_rate_destroy_uninitialised_returns_invalid_state)
     return (1);
 }
 
-FT_TEST(test_game_economy_table_destroy_uninitialised_returns_invalid_state)
+FT_TEST(test_game_economy_table_destroy_uninitialised_preserves_state)
 {
     game_economy_table table;
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, table._initialised_state);
     FT_ASSERT_EQ(1, expect_no_sigabrt_on_uninitialised_destructor<game_economy_table>());
     return (1);
 }

@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/Printf/printf.hpp"
 #include "../../Modules/Debug/debug.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
@@ -9,6 +10,7 @@
 # include <atomic>
 # include <thread>
 # include <windows.h>
+# include "test_cmp_diagnostic_process.hpp"
 #endif
 
 #if defined(__linux__)
@@ -30,6 +32,9 @@ FT_TEST(test_debug_stack_trace_print_preserves_order_across_batches)
     std::rewind(output);
     ft_size_t expected_index = 0;
     ft_bool ordered = FT_TRUE;
+    ft_bool raw = FT_FALSE;
+    char expected[64]{};
+    (void)pf_snprintf(expected, sizeof(expected), "    #3 %p\n", frames[3]);
     char line[1024];
     while (std::fgets(line, sizeof(line), output) != ft_nullptr)
     {
@@ -40,11 +45,14 @@ FT_TEST(test_debug_stack_trace_print_preserves_order_across_batches)
                 static_cast<size_t>(expected_index));
             if (length < 0 || ft_strncmp(line, prefix, static_cast<ft_size_t>(length)) != 0)
                 ordered = FT_FALSE;
+            if (expected_index == 3U && ft_strcmp(expected, line) == 0)
+                raw = FT_TRUE;
             ++expected_index;
         }
     }
     std::fclose(output);
     FT_ASSERT_EQ(FT_TRUE, ordered);
+    FT_ASSERT_EQ(FT_TRUE, raw);
     FT_ASSERT_EQ(FRAME_COUNT, expected_index);
     return (1);
 }
@@ -127,6 +135,7 @@ FT_TEST(test_debug_symbolize_address_handles_cached_and_dll_frames_concurrently)
     first.join();
     second.join();
     FT_ASSERT_EQ(0U, failures.load());
+    FT_ASSERT_EQ(0, run_diagnostic_fixture(L"2"));
     return (1);
 }
 #endif

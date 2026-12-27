@@ -1,5 +1,7 @@
 # File copy wrapper and destination preparation cases
 
+[Verified watcher and copy cases](file_watch_copy_batch.md) are recorded separately from this audit.
+
 Source and body evidence comes from [File's path wrapper](../../Modules/File/file_copy.cpp), [CPP_class's stream copy](../../Modules/CPP_class/cpp_class_file_stream.cpp), [native destination preparation](../../Modules/Compatebility/Compatebility_file_io.cpp), [File copy tests](../../Test/Test/test_file_copy.cpp), [File utility tests](../../Test/Test/test_file_utils.cpp), and [System_utils copy tests](../../Test/Test/test_system_utils_file_copy_errors.cpp). The old `ft_file_copy_with_buffer` name in FS-O-04 maps to the present `file_copy_with_buffer`. The current File wrapper maps endpoint and streaming errors to `FT_ERR_IO`. The stream helper returns `-1` and an already-open `ft_file` can expose the detailed error separately. CFC-01–07 cover those helper entry points and stay separate. The System_utils tests invoke `su_copy_file` and establish a different wrapper path.
 
 ## File wrapper

@@ -42,7 +42,9 @@ FT_TEST(test_game_world_rejects_null_event_schedule)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, world.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, queued.initialize());
 
-    world.schedule_event(ft_sharedptr<game_event>());
+    ft_sharedptr<game_event> empty_event;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, empty_event.initialize());
+    world.schedule_event(empty_event);
     world.get_event_scheduler()->dump_events(queued);
     FT_ASSERT_EQ(FT_ERR_GAME_GENERAL_ERROR, world.get_error());
     FT_ASSERT_EQ(static_cast<size_t>(0), queued.size());
@@ -77,6 +79,7 @@ FT_TEST(test_game_world_update_requires_self_reference)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, quest_event->initialize());
     ft_vector<ft_sharedptr<game_event> > remaining;
     ft_sharedptr<game_world> null_world;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, null_world.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, remaining.initialize());
 
     quest_event->set_id(5);

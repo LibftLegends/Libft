@@ -1,5 +1,7 @@
 # Compatebility time and service wrappers
 
+See [implementation and verification results](compat_time_service_batch.md) for the current status of this original plan.
+
 This slice specifies **36 missing ordinary tests** (26 time, 10 service), one existing-body correction, and no lifecycle cases or historical MISSING retirements.
 
 The source is [Compatebility_time.cpp](../../Modules/Compatebility/Compatebility_time.cpp), [Compatebility_service.cpp](../../Modules/Compatebility/Compatebility_service.cpp), and the PID helpers in [Compatebility_system.cpp](../../Modules/Compatebility/Compatebility_system.cpp).

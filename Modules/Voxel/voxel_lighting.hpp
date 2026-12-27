@@ -13,9 +13,27 @@ uint8_t voxel_light_block(uint8_t packed_light) noexcept;
 uint8_t voxel_light_combined(uint8_t packed_light,
     uint8_t sky_darkening = 0U) noexcept;
 
+#ifdef LIBFT_TEST_BUILD
+enum voxel_light_failure_point
+{
+    VOXEL_FAIL_NONE,
+    VOXEL_FAIL_POINT,
+    VOXEL_FAIL_DENSE,
+    VOXEL_FAIL_OWNER,
+    VOXEL_FAIL_SKY,
+    VOXEL_FAIL_BLOCK,
+    VOXEL_FAIL_COST
+};
+extern thread_local voxel_light_failure_point g_voxel_light_failure;
+#endif
+
 class voxel_light_section
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         uint8_t _uniform_light;
         uint8_t *_lights;
         uint8_t _initialised_state;
@@ -42,7 +60,11 @@ class voxel_light_section
 
 class voxel_light_chunk
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         voxel_light_section _sections[16];
         uint8_t _initialised_state;
 
@@ -58,6 +80,7 @@ class voxel_light_chunk
         int32_t initialize(uint8_t value = 0U) noexcept;
         int32_t destroy() noexcept;
         int32_t move(voxel_light_chunk &other) noexcept;
+        // Out-of-chunk coordinates return zero packed light.
         uint8_t get(int32_t local_x, int32_t local_y,
             int32_t local_z) const noexcept;
         int32_t set(int32_t local_x, int32_t local_y,
@@ -96,7 +119,11 @@ struct voxel_light_update_config
 
 class voxel_light_build_operation
 {
+#ifdef LIBFT_TEST_BUILD
+    public:
+#else
     private:
+#endif
         struct implementation;
         uint8_t _initialised_state;
         implementation *_implementation;

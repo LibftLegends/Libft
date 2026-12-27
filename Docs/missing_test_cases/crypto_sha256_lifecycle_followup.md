@@ -1,5 +1,7 @@
 # SHA-256 lifecycle and output cases
 
+[Crypto sha256 draft registrations](crypto_sha256_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [incremental SHA-256 owner](../../Modules/Crypto/crypto_primitives.hpp) stores hash words, a partial block and length fields. Its [six direct registered cases](../../Test/Test/test_crypto_sha256.cpp) cover known answers, padding, chunked input, length rejection and wiping after finalization. The [boundary suite](../../Test/Test/test_crypto_boundaries.cpp) exercises additional split patterns. The [prior ledger](crypto_lifecycle_backend.md) records reinitialization after explicit destroy and successful move to a fresh destination as CRY-L06/07.
 
 Use the [native lifecycle fixture](errno_diagnostic_cases.md) for all abort assertions. U denotes a default uninitialized context and D denotes a context explicitly destroyed or finalized while its C++ lifetime remains active. A narrowly scoped test-build observer can distinguish exact states without exposing hash material through a production API. Use ordinary public known-answer fixtures and bounded input.

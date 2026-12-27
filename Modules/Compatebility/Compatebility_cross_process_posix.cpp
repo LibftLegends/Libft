@@ -5,6 +5,7 @@
 
 #include "compatebility_cross_process.hpp"
 #include "compatebility_internal.hpp"
+#include "compatebility_cross_process_test_hooks.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 
@@ -70,7 +71,7 @@ int32_t cmp_cross_process_send_descriptor(int32_t socket_file_descriptor, const 
     {
         int64_t written;
 
-        written = ::write(socket_file_descriptor, wire + offset,
+        written = CXP_NATIVE(write)(socket_file_descriptor, wire + offset,
                 total_size - offset);
         if (written < 0)
         {
@@ -100,7 +101,7 @@ int32_t cmp_cross_process_receive_descriptor(int32_t socket_file_descriptor, cro
     {
         int64_t received;
 
-        received = ::read(socket_file_descriptor, wire + offset,
+        received = CXP_NATIVE(read)(socket_file_descriptor, wire + offset,
                 total_size - offset);
         if (received < 0)
         {
@@ -150,31 +151,31 @@ int32_t cmp_cross_process_open_mapping(const cross_process_message &message, cmp
         return (cmp_map_system_error_to_ft(errno));
     }
 
-    shared_memory_fd = shm_open(message.shared_memory_name, O_RDWR, 0600);
+    shared_memory_fd = CXP_NATIVE(shm_open)(message.shared_memory_name, O_RDWR, 0600);
     if (shared_memory_fd < 0)
     {
-        shared_memory_fd = open(message.shared_memory_name, O_RDWR | O_CLOEXEC);
+        shared_memory_fd = CXP_NATIVE(open)(message.shared_memory_name, O_RDWR | O_CLOEXEC);
         if (shared_memory_fd < 0)
             return (cmp_file_error_to_errno(errno));
     }
-    if (fstat(shared_memory_fd, &file_status) != 0)
+    if (CXP_NATIVE(fstat)(shared_memory_fd, &file_status) != 0)
     {
         const int32_t file_error = errno;
-        ::close(shared_memory_fd);
+        CXP_NATIVE(close)(shared_memory_fd);
         errno = file_error;
         return (cmp_map_system_error_to_ft(file_error));
     }
     if (file_status.st_size < 0
         || static_cast<uint64_t>(file_status.st_size) < message.remote_memory_size)
     {
-        ::close(shared_memory_fd);
+        CXP_NATIVE(close)(shared_memory_fd);
         errno = EINVAL;
         return (cmp_map_system_error_to_ft(errno));
     }
-    mapping_pointer = mmap(ft_nullptr, message.remote_memory_size, PROT_READ | PROT_WRITE,
+    mapping_pointer = CXP_NATIVE(mmap)(ft_nullptr, message.remote_memory_size, PROT_READ | PROT_WRITE,
         MAP_SHARED, shared_memory_fd, 0);
     const int32_t mapping_error = errno;
-    ::close(shared_memory_fd);
+    CXP_NATIVE(close)(shared_memory_fd);
     if (mapping_pointer == MAP_FAILED)
     {
         errno = mapping_error;
@@ -191,7 +192,7 @@ int32_t cmp_cross_process_close_mapping(cmp_cross_process_mapping *mapping)
 {
     if (mapping->mapping_address == ft_nullptr)
         return (FT_ERR_SUCCESS);
-    if (munmap(mapping->mapping_address, mapping->mapping_length) != 0)
+    if (CXP_NATIVE(munmap)(mapping->mapping_address, mapping->mapping_length) != 0)
         return (cmp_map_system_error_to_ft(errno));
     mapping->mapping_address = ft_nullptr;
     mapping->mapping_length = 0;
@@ -211,12 +212,12 @@ int32_t cmp_cross_process_lock_mutex(const cross_process_message &message, cmp_c
 
     auto *shared_mutex = reinterpret_cast<pthread_mutex_t *>(mapping->mutex_address);
     mutex_state->owner_recovered = FT_FALSE;
-    int32_t lock_error = pthread_mutex_trylock(shared_mutex);
+    int32_t lock_error = CXP_NATIVE(pthread_mutex_trylock)(shared_mutex);
 #if defined(__linux__)
     if (lock_error == EBUSY)
     {
         timespec deadline;
-        if (clock_gettime(CLOCK_REALTIME, &deadline) != 0)
+        if (CXP_NATIVE(clock_gettime)(CLOCK_REALTIME, &deadline) != 0)
             return (cmp_map_system_error_to_ft(errno));
         deadline.tv_nsec += 200000000;
         if (deadline.tv_nsec >= 1000000000)
@@ -229,14 +230,14 @@ int32_t cmp_cross_process_lock_mutex(const cross_process_message &message, cmp_c
             ++deadline.tv_sec;
             deadline.tv_nsec -= 1000000000;
         }
-        lock_error = pthread_mutex_timedlock(shared_mutex, &deadline);
+        lock_error = CXP_NATIVE(pthread_mutex_timedlock)(shared_mutex, &deadline);
     }
 #else
     int32_t retries = 0;
     while (lock_error == EBUSY && retries < 4)
     {
         usleep(50000);
-        lock_error = pthread_mutex_trylock(shared_mutex);
+        lock_error = CXP_NATIVE(pthread_mutex_trylock)(shared_mutex);
         ++retries;
     }
     if (lock_error == EBUSY)
@@ -245,10 +246,10 @@ int32_t cmp_cross_process_lock_mutex(const cross_process_message &message, cmp_c
 #if defined(__linux__) && defined(EOWNERDEAD)
     if (lock_error == EOWNERDEAD)
     {
-        const int32_t consistent_error = pthread_mutex_consistent(shared_mutex);
+        const int32_t consistent_error = CXP_NATIVE(pthread_mutex_consistent)(shared_mutex);
         if (consistent_error != 0)
         {
-            (void)pthread_mutex_unlock(shared_mutex);
+            (void)CXP_NATIVE(pthread_mutex_unlock)(shared_mutex);
             errno = consistent_error;
             return (cmp_map_system_error_to_ft(consistent_error));
         }
@@ -276,7 +277,7 @@ int32_t cmp_cross_process_unlock_mutex(const cross_process_message &message, cmp
     shared_mutex = reinterpret_cast<pthread_mutex_t *>(mutex_state->platform_mutex);
     if (shared_mutex == ft_nullptr)
         return (FT_ERR_SUCCESS);
-    int32_t unlock_error = pthread_mutex_unlock(shared_mutex);
+    int32_t unlock_error = CXP_NATIVE(pthread_mutex_unlock)(shared_mutex);
     if (unlock_error != 0)
     {
         errno = unlock_error;

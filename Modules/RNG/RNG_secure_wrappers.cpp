@@ -1,34 +1,43 @@
 #include "rng.hpp"
+#include "rng_provider_test_hooks.hpp"
 #include "../Errno/errno.hpp"
 #include <random>
 #include <exception>
 
+template<typename Source>
+static int32_t rng_fill_words(unsigned char *buffer, ft_size_t length, Source &random_device)
+{
+    ft_size_t offset = 0;
+    while (offset < length)
+    {
+        uint32_t random_value = random_device();
+        ft_size_t byte_index = 0;
+        while (byte_index < sizeof(uint32_t) && offset < length)
+        {
+            uint32_t shifted_value = random_value >> (byte_index * 8);
+            buffer[offset] = static_cast<unsigned char>(shifted_value & 0xFFu);
+            offset++;
+            byte_index++;
+        }
+    }
+    return (FT_ERR_SUCCESS);
+}
+
 static int32_t rng_fill_from_random_device(unsigned char *buffer, ft_size_t length)
 {
-    ft_size_t offset;
-
     try
     {
+#ifdef LIBFT_TEST_BUILD
+        if (rng_word_for_test)
+            return (rng_fill_words(buffer, length, rng_word_for_test));
+#endif
         std::random_device random_device;
-        offset = 0;
-        while (offset < length)
-        {
-            uint32_t random_value = random_device();
-            ft_size_t byte_index = 0;
-            while (byte_index < sizeof(uint32_t) && offset < length)
-            {
-                uint32_t shifted_value = random_value >> (byte_index * 8);
-                buffer[offset] = static_cast<unsigned char>(shifted_value & 0xFFu);
-                offset++;
-                byte_index++;
-            }
-        }
+        return (rng_fill_words(buffer, length, random_device));
     }
     catch (const std::exception &)
     {
         return (FT_ERR_INTERNAL);
     }
-    return (FT_ERR_SUCCESS);
 }
 
 int32_t rng_secure_bytes_with_fallback(unsigned char *buffer, ft_size_t length, int32_t *fallback_used)

@@ -1,5 +1,7 @@
 # Container serialization test inventory
 
+[Template container serialization draft registrations](template_container_serialization_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed `Modules/Template/container_serialization.hpp`, both direct test files, and the Basic, JSON, YAML and vector helpers called by the adapters. Each ID denotes one registration. The functions borrow initialized containers and build temporary output before replacing an output vector or publishing a serialized tree.
 
 ## Scalar helpers

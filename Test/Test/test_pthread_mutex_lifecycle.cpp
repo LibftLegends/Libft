@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/PThread/pthread_internal.hpp"
 #include "../../Modules/PThread/mutex.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <csignal>
@@ -140,6 +141,10 @@ FT_TEST(test_pt_mutex_uninitialised_destructor_succeeds)
 
 FT_TEST(test_pt_mutex_destroyed_and_initialised_destructors_succeed)
 {
+    static thread_local uintptr_t expected;
+    static thread_local int32_t releases;
+    releases = 0;
+    const auto prior = pt_mutex_released_for_test;
     int32_t initialised_initialize_status;
     int32_t destroyed_initialize_status;
     int32_t destroyed_destroy_status;
@@ -151,7 +156,16 @@ FT_TEST(test_pt_mutex_destroyed_and_initialised_destructors_succeed)
         pt_mutex mutex_object;
 
         initialised_initialize_status = mutex_object.initialize();
+        expected = reinterpret_cast<uintptr_t>(mutex_object._native_mutex);
+        pt_mutex_released_for_test = [](uintptr_t address)
+        {
+            if (address == expected)
+                ++releases;
+            return ;
+        };
     }
+    pt_mutex_released_for_test = prior;
+    FT_ASSERT(expected && releases == 1);
     {
         pt_mutex mutex_object;
 

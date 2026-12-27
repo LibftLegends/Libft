@@ -1,5 +1,7 @@
 # Atomic lifecycle checklist: `ft_fd_istream` ownership and descriptor operations
 
+[CPP_class descriptor input streams draft registrations](cpp_class_fd_input_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Scope: `ft_fd_istream` construction, lifecycle, explicit `move`, descriptor configuration/ownership, and the directly dependent read-lock/native-error branches. This is a focused owner audit; the broader inherited `ft_istream` guards and thread-safety allocation lifecycle are outside the counts. Each MISSING row is one independently runnable `FT_TEST` for one public method/outcome. Same-outcome assertions may stay together.
 
 Production reviewed: `Libft/Modules/CPP_class/class_fd_istream.hpp`, `cpp_class_fd_istream.cpp`, `class_istream.hpp`, `cpp_class_istream.cpp`, and `System_utils` read helpers. Test bodies reviewed: `test_cpp_class_fd_istream_lifecycle.cpp`, `test_cpp_class_istream_copy_move.cpp`, `test_cpp_class_uninitialized_abort_methods.cpp`, and the separate [`raw-storage evidence index`](raw_storage_low_level_evidence_index.md). The eight `ft_fd_istream` uninitialized-guard registrations in that index are fixture repairs, not behavior coverage and not eight new MISSING cases. No source/tests/builds were changed or run.

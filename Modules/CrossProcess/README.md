@@ -23,7 +23,9 @@ unsupported wire data leaves the caller-provided message unchanged. Descriptor
 sends treat a zero-byte write as a connection failure instead of retrying
 forever.
 
-The reader validates the layout and prepares its local buffers before acquiring the shared mutex. The writer copies the payload and clears the unused tail.
+The reader validates the layout and prepares its local buffers before acquiring the shared mutex. It prepares both destination strings and exchanges their storage together before clearing the shared record. If either destination lock fails, both previous strings and the shared bytes remain available. A retry requires sending the descriptor again. The writer copies the payload and clears the unused tail.
+
+Both operations attempt cleanup after an error and return the first failure. A successful transfer followed by a failed release returns the release error.
 
 `cross_process_read_result::consumed` is set only after the payload and error
 slot have been cleared. If a later unlock or unmap operation fails, the

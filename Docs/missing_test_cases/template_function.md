@@ -1,5 +1,7 @@
 # Callable wrapper test inventory
 
+[Template function draft registrations](template_function_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Reviewed `Modules/Template/function.hpp`, the callable-wrapper exemption in `AGENTS.md`, the dedicated test bodies and allocation failure references in the registered consumer tests. `ft_function` has callable value semantics, so the accepted cases are ordinary cases. The wrapper has no explicit initialize/destroy protocol, diagnostics or thread-safety controls.
 
 ## Allocation and callable lifetime

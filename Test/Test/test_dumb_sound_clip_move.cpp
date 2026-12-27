@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "test_cma_failure_injection.hpp"
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/DUMB/sound_device.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -54,14 +55,27 @@ FT_TEST(test_dumb_sound_clip_copy_allocation_failure_preserves_source)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
     FT_ASSERT(populate_clip_samples(source, 1024U, 0x71U));
 
-    cma_set_alloc_limit(128);
+    test_cma_failure_controller control{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(control));
+    const auto armed = test_cma_failure_controller_fail_on_call(control, TEST_CMA_FAILURE_ALLOCATE, 2U);
     const int32_t status = destination.initialize(source);
-    cma_set_alloc_limit(0);
+    const auto attempts = control.allocation_attempts;
+    const auto denied = control.denied_size;
+    const auto live = control.allocation_slots;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_end(control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, armed);
+    FT_ASSERT_EQ(2U, attempts);
+    FT_ASSERT_EQ(1024U, denied);
+    FT_ASSERT_EQ(0U, live);
     FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
     FT_ASSERT_EQ(0U, destination._capacity);
     FT_ASSERT(destination._spec == ft_nullptr);
     FT_ASSERT_EQ(1024U, source.get_size());
     FT_ASSERT_EQ(0x71U, source.get_data()[1023]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(source));
+    FT_ASSERT(destination.get_data() != source.get_data());
+    FT_ASSERT_EQ(0x71U, destination.get_data()[1023]);
     return (1);
 }

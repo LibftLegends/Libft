@@ -1,5 +1,7 @@
 # `ft_vector` behavior census: atomized bounded slice
 
+[Template vector draft registrations](template_vector_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Windows verification on 2026-12-19 covered 36 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#template_vector-36) lists their IDs and registrations and supersedes their original missing labels below. VEC-009 and VEC-010 now pass with the corrected copy initializer.
 
 See the [element construction follow-up](template_vector_followup.md) and [container reconciliation](template_container_reconciliation.md) for additional accepted cases and status changes. The counts in this document describe its original bounded slice.

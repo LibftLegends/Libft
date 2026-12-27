@@ -115,6 +115,9 @@ FT_TEST(test_api_streaming_handler_move_transfers_callback_and_mutex)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
     FT_ASSERT_EQ(FT_FALSE, source.is_thread_safe());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, target.destroy());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, target._initialised_state);
+    FT_ASSERT(!target._headers_callback && !target._body_callback && !target._user_data);
+    FT_ASSERT(!target._mutex);
     return (1);
 }
 
@@ -195,6 +198,7 @@ FT_TEST(test_api_signing_oauth_retains_signature_and_validates_parameter_array)
         "HMAC-SHA256", "1.0", &extra, 1U
     };
     ft_string header;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, header.initialize());
     FT_ASSERT_EQ(0, api_build_oauth1_authorization_header(input, header));
     const char *const expected =
         "Authorization: OAuth oauth_consumer_key=\"key123\", oauth_nonce=\"randomstring\", "

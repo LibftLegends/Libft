@@ -28,7 +28,6 @@ static unsigned long long ft_threading_trace_thread_id(t_thread_id thread_identi
 ft_task_scheduler::scheduled_task::scheduled_task()
 {
     this->_initialised_state = ft_task_scheduler::scheduled_task::_state_uninitialised;
-    (void)this->initialize();
     return ;
 }
 
@@ -121,6 +120,12 @@ int ft_task_scheduler::scheduled_task::initialize()
 
 int ft_task_scheduler::scheduled_task::initialize(const scheduled_task &other)
 {
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        (void)this->destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     if (other._initialised_state != ft_task_scheduler::scheduled_task::_state_initialised)
     {
         errno_abort_lifecycle(
@@ -131,11 +136,19 @@ int ft_task_scheduler::scheduled_task::initialize(const scheduled_task &other)
     }
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    int32_t destroy_error = this->destroy();
+    if (destroy_error != FT_ERR_SUCCESS)
+        return (destroy_error);
     if (this->initialize() != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_STATE);
     this->_time = other._time;
     this->_interval_ms = other._interval_ms;
     this->_function = other._function;
+    if (other._function && !this->_function)
+    {
+        (void)this->destroy();
+        return (FT_ERR_NO_MEMORY);
+    }
     this->_state = other._state;
     this->_trace_id = other._trace_id;
     this->_parent_id = other._parent_id;
@@ -145,6 +158,12 @@ int ft_task_scheduler::scheduled_task::initialize(const scheduled_task &other)
 
 int ft_task_scheduler::scheduled_task::initialize_move(scheduled_task &other)
 {
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        (void)this->destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (FT_ERR_SUCCESS);
+    }
     if (other._initialised_state != ft_task_scheduler::scheduled_task::_state_initialised)
     {
         errno_abort_lifecycle(
@@ -155,6 +174,9 @@ int ft_task_scheduler::scheduled_task::initialize_move(scheduled_task &other)
     }
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    int32_t destroy_error = this->destroy();
+    if (destroy_error != FT_ERR_SUCCESS)
+        return (destroy_error);
     if (this->initialize() != FT_ERR_SUCCESS)
         return (FT_ERR_INVALID_STATE);
     const int32_t state_move_error = this->_state.move(other._state);
@@ -212,12 +234,33 @@ ft_scheduled_task_state::ft_scheduled_task_state()
 
 ft_scheduled_task_state::~ft_scheduled_task_state()
 {
-    this->teardown_thread_safety();
-    return ;
+    (void)this->destroy();
+}
+
+int ft_scheduled_task_state::initialize()
+{
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state, "ft_scheduled_task_state::initialize",
+            "already initialised");
+    this->_cancelled.store(false);
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    return (FT_ERR_SUCCESS);
+}
+
+int ft_scheduled_task_state::destroy()
+{
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
+    int32_t status = this->disable_thread_safety();
+    this->_cancelled.store(false);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    return (status);
 }
 
 void ft_scheduled_task_state::cancel()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_state::cancel");
     bool lock_acquired;
 
     lock_acquired = false;
@@ -231,6 +274,8 @@ void ft_scheduled_task_state::cancel()
 
 bool ft_scheduled_task_state::is_cancelled() const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_state::is_cancelled");
     bool cancelled_value;
     bool lock_acquired;
 
@@ -245,6 +290,8 @@ bool ft_scheduled_task_state::is_cancelled() const
 
 int ft_scheduled_task_state::enable_thread_safety()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_state::enable_thread_safety");
     pt_mutex *mutex_pointer;
     int mutex_error;
 
@@ -265,26 +312,27 @@ int ft_scheduled_task_state::enable_thread_safety()
 
 int ft_scheduled_task_state::disable_thread_safety()
 {
-    if (this->_state_mutex != ft_nullptr)
+    int32_t status = FT_ERR_SUCCESS;
+    if (this->_state_mutex)
     {
-        int destroy_error;
-
-        destroy_error = this->_state_mutex->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
+        status = this->_state_mutex->destroy();
         delete this->_state_mutex;
         this->_state_mutex = ft_nullptr;
     }
-    return (FT_ERR_SUCCESS);
+    return (status);
 }
 
 bool ft_scheduled_task_state::is_thread_safe() const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_state::is_thread_safe");
     return (this->_state_mutex != ft_nullptr);
 }
 
 int ft_scheduled_task_state::lock(bool *lock_acquired) const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_state::lock");
     int lock_result = this->lock_internal(lock_acquired);
     if (lock_result != FT_ERR_SUCCESS)
         return (-1);
@@ -293,6 +341,8 @@ int ft_scheduled_task_state::lock(bool *lock_acquired) const
 
 void ft_scheduled_task_state::unlock(bool lock_acquired) const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_state::unlock");
     (void)this->unlock_internal(lock_acquired);
     return ;
 }
@@ -331,19 +381,6 @@ int ft_scheduled_task_state::unlock_internal(bool lock_acquired) const
     return (FT_ERR_SUCCESS);
 }
 
-void ft_scheduled_task_state::teardown_thread_safety()
-{
-    if (this->_state_mutex != ft_nullptr)
-    {
-        int destroy_error;
-
-        destroy_error = this->_state_mutex->destroy();
-        (void)destroy_error;
-        delete this->_state_mutex;
-        this->_state_mutex = ft_nullptr;
-    }
-    return ;
-}
 
 ft_scheduled_task_handle::ft_scheduled_task_handle()
     : _state(), _scheduler(ft_nullptr), _state_mutex(ft_nullptr)
@@ -353,162 +390,157 @@ ft_scheduled_task_handle::ft_scheduled_task_handle()
 
 ft_scheduled_task_handle::ft_scheduled_task_handle(ft_task_scheduler *scheduler,
         const ft_sharedptr<ft_scheduled_task_state> &state)
-    : _state(), _scheduler(scheduler), _state_mutex(ft_nullptr)
+    : ft_scheduled_task_handle()
 {
-    int state_initialize_error;
-
-    if (!scheduler || !state)
-    {
-        this->_scheduler = ft_nullptr;
-        return ;
-    }
-    state_initialize_error = this->_state.initialize(state);
-    if (state_initialize_error != FT_ERR_SUCCESS)
-    {
-        this->_scheduler = ft_nullptr;
-        return ;
-    }
-    {
-        int state_error = this->_state.get_error();
-
-        if (state_error != FT_ERR_SUCCESS)
-        {
-            this->_scheduler = ft_nullptr;
-            return ;
-        }
-    }
-    return ;
+    (void)this->initialize(scheduler, state);
 }
 
 ft_scheduled_task_handle::ft_scheduled_task_handle(const ft_scheduled_task_handle &other)
-    : _state(), _scheduler(ft_nullptr), _state_mutex(ft_nullptr)
+    : ft_scheduled_task_handle()
 {
-    bool lock_acquired;
-    int state_initialize_error;
-
-    lock_acquired = false;
-    int lock_error = other.lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-        return ;
-    if (!other._state)
-    {
-        other.unlock_internal(lock_acquired);
-        return ;
-    }
-    state_initialize_error = this->_state.initialize(other._state);
-    if (state_initialize_error != FT_ERR_SUCCESS)
-    {
-        other.unlock_internal(lock_acquired);
-        return ;
-    }
-    this->_scheduler = other._scheduler;
-    {
-        int state_error = this->_state.get_error();
-
-        if (state_error != FT_ERR_SUCCESS)
-        {
-            this->_scheduler = ft_nullptr;
-            other.unlock_internal(lock_acquired);
-            return ;
-        }
-    }
-    if (other._state_mutex != ft_nullptr)
-    {
-        if (this->enable_thread_safety() != 0)
-        {
-            other.unlock_internal(lock_acquired);
-            return ;
-        }
-    }
-    other.unlock_internal(lock_acquired);
-    return ;
+    (void)this->initialize(other);
 }
 
 ft_scheduled_task_handle &ft_scheduled_task_handle::operator=(const ft_scheduled_task_handle &other)
 {
-    if (this == &other)
-        return (*this);
-    bool this_lock_acquired;
-    bool other_lock_acquired;
-    int state_initialize_error;
+    if (this != &other)
+    {
+        ft_scheduled_task_handle replacement;
 
-    this_lock_acquired = false;
-    int this_lock_error = this->lock_internal(&this_lock_acquired);
-    if (this_lock_error != FT_ERR_SUCCESS)
-        return (*this);
-    other_lock_acquired = false;
-    int other_lock_error = other.lock_internal(&other_lock_acquired);
-    if (other_lock_error != FT_ERR_SUCCESS)
-    {
-        this->unlock_internal(this_lock_acquired);
-        return (*this);
+        if (replacement.initialize(other) == FT_ERR_SUCCESS)
+            (void)this->move(replacement);
     }
-    if (!other._state)
-    {
-        (void)this->_state.destroy();
-        this->_scheduler = ft_nullptr;
-        other.unlock_internal(other_lock_acquired);
-        this->unlock_internal(this_lock_acquired);
-        return (*this);
-    }
-    (void)this->_state.destroy();
-    state_initialize_error = this->_state.initialize(other._state);
-    if (state_initialize_error != FT_ERR_SUCCESS)
-    {
-        other.unlock_internal(other_lock_acquired);
-        this->unlock_internal(this_lock_acquired);
-        return (*this);
-    }
-    this->_scheduler = other._scheduler;
-    {
-        int state_error = this->_state.get_error();
-
-        if (state_error != FT_ERR_SUCCESS)
-        {
-            this->_scheduler = ft_nullptr;
-            other.unlock_internal(other_lock_acquired);
-            this->unlock_internal(this_lock_acquired);
-            return (*this);
-        }
-    }
-    this->teardown_thread_safety();
-    if (other._state_mutex != ft_nullptr)
-    {
-        if (this->enable_thread_safety() != 0)
-        {
-            other.unlock_internal(other_lock_acquired);
-            this->unlock_internal(this_lock_acquired);
-            return (*this);
-        }
-    }
-    other.unlock_internal(other_lock_acquired);
-    this->unlock_internal(this_lock_acquired);
     return (*this);
 }
 
 ft_scheduled_task_handle::~ft_scheduled_task_handle()
 {
-    bool lock_acquired;
+    (void)this->destroy();
+}
 
-    lock_acquired = false;
-    int lock_result = this->lock_internal(&lock_acquired);
-    if (lock_result == FT_ERR_SUCCESS)
+int ft_scheduled_task_handle::destroy()
+{
+    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+        return (FT_ERR_SUCCESS);
+    int32_t status = this->disable_thread_safety();
+    const int32_t state_error = this->_state.destroy();
+    if (status == FT_ERR_SUCCESS)
+        status = state_error;
+    this->_scheduler = ft_nullptr;
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    return (status);
+}
+
+int ft_scheduled_task_handle::initialize()
+{
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state, "ft_scheduled_task_handle::initialize",
+            "already initialised");
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    int error = this->_state.initialize();
+    if (error == FT_ERR_SUCCESS)
+        this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    return (error);
+}
+
+int ft_scheduled_task_handle::initialize(ft_task_scheduler *scheduler,
+        const ft_sharedptr<ft_scheduled_task_state> &state)
+{
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        errno_abort_lifecycle(this->_initialised_state, "ft_scheduled_task_handle::initialize",
+            "already initialised");
+    if (scheduler != ft_nullptr)
+        scheduler->abort_if_not_initialised("ft_scheduled_task_handle::initialize");
+    errno_abort_if_uninitialised_or_destroyed(state.get_lifecycle_state(),
+        "ft_scheduled_task_handle::initialize");
+    const ft_scheduled_task_state *managed = state.get();
+    if (managed != ft_nullptr)
+        (void)managed->is_thread_safe();
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (scheduler == ft_nullptr || managed == ft_nullptr)
+        return (FT_ERR_INVALID_ARGUMENT);
+    int error = this->_state.initialize(state);
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    this->_scheduler = scheduler;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    return (FT_ERR_SUCCESS);
+}
+
+int ft_scheduled_task_handle::initialize(const ft_scheduled_task_handle &other)
+{
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        (void)this->_state.destroy();
-        this->_scheduler = ft_nullptr;
-        this->unlock_internal(lock_acquired);
+        if (this == &other)
+            return (FT_ERR_SUCCESS);
+        ft_scheduled_task_handle replacement;
+        int32_t result = replacement.initialize(other);
+
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+        return (this->move(replacement));
     }
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "ft_scheduled_task_handle::initialize",
+            "source is uninitialised");
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (FT_ERR_SUCCESS);
+    bool acquired = false;
+    int error = other.lock_internal(&acquired);
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    if (other._scheduler)
+        error = this->initialize(other._scheduler, other._state);
     else
-    {
-        (void)this->_state.destroy();
-        this->_scheduler = ft_nullptr;
-    }
-    this->teardown_thread_safety();
-    return ;
+        error = this->initialize();
+    if (error == FT_ERR_SUCCESS && other._state_mutex && this->enable_thread_safety() != 0)
+        error = FT_ERR_NO_MEMORY;
+    int unlock_error = other.unlock_internal(acquired);
+    if (error == FT_ERR_SUCCESS)
+        error = unlock_error;
+    if (error != FT_ERR_SUCCESS)
+        (void)this->destroy();
+    return (error);
+}
+
+int ft_scheduled_task_handle::initialize(ft_scheduled_task_handle &&other)
+{
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "ft_scheduled_task_handle::initialize",
+            "source is uninitialised");
+    return (this->move(other));
+}
+
+int ft_scheduled_task_handle::move(ft_scheduled_task_handle &other)
+{
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "ft_scheduled_task_handle::move",
+            "source is uninitialised");
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
+    int error = this->destroy();
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+        return (FT_ERR_SUCCESS);
+    error = this->_state.move(other._state);
+    if (error != FT_ERR_SUCCESS)
+        return (error);
+    this->_scheduler = other._scheduler;
+    this->_state_mutex = other._state_mutex;
+    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+    other._scheduler = ft_nullptr;
+    other._state_mutex = ft_nullptr;
+    other._initialised_state = FT_CLASS_STATE_DESTROYED;
+    return (FT_ERR_SUCCESS);
 }
 
 bool ft_scheduled_task_handle::cancel()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::cancel");
     bool cancel_result;
     bool lock_acquired;
 
@@ -533,6 +565,8 @@ bool ft_scheduled_task_handle::cancel()
 
 bool ft_scheduled_task_handle::valid() const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::valid");
     bool state_valid;
     bool lock_acquired;
 
@@ -552,6 +586,8 @@ bool ft_scheduled_task_handle::valid() const
 
 const ft_scheduled_task_state *ft_scheduled_task_handle::get_state() const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::get_state");
     const ft_scheduled_task_state *state_pointer;
     bool lock_acquired;
 
@@ -566,6 +602,8 @@ const ft_scheduled_task_state *ft_scheduled_task_handle::get_state() const
 
 int ft_scheduled_task_handle::enable_thread_safety()
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::enable_thread_safety");
     pt_mutex *mutex_pointer;
     int mutex_error;
 
@@ -586,26 +624,27 @@ int ft_scheduled_task_handle::enable_thread_safety()
 
 int ft_scheduled_task_handle::disable_thread_safety()
 {
-    if (this->_state_mutex != ft_nullptr)
+    int32_t status = FT_ERR_SUCCESS;
+    if (this->_state_mutex)
     {
-        int destroy_error;
-
-        destroy_error = this->_state_mutex->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
+        status = this->_state_mutex->destroy();
         delete this->_state_mutex;
         this->_state_mutex = ft_nullptr;
     }
-    return (FT_ERR_SUCCESS);
+    return (status);
 }
 
 bool ft_scheduled_task_handle::is_thread_safe() const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::is_thread_safe");
     return (this->_state_mutex != ft_nullptr);
 }
 
 int ft_scheduled_task_handle::lock(bool *lock_acquired) const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::lock");
     int lock_result = this->lock_internal(lock_acquired);
     if (lock_result != FT_ERR_SUCCESS)
         return (-1);
@@ -614,6 +653,8 @@ int ft_scheduled_task_handle::lock(bool *lock_acquired) const
 
 void ft_scheduled_task_handle::unlock(bool lock_acquired) const
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_scheduled_task_handle::unlock");
     (void)this->unlock_internal(lock_acquired);
     return ;
 }
@@ -654,19 +695,6 @@ int ft_scheduled_task_handle::unlock_internal(bool lock_acquired) const
     return (FT_ERR_SUCCESS);
 }
 
-void ft_scheduled_task_handle::teardown_thread_safety()
-{
-    if (this->_state_mutex != ft_nullptr)
-    {
-        int destroy_error;
-
-        destroy_error = this->_state_mutex->destroy();
-        (void)destroy_error;
-        delete this->_state_mutex;
-        this->_state_mutex = ft_nullptr;
-    }
-    return ;
-}
 
 
 void ft_task_scheduler::abort_if_not_initialised(const char *method_name) const
@@ -695,6 +723,7 @@ ft_task_scheduler::~ft_task_scheduler()
 
 int ft_task_scheduler::initialize(size_t thread_count)
 {
+    this->_error.store(FT_ERR_SUCCESS);
     size_t index;
     unsigned int cpu_count;
     bool worker_failure;
@@ -732,6 +761,9 @@ int ft_task_scheduler::initialize(size_t thread_count)
         this->_running.store(false);
         return (FT_ERR_INVALID_STATE);
     }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "init_queue_metric");
+#endif
     if (this->_queue_metrics_mutex.initialize() != FT_ERR_SUCCESS)
     {
         (void)this->_scheduled_mutex.destroy();
@@ -739,6 +771,9 @@ int ft_task_scheduler::initialize(size_t thread_count)
         this->_running.store(false);
         return (FT_ERR_INVALID_STATE);
     }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "init_worker_metric");
+#endif
     if (this->_worker_metrics_mutex.initialize() != FT_ERR_SUCCESS)
     {
         (void)this->_queue_metrics_mutex.destroy();
@@ -747,6 +782,9 @@ int ft_task_scheduler::initialize(size_t thread_count)
         this->_running.store(false);
         return (FT_ERR_INVALID_STATE);
     }
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "init_ready");
+#endif
     queue_initialize_error = this->_queue.initialize();
     if (queue_initialize_error != FT_ERR_SUCCESS)
     {
@@ -781,6 +819,9 @@ int ft_task_scheduler::initialize(size_t thread_count)
         return (scheduled_initialize_error);
     }
     worker_failure = false;
+#ifdef LIBFT_TEST_BUILD
+    (void)thread_probe::scheduler_at(this, "reserve_workers");
+#endif
     this->_workers.reserve(thread_count);
     {
         int worker_reserve_error;
@@ -810,7 +851,8 @@ int ft_task_scheduler::initialize(size_t thread_count)
         {
             int worker_error;
 
-            if (worker.joinable())
+            if (worker.get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+            && worker.joinable())
                 worker_error = FT_ERR_SUCCESS;
             else
                 worker_error = FT_ERR_SYSTEM;
@@ -849,6 +891,7 @@ int ft_task_scheduler::initialize(size_t thread_count)
         size_t worker_count;
 
         this->_running.store(false);
+        this->_queue.shutdown();
         worker_count = this->_workers.size();
         join_index = 0;
         while (join_index < worker_count)
@@ -876,7 +919,8 @@ int ft_task_scheduler::initialize(size_t thread_count)
         });
         int timer_error;
 
-        if (timer_worker.joinable())
+        if (timer_worker.get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+            && timer_worker.joinable())
             timer_error = FT_ERR_SUCCESS;
         else
             timer_error = FT_ERR_SYSTEM;
@@ -886,6 +930,7 @@ int ft_task_scheduler::initialize(size_t thread_count)
             size_t worker_count;
 
             this->_running.store(false);
+            this->_queue.shutdown();
             worker_count = this->_workers.size();
             join_index = 0;
             while (join_index < worker_count)
@@ -919,14 +964,36 @@ int ft_task_scheduler::destroy()
     if (this->_initialised_state != ft_task_scheduler::_state_initialised)
         return (FT_ERR_INVALID_STATE);
     this->_running.store(false);
-    this->_queue.shutdown();
-    int scheduled_mutex_lock_error = this->_scheduled_mutex.lock();
-    if (scheduled_mutex_lock_error == FT_ERR_SUCCESS)
     {
-        this->_scheduled_condition.broadcast();
-        (void)pt_mutex_unlock_if_not_null(&this->_scheduled_mutex);
+        this->teardown_thread_safety();
+#ifdef LIBFT_TEST_BUILD
+        if (thread_probe::scheduler_cleanup)
+            thread_probe::scheduler_cleanup('S');
+#endif
     }
-    (void)scheduled_mutex_lock_error;
+    {
+        this->_queue.shutdown();
+#ifdef LIBFT_TEST_BUILD
+        if (thread_probe::scheduler_cleanup)
+            thread_probe::scheduler_cleanup('Q');
+#endif
+    }
+    int32_t first_error = FT_ERR_SUCCESS;
+    const auto record_error = [&first_error](int32_t status)
+    {
+        if (first_error == FT_ERR_SUCCESS && status != FT_ERR_SUCCESS)
+            first_error = status;
+    };
+    int32_t lock_error = this->_scheduled_mutex.lock();
+    if (lock_error != FT_ERR_SUCCESS)
+    {
+        record_error(lock_error);
+        // Synchronize with a timer about to wait even after a transient lock failure.
+        lock_error = this->_scheduled_mutex.lock();
+    }
+    record_error(this->_scheduled_condition.broadcast());
+    if (lock_error == FT_ERR_SUCCESS)
+        record_error(this->_scheduled_mutex.unlock());
     size_t index;
     size_t worker_count;
 
@@ -937,20 +1004,32 @@ int ft_task_scheduler::destroy()
         ft_thread &worker_reference = this->_workers[index];
 
         if (worker_reference.joinable())
-            worker_reference.join();
+            {
+                worker_reference.join();
+#ifdef LIBFT_TEST_BUILD
+                if (thread_probe::scheduler_cleanup)
+                    thread_probe::scheduler_cleanup('W');
+#endif
+            }
         index++;
     }
-    if (this->_timer_thread.joinable())
-        this->_timer_thread.join();
-    this->teardown_thread_safety();
-    (void)this->_queue.destroy();
-    (void)this->_worker_metrics_mutex.destroy();
-    (void)this->_queue_metrics_mutex.destroy();
-    (void)this->_scheduled_mutex.destroy();
-    (void)this->_scheduled.destroy();
-    (void)this->_workers.destroy();
+    if (this->_timer_thread.get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+            && this->_timer_thread.joinable())
+        {
+            this->_timer_thread.join();
+#ifdef LIBFT_TEST_BUILD
+            if (thread_probe::scheduler_cleanup)
+                thread_probe::scheduler_cleanup('T');
+#endif
+        }
+    record_error(this->_queue.destroy());
+    record_error(this->_worker_metrics_mutex.destroy());
+    record_error(this->_queue_metrics_mutex.destroy());
+    record_error(this->_scheduled_mutex.destroy());
+    record_error(this->_scheduled.destroy());
+    record_error(this->_workers.destroy());
     this->_initialised_state = ft_task_scheduler::_state_destroyed;
-    return (FT_ERR_SUCCESS);
+    return (first_error);
 }
 
 void ft_task_scheduler::worker_loop()
@@ -970,10 +1049,16 @@ void ft_task_scheduler::worker_loop()
                 break ;
             continue;
         }
+#ifdef LIBFT_TEST_BUILD
+        (void)thread_probe::scheduler_at(this, "worker_active");
+#endif
         if (!this->update_worker_counters(1, -1))
-            return ;
+            (void)this->update_worker_counters(1, -1);
+#ifdef LIBFT_TEST_BUILD
+        (void)thread_probe::scheduler_at(this, "worker_decrement");
+#endif
         if (!this->update_queue_size(-1))
-            return ;
+            (void)this->update_queue_size(-1);
         this->trace_emit_event(FT_TASK_TRACE_PHASE_DEQUEUED, queue_entry._trace_id,
                 queue_entry._parent_id, queue_entry._label, false);
         this->trace_emit_event(FT_TASK_TRACE_PHASE_STARTED, queue_entry._trace_id,
@@ -982,8 +1067,11 @@ void ft_task_scheduler::worker_loop()
         if (queue_entry._function)
             queue_entry._function();
         task_scheduler_trace_pop_span(previous_span);
+#ifdef LIBFT_TEST_BUILD
+        (void)thread_probe::scheduler_at(this, "worker_idle");
+#endif
         if (!this->update_worker_counters(-1, 1))
-            return ;
+            (void)this->update_worker_counters(-1, 1);
         this->trace_emit_event(FT_TASK_TRACE_PHASE_FINISHED, queue_entry._trace_id,
                 queue_entry._parent_id, queue_entry._label, false);
     }
@@ -1258,8 +1346,15 @@ void ft_task_scheduler::timer_loop()
     {
         if (!this->_running.load())
             break ;
-        if (this->_scheduled_mutex.lock() != FT_ERR_SUCCESS)
+#ifdef LIBFT_TEST_BUILD
+        (void)thread_probe::scheduler_at(this, "timer_lock");
+#endif
+        int32_t lock_error = this->_scheduled_mutex.lock();
+        if (lock_error != FT_ERR_SUCCESS)
+        {
+            this->_error.store(lock_error);
             return ;
+        }
         while (true)
         {
             size_t scheduled_count;
@@ -1279,8 +1374,13 @@ void ft_task_scheduler::timer_loop()
             has_entries = scheduled_count > 0;
             if (!has_entries)
             {
+#ifdef LIBFT_TEST_BUILD
+                if (thread_probe::scheduler_at(this, "empty_wait") || this->_scheduled_condition.wait(this->_scheduled_mutex) != 0)
+#else
                 if (this->_scheduled_condition.wait(this->_scheduled_mutex) != 0)
+#endif
                 {
+                    this->_error.store(FT_ERR_INTERNAL);
                     (void)pt_mutex_unlock_if_not_null(&this->_scheduled_mutex);
                     return ;
                 }
@@ -1300,8 +1400,13 @@ void ft_task_scheduler::timer_loop()
                 long long nanoseconds;
                 int wait_result;
 
+#ifdef LIBFT_TEST_BUILD
+                if (thread_probe::scheduler_at(this, "deadline") || clock_gettime(CLOCK_REALTIME, &wake_time) != 0)
+#else
                 if (clock_gettime(CLOCK_REALTIME, &wake_time) != 0)
+#endif
                 {
+                    this->_error.store(FT_ERR_INTERNAL);
                     (void)pt_mutex_unlock_if_not_null(&this->_scheduled_mutex);
                     return ;
                 }
@@ -1317,11 +1422,19 @@ void ft_task_scheduler::timer_loop()
                     wake_time.tv_sec += carry;
                     wake_time.tv_nsec = wake_time.tv_nsec % 1000000000;
                 }
+#ifdef LIBFT_TEST_BUILD
+                if (thread_probe::scheduler_at(this, "timed_wait"))
+                    wait_result = EIO;
+                else
+                    wait_result = this->_scheduled_condition.wait_until(this->_scheduled_mutex, wake_time);
+#else
                 wait_result = this->_scheduled_condition.wait_until(this->_scheduled_mutex, wake_time);
+#endif
                 if (wait_result == 0)
                     continue;
                 if (wait_result != ETIMEDOUT)
                 {
+                    this->_error.store(FT_ERR_INTERNAL);
                     (void)pt_mutex_unlock_if_not_null(&this->_scheduled_mutex);
                     return ;
                 }
@@ -1348,11 +1461,16 @@ void ft_task_scheduler::timer_loop()
             time_comparison = time_monotonic_point_compare(now, this->_scheduled[0]._time);
             if (time_comparison < 0)
                 break ;
+#ifdef LIBFT_TEST_BUILD
+            pop_success = !thread_probe::scheduler_at(this, "pop") && this->scheduled_heap_pop(expired_task);
+#else
             pop_success = this->scheduled_heap_pop(expired_task);
+#endif
             if (!pop_success)
             {
                 int scheduled_error = this->_scheduled.get_error();
                 (void)pt_mutex_unlock_if_not_null(&this->_scheduled_mutex);
+                this->_error.store(FT_ERR_INTERNAL);
                 (void)scheduled_error;
                 return ;
             }
@@ -1423,6 +1541,9 @@ void ft_task_scheduler::timer_loop()
             }
             task_queue_entry queue_entry;
 
+#ifdef LIBFT_TEST_BUILD
+            (void)thread_probe::scheduler_at(this, "timer_clone");
+#endif
             queue_entry._function = expired_task._function;
             if (!queue_entry._function)
             {
@@ -1485,9 +1606,12 @@ void ft_task_scheduler::timer_loop()
             {
                 bool metrics_updated;
 
+#ifdef LIBFT_TEST_BUILD
+                (void)thread_probe::scheduler_at(this, "timer_metric");
+#endif
                 metrics_updated = this->update_queue_size(1);
                 if (!metrics_updated)
-                    return ;
+                    (void)this->update_queue_size(1);
             }
             if (!this->_running.load())
                 return ;
@@ -1522,8 +1646,15 @@ void ft_task_scheduler::timer_loop()
                     expired_task._trace_id = new_trace_id;
                     expired_task._parent_id = previous_trace_id;
                     expired_task._label = reschedule_label;
+#ifdef LIBFT_TEST_BUILD
+                    if (thread_probe::scheduler_at(this, "reinsert") || !this->scheduled_heap_push(ft_move(expired_task)))
+#else
                     if (!this->scheduled_heap_push(ft_move(expired_task)))
-                        (void)this->_scheduled.get_error();
+#endif
+                    {
+                        if (expired_task._state)
+                            expired_task._state->cancel();
+                    }
                     else
                         this->trace_emit_event(FT_TASK_TRACE_PHASE_TIMER_REGISTERED,
                                 new_trace_id, previous_trace_id, reschedule_label, true);

@@ -11,6 +11,12 @@
 
 #if NETWORKING_HAS_OPENSSL
 
+#ifdef LIBFT_TEST_BUILD
+enum class quic_provider_step { idle, configure, encrypt, decrypt };
+inline thread_local quic_provider_step quic_failure_for_test = quic_provider_step::idle;
+inline thread_local quic_provider_step quic_observed_for_test = quic_provider_step::idle;
+#endif
+
 struct quic_feature_configuration
 {
     ft_bool    enable_datagram_pacing;

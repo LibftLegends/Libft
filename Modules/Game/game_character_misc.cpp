@@ -1,3 +1,4 @@
+#include "../Errno/errno_internal.hpp"
 #include "game_character.hpp"
 #include "../Errno/errno.hpp"
 #include "../Basic/limits.hpp"
@@ -585,6 +586,13 @@ int32_t game_character::replace_equipment_slot(int32_t slot, const ft_sharedptr<
 
 int32_t game_character::equip_item(int32_t slot, const ft_sharedptr<game_item> &item) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_character::equip_item");
+    errno_abort_if_uninitialised_or_destroyed(item.get_lifecycle_state(),
+        "game_character::equip_item");
+    if (item)
+        errno_abort_if_uninitialised_or_destroyed(item->get_lifecycle_state(),
+            "game_character::equip_item");
     return (this->replace_equipment_slot(slot, &item, ft_nullptr, FT_TRUE));
 }
 

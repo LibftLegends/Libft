@@ -43,6 +43,9 @@ enum class scma_allocation_site
 
 #ifdef LIBFT_TEST_BUILD
 void scma_test_fail_allocations_at(scma_allocation_site site);
+void scma_fail_first_growth_for_test(void);
+ft_bool scma_mutex_present_for_test(void);
+extern thread_local void (*scma_release_for_test)(const void *, ft_size_t);
 ft_size_t scma_test_stop_failing_allocations(void);
 ft_bool scma_should_fail_allocation(scma_allocation_site site);
 #else

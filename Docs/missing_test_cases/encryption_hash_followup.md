@@ -1,5 +1,7 @@
 # Encryption hash and HMAC follow-up
 
+[Encryption hash draft registrations](encryption_hash_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Existing [hash vectors](../../Test/Test/test_encryption_vectors.cpp), [hash and streaming cases](../../Test/Test/test_encryption_hash_algorithms.cpp), and [provider setup cases](../../Test/Test/test_encryption_provider_setup.cpp) contain independent known-answer and normal-operation assertions. The root [test graph](../../mk/global_test_graph.mk) discovers provider setup through its source wildcard; the legacy per-module group does not name that file. OpenSSL-dependent bodies remain conditional. The cases below preserve the existing provider and use fixed local data.
 
 | ID | Independent case | Exact assertion |

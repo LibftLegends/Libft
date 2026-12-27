@@ -102,6 +102,7 @@ class game_item
     public:
         game_item() noexcept;
         virtual ~game_item() noexcept;
+        uint8_t get_lifecycle_state() const noexcept;
         game_item(const game_item &other) noexcept = delete;
         game_item &operator=(const game_item &other) noexcept = delete;
         game_item(game_item &&other) noexcept = delete;

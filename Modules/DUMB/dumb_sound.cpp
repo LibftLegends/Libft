@@ -48,8 +48,13 @@ ft_sound_device::ft_sound_device(void)
 
 ft_sound_device::~ft_sound_device(void)
 {
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    (void)destroy_recursive_mutex(&this->_mutex);
+    return ;
+}
+
+void ft_sound_device::require_active(const char *operation) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, operation);
     return ;
 }
 
@@ -112,11 +117,12 @@ int32_t ft_sound_device::initialize(ft_sound_device &&other)
 
 int32_t ft_sound_device::destroy(void)
 {
-    uint32_t disable_error;
+    int32_t disable_error;
 
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
         return (FT_ERR_SUCCESS);
+    this->close();
     disable_error = this->disable_thread_safety();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     return (disable_error);
@@ -181,21 +187,21 @@ int32_t ft_sound_device::prepare_thread_safety(void) noexcept
     return (FT_ERR_SUCCESS);
 }
 
-uint32_t ft_sound_device::teardown_thread_safety(void) noexcept
+int32_t ft_sound_device::teardown_thread_safety(void) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_sound_device::teardown_thread_safety");
     return (destroy_recursive_mutex(&this->_mutex));
 }
 
-uint32_t ft_sound_device::enable_thread_safety() noexcept
+int32_t ft_sound_device::enable_thread_safety() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_sound_device::enable_thread_safety");
     return (this->prepare_thread_safety());
 }
 
-uint32_t ft_sound_device::disable_thread_safety() noexcept
+int32_t ft_sound_device::disable_thread_safety() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_sound_device::disable_thread_safety");

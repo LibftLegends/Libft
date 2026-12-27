@@ -1,5 +1,7 @@
 # Command stack caller-owned storage and rebinding
 
+[All 28 planned additions and three existing corrections verified](command_implementation_batch.md). The original review below records the planning baseline.
+
 The [Command stack](../../Modules/Command/command.hpp) binds caller-owned arrays and stores actions by value. These [public operations](../../Modules/Command/command_stack.cpp) have no heap ownership or class destructor. The [README](../../Modules/Command/README.md) describes explicit initialization, reset and borrowed action operations. The [registered bodies](../../Test/Test/test_command.cpp) already check basic initialization, full undo history and ordinary callback success and failure. This slice covers independent storage and reset behavior. Use real small command arrays and bounded state-only callbacks.
 
 | ID | Independent case and expected result |

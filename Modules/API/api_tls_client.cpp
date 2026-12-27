@@ -850,6 +850,10 @@ json_group *api_tls_client::request_json(const char *method, const char *path,
     return (result);
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_bool *api_tls_test_deny_worker = ft_nullptr;
+#endif
+
 ft_bool api_tls_client::request_async(const char *method, const char *path,
                                    json_group *payload,
                                    const char *headers,
@@ -873,7 +877,16 @@ ft_bool api_tls_client::request_async(const char *method, const char *path,
         (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
         return (FT_FALSE);
     }
-    async_worker *worker = new (std::nothrow) async_worker();
+    async_worker *worker;
+#ifdef LIBFT_TEST_BUILD
+    if (api_tls_test_deny_worker)
+    {
+        *api_tls_test_deny_worker = FT_TRUE;
+        worker = ft_nullptr;
+    }
+    else
+#endif
+        worker = new (std::nothrow) async_worker();
     if (worker == ft_nullptr)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
@@ -899,7 +912,8 @@ ft_bool api_tls_client::request_async(const char *method, const char *path,
         (void)pt_recursive_mutex_unlock_if_not_null(mutex_pointer);
         return (FT_FALSE);
     }
-    const ft_bool started = worker->thread.joinable();
+    const ft_bool started = worker->thread.get_lifecycle_state() == FT_CLASS_STATE_INITIALISED
+        && worker->thread.joinable();
     if (started)
         this->_async_workers = worker;
     else

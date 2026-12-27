@@ -69,12 +69,23 @@ int32_t api_request_metrics_guard::initialize(const char *host, uint16_t port,
     return (FT_ERR_SUCCESS);
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_bool *api_metrics_before_measure = ft_nullptr;
+#endif
+
 int32_t api_request_metrics_guard::initialize_for_request(const char *host, uint16_t port,
     const char *method, const char *resource, const char *headers, json_group *payload,
     char **result_body, int32_t *status_pointer, int32_t *error_pointer) noexcept
 {
+    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
+        this->abort_lifecycle_error("api_request_metrics_guard::initialize_for_request",
+            "called while object is already initialised");
     if (!observability_networking_metrics_is_active())
         return (FT_ERR_SUCCESS);
+#ifdef LIBFT_TEST_BUILD
+    if (api_metrics_before_measure)
+        *api_metrics_before_measure = FT_TRUE;
+#endif
     ft_size_t request_bytes = 0;
     if (host)
         request_bytes += ft_strlen_size_t(host);

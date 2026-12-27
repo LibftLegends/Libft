@@ -1,5 +1,9 @@
 # Crypto lifecycle and backend method census
 
+[Crypto backend draft registrations](crypto_backend_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Crypto sha256 draft registrations](crypto_sha256_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [broader Crypto review](crypto_module_review.md) gives the current module totals. Its SHA and backend follow-ups replace the listed lifecycle holds with exact guard or state regressions. The [session follow-up](crypto_session_followup.md) credits CRY-O04 as covered and splits CRY-O05 into specific output-range checks.
 
 Source-only defensive audit of the two Crypto lifecycle classes and the public `crypto_network_backend` adapter. I compared the prior grouped CRY rows in `tmp/libft_perf_review/missing-tests-count-codec.md` with registered `FT_TEST` bodies across `Libft/Test/Test/test_crypto_*.cpp`; filenames alone are not coverage. `Libft/AGENTS.md` lifecycle rules apply. No code/tests/builds were changed or run. This records ordinary correctness and deterministic failure paths only; it does not propose exploit or vulnerability reproduction.

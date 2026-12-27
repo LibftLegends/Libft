@@ -4,6 +4,9 @@
 #include "../Basic/class_nullptr.hpp"
 #include "../Errno/errno.hpp"
 
+template <typename MutexType>
+class ft_unique_lock;
+
 template <typename GuardType>
 class pt_errno_guard
 {
@@ -12,6 +15,22 @@ class pt_errno_guard
 #else
     private:
 #endif
+        template <typename Lock>
+        static void release(Lock &guard) noexcept
+        {
+            if (guard.owns_lock())
+                guard.unlock();
+        }
+
+        template <typename MutexType>
+        static void release(ft_unique_lock<MutexType> &guard) noexcept
+        {
+            const auto prior = guard._last_error;
+            if (guard.owns_lock())
+                (void)guard.unlock();
+            guard._last_error = prior;
+        }
+
         GuardType  *_first_guard;
         GuardType  *_second_guard;
 
@@ -28,16 +47,18 @@ pt_errno_guard<GuardType>::pt_errno_guard(GuardType &first_guard,
     : _first_guard(&first_guard)
     , _second_guard(&second_guard)
 {
+    (void)first_guard.owns_lock();
+    (void)second_guard.owns_lock();
     return ;
 }
 
 template <typename GuardType>
 pt_errno_guard<GuardType>::~pt_errno_guard() noexcept
 {
-    if (this->_second_guard && this->_second_guard->owns_lock())
-        this->_second_guard->unlock();
-    if (this->_first_guard && this->_first_guard->owns_lock())
-        this->_first_guard->unlock();
+    if (this->_second_guard)
+        release(*this->_second_guard);
+    if (this->_first_guard)
+        release(*this->_first_guard);
     return ;
 }
 

@@ -1,5 +1,7 @@
 # `ft_byte_buffer` public test checklist
 
+[Verified Buffer results and case index](buffer_implementation_batch.md) cover the 219 planned cases and BUF-OP-22a/b. The review labels below record the original audit.
+
 Windows verification on 2026-12-19 covered 91 cases from this ledger. The [second lifecycle batch](lifecycle_implementation_batch_1000.md#buffer-91) lists their IDs and registrations and supersedes their original missing labels below.
 
 Native Windows source and test-body review, 2026-12-05. This checklist covers public declarations in [`byte_buffer.hpp`](../../Modules/Buffer/byte_buffer.hpp), implementation in [`buffer_byte_buffer.cpp`](../../Modules/Buffer/buffer_byte_buffer.cpp), and focused bodies in [`test_buffer_byte_buffer.cpp`](../../Test/Test/test_buffer_byte_buffer.cpp) and [`test_buffer_byte_buffer_lifecycle.cpp`](../../Test/Test/test_buffer_byte_buffer_lifecycle.cpp). Each case below is one independent setup. Existing FND IDs are aliases to the durable [foundation baseline](foundation_baseline.md); do not add them a second time. No production code, tests, or builds changed.

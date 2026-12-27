@@ -1,5 +1,7 @@
 # ReadLine completion ranking and cycling follow-up
 
+[State, registry and history results](readline_state_batch.md) record 102 additional verified cases and the RDL-K07 correction. The original audit follows.
+
 Static inventory for native Windows. Compared `readline_tab_completion.cpp`, `readline_suggestions.cpp`, the completion functions in `readline_customization.cpp`, exact `FT_TEST` bodies, and the ReadLine ledgers. No source or test files were changed; no build or test was run. This follow-up covers ranking, cycling, selection, and callback semantics. It excludes allocator, lock, and write fault paths, which are inventoried separately.
 
 ## Exact body coverage

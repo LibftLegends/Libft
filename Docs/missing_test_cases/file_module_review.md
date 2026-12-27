@@ -1,5 +1,9 @@
 # File module review
 
+[Verified resolution cases and File reconciliation](file_resolution_batch.md) are recorded separately from this audit.
+
+[Verified File cases and current results](file_implementation_batch.md) are recorded separately from this audit.
+
 The [build manifest](../../mk/modules/File.mk) lists 22 compiled sources and three public headers. The two remaining File headers supply internal declarations and event types. This pass adds seven temporary-file cases, including two lifecycle cases. The [File Watch worker review](file_watch_worker_failures.md) and [wrapper residuals](file_wrapper_residuals.md) add 12 more cases.
 
 ## Temporary-file creation and ownership

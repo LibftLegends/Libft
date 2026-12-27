@@ -1,0 +1,70 @@
+# Math big number wrappers tests awaiting verification
+
+62 registrations are written. No compilation or execution has been attempted for this batch. The verified totals remain unchanged.
+
+Checks both overloads, operand preservation and wrapper cleanup. Arithmetic failure ordinals are compared to an uninjected call before denial.
+
+| Checklist | Registration |
+| --- | --- |
+| [MBAR-01](math_big_number_arithmetic_unwind.md) | [test_math_gcd_status_arithmetic_denied_4](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-02](math_big_number_arithmetic_unwind.md) | [test_math_gcd_status_arithmetic_denied_5](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-03](math_big_number_arithmetic_unwind.md) | [test_math_gcd_status_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-04](math_big_number_arithmetic_unwind.md) | [test_math_gcd_status_negative_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-05](math_big_number_arithmetic_unwind.md) | [test_math_gcd_status_negative_arithmetic_denied_7](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-06](math_big_number_arithmetic_unwind.md) | [test_math_gcd_plain_arithmetic_denied_4](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-07](math_big_number_arithmetic_unwind.md) | [test_math_gcd_plain_arithmetic_denied_5](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-08](math_big_number_arithmetic_unwind.md) | [test_math_gcd_plain_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-09](math_big_number_arithmetic_unwind.md) | [test_math_gcd_plain_negative_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-10](math_big_number_arithmetic_unwind.md) | [test_math_gcd_plain_negative_arithmetic_denied_7](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-11](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_4](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-12](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_5](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-13](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-14](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_negative_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-15](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_negative_arithmetic_denied_7](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-16](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_7](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-17](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_8](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-18](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_9](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-19](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_arithmetic_denied_10](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-20](math_big_number_arithmetic_unwind.md) | [test_math_lcm_status_negative_arithmetic_denied_10](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-21](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_4](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-22](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_5](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-23](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-24](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_negative_arithmetic_denied_6](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-25](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_negative_arithmetic_denied_7](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-26](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_7](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-27](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_8](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-28](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_9](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-29](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_arithmetic_denied_10](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBAR-30](math_big_number_arithmetic_unwind.md) | [test_math_lcm_plain_negative_arithmetic_denied_10](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F01](math_big_number_wrapper_followup.md) | [test_math_gcd_status_wrapper_denied_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F02](math_big_number_wrapper_followup.md) | [test_math_lcm_status_wrapper_denied_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F03](math_big_number_wrapper_followup.md) | [test_math_gcd_plain_wrapper_denied_1](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F04](math_big_number_wrapper_followup.md) | [test_math_lcm_plain_wrapper_denied_1](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F05](math_big_number_wrapper_followup.md) | [test_math_gcd_plain_wrapper_denied_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F06](math_big_number_wrapper_followup.md) | [test_math_lcm_plain_wrapper_denied_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F07](math_big_number_wrapper_followup.md) | [test_math_gcd_plain_wrapper_denied_3](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F08](math_big_number_wrapper_followup.md) | [test_math_lcm_plain_wrapper_denied_3](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F09](math_big_number_wrapper_followup.md) | [test_math_gcd_status_wrapper_lock_1](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F10](math_big_number_wrapper_followup.md) | [test_math_gcd_status_wrapper_lock_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F11](math_big_number_wrapper_followup.md) | [test_math_lcm_status_wrapper_lock_1](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F12](math_big_number_wrapper_followup.md) | [test_math_lcm_status_wrapper_lock_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F13](math_big_number_wrapper_followup.md) | [test_math_gcd_plain_wrapper_lock_1](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F14](math_big_number_wrapper_followup.md) | [test_math_gcd_plain_wrapper_lock_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F15](math_big_number_wrapper_followup.md) | [test_math_lcm_plain_wrapper_lock_1](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-F16](math_big_number_wrapper_followup.md) | [test_math_lcm_plain_wrapper_lock_2](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G01](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_status_first_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G02](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_status_first_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G03](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_status_second_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G04](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_status_second_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G05](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_plain_first_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G06](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_plain_first_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G07](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_plain_second_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G08](math_big_number_wrapper_followup.md) | [test_math_math_big_gcd_plain_second_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G09](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_status_first_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G10](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_status_first_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G11](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_status_second_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G12](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_status_second_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G13](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_plain_first_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G14](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_plain_first_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G15](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_plain_second_uninitialised](../../Test/Test/test_math_big_wrapper_contracts.cpp) |
+| [MBN-G16](math_big_number_wrapper_followup.md) | [test_math_math_big_lcm_plain_second_destroyed](../../Test/Test/test_math_big_wrapper_contracts.cpp) |

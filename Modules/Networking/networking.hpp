@@ -35,6 +35,7 @@ int32_t nw_close(int32_t sockfd);
 int32_t nw_shutdown(int32_t sockfd, int32_t how);
 #ifdef LIBFT_TEST_BUILD
 void nw_set_socket_hook(t_nw_socket_hook hook);
+inline thread_local int32_t nw_refuse_close_once_for_test = -1;
 #endif
 // On Windows, these single-call I/O wrappers report WSAEMSGSIZE for len > FT_INT32_MAX.
 ssize_t nw_send(int32_t sockfd, const void *buf, ft_size_t len, int32_t flags);
@@ -198,6 +199,7 @@ class SocketConfig
 
         SocketConfig& operator=(const SocketConfig& other) noexcept = delete;
         SocketConfig& operator=(SocketConfig&& other) noexcept = delete;
+        void require_active() const noexcept;
         int32_t move(SocketConfig &other) noexcept;
         int32_t initialize() noexcept;
         int32_t initialize(const SocketConfig &other) noexcept;

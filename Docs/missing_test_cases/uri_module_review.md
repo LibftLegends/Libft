@@ -1,5 +1,7 @@
 # URI module review
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 The broader review covers all nine sources and two headers in the [build manifest](../../mk/modules/URI.mk). The current inventory specifies 93 cases, including 18 aggregate lifecycle and ownership cases and 75 ordinary cases. `uri_components` is a C aggregate. Its ownership cases verify reset, release, reuse, and partial-allocation rollback.
 
 | Manifest entries | Assertions and remaining cases |

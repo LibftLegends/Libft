@@ -59,7 +59,10 @@ static ft_size_t uri_remove_dot_segments(char *path, ft_size_t path_size) noexce
         const ft_size_t segment_size = segment_end - input_index;
         if (segment_size == 1U && path[input_index] == '.')
         {
-            if (leading_slash == FT_TRUE && output_index == 0U)
+            if (leading_slash == FT_FALSE && segment_end < path_size)
+                segment_end += 1U;
+            else if (leading_slash == FT_TRUE && output_index == 0U
+                && segment_end == path_size)
                 path[output_index++] = '/';
         }
         else if (segment_size == 2U && path[input_index] == '.'

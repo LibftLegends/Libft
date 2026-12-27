@@ -1,5 +1,7 @@
 # Time timezone wrapper follow-up
 
+All [22 clock and seven timezone cases](time_clock_batch.md) passed on Windows and Linux.
+
 This static review adds seven ordinary cases for [timezone wrappers](../../Modules/Time/time_timezone.cpp). The [existing tests](../../Test/Test/test_time_timezone.cpp) verify ordinary conversion, a missing output pointer, signed overflow in both directions, and agreement with the local calendar. The cases below use scripted compatibility results where platform calendar behavior would vary.
 
 | ID | Independent fixture and required outcome |

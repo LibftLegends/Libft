@@ -1,5 +1,9 @@
 # Debug trace and formatting follow-up
 
+See the [stack trace and syslog results](compat_diagnostics_batch.md) for current Compatebility test coverage.
+
+[Verified Debug results and case index](debug_implementation_batch.md) cover the 24 planned Debug cases. Labels below reflect the original review. Compatebility cases are tracked separately.
+
 ## Scope and evidence
 
 This inventory covers Debug trace writes and the related Compatebility capture/render/skip entry points. It compares implementation paths with direct `FT_TEST` calls and assertions; a production caller or a test of another layer does not count as direct coverage. Evidence reviewed: `Libft/Modules/Debug/debug.cpp`, `debug.hpp`, `README.md`, `Libft/Modules/Compatebility/compatebility_stack_trace.cpp/.hpp`, and `Libft/Test/Test/test_debug_symbolization.cpp`.

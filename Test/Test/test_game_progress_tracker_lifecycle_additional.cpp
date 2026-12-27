@@ -83,6 +83,8 @@ static void progress_register_achievement(game_progress_tracker &value)
 {
     game_achievement achievement;
 
+    if (achievement.initialize() != FT_ERR_SUCCESS)
+        return ;
     (void)value.register_achievement(achievement);
     return ;
 }
@@ -91,6 +93,8 @@ static void progress_register_quest(game_progress_tracker &value)
 {
     game_quest quest;
 
+    if (quest.initialize() != FT_ERR_SUCCESS)
+        return ;
     (void)value.register_quest(quest);
     return ;
 }

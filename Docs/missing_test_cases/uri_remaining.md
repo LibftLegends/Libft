@@ -1,5 +1,7 @@
 # URI remaining-path audit
 
+[Verified URI results and case index](uri_implementation_batch.md) cover all 93 accepted cases. The review below records the original findings.
+
 ## Scope and relationship to `uri.md`
 
 This document records endpoint and bracketed-authority paths added after the initial [`uri.md`](uri.md) intake. The current accepted supplement imports `URI-R01–14`, `URI-R16/17`, and `URI-R20/21` (18 MISSING total: 3 lifecycle and 15 other), raising URI's accepted MISSING total from 32 to 50. `URI-R15` strengthens one existing body; `URI-R18/19/22` remain provisional and add no MISSING cases.

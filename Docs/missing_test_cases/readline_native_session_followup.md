@@ -1,5 +1,9 @@
 # ReadLine terminal session ownership and direct key reads
 
+[All 214 accepted cases verified](readline_final_batch.md), including RLR-01 through 29, RDN-01 through 10 and RDL-B06/B07. The original review follows.
+
+[Scripted input results](readline_script_batch.md) cover RDU-04 through 11, RDU-21 through 27, RDN-11 through 14, RLEF-01 through 26 and four existing fixture repairs.
+
 The [session](../../Modules/ReadLine/readline.cpp), [initialization](../../Modules/ReadLine/readline_initialize.cpp), [state locks](../../Modules/ReadLine/readline_thread_safety.cpp), and [platform adapter](../../Modules/Compatebility/Compatebility_readline.cpp) have separate failure responsibilities. The [existing real-console test](../../Test/Test/test_readline_raw_mode.cpp) verifies repeated enable and failed initialization while raw mode is already active. The [redirected session tests](../../Test/Test/test_readline_session.cpp) do not establish native mode restoration. The [Compatebility terminal review](compat_terminal_io.md) owns direct adapter status mapping.
 
 Run the integration fixtures in an isolated native Windows child. Use scoped wrappers for system calls that script a recognized console handle, original mode with echo/line bits set, and every mode change. Save and restore compatibility-layer state during fixture setup and teardown. Script one-byte reads through a narrow test-build seam at the file read adapter. For read errors use a permanent error such as a bad descriptor, which does not trigger System_utils transient retry sleep. Verify native-call order and original mode bits. The fixtures exercise ReadLine calls and leave the user's console untouched.

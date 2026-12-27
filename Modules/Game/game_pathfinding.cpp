@@ -685,6 +685,10 @@ int32_t game_pathfinding::recalculate_path(const game_map3d &grid,
     ft_vector<game_path_step> &out_path) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_pathfinding::recalculate_path");
+    errno_abort_if_uninitialised_or_destroyed(grid._initialised_state,
+        "game_pathfinding::recalculate_path");
+    errno_abort_if_uninitialised_or_destroyed(out_path.is_initialised(),
+        "game_pathfinding::recalculate_path");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result != FT_ERR_SUCCESS)
@@ -729,6 +733,10 @@ int32_t game_pathfinding::astar_grid(const game_map3d &grid,
     ft_vector<game_path_step> &out_path) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_pathfinding::astar_grid");
+    errno_abort_if_uninitialised_or_destroyed(grid._initialised_state,
+        "game_pathfinding::astar_grid");
+    errno_abort_if_uninitialised_or_destroyed(out_path.is_initialised(),
         "game_pathfinding::astar_grid");
     struct node
     {
@@ -903,12 +911,14 @@ int32_t game_pathfinding::dijkstra_graph(const ft_graph<int32_t> &graph,
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "game_pathfinding::dijkstra_graph");
-    out_path.clear();
-    if (out_path.get_error() != FT_ERR_SUCCESS)
-        return (out_path.get_error());
+    errno_abort_if_uninitialised_or_destroyed(out_path.is_initialised(),
+        "game_pathfinding::dijkstra_graph");
     const ft_size_t vertex_count = graph.size();
     if (graph.get_error() != FT_ERR_SUCCESS)
         return (graph.get_error());
+    out_path.clear();
+    if (out_path.get_error() != FT_ERR_SUCCESS)
+        return (out_path.get_error());
     if (start_vertex >= vertex_count || goal_vertex >= vertex_count)
         return (FT_ERR_GAME_INVALID_MOVE);
     if (start_vertex == goal_vertex)

@@ -33,6 +33,10 @@ int32_t observability_task_scheduler_bridge_initialize(ft_otel_span_exporter exp
 int32_t observability_task_scheduler_bridge_shutdown(void);
 
 #ifdef LIBFT_TEST_BUILD
+class pt_mutex;
+pt_mutex *observability_bridge_mutex_for_tests(void);
+ft_size_t observability_bridge_entry_size_for_tests(void);
+ft_bool observability_bridge_published_for_tests(void);
 void observability_task_scheduler_bridge_destroy_for_tests(void);
 #endif
 

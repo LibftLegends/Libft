@@ -1,12 +1,27 @@
 #include "system_utils.hpp"
+#include "system_utils_locale_test_hooks.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../CPP_class/class_string.hpp"
 #include "../Errno/errno.hpp"
 #include <locale>
+#include <memory>
 #include <string>
 #include <stdexcept>
 #include <typeinfo>
 #include <new>
+
+#ifdef LIBFT_TEST_BUILD
+thread_local su_locale_factory su_locale_factory_for_test = ft_nullptr;
+#endif
+
+static std::locale select_locale(const char *name)
+{
+#ifdef LIBFT_TEST_BUILD
+    if (su_locale_factory_for_test)
+        return (su_locale_factory_for_test(name));
+#endif
+    return (std::locale(name));
+}
 
 struct locale_facets
 {
@@ -20,7 +35,7 @@ static const locale_facets &get_named_facets(const char *locale_name)
     static thread_local locale_facets cached_facets{};
     if (cached_name != locale_name)
     {
-        const std::locale selected(locale_name);
+        const std::locale selected = select_locale(locale_name);
         const auto &ctype = std::use_facet<std::ctype<char> >(selected);
         const auto &collate = std::use_facet<std::collate<char> >(selected);
         cached_name.assign(locale_name);
@@ -43,7 +58,7 @@ static int32_t with_locale_facet(const char *locale_name,
             std::locale selected = std::locale::classic();
             try
             {
-                selected = std::locale("");
+                selected = select_locale("");
             }
             catch (const std::runtime_error &)
             {
@@ -103,9 +118,11 @@ int32_t su_locale_casefold(const char *input, const char *locale_name, ft_string
                 return (-1);
             return (0);
         }
-        std::string transformed(input, input + length);
-        ctype.tolower(transformed.data(), transformed.data() + transformed.size());
-        if (output.assign(transformed.data(), length) != FT_ERR_SUCCESS)
+        // Use Libft's array allocator even when the CRT owns std::string storage.
+        std::unique_ptr<char[]> transformed(new char[length + 1U]);
+        (void)ft_memcpy(transformed.get(), input, length + 1U);
+        ctype.tolower(transformed.get(), transformed.get() + length);
+        if (output.assign(transformed.get(), length) != FT_ERR_SUCCESS)
             return (-1);
         return (0);
     }));

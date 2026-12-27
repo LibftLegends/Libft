@@ -69,6 +69,7 @@ FT_TEST(test_game_hooks_getters_clone_callbacks)
 {
     game_hooks hooks;
     game_character character;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, character.initialize());
     game_item item;
     int crafted_invocations;
     ft_game_hook_metadata metadata;

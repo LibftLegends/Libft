@@ -41,7 +41,6 @@ game_progress_tracker::game_progress_tracker() noexcept
     : _achievements(), _quests(), _mutex(ft_nullptr),
       _initialised_state(FT_CLASS_STATE_UNINITIALISED)
 {
-    this->set_error(FT_ERR_SUCCESS);
     return ;
 }
 
@@ -68,6 +67,7 @@ int32_t game_progress_tracker::initialize() noexcept
     error = this->_achievements.initialize();
     if (error != FT_ERR_SUCCESS)
     {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         this->set_error(error);
         return (error);
     }
@@ -75,6 +75,7 @@ int32_t game_progress_tracker::initialize() noexcept
     if (error != FT_ERR_SUCCESS)
     {
         (void)this->_achievements.destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         this->set_error(error);
         return (error);
     }
@@ -264,6 +265,9 @@ int32_t game_progress_tracker::disable_thread_safety() noexcept
         this->set_error(FT_ERR_SUCCESS);
         return (FT_ERR_SUCCESS);
     }
+    // Reject a live lock before beginning teardown. Its owner still needs to unlock.
+    if (this->_mutex->lockState())
+        return (this->set_error(FT_ERR_THREAD_BUSY));
     old_mutex = this->_mutex;
     this->_mutex = ft_nullptr;
     destroy_error = old_mutex->destroy();

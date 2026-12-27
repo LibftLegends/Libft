@@ -1,5 +1,7 @@
 # GetNextLine FILE ownership focused ledger
 
+[29 additional file and descriptor cases](get_next_line_file_batch.md) passed on Windows and Linux. The report includes the fix for GNL-FOWN-P01 and FND-09l5.
+
 This count-only report audits the `gnl_stream` FILE ownership subset: `init_from_file(FILE*, close_on_reset)`, source replacement/aliasing, `reset()`, `destroy()`, and the initialized destructor. It focuses on direct object fixtures and current FT_TEST assertions. It supplements `get_next_line.md` and does not recount its broader FND-09 FILE rows. No tracker or code/test/build files were edited or run in the original slice. The [module review](get_next_line_module_review.md#stream-state-and-read-inputs) accepts the destroy branch of GNL-FOWN-P01 under the cleanup contract.
 
 ## Count and overlap

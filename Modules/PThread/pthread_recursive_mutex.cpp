@@ -100,8 +100,15 @@ int pt_recursive_mutex::destroy()
         if (this->_lock.load(std::memory_order_acquire)
             || this->_lock_depth.load(std::memory_order_acquire) != 0)
             return (FT_ERR_THREAD_BUSY);
+#ifdef LIBFT_TEST_BUILD
+        const uintptr_t native_address = reinterpret_cast<uintptr_t>(this->_native_mutex);
+#endif
         this->_native_mutex->~mutex();
         std::free(this->_native_mutex);
+#ifdef LIBFT_TEST_BUILD
+        if (pt_recursive_mutex_released_for_test != ft_nullptr)
+            pt_recursive_mutex_released_for_test(native_address);
+#endif
     }
     this->_native_mutex = ft_nullptr;
     this->_initialised_state = pt_recursive_mutex::_state_destroyed;
@@ -112,6 +119,10 @@ int pt_recursive_mutex::destroy()
     this->teardown_thread_safety();
     if (native_mutex_missing)
         return (FT_ERR_INVALID_STATE);
+#ifdef LIBFT_TEST_BUILD
+    if (pt_recursive_mutex_after_destroy_for_test != ft_nullptr)
+        return (pt_recursive_mutex_after_destroy_for_test(this));
+#endif
     return (FT_ERR_SUCCESS);
 }
 

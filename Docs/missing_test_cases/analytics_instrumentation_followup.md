@@ -1,5 +1,7 @@
 # Analytics instrumentation macro configurations
 
+[All 173 cases implemented and verified on Windows](analytics_implementation_batch.md). The original review below records the planning baseline.
+
 The [public instrumentation header](../../Modules/Analytics/analytics_instrumentation.hpp) has enabled and disabled expansions. The existing [Analytics test bodies](../../Test/Test/test_analytics.cpp) invoke the underlying C++ functions directly. Use one fixture translation unit for each macro configuration with the definition set before including the header. Register each case independently. Capture the operation status and its effects before cleanup.
 
 | ID | Independent case and expected result |

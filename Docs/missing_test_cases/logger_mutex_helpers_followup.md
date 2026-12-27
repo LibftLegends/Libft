@@ -1,5 +1,7 @@
 # Logger record mutex helper cases
 
+[Logger record mutexes draft registrations](logger_mutex_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 The [Logger internal declarations](../../Modules/Logger/logger_internal.hpp) and [public field and metrics declarations](../../Modules/Logger/logger.hpp) include separate plain-mutex helpers for five record types. The existing [control](../../Test/Test/test_logger_control.cpp), [file](../../Test/Test/test_logger_file.cpp), and [network](../../Test/Test/test_logger_network.cpp) bodies exercise normal setup and blocking. These rows exercise direct helper boundaries independently from the Logger wrapper, file setup, network setup or metrics reader.
 
 Use a live aggregate record with exclusive fixture ownership. For outer failure, use the [CMA failure controller](../../Test/Test/test_cma_failure_injection.hpp) to select the wrapper request. Arm the native plain mutex override only after preparing the outer fixture. Reset a scoped lock override before inspecting ownership or destroying the object. Field and metrics helpers report `FT_ERR_INTERNAL` for several internal failures; other helpers expose the exact plain mutex error. The source contracts differ and the cases preserve the current observable statuses. The lock-blocking bodies already exercise normal acquisition and release.

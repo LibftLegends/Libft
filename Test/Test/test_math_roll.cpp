@@ -5,6 +5,7 @@
 #include "../../Modules/CMA/CMA.hpp"
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include "test_parser_dom_fixture.hpp"
 
 #include "../../Modules/Basic/limits.hpp"
 #ifndef LIBFT_TEST_BUILD
@@ -189,10 +190,15 @@ FT_TEST(test_math_expr_rejects_bad_grammar_and_eval_rejects_dice)
 
 FT_TEST(test_math_eval_uses_stack_storage_for_flat_expression)
 {
+    parser_heap heap;
+    FT_ASSERT(heap.begin());
     cma_set_alloc_limit(sizeof(int32_t));
     int32_t *value = math_eval("7*5+5*6-2*3+4/2");
     cma_set_alloc_limit(0U);
     FT_ASSERT(test_math_roll_expected(value, 61));
+    FT_ASSERT_EQ(1U, heap.control.allocation_attempts);
+    FT_ASSERT_EQ(sizeof(int32_t), heap.control.request_bytes[0]);
+    FT_ASSERT_EQ(0U, heap.control.allocation_slots);
     return (1);
 }
 

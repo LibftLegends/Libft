@@ -13,6 +13,7 @@ FT_TEST(test_game_dialogue_table_thread_safe_lifecycle)
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, table.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, line.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, next_line_ids.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, speaker.initialize("npc"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, text.initialize("stay awhile"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, line.initialize(1, speaker, text, next_line_ids));

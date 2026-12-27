@@ -479,3 +479,8 @@ ft_bool game_character::is_thread_safe() const noexcept
 {
     return (this->_mutex != ft_nullptr);
 }
+
+uint8_t game_character::get_lifecycle_state() const noexcept
+{
+    return (this->_initialised_state);
+}

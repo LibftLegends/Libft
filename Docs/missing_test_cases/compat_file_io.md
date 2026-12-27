@@ -1,5 +1,7 @@
 # Compatebility low-level file I/O test cases
 
+See [implementation and verification results](compat_io_batch.md) for the current status of this original plan.
+
 The [memory and file-size follow-up](compat_memory_and_file_size.md) adds descriptor and stream cases and admits CIO-29 as a Windows source-validation regression. Counts below describe the earlier audit.
 
 Scope: `cmp_open`, `cmp_read`, `cmp_write`, `cmp_close`, and `cmp_prepare_file_copy_destination`, including Windows CRT descriptor/HANDLE mapping. This review distinguishes validation in the caller from operations that actually reach the native CRT/OS call. Windows-only and POSIX-only coverage below was identified from source `#if` guards; no platform test execution was performed. One row is one method/state/fault site. Statuses: **C** = covered by an inspected FT_TEST body; **M** = exact case absent and expected behavior is established; **STRENGTHEN** = an existing behavior test reaches the site but needs a stronger assertion or platform branch; **P** = a deterministic native fault or API contract is not established.

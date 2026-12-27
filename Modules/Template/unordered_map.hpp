@@ -522,14 +522,16 @@ ft_unordered_map<Key, MappedType>& ft_unordered_map<Key, MappedType>::operator=(
     int32_t lock_error;
     ft_size_t index;
 
-    if (other._initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        errno_abort_lifecycle(other._initialised_state,
-            "ft_unordered_map::operator=(const)", "source object is not initialised");
-        return (*this);
-    }
+    errno_abort_if_uninitialised(other._initialised_state, "ft_unordered_map::operator=(const)");
     if (this == &other)
         return (*this);
+    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    {
+        lock_error = this->destroy();
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)set_error(lock_error);
+        return (*this);
+    }
     if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
     {
         this->_requested_capacity = other._capacity;
@@ -539,20 +541,22 @@ ft_unordered_map<Key, MappedType>& ft_unordered_map<Key, MappedType>::operator=(
     this->clear();
     lock_acquired = FT_FALSE;
     lock_error = other.lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        ft_unordered_map<Key, MappedType>::set_error(lock_error);
-        return (*this);
-    }
     index = 0;
-    while (index < other._capacity)
+    while (lock_error == FT_ERR_SUCCESS && index < other._capacity)
     {
         if (other._occupied[index])
+        {
             this->insert(other._data[index].first, other._data[index].second);
+            lock_error = this->get_error();
+        }
         index += 1;
     }
-    (void)other.unlock_internal(lock_acquired);
-    ft_unordered_map<Key, MappedType>::set_error(FT_ERR_SUCCESS);
+    const int32_t unlock_error = other.unlock_internal(lock_acquired);
+    if (lock_error == FT_ERR_SUCCESS)
+        lock_error = unlock_error;
+    if (lock_error != FT_ERR_SUCCESS)
+        (void)this->destroy();
+    (void)set_error(lock_error);
     return (*this);
 }
 
@@ -655,12 +659,6 @@ int32_t ft_unordered_map<Key, MappedType>::destroy()
 
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        ft_unordered_map<Key, MappedType>::set_error(lock_error);
-        return (lock_error);
-    }
-
     this->destroy_elements_unlocked();
     this->release_storage_unlocked();
     (void)this->unlock_internal(lock_acquired);
@@ -674,6 +672,8 @@ int32_t ft_unordered_map<Key, MappedType>::destroy()
     }
 
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (lock_error != FT_ERR_SUCCESS)
+        mutex_destroy_error = lock_error;
     ft_unordered_map<Key, MappedType>::set_error(mutex_destroy_error);
     return (mutex_destroy_error);
 }
@@ -681,7 +681,7 @@ int32_t ft_unordered_map<Key, MappedType>::destroy()
 template <typename Key, typename MappedType>
 int32_t ft_unordered_map<Key, MappedType>::enable_thread_safety()
 {
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_unordered_map::enable_thread_safety");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_unordered_map::enable_thread_safety");
 
     if (this->_mutex != ft_nullptr)
     {
@@ -1075,7 +1075,7 @@ const char *ft_unordered_map<Key, MappedType>::get_error_str() const noexcept
 template <typename Key, typename MappedType>
 typename ft_unordered_map<Key, MappedType>::iterator ft_unordered_map<Key, MappedType>::begin()
 {
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_unordered_map::begin");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_unordered_map::begin");
 
     ft_unordered_map<Key, MappedType>::set_error(FT_ERR_SUCCESS);
     return (iterator(this->_data, this->_occupied, 0, this->_capacity));
@@ -1152,7 +1152,7 @@ const MappedType& ft_unordered_map<Key, MappedType>::at(const Key& key) const
     int32_t lock_error;
     ft_size_t              key_index;
 
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_unordered_map::at const");
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_unordered_map::at const");
 
     lock_acquired = FT_FALSE;
     lock_error = this->lock_internal(&lock_acquired);
@@ -1483,8 +1483,10 @@ int32_t ft_unordered_map<Key, MappedType>::iterator::destroy()
 template <typename Key, typename MappedType>
 int32_t ft_unordered_map<Key, MappedType>::iterator::move(iterator& other)
 {
-    errno_abort_if_uninitialised(this->_initialised_state, "ft_unordered_map::iterator::move");
     errno_abort_if_uninitialised(other._initialised_state, "ft_unordered_map::iterator::move");
+    if (this == &other)
+        return (set_error(FT_ERR_SUCCESS));
+    this->_initialised_state = other._initialised_state;
     this->_data = other._data;
     this->_occupied = other._occupied;
     this->_index = other._index;
@@ -1762,8 +1764,10 @@ int32_t ft_unordered_map<Key, MappedType>::const_iterator::destroy()
 template <typename Key, typename MappedType>
 int32_t ft_unordered_map<Key, MappedType>::const_iterator::move(const_iterator& other)
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_unordered_map::const_iterator::move");
     errno_abort_if_uninitialised(other._initialised_state, "ft_unordered_map::const_iterator::move");
+    if (this == &other)
+        return (set_error(FT_ERR_SUCCESS));
+    this->_initialised_state = other._initialised_state;
     this->_data = other._data;
     this->_occupied = other._occupied;
     this->_index = other._index;

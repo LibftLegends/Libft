@@ -1,11 +1,17 @@
 #include <zlib.h>
 #include <limits>
 #include "compression.hpp"
+#include "compression_buffer_test_hooks.hpp"
 #include "../Basic/limits.hpp"
 #include "../PThread/mutex.hpp"
 #include "../PThread/recursive_mutex.hpp"
 #include "../Template/pair.hpp"
 #include "../Template/vector.hpp"
+
+#ifdef LIBFT_TEST_BUILD
+thread_local decltype(&compress2) g_compression_encode_for_test = compress2;
+thread_local decltype(&uncompress) g_compression_decode_for_test = uncompress;
+#endif
 
 static const unsigned char g_compression_empty_input = 0;
 
@@ -113,8 +119,13 @@ uint8_t *compress_buffer(const uint8_t *input_buffer, std::size_t input_size,
         return (ft_nullptr);
     }
     actual_size = zlib_bound;
-        zlib_status = compress2(result_buffer + sizeof(uint32_t), &actual_size, input_buffer,
-            zlib_input_size, Z_BEST_COMPRESSION);
+#ifdef LIBFT_TEST_BUILD
+    const auto encode = g_compression_encode_for_test;
+#else
+    const auto encode = compress2;
+#endif
+    zlib_status = encode(result_buffer + sizeof(uint32_t), &actual_size,
+        input_buffer, zlib_input_size, Z_BEST_COMPRESSION);
     if (zlib_status != Z_OK)
     {
         cma_free(result_buffer);
@@ -171,8 +182,13 @@ unsigned char    *decompress_buffer(const unsigned char *input_buffer, std::size
         return (ft_nullptr);
     }
     actual_size = static_cast<uLongf>(expected_size);
-        zlib_status = uncompress(result_buffer, &actual_size, input_buffer + sizeof(uint32_t),
-            zlib_input_size);
+#ifdef LIBFT_TEST_BUILD
+    const auto decode = g_compression_decode_for_test;
+#else
+    const auto decode = uncompress;
+#endif
+    zlib_status = decode(result_buffer, &actual_size,
+        input_buffer + sizeof(uint32_t), zlib_input_size);
     if (zlib_status != Z_OK || actual_size != expected_size)
     {
         cma_free(result_buffer);

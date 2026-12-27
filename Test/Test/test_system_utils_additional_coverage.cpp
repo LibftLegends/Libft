@@ -3,6 +3,8 @@
 #include "../../Modules/System_utils/system_utils.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 #include <cstdio>
+#include <cerrno>
+#include "../../Modules/Compatebility/compatebility_internal.hpp"
 #include <fcntl.h>
 
 #include "../../Modules/Basic/limits.hpp"
@@ -34,19 +36,43 @@ static int create_system_utils_additional_file(const char *path)
 
 FT_TEST(test_su_open_null_path_returns_negative)
 {
-    FT_ASSERT_EQ(-1, su_open(ft_nullptr));
+    errno = 0;
+    const int32_t descriptor = su_open(ft_nullptr);
+    const int32_t error = cmp_get_last_open_error();
+    FT_ASSERT_EQ(-1, descriptor);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(ERROR_INVALID_PARAMETER, error);
+#else
+    FT_ASSERT_EQ(EINVAL, error);
+#endif
     return (1);
 }
 
 FT_TEST(test_su_open_with_flags_null_path_returns_negative)
 {
-    FT_ASSERT_EQ(-1, su_open(ft_nullptr, O_RDONLY));
+    errno = 0;
+    const int32_t descriptor = su_open(ft_nullptr, O_RDONLY);
+    const int32_t error = cmp_get_last_open_error();
+    FT_ASSERT_EQ(-1, descriptor);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(ERROR_INVALID_PARAMETER, error);
+#else
+    FT_ASSERT_EQ(EINVAL, error);
+#endif
     return (1);
 }
 
 FT_TEST(test_su_open_with_mode_null_path_returns_negative)
 {
-    FT_ASSERT_EQ(-1, su_open(ft_nullptr, O_RDONLY, 0644));
+    errno = 0;
+    const int32_t descriptor = su_open(ft_nullptr, O_RDONLY, 0644);
+    const int32_t error = cmp_get_last_open_error();
+    FT_ASSERT_EQ(-1, descriptor);
+#if defined(_WIN32) || defined(_WIN64)
+    FT_ASSERT_EQ(ERROR_INVALID_PARAMETER, error);
+#else
+    FT_ASSERT_EQ(EINVAL, error);
+#endif
     return (1);
 }
 

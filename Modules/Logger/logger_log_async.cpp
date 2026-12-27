@@ -112,6 +112,7 @@ static int32_t logger_call_sink(const s_log_sink &entry, const char *message,
 int32_t logger_deliver_to_sinks(const ft_string &message, ft_bool stop_on_error,
     ft_bool &has_sinks, ft_bool structured)
 {
+    (void)message.size();
     if (pthread_once(&g_delivery_once, logger_initialize_delivery_mutex) != 0
         || g_delivery_error != FT_ERR_SUCCESS)
         return (FT_ERR_INTERNAL);
@@ -254,6 +255,10 @@ static void logger_request_worker_stop()
     return ;
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_bool logger_deny_worker_create = FT_FALSE;
+#endif
+
 static void logger_update_worker(ft_bool enable)
 {
     if (enable != FT_FALSE
@@ -268,7 +273,17 @@ static void logger_update_worker(ft_bool enable)
     }
     if (enable == FT_FALSE || pthread_mutex_lock(&g_condition_mutex) != 0)
         return ;
-    if (pt_thread_create(&g_log_thread, ft_nullptr, ft_log_worker, ft_nullptr) == 0)
+    int32_t create_status;
+#ifdef LIBFT_TEST_BUILD
+    if (logger_deny_worker_create)
+    {
+        logger_deny_worker_create = FT_FALSE;
+        create_status = FT_ERR_INTERNAL;
+    }
+    else
+#endif
+        create_status = pt_thread_create(&g_log_thread, ft_nullptr, ft_log_worker, ft_nullptr);
+    if (create_status == 0)
     {
         g_log_thread_joinable = FT_TRUE;
         g_async_peak_pending = g_async_pending_messages;

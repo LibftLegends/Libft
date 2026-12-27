@@ -1,5 +1,9 @@
 # File copy and DataBuffer failure cases
 
+[CPP_class data buffer ownership draft registrations](cpp_class_data_ownership_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[CPP_class file stream copy draft registrations](cpp_class_stream_copy_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 ## File copy between initialized owners
 
 The current [file stream header](../../Modules/CPP_class/class_file_stream.hpp) declares three free functions. It has no `ft_file_stream` class or constructor, move, or destructor to audit. CPP-L19's class lifecycle premise is obsolete. The `ft_file` owners and path-opening wrappers already have separate lifecycle and open-failure scope. The tests below cover the actual [copy functions](../../Modules/CPP_class/cpp_class_file_stream.cpp) and use small temporary files, normally initialized `ft_file` owners, and the project's native binary-open flags. [Existing File tests](../../Test/Test/test_file_copy.cpp) cover native copy success and path failures. A direct-body search found no calls to the two copy helpers from a test.

@@ -1,4 +1,7 @@
 #include "filesystem.hpp"
+#ifdef LIBFT_TEST_BUILD
+# include "filesystem_test_hooks.hpp"
+#endif
 #include "../File/file_internal.hpp"
 
 static int32_t filesystem_walk_entries(file_dir *stream, const char *path,
@@ -10,7 +13,11 @@ static int32_t filesystem_walk_entries(file_dir *stream, const char *path,
         return (error_code);
     const ft_bool prefix_matches = file_directory_prefix_matches(path, prefix);
     const file_dirent *entry;
-    while ((error_code = file_directory_read_entry(stream, &entry)) == FT_ERR_SUCCESS)
+    auto read_entry = file_directory_read_entry;
+#ifdef LIBFT_TEST_BUILD
+    read_entry = g_filesystem_hooks.read;
+#endif
+    while ((error_code = read_entry(stream, &entry)) == FT_ERR_SUCCESS)
     {
         if (file_directory_is_dot_entry(entry->d_name) == FT_TRUE)
             continue ;
@@ -39,17 +46,23 @@ int32_t filesystem_walk_recursive(const char *root_path,
 {
     if (root_path == ft_nullptr || callback == ft_nullptr)
         return (FT_ERR_INVALID_POINTER);
-    file_dir *stream = file_opendir(root_path);
+    auto open_directory = file_opendir;
+    auto close_directory = file_closedir;
+#ifdef LIBFT_TEST_BUILD
+    open_directory = g_filesystem_hooks.open;
+    close_directory = g_filesystem_hooks.close;
+#endif
+    file_dir *stream = open_directory(root_path);
     if (stream == ft_nullptr)
         return (FT_ERR_FILE_OPEN_FAILED);
     ft_string *prefix = file_path_join(root_path, "");
-    int32_t error_code = FT_ERR_INVALID_STATE;
+    int32_t error_code = FT_ERR_NO_MEMORY;
     if (prefix != ft_nullptr)
     {
         error_code = filesystem_walk_entries(stream, root_path, *prefix, callback, user_context);
         delete prefix;
     }
-    const int32_t close_error = file_closedir(stream);
+    const int32_t close_error = close_directory(stream);
     if (error_code != FT_ERR_SUCCESS)
         return (error_code);
     return (close_error);

@@ -223,7 +223,7 @@ int32_t quaternion::move(quaternion &other) noexcept
         return (quaternion::set_error(FT_ERR_SUCCESS));
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const int32_t error = static_cast<int32_t>(this->destroy());
+        const int32_t error = this->destroy();
         if (error != FT_ERR_SUCCESS)
             return (error);
     }
@@ -252,7 +252,7 @@ int32_t quaternion::initialize(quaternion &&other) noexcept
     return (this->move(other));
 }
 
-uint32_t quaternion::destroy() noexcept
+int32_t quaternion::destroy() noexcept
 {
     int32_t disable_error;
 
@@ -472,7 +472,7 @@ quaternion quaternion::normalize() const
     return (quaternion(components[0], components[1], components[2], components[3]));
 }
 
-uint32_t quaternion::enable_thread_safety() noexcept
+int32_t quaternion::enable_thread_safety() noexcept
 {
     pt_recursive_mutex *mutex_pointer;
     int32_t mutex_error;
@@ -488,13 +488,13 @@ uint32_t quaternion::enable_thread_safety() noexcept
     if (mutex_error != FT_ERR_SUCCESS)
     {
         delete mutex_pointer;
-        return (quaternion::set_error(static_cast<uint32_t>(mutex_error)));
+        return (quaternion::set_error(mutex_error));
     }
     this->_mutex = mutex_pointer;
     return (quaternion::set_error(FT_ERR_SUCCESS));
 }
 
-uint32_t quaternion::disable_thread_safety() noexcept
+int32_t quaternion::disable_thread_safety() noexcept
 {
     int32_t mutex_error;
 
@@ -506,7 +506,7 @@ uint32_t quaternion::disable_thread_safety() noexcept
         delete this->_mutex;
         this->_mutex = ft_nullptr;
         if (mutex_error != FT_ERR_SUCCESS)
-            return (quaternion::set_error(static_cast<uint32_t>(mutex_error)));
+            return (quaternion::set_error(mutex_error));
     }
     return (quaternion::set_error(FT_ERR_SUCCESS));
 }

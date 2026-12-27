@@ -230,6 +230,11 @@ static void scma_finish_operation(void)
 }
 
 #ifdef LIBFT_TEST_BUILD
+ft_bool scma_mutex_present_for_test(void)
+{
+    return (g_scma_mutex.load() != ft_nullptr);
+}
+
 ft_bool scma_allocator_transition_pending_for_test(void)
 {
     return (scma_transition_is_set(

@@ -1,5 +1,7 @@
 # Math low-level public helper audit
 
+[Math transform and interval boundaries draft registrations](math_transforms_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 Count-only audit of public non-lifecycle helpers declared by `Libft/Modules/Math/math.hpp`, `math_fft.hpp`, and `math_interval.hpp`, matched to actual source and `FT_TEST` bodies. This expands the Math helper slice of `tmp/libft_perf_review/missing-tests-count-math.md`. The focus is exact success, rejection, and documented boundary behavior.
 
 No production, test, or build files were changed. No builds or tests were run. Native Windows source inspection only. `Libft/AGENTS.md`, the Math README, public headers, implementation files, and Math-prefixed test bodies were inspected.

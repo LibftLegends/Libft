@@ -1,5 +1,9 @@
 # Application auth service lifecycle follow-up
 
+[Application service transitions draft registrations](application_service_transitions_drafts.md) are awaiting compilation and execution. The original audit follows.
+
+[Application service receiver guards draft registrations](application_service_guards_drafts.md) are awaiting compilation and execution. The original audit follows.
+
 This inventory covers `application_auth_service` lifecycle transitions and its public receiver guards. It is an inventory of deterministic native Windows regression specs; it does not add or run tests. Use local temporary roots, minimal valid JSON stores, initialized output objects, and the existing lifecycle abort fixture. Avoid external services and real credentials.
 
 The contract authority is [Libft/AGENTS.md](../../AGENTS.md): lifecycle source objects must be initialized for copy/move, destination may be uninitialized/destroyed/initialized, destroyed-source propagation ends destroyed, and operation methods that require an initialized receiver abort in both uninitialized and destroyed states. `application_auth_service` is not covered by a module exemption. The current source implements the public guards before operation argument processing, and its move overloads route through `initialize_from_move`.

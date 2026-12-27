@@ -47,6 +47,9 @@ struct networking_simulator_script_entry
 class networking_simulated_datagram_io : public networking_datagram_io
 {
     private:
+#ifdef LIBFT_TEST_BUILD
+        friend struct transport_state_probe;
+#endif
         struct pending_datagram
         {
             networking_message_endpoint destination;

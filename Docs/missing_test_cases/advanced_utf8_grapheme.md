@@ -1,5 +1,7 @@
 # Advanced UTF-8 transform and grapheme coverage audit
 
+[Updated Windows verification and case index](advanced_case_index.md) covers 82 Advanced and eight System_utils locale cases. The original review or batch notes follow.
+
 Native Windows workspace static audit. This supplements `advanced_core.md`, `foundation_baseline.md`, and `basic_text_utf_numeric.md`; it does not duplicate their IDs or the Basic decoder/encoder/conversion cases. Evidence means assertions in an existing `FT_TEST` body, including cross-prefix calls. No source, tests, or builds were modified or run.
 
 ## Declaration and body map

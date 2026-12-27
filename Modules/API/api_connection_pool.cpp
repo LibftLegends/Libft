@@ -492,6 +492,10 @@ ft_bool api_connection_pool_acquire(api_connection_pool_handle &handle,
     return (FT_FALSE);
 }
 
+#ifdef LIBFT_TEST_BUILD
+thread_local ft_bool (*api_pool_test_before_allocation)(ft_bool) = ft_nullptr;
+#endif
+
 void api_connection_pool_mark_idle(api_connection_pool_handle &handle)
 {
     api_connection_pool_storage &storage = api_connection_pool_get_storage();
@@ -543,13 +547,22 @@ void api_connection_pool_mark_idle(api_connection_pool_handle &handle)
         api_connection_pool_evict(handle);
         return ;
     }
-    entry = new (std::nothrow) api_pooled_connection();
+#ifdef LIBFT_TEST_BUILD
+    if (api_pool_test_before_allocation && !api_pool_test_before_allocation(FT_FALSE))
+        entry = ft_nullptr;
+    else
+#endif
+        entry = new (std::nothrow) api_pooled_connection();
     if (entry == ft_nullptr)
     {
         handle.unlock(handle_lock_acquired);
         api_connection_pool_evict(handle);
         return ;
     }
+#ifdef LIBFT_TEST_BUILD
+    if (api_pool_test_before_allocation)
+        (void)api_pool_test_before_allocation(FT_TRUE);
+#endif
     if (entry->key.initialize(handle.key) != FT_ERR_SUCCESS)
     {
         delete entry;

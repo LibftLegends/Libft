@@ -8,6 +8,7 @@ FT_TEST(test_game_behavior_profile_thread_safe_lifecycle)
     game_behavior_profile profile;
     ft_vector<game_behavior_action> actions;
 
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, actions.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, profile.initialize(11, 0.8, 0.2, actions));
     FT_ASSERT_EQ(11, profile.get_profile_id());
     FT_ASSERT_EQ(0.8, profile.get_aggression_weight());
