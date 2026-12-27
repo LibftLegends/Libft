@@ -1,0 +1,23 @@
+name: Libft macOS render fixture
+on:
+  push:
+    branches: ['ci/libft-render-macos-crw21-28-d53bedad']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build native Cocoa and Core Graphics render tests
+        run: |
+          clang++ -std=c++20 -DLIBFT_TEST_BUILD -I. \
+            Modules/Compatebility/Compatebility_dumb_render_platform_macos.mm \
+            Modules/Basic/basic_memcpy.cpp Test/Test/test_cmp_render_macos_draft.cpp \
+            Test/mac_render_main.cpp -framework Cocoa -framework QuartzCore \
+            -framework CoreGraphics -o render_tests
+      - name: Run CRW-21 through CRW-28
+        run: ./render_tests
