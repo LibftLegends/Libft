@@ -3,6 +3,54 @@
 FullLibft collects the project's reusable C and C++ helper modules under a single build.
 Each module below has a short purpose statement to clarify its role in the tree.
 
+## Engine
+
+[Engine/Transform](Modules/Engine/Transform/README.md) provides 2D local and
+world transforms, stable IDs and cycle-safe parenting. See the
+[lantern example](Examples/engine_transform/main.cpp). Build with
+`make Engine/Transform` and run `make test-Engine-Transform`.
+
+[Engine/Core](Modules/Engine/Core/README.md) provides the single-threaded
+`ft_engine` runner. Initialize it with `ft_engine_callbacks` and a borrowed
+game context. Call `step()` manually or use `run()` for the same sequence of
+input, update and optional presentation. No window is required.
+See the [public API](Modules/Engine/README.md) and
+[headless example](Examples/engine_core/main.cpp).
+
+Build with `make Engine/Core` and run `make test-Engine-Core`.
+
+[Engine/Simulation](Modules/Engine/Simulation/README.md) adds fixed-rate
+updates, pause and single stepping, input edges, checkpoints and replay
+verification. Run `make Engine/Simulation` or `make test-Engine-Simulation`.
+The [combined example](Examples/engine_simulation/main.cpp) shows how to
+drive the simulation from Core and verify the resulting ticks.
+
+## Gameplay features
+
+[Game](Modules/Game/README.md), [CardGame](Modules/CardGame/README.md),
+[Voxel](Modules/Voxel/README.md) and [AI](Modules/AI/README.md) are parent modules.
+Each overview lists selectable features. For example, `make Game/Crafting`
+builds `build/features/Game/Crafting.a` with Inventory and required foundation
+code. Use `make test-Game-Crafting` to filter the full tester or `make test-Game`
+to exercise the group. Existing flat includes and the combined archive remain available.
+
+Feature archives contain Libft objects. When a consumer pulls in networking
+with OpenSSL enabled, link the system libraries after the archive with
+`-lssl -lcrypto`. Voxel consumers also define `GAME_USE_VOXEL_REGION_BACKEND`.
+
+The [crafting example](Examples/crafting/main.cpp) uses the new headers.
+On Linux, build and run it from the root with the following commands.
+
+```sh
+make Game/Crafting
+g++ -std=c++17 -DLIBFT_INTERNAL_HEADERS Examples/crafting/main.cpp build/features/Game/Crafting.a -pthread -o build/crafting
+./build/crafting
+```
+
+[Game/Save](Modules/Game/Save/save.hpp) declares `serialize_character`,
+`serialize_inventory`, `serialize_equipment`, `serialize_quest` and their
+corresponding `deserialize_*` functions.
+
 ## Source families
 
 Browse the [family index](Modules/README.md) or start with the

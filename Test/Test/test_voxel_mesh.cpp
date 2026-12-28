@@ -30,6 +30,35 @@ static int32_t initialize_unit_cube_frustum_or_fail(geometry_frustum &frustum)
     return (FT_ERR_SUCCESS);
 }
 
+FT_TEST(test_voxel_mesh_restored_chunk_preserves_block_and_faces)
+{
+    game_voxel_chunk source;
+    game_voxel_chunk restored;
+    ft_byte_buffer buffer;
+    chunk_mesh mesh;
+    uint32_t block;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.write_block(2, 3, 5,
+        VOXEL_GENERATOR_STONE_BLOCK));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.serialize(buffer));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.deserialize(buffer));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.read_block(2, 3, 5, &block));
+    FT_ASSERT_EQ(VOXEL_GENERATOR_STONE_BLOCK, block);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_initialize(mesh));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_generate_from_chunk(mesh, restored));
+    FT_ASSERT_EQ(24U, mesh.vertices.size());
+    FT_ASSERT_EQ(36U, mesh.solid_indices.size());
+    FT_ASSERT_EQ(VOXEL_GENERATOR_STONE_BLOCK, mesh.vertices[0].block_id);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, chunk_mesh_destroy(mesh));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, buffer.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, restored.destroy());
+    return (1);
+}
+
 FT_TEST(test_chunk_mesh_generate_single_block_visible_faces)
 {
     game_voxel_chunk chunk;

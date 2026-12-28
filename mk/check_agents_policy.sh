@@ -2,7 +2,7 @@
 
 set -eu
 
-policy_paths=":(glob)Modules/Security/Crypto/**/*.cpp :(glob)Modules/Security/Crypto/**/*.hpp :(glob)Modules/Network/Networking/**/*.cpp :(glob)Modules/Network/Networking/**/*.hpp Modules/Voxel/voxel_json.cpp Modules/Voxel/voxel_block_registry.cpp"
+policy_paths=":(glob)Modules/Security/Crypto/**/*.cpp :(glob)Modules/Security/Crypto/**/*.hpp :(glob)Modules/Network/Networking/**/*.cpp :(glob)Modules/Network/Networking/**/*.hpp Modules/Voxel/Storage/voxel_storage_json.cpp Modules/Voxel/Block/voxel_block_registry.cpp"
 failed=0
 
 check_pattern()

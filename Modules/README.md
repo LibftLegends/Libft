@@ -22,8 +22,8 @@ own public API, dependencies, tests, manifest and archive. Use the
 | [Services](Services/README.md) | Application, CLI, Command, Scripting |
 | [Backends](Backends/README.md) | DUMB, GPGR |
 
-[Game](Game/README.md), [CardGame](CardGame/README.md) and [Voxel](Voxel/README.md)
-remain independent roots with room for their own features.
+[Engine](Engine/README.md), [AI](AI/README.md), [Game](Game/README.md), [CardGame](CardGame/README.md) and [Voxel](Voxel/README.md)
+are independent parent modules. Their indexes list selectable features and test targets.
 
 ## Build and compatibility
 

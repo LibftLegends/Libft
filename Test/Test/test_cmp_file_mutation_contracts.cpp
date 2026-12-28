@@ -25,6 +25,12 @@ struct mutation_probe : filesystem_fixture
     ft_bool copy_success = FT_FALSE;
 #if defined(_WIN32)
     int32_t delays = 0;
+    ULONGLONG elapsed = 0U;
+    DWORD native_duration = 0U;
+    DWORD oversleep = 0U;
+    DWORD last_delay = 0U;
+    DWORD target_attributes = INVALID_FILE_ATTRIBUTES;
+    int32_t succeed_on = 0;
     int32_t directories = 0;
     DWORD failure = ERROR_NOT_SAME_DEVICE;
     DWORD expected_flags = MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH;
@@ -35,6 +41,8 @@ struct mutation_probe : filesystem_fixture
     static DWORD WINAPI attributes(const char *path)
     {
         ++active->queries;
+        if (active->target_attributes != INVALID_FILE_ATTRIBUTES)
+            return (active->target_attributes);
         return (GetFileAttributesA(path));
     }
 
@@ -54,17 +62,33 @@ struct mutation_probe : filesystem_fixture
         }
         p.valid = p.valid && source == p.from && target == p.to
             && flags == p.expected_flags;
-        if (p.failure == ERROR_SHARING_VIOLATION && p.moves == 2)
-            return (MoveFileExA(source, target, flags));
+        p.elapsed += p.native_duration;
+        if (p.moves == p.succeed_on)
+        {
+            if (p.failure == ERROR_SHARING_VIOLATION)
+                return (MoveFileExA(source, target, flags));
+            return (TRUE);
+        }
         SetLastError(p.failure);
         return (FALSE);
+    }
+
+    static ULONGLONG WINAPI ticks()
+    {
+        return (active->elapsed);
     }
 
     static VOID WINAPI delay(DWORD duration)
     {
         mutation_probe &p = *active;
         ++p.delays;
-        p.valid = p.valid && duration == 1 && p.moves == p.delays;
+        DWORD expected = 128U;
+        if (p.delays <= 7)
+            expected = 1U << (p.delays - 1);
+        p.valid = p.valid && p.moves == p.delays && duration > 0U
+            && (duration == expected || (duration < expected && p.elapsed + duration == 10000U));
+        p.last_delay = duration;
+        p.elapsed += duration + p.oversleep;
         return ;
     }
 
@@ -213,6 +237,7 @@ struct mutation_probe : filesystem_fixture
         g_cmp_file_native.call_CopyFileA = copy;
         g_cmp_file_native.call_DeleteFileA = erase;
         g_cmp_file_native.call_CreateDirectoryA = create_directory;
+        g_cmp_file_native.call_GetTickCount64 = ticks;
         g_cmp_file_native.call_Sleep = delay;
         g_cmp_file_native.call_FlushFileBuffers = flush;
 #else
@@ -337,6 +362,7 @@ FT_TEST(test_cmp_mutation_atomic_retry)
     FT_ASSERT(p.seed(p.leaf));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_write_all(p.peer, "dst", 3U));
     p.failure = ERROR_SHARING_VIOLATION;
+    p.succeed_on = 2;
     path_requests trace;
     FT_ASSERT(trace.begin());
     const int32_t result = cmp_file_replace_atomic(p.leaf, p.peer);
@@ -366,8 +392,10 @@ FT_TEST(test_cmp_mutation_atomic_exhaust)
     const int32_t result = cmp_file_replace_atomic(p.leaf, p.peer);
     FT_ASSERT(trace.verify({std::strlen(p.leaf) + 1U, std::strlen(p.peer) + 1U}, 0U));
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, result);
-    FT_ASSERT_EQ(64, p.moves);
-    FT_ASSERT_EQ(63, p.delays);
+    FT_ASSERT_EQ(85, p.moves);
+    FT_ASSERT_EQ(85, p.delays);
+    FT_ASSERT_EQ(10000U, p.elapsed);
+    FT_ASSERT_EQ(17U, p.last_delay);
     FT_ASSERT(p.valid && !p.copies && !p.deletes);
     FT_ASSERT(p.exact("old data with a longer tail"));
     ft_string dst;
@@ -398,6 +426,202 @@ FT_TEST(test_cmp_mutation_atomic_terminal)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, dst.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, file_read_all(p.peer, dst));
     FT_ASSERT(dst == "dst");
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_recovers_after_nine_seconds)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.succeed_on = 78;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(78, p.moves);
+    FT_ASSERT_EQ(77, p.delays);
+    FT_ASSERT_EQ(9087U, p.elapsed);
+    FT_ASSERT_EQ(77, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_access_denied_expires)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(85, p.moves);
+    FT_ASSERT_EQ(85, p.delays);
+    FT_ASSERT_EQ(10000U, p.elapsed);
+    FT_ASSERT_EQ(85, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_slow_call_at_deadline)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.native_duration = 10000U;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(1, p.moves);
+    FT_ASSERT_EQ(0, p.delays);
+    FT_ASSERT_EQ(10000U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_slow_call_past_deadline)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.native_duration = 10001U;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(1, p.moves);
+    FT_ASSERT_EQ(0, p.delays);
+    FT_ASSERT_EQ(10001U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_last_millisecond)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.native_duration = 9999U;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(1, p.moves);
+    FT_ASSERT_EQ(1, p.delays);
+    FT_ASSERT_EQ(10000U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_scheduler_oversleep)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.oversleep = 10000U;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(1, p.moves);
+    FT_ASSERT_EQ(1, p.delays);
+    FT_ASSERT_EQ(10001U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_in_flight_success)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.native_duration = 6000U;
+    p.succeed_on = 2;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(2, p.moves);
+    FT_ASSERT_EQ(1, p.delays);
+    FT_ASSERT_EQ(12001U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_directory_destination)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.target_attributes = FILE_ATTRIBUTE_DIRECTORY;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(1, p.moves);
+    FT_ASSERT_EQ(0, p.delays);
+    FT_ASSERT_EQ(0U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
+    return (1);
+}
+
+FT_TEST(test_cmp_mutation_move_readonly_destination)
+{
+    mutation_probe p;
+    int32_t detail = FT_ERR_INTERNAL;
+
+    FT_ASSERT(p.create());
+    FT_ASSERT(p.seed(p.leaf));
+    p.expected_flags |= MOVEFILE_COPY_ALLOWED;
+    p.failure = ERROR_ACCESS_DENIED;
+    p.target_attributes = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_ARCHIVE;
+    const int32_t result = cmp_file_move(p.leaf, p.peer, &detail);
+    FT_ASSERT_EQ(FT_ERR_PERMISSION_DENIED, result);
+    FT_ASSERT_EQ(result, detail);
+    FT_ASSERT_EQ(1, p.moves);
+    FT_ASSERT_EQ(0, p.delays);
+    FT_ASSERT_EQ(0U, p.elapsed);
+    FT_ASSERT_EQ(1, p.queries);
+    FT_ASSERT(p.valid && !p.copies && !p.deletes);
+    FT_ASSERT(p.exact("old data with a longer tail"));
     return (1);
 }
 

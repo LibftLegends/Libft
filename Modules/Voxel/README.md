@@ -197,3 +197,17 @@ The fluid stage requires both `VOXEL_STAGE_BASE_TERRAIN` and
 water layers. Exactly one air headroom layer is retained above those layers;
 the configured maximum Y bounds the final water layer, while the floor, walls,
 headroom, roof, and chunk-height checks must all fit before a lake is written.
+
+## Selectable features
+
+Run `make Voxel` for the module archive and `make test-Voxel` for focused tests.
+
+| Feature | Responsibility |
+| --- | --- |
+| [Block](Block/README.md) | Register block types and configure the world. |
+| [Chunk](Chunk/README.md) | Manage chunk data and map world coordinates. |
+| [Generation](Generation/README.md) | Generate terrain from world configuration and seeds. |
+| [Lighting](Lighting/README.md) | Update light propagation and shadows. |
+| [Mesh](Mesh/README.md) | Create renderable geometry from chunk faces. |
+| [Storage](Storage/README.md) | Save and restore chunks in binary and JSON formats. |
+| [Scripting](Scripting/README.md) | Expose voxel operations to scripts. |

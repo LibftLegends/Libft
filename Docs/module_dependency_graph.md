@@ -13,6 +13,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 
 | Module | Direct dependencies |
 | --- | --- |
+| `AI` | `Basic`, `CMA`, `Errno`, `PThread`, `Printf`, `System_utils`, `Template` |
 | `API` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Encryption`, `Errno`, `JSon`, `Logger`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template`, `Threading`, `Time`, `URI` |
 | `Advanced` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils`, `Template` |
 | `Analytics` | `Basic`, `CMA`, `CPP_class`, `Errno`, `Template` |
@@ -35,11 +36,12 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Debug` | `Basic`, `Compatebility`, `Errno` |
 | `Encoding` | `Basic`, `CMA`, `Errno` |
 | `Encryption` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `RNG`, `System_utils`, `Template` |
+| `Engine` | `Basic`, `Errno` |
 | `Errno` | `Basic`, `Compatebility` |
 | `File` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Encryption`, `Errno`, `Observability`, `PThread`, `RNG`, `Template`, `Threading` |
 | `Filesystem` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `Time` |
 | `GPGR` | `Basic`, `Compatebility`, `Errno`, `Printf` |
-| `Game` | `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
+| `Game` | `AI`, `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
 | `Geometry` | `Errno`, `Math`, `PThread` |
 | `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
 | `HTML` | `Advanced`, `Basic`, `CMA`, `Errno`, `PThread`, `System_utils`, `Template` |
@@ -72,6 +74,13 @@ This is a simplified renderable view of the dependency flow.
 
 ```mermaid
 graph TD
+    AI --> Basic
+    AI --> CMA
+    AI --> Errno
+    AI --> PThread
+    AI --> Printf
+    AI --> System_utils
+    AI --> Template
     API --> Basic
     API --> CMA
     API --> CPP_class
@@ -221,6 +230,8 @@ graph TD
     Encryption --> RNG
     Encryption --> System_utils
     Encryption --> Template
+    Engine --> Basic
+    Engine --> Errno
     Errno --> Basic
     Errno --> Compatebility
     File --> Basic
@@ -246,6 +257,7 @@ graph TD
     GPGR --> Compatebility
     GPGR --> Errno
     GPGR --> Printf
+    Game --> AI
     Game --> Basic
     Game --> Buffer
     Game --> CMA
@@ -486,4 +498,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 692 source file(s) and 393 header file(s).
+Generated from 694 source file(s) and 396 header file(s).

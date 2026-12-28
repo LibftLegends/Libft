@@ -529,6 +529,63 @@ jobs:
         shell: bash
         run: sh mk/ci_run_with_timeout.sh 3600 make -j4 all
 
+      - name: Run the public Engine/Core example without a window
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Engine/Core
+          archive=build/features/Engine/Core.a
+          ar t "$archive" > build/engine-members.txt
+          grep -Fxq engine_core.o build/engine-members.txt
+          if grep -E '^(game_|ai_|card_game_|voxel_)' build/engine-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror Examples/engine_core/main.cpp \
+            "$archive" -pthread -o build/engine-example
+          ./build/engine-example
+
+      - name: Verify fixed ticks and replay with Engine/Simulation
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Engine/Simulation Engine/Core
+          ar t build/features/Engine/Simulation.a > build/simulation-members.txt
+          grep -Fxq engine_simulation.o build/simulation-members.txt
+          if grep -E '^(game_|ai_|card_game_|voxel_|engine_core)' build/simulation-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror Examples/engine_simulation/main.cpp \
+            build/features/Engine/Simulation.a build/features/Engine/Core.a -pthread -o build/simulation-example
+          ./build/simulation-example
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_engine_simulation_clock.cpp \
+            build/features/Engine/Simulation.a -pthread -o build/simulation-clock
+          python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
+
+      - name: Verify the standalone 2D Transform archive and world coordinates
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Engine/Transform
+          archive=build/features/Engine/Transform.a
+          ar t "$archive" > build/transform-members.txt
+          grep -Fxq engine_transform.o build/transform-members.txt
+          if grep -E '^(game_|ai_|card_game_|voxel_|engine_core|engine_simulation)' build/transform-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror Examples/engine_transform/main.cpp \
+            "$archive" -pthread -o build/transform-example
+          ./build/transform-example
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_engine_transform_points.cpp \
+            "$archive" -pthread -o build/transform-points
+          ./build/transform-points
+
+      - name: Check standalone crafting and its gameplay dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Game/Crafting
+          archive=build/features/Game/Crafting.a
+          ar t "$archive" | grep -E '^(game_|ai_|card_game_|voxel_)' | sort > build/crafting-members.txt
+          printf '%s\n' game_crafting.o game_crafting_data_catalog.o game_crafting_recipe_book.o \
+            game_inventory.o game_inventory_item.o | sort | diff -u - build/crafting-members.txt
+          g++ -std=c++17 -Wall -Wextra -Werror -DLIBFT_INTERNAL_HEADERS \
+            Examples/crafting/main.cpp "$archive" -pthread -o build/crafting
+          ./build/crafting
+
       - name: Validate stale build progress
         if: ${{ !cancelled() && steps.native_release_build.outcome == 'success' }}
         shell: bash

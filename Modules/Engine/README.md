@@ -1,0 +1,81 @@
+# Engine
+
+[Core](Core/README.md) runs callbacks in a fixed order. The caller chooses
+the services, owns their lifetime and may supply the outer loop. The engine
+does not create threads, open a window or load a gameplay module.
+
+Start with [the headless example](../../Examples/engine_core/main.cpp).
+Run `make Engine/Core` to build the feature with its Libft dependencies.
+`make Engine` builds the parent module archive. `make test-Engine` selects
+the engine tests in the shared runner.
+
+## 2D hierarchies
+
+[Transform](Transform/README.md) stores local position, rotation and scale.
+Use `make Engine/Transform` and `make test-Engine-Transform`. The
+[lantern example](../../Examples/engine_transform/main.cpp) uses the
+standalone feature without Core or Simulation.
+
+## Fixed-time updates
+
+[Simulation](Simulation/README.md) runs zero or more game ticks per frame
+using integer nanoseconds. Use `make Engine/Simulation` to build it and
+`make test-Engine-Simulation` for its tests. See [the combined example](../../Examples/engine_simulation/main.cpp).
+
+[simulation.hpp](Simulation/simulation.hpp) defines the clock and its data.
+
+- `ft_simulation` accepts `initialize`, `move` and `destroy`. Use `submit`,
+  `advance`, `step`, `set_paused` and `completed_ticks` for live play.
+  Use `capture`, `restore` and `replay` at tick boundaries.
+- `ft_simulation_config` defines rate, seed and content version.
+  `ft_simulation_callbacks` connects `ft_simulation_phase` functions,
+  optional state hashing and a recorder.
+- `ft_simulation_tick` supplies an index, settings and `ft_simulation_actions`.
+  `ft_simulation_snapshot` preserves the schedule and pending input.
+  `ft_simulation_record` stores one tick and optional hash.
+  `ft_simulation_difference` reports a replay mismatch.
+
+## Core API
+
+[engine.hpp](Core/engine.hpp) defines the following types.
+
+- `ft_engine_callback` receives the engine, the borrowed context and the
+  zero-based tick. Return an explicit status. Callbacks must be `noexcept`.
+- `ft_engine_callbacks` holds optional `poll`, required `update` and optional
+  `present` callbacks. Value-initialize this table before assigning fields.
+- `ft_engine` copies the callback table on `initialize`. Use `step` for one
+  tick, `run(limit)` for a bounded batch or `run()` until a stop or error.
+  `completed_steps` counts committed updates and `is_stopped` reports whether
+  dispatch has ended. `request_stop` ends the loop at the next safe point.
+  `move` transfers the runner between calls. `destroy` detaches callbacks
+  and releases the borrow.
+
+See [Core](Core/README.md) for stop points and failure behavior.
+
+## Regression checks before adding another engine feature
+
+Use named `FT_TEST` cases in focused files under `Test/Test`. Follow
+[AGENTS.md](../../AGENTS.md) for lifecycle rules and the shared abort helper.
+Start from the public contract and cover each applicable row below. Record
+the behavior and the resulting state, including which callbacks ran.
+
+| Area | Evidence to collect |
+| --- | --- |
+| Lifecycle | Check every ordinary operation on fresh and destroyed receivers, failed setup and retry, double initialization, repeated destruction and automatic cleanup. |
+| Ownership | Exercise each source and destination state, self-move, reuse after transfer, borrowed targets and cleanup after partial failure. |
+| Dispatch | Force failure at each callback, reject reentry and teardown during dispatch, check exact order, early stop, first failure and successful restart. |
+| Boundaries | Check zero, exact limits, adjacent inputs, overflow and whether invalid operations preserve state. Include allocation failures when the feature allocates. |
+| Determinism | Compare manual and scheduled runs, uneven frame sizes, long runs, checkpoint restoration, corrupt records and the first divergent tick. |
+| Integration | Use real neighboring features and public headers. Check that the standalone archive excludes unrelated features. |
+
+Run the feature target, `make test-Engine` and the existing full tester.
+Compare counts with the previous baseline and note platform exclusions.
+Use `FT_TEST_HIDE_SUCCESSFUL=1` for direct tester invocations. Keep a
+minimal reproducer for fixes and report any intermittent failures.
+
+The Core and Simulation move tests distinguish fresh, destroyed, failed
+initialization, running, stopped or paused, and failed dispatch. The
+[frame tests](../../Test/Test/test_engine_simulation_frames.cpp) check
+the interaction between frame completion and committed simulation ticks.
+The separate [clock reference](Simulation/README.md#checking-the-clock)
+checks the public release build against exact arithmetic.

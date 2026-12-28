@@ -21,6 +21,15 @@ Use ordinary fixture files, scoped native or standard-library call shims, and ex
 | CFM-09 | Inject a native cross-device error in the actual atomic rename call. Assert invalid operation and no copy or unlink. The existing public test injects before native rename. |
 | CFM-10 | Return a native error removing an ordinary fixture directory that is nonempty. Assert the adapter reports I/O failure and the directory and its child still exist. |
 
+The Windows [mutation tests](../../Test/Test/test_cmp_file_mutation_contracts.cpp)
+use a simulated monotonic clock. CFM-07 checks the 10-second budget with
+instantaneous native calls and exact sleeps. This yields 85 attempts and
+85 sleeps, including a final 17 ms wait. The nine `test_cmp_mutation_move_`
+cases also check access denial, recovery after nine seconds, a slow native
+call just before, at and past the deadline, scheduler oversleep, completion
+of an in-flight call, and directory and read-only destinations. A real
+move can make fewer attempts because calls and sleeps consume elapsed time.
+
 CFM-06 through CFM-08 supply native adapter designs for the MoveFileExA portions of FAR-24 through FAR-26. The older public transaction cases additionally ask whether the staged sibling is removed and the prior target bytes survive. Keep those wrapper assertions with the File inventory and avoid a second native adapter registration.
 
 ## Cross-device move fallback

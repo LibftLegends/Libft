@@ -1,6 +1,6 @@
 # Game
 
-The `Game` module contains gameplay-domain lifecycle classes for characters, items, inventory, equipment, skills, upgrades, buffs/debuffs, economy, crafting, dialogue, events, behavior trees, worlds, regions, voxels, scripting, hooks, data catalogs, and telemetry. Most classes follow the shared lifecycle pattern: construct, `initialize`, use, then `destroy`; mutable classes usually expose optional thread-safety helpers and object-local error accessors.
+The `Game` module contains gameplay-domain lifecycle classes for characters, items, inventory, equipment, skills, upgrades, buffs/debuffs, economy, crafting, dialogue, events, worlds, regions, voxels, scripting, hooks, data catalogs, and telemetry. Most classes follow the shared lifecycle pattern: construct, `initialize`, use, then `destroy`; mutable classes usually expose optional thread-safety helpers and object-local error accessors.
 
 `game_world`, the behavior-tree composite/root classes, `game_voxel_region`, and the voxel chunk/section classes require caller-side synchronization when shared between threads. They intentionally do not provide internal mutexes.
 
@@ -196,3 +196,34 @@ Across this module, public lifecycle classes consistently expose some or all of:
 - `get_error()` and `get_error_str()` on classes with object-local error reporting.
 
 Minecraft recipe-policy runtime coverage (2026-10-13): A focused direct MinGW executable compiled the current MinecraftItemCatalog.cpp and MinecraftRecipeCatalog.cpp plus current Libft game_crafting.cpp, game_inventory.cpp, and game_recipe_book.cpp, linked against the existing support archive, initialized both catalogs, and ran validate_recipe_coverage successfully (recipe-coverage=0 outputs=93 missing=0). This verifies that every current content item whose acquisition policy is recipe-backed has a catalogued recipe output, and every tracked card output satisfies its unique recipe/discovery policy checks. It does not prove all proposed recipes/features in Sections 10-12 exist or that the application-wide validators pass. The regression test enforcing deck-wide copy limits also passes a direct runtime harness (cross-zone-copy-cap=ok).
+
+## Feature compatibility
+
+[AI](../AI/README.md) owns behaviour trees and pathfinding. The original
+headers and Game.a still provide both. Include [save.hpp](Save/save.hpp) for
+`serialize_character`, `serialize_inventory`, `serialize_equipment`,
+`serialize_quest` and their matching `deserialize_*` functions.
+
+## Selectable features
+
+Run `make Game` for the module archive and `make test-Game` for focused tests.
+
+| Feature | Responsibility |
+| --- | --- |
+| [Inventory](Inventory/README.md) | Store items and enforce inventory capacity and weight constraints. |
+| [Crafting](Crafting/README.md) | Prepare and commit recipes against an inventory. |
+| [Equipment](Equipment/README.md) | Manage equipped items and loadout slots. |
+| [Economy](Economy/README.md) | Calculate vendor prices, currency rates and rarity bands. |
+| [Combat](Combat/README.md) | Track resistance values used by combat rules. |
+| [Skill](Skill/README.md) | Manage individual skills. |
+| [Effect](Effect/README.md) | Track buffs and debuffs. |
+| [Quest](Quest/README.md) | Store quest state and goal progress. |
+| [Dialogue](Dialogue/README.md) | Define and select dialogue lines and scripts. |
+| [Achievement](Achievement/README.md) | Track achievement progress. |
+| [Progression](Progression/README.md) | Manage experience, reputation and upgrades. |
+| [Character](Character/README.md) | Combine character state, equipment, skills and snapshots. |
+| [Event](Event/README.md) | Schedule gameplay events and collect scheduler telemetry. |
+| [Save](Save/README.md) | Serialize and restore inventory, quests, equipment and characters using JSON. |
+| [Terrain](Terrain/README.md) | Track voxel regions, block edits and world deltas. |
+| [World](World/README.md) | Manage regions, world state and world replay. |
+| [Session](Session/README.md) | Connect server state, hooks and gameplay scripts. |

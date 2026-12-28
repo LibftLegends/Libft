@@ -18,7 +18,7 @@ This checklist compares the three public entry points and their shared replaceme
 
 All three call `file_replace_stream`. The common sequence is: validate arguments/path; construct a sibling temporary name; open it with exclusive create; invoke the writer; on durable mode sync the staged file; close the descriptor; atomically replace the target; on any pre-commit error delete the temporary path; after successful commit on durable mode sync the directory. A directory-sync error is post-commit: the function reports failure although the new target is already installed.
 
-`file_replace_stream` retries sibling-name collisions up to 64 attempts. On Windows, `cmp_move_native_file` retries sharing/lock violations and qualifying access-denied errors up to 64 attempts. Both loops and the normal write loop are distinct behavior sites from the top-level operation.
+`file_replace_stream` retries sibling-name collisions up to 64 attempts. On Windows, `cmp_move_native_file` retries sharing/lock violations and qualifying access-denied errors for up to 10 seconds. Delays double from 1 to 128 ms, capped by the remaining time. No further attempt starts at the deadline. An in-flight Windows call can finish later. Directory and read-only destinations fail immediately on access denial. Both loops and the normal write loop are distinct behavior sites from the top-level operation.
 
 ## Existing FT_TEST evidence
 

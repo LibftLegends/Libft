@@ -204,10 +204,13 @@ static DWORD cmp_move_native_file(const char *source_path, const char *destinati
     if (global_force_cross_device_move == FT_TRUE)
         return (ERROR_NOT_SAME_DEVICE);
 #endif
-    constexpr uint32_t maximum_attempts = 64U;
-    uint32_t attempt = 0;
+    // Bound retries by elapsed time, including slow native calls and scheduler delays.
+    constexpr ULONGLONG RETRY_WINDOW_MS = 10000U;
+    constexpr DWORD MAX_DELAY_MS = 128U;
+    const ULONGLONG started = CMP_FILE_NATIVE(GetTickCount64)();
+    DWORD delay = 1U;
     DWORD last_error = ERROR_SUCCESS;
-    while (attempt < maximum_attempts)
+    while (FT_TRUE)
     {
         if (CMP_FILE_NATIVE(MoveFileExA)(source_path, destination_path, flags))
             return (ERROR_SUCCESS);
@@ -219,12 +222,20 @@ static DWORD cmp_move_native_file(const char *source_path, const char *destinati
         {
             const DWORD attributes = CMP_FILE_NATIVE(GetFileAttributesA)(destination_path);
             if (attributes != INVALID_FILE_ATTRIBUTES
-                && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0U)
+                && (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) != 0U)
                 break ;
         }
-        ++attempt;
-        if (attempt < maximum_attempts)
-            CMP_FILE_NATIVE(Sleep)(1U);
+        const ULONGLONG elapsed = CMP_FILE_NATIVE(GetTickCount64)() - started;
+        if (elapsed >= RETRY_WINDOW_MS)
+            break ;
+        const ULONGLONG remaining = RETRY_WINDOW_MS - elapsed;
+        if (delay > remaining)
+            delay = static_cast<DWORD>(remaining);
+        CMP_FILE_NATIVE(Sleep)(delay);
+        if (CMP_FILE_NATIVE(GetTickCount64)() - started >= RETRY_WINDOW_MS)
+            break ;
+        if (delay < MAX_DELAY_MS)
+            delay *= 2U;
     }
     return (last_error);
 }

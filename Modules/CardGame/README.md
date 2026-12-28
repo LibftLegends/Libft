@@ -367,3 +367,19 @@ Deck setup is permitted before `start_match()`, so copy checks accept any
 configured player slot during setup. Legacy untyped card IDs retain their
 existing behavior. This implementation slice has not yet been compiled or
 tested.
+
+## Selectable features
+
+Run `make CardGame` for the module archive and `make test-CardGame` for focused tests.
+
+| Feature | Responsibility |
+| --- | --- |
+| [Card](Card/README.md) | Manage collections, limits and seeded randomness. |
+| [Deck](Deck/README.md) | Encode decks and validate formats. |
+| [Board](Board/README.md) | Store cards in ordered zones. |
+| [Effect](Effect/README.md) | Apply resource and usage limits. |
+| [Choice](Choice/README.md) | Record and validate pending player choices. |
+| [Turn](Turn/README.md) | Run match commands and turn transitions. |
+| [Trigger](Trigger/README.md) | Resolve queued effects using the resolution stack. |
+| [Replay](Replay/README.md) | Record and replay match commands. |
+| [Scripting](Scripting/README.md) | Expose match operations to scripts. |

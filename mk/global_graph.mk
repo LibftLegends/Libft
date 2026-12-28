@@ -46,7 +46,7 @@ LIBFT_GLOBAL_MODULE_NAMES := Basic BMP Advanced Compatebility Debug Errno CMA SC
     Threading CPP_class Template Buffer CLI Command Config CrossProcess \
     Compression CSV Encryption Crypto Encoding RNG JSon YAML File HTML Time \
     Filesystem XML Storage Networking URI API Application Observability Analytics CardGame Sink \
-    Logger Parser Scripting Game Voxel GPGR
+    Logger Parser Scripting AI Engine Game Voxel GPGR
 
 include $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
 LIBFT_GLOBAL_ARCHIVE_CONFIG_INPUTS += $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
@@ -54,7 +54,7 @@ ifneq ($(sort $(LIBFT_GLOBAL_MODULE_NAMES)),$(sort $(LIBFT_MAPPED_MODULES)))
 $(error Module families and global build manifests disagree)
 endif
 
-LIBFT_GLOBAL_ARCHIVE_MODULE_NAMES := $(filter-out Template,$(LIBFT_GLOBAL_MODULE_NAMES))
+LIBFT_GLOBAL_ARCHIVE_MODULE_NAMES := $(filter-out Template AI,$(LIBFT_GLOBAL_MODULE_NAMES))
 
 LIBFT_GLOBAL_MANIFESTS := $(addprefix $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/modules/,$(addsuffix .mk,$(LIBFT_GLOBAL_MODULE_NAMES)))
 
@@ -112,6 +112,14 @@ LIBFT_GLOBAL_$(1)_RELEASE_OBJECTS := $$(LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS) $
 LIBFT_GLOBAL_$(1)_DEBUG_OBJECTS := $$(LIBFT_GLOBAL_$(1)_DEBUG_CPP_OBJECTS) $$(LIBFT_GLOBAL_$(1)_DEBUG_C_OBJECTS) $$(LIBFT_GLOBAL_$(1)_DEBUG_MM_OBJECTS)
 LIBFT_GLOBAL_$(1)_TEST_OBJECTS := $$(LIBFT_GLOBAL_$(1)_TEST_CPP_OBJECTS) $$(LIBFT_GLOBAL_$(1)_TEST_C_OBJECTS) $$(LIBFT_GLOBAL_$(1)_TEST_MM_OBJECTS)
 LIBFT_GLOBAL_$(1)_TEST_DEBUG_OBJECTS := $$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_CPP_OBJECTS) $$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_C_OBJECTS) $$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_MM_OBJECTS)
+# Game.a has historically supplied the AI symbols. Share the same objects
+# with the standalone AI target and include them just once in Full_Libft.
+ifeq ($(1),Game)
+LIBFT_GLOBAL_Game_RELEASE_OBJECTS += $$(LIBFT_GLOBAL_AI_RELEASE_OBJECTS)
+LIBFT_GLOBAL_Game_DEBUG_OBJECTS += $$(LIBFT_GLOBAL_AI_DEBUG_OBJECTS)
+LIBFT_GLOBAL_Game_TEST_OBJECTS += $$(LIBFT_GLOBAL_AI_TEST_OBJECTS)
+LIBFT_GLOBAL_Game_TEST_DEBUG_OBJECTS += $$(LIBFT_GLOBAL_AI_TEST_DEBUG_OBJECTS)
+endif
 # Make normally trusts an archive's timestamp if its object prerequisites did
 # not change.  Detect member deletion at parse time and add a force prerequisite
 # only for a corrupt archive, preserving valid no-op builds.
@@ -209,10 +217,10 @@ endef
 
 $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(eval $(call LIBFT_DEFINE_GLOBAL_MODULE,$(module_name))))
 
-LIBFT_GLOBAL_RELEASE_OBJECTS := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_RELEASE_OBJECTS))
-LIBFT_GLOBAL_DEBUG_OBJECTS := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_DEBUG_OBJECTS))
-LIBFT_GLOBAL_TEST_OBJECTS := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_TEST_OBJECTS))
-LIBFT_GLOBAL_TEST_DEBUG_OBJECTS := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_TEST_DEBUG_OBJECTS))
+LIBFT_GLOBAL_RELEASE_OBJECTS := $(foreach module_name,$(filter-out AI,$(LIBFT_GLOBAL_MODULE_NAMES)),$(LIBFT_GLOBAL_$(module_name)_RELEASE_OBJECTS))
+LIBFT_GLOBAL_DEBUG_OBJECTS := $(foreach module_name,$(filter-out AI,$(LIBFT_GLOBAL_MODULE_NAMES)),$(LIBFT_GLOBAL_$(module_name)_DEBUG_OBJECTS))
+LIBFT_GLOBAL_TEST_OBJECTS := $(foreach module_name,$(filter-out AI,$(LIBFT_GLOBAL_MODULE_NAMES)),$(LIBFT_GLOBAL_$(module_name)_TEST_OBJECTS))
+LIBFT_GLOBAL_TEST_DEBUG_OBJECTS := $(foreach module_name,$(filter-out AI,$(LIBFT_GLOBAL_MODULE_NAMES)),$(LIBFT_GLOBAL_$(module_name)_TEST_DEBUG_OBJECTS))
 LIBFT_GLOBAL_RELEASE_DEPENDENCY_FILES := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_RELEASE_DEPS))
 LIBFT_GLOBAL_DEBUG_DEPENDENCY_FILES := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_DEBUG_DEPS))
 LIBFT_GLOBAL_TEST_DEPENDENCY_FILES := $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_TEST_DEPS))

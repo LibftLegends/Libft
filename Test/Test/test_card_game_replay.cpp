@@ -231,6 +231,8 @@ FT_TEST(test_card_game_replay_reconstructs_authoritative_commands)
     card_game_replay_event replay_event;
     uint32_t source_phase;
     uint32_t target_phase;
+    uint32_t source_draw;
+    uint32_t target_draw;
 
     rules.max_board_spaces = 2U;
     rules.max_hand_size = 2U;
@@ -252,6 +254,7 @@ FT_TEST(test_card_game_replay_reconstructs_authoritative_commands)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.register_phase(phase));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.register_phase(next_phase));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.start_match(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.set_random_seed(77891U));
     command.command_sequence = 1U;
     command.expected_state_sequence = 0U;
     command.player_id = 0U;
@@ -277,9 +280,13 @@ FT_TEST(test_card_game_replay_reconstructs_authoritative_commands)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, target.register_phase(phase));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, target.register_phase(next_phase));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, target.start_match(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.set_random_seed(77891U));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, replay.replay_into(target));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, target.get_current_phase(&target_phase));
     FT_ASSERT_EQ(source_phase, target_phase);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.random_bounded(997U, &source_draw));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, target.random_bounded(997U, &target_draw));
+    FT_ASSERT_EQ(source_draw, target_draw);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, target.destroy());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, replay.destroy());

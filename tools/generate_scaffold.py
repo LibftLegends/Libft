@@ -2,13 +2,14 @@
 """Generate module and test scaffolds that follow Libft conventions."""
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
 if __package__:
-    from .module_families import MODULES, PATHS
+    from .module_families import FEATURES, MODULES, PATHS
 else:
-    from module_families import MODULES, PATHS
+    from module_families import FEATURES, MODULES, PATHS
 
 MODULE_HELP = "Create paired header/source files for a new module class."
 TEST_HELP = "Create a regression test skeleton that uses the FT_TEST harness."
@@ -91,11 +92,14 @@ def handle_module(args: argparse.Namespace) -> int:
     source_name = args.name + ".cpp"
     directory = Path(args.directory)
     relative = directory.resolve().relative_to(MODULES) if MODULES in directory.resolve().parents else None
-    if relative is not None and relative not in PATHS.values():
+    if relative is not None and relative not in PATHS.values() and relative.as_posix() not in FEATURES:
         sys.stderr.write("Choose a canonical module directory listed in mk/module_families.mk.\n")
         return 1
     if relative is not None and len(relative.parts) == 2:
         prefix = "_".join(relative.parts).lower() + "_"
+        if relative.as_posix() in FEATURES:
+            prefix = "_".join(re.sub(r"(?<=[a-z])(?=[A-Z])", "_", part).lower()
+                              for part in relative.parts) + "_"
         source_name = prefix + source_name.removeprefix(prefix)
     header_path = directory / header_name
     source_path = directory / source_name

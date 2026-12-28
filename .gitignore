@@ -82,4 +82,5 @@ core
 core.*
 *.core
 !Modules/Core/
+!Modules/Engine/Core/
 __pycache__/

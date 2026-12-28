@@ -111,6 +111,7 @@ LIB_BASES := \
   Modules/Sink/Sink \
   Modules/Logger/Logger \
   Modules/Parser/parser \
+  Modules/Engine/Engine \
   Modules/Game/Game \
   Modules/Voxel/Voxel \
   Modules/GPGR/GPGR

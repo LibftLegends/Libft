@@ -18,6 +18,7 @@ struct cmp_file_native_calls
     decltype(&::GetFileAttributesA) call_GetFileAttributesA = &::GetFileAttributesA;
     decltype(&::DeleteFileA) call_DeleteFileA = &::DeleteFileA;
     decltype(&::MoveFileExA) call_MoveFileExA = &::MoveFileExA;
+    decltype(&::GetTickCount64) call_GetTickCount64 = &::GetTickCount64;
     decltype(&::Sleep) call_Sleep = &::Sleep;
     decltype(&::CopyFileA) call_CopyFileA = &::CopyFileA;
     decltype(&::CreateDirectoryA) call_CreateDirectoryA = &::CreateDirectoryA;

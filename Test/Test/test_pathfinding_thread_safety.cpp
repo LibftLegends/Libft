@@ -1,5 +1,6 @@
 #include "../test_internal.hpp"
 #include <atomic>
+#include "../../Modules/IO/Printf/printf.hpp"
 #include <cerrno>
 #include "../../Modules/Game/game_pathfinding.hpp"
 #include "../../Modules/Game/game_map3d.hpp"
@@ -37,6 +38,7 @@ struct pathfinding_recalc_args
     game_pathfinding   *finder_pointer;
     const game_map3d   *grid_pointer;
     std::atomic<ft_bool> stop{FT_FALSE};
+    int32_t           completed = 0;
     int               iterations;
     int               result_code;
 };
@@ -46,6 +48,7 @@ struct pathfinding_read_args
     game_pathfinding   *finder_pointer;
     const game_map3d   *grid_pointer;
     std::atomic<ft_bool> stop{FT_FALSE};
+    int32_t           completed = 0;
     int               iterations;
     int               result_code;
 };
@@ -157,6 +160,7 @@ static void *pathfinding_recalc_task(void *argument)
             return (ft_nullptr);
         arguments->finder_pointer->update_obstacle(0, 0, 0, 1);
         index += 1;
+        arguments->completed = index;
     }
     arguments->result_code = FT_ERR_SUCCESS;
     return (ft_nullptr);
@@ -219,6 +223,7 @@ static void *pathfinding_read_task(void *argument)
             path_index += 1;
         }
         index += 1;
+        arguments->completed = index;
     }
     arguments->result_code = FT_ERR_SUCCESS;
     return (ft_nullptr);
@@ -434,6 +439,7 @@ FT_TEST(test_pathfinding_thread_safety)
     int32_t create_recalc_result = 1;
     int32_t create_read_result = 1;
     int32_t join_result;
+    char timeout_message[128];
     int index;
     int test_failed;
     const char *failure_expression;
@@ -525,7 +531,10 @@ FT_TEST(test_pathfinding_thread_safety)
         if (join_result != 0 && test_failed == 0)
         {
             test_failed = 1;
-            failure_expression = "join_result == 0";
+            (void)pf_snprintf(timeout_message, sizeof(timeout_message),
+                "pathfinding recalculation timed out after %ld ms, completed %d/%d iterations at cleanup",
+                join_timeout_ms, recalc_arguments->completed, recalc_arguments->iterations);
+            failure_expression = timeout_message;
             failure_line = __LINE__;
         }
     }
@@ -536,7 +545,10 @@ FT_TEST(test_pathfinding_thread_safety)
         if (join_result != 0 && test_failed == 0)
         {
             test_failed = 1;
-            failure_expression = "join_result == 0";
+            (void)pf_snprintf(timeout_message, sizeof(timeout_message),
+                "pathfinding reader timed out after %ld ms, completed %d/%d iterations at cleanup",
+                join_timeout_ms, read_arguments->completed, read_arguments->iterations);
+            failure_expression = timeout_message;
             failure_line = __LINE__;
         }
     }

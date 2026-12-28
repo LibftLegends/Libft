@@ -1,0 +1,41 @@
+# In-game AI
+
+Behaviour trees and pathfinding are independently selectable. Game.a keeps the legacy AI symbols for existing callers.
+
+## Calling the API
+
+The existing `game_*` names keep old callers source-compatible. Initialize
+each lifecycle object and check the returned status before passing it on.
+Use `move` for explicit transfers and `destroy` when finished. Check
+`get_error()` after setters that return no status. Synchronize shared tree
+and composite access in the caller.
+
+### Choosing an action
+
+[game_behavior_tree](BehaviourTree/behavior_tree.hpp) owns a root
+`game_behavior_node` through a shared pointer. Assemble a `game_behavior_selector`
+or `game_behavior_sequence` with `add_child` on the `game_behavior_composite`
+base. Use `game_behavior_tree_action` for a leaf. Install the root with
+`set_root`, populate `game_behavior_context` with the character or user data,
+then call `tick(context)` to evaluate it.
+
+For data-driven actions, group [game_behavior_action](BehaviourTree/behavior_action.hpp)
+entries in a [game_behavior_profile](BehaviourTree/behavior_profile.hpp).
+Use [game_behavior_table](BehaviourTree/behavior_table.hpp) to register profiles
+with `register_profile`.
+
+### Finding a route
+
+Use [game_map3d](Pathfinding/map3d.hpp) for grid data.
+[game_pathfinding](Pathfinding/pathfinding.hpp) provides `astar_grid` for
+three-dimensional coordinates and `dijkstra_graph` for vertex IDs. Supply
+an initialized output vector. The grid path contains `game_path_step` values.
+
+## Selectable features
+
+Run `make AI` for the module archive and `make test-AI` for focused tests.
+
+| Feature | Responsibility |
+| --- | --- |
+| [BehaviourTree](BehaviourTree/README.md) | Evaluate action trees and behaviour profiles. |
+| [Pathfinding](Pathfinding/README.md) | Find routes across a three-dimensional map. |

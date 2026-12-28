@@ -402,9 +402,10 @@ make test-Game-Inventory
 make test-Graphics-Render2D
 ```
 
-Today [Game.mk](../mk/modules/Game.mk) enumerates sources and parent archives.
-The [global graph](../mk/global_graph.mk) constructs object paths from those
-lists. Nested filenames alone do not provide selective compilation.
+[Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
+dependencies and test filters. The [global graph](../mk/global_graph.mk)
+builds the objects. The [feature rules](../mk/features.mk) select those
+objects and their dependencies for each standalone archive.
 
 - Declare sources, direct dependencies, test groups and supported backends once
   per selectable unit. Derive parent builds and focused targets from that data.
@@ -572,6 +573,48 @@ demonstrates the same need. Minecraft retains its own game rules and content.
 | 5. First playable game | Build Engine/Core, Transform, Input, Resource, Renderer, Render2D, Font, Layout, Scene, Simulation, Inspector and Scenario. Add minimal CLI support alongside them. | A developer writes a small 2D game by hand using public headers. It runs with and without a window and passes the menu and input checks. |
 | 6. Generalise from examples | Add optional Entity, Event, Prefab, 3D rendering, physics, audio, animation, asset import, save migration and profiling as needed. | A small 3D exploration game supports movement, collision, inventory, menus and save/load. Reproduce a seeded failure and verify the fix. |
 | 7. Distribution and extensions | Package selected targets. Add advanced navigation, particles, multiplayer and optional development adapters as demand warrants. | A packaged game runs outside the checkout with development tooling disabled. Optional features have isolated examples and tests. |
+
+### Phase 4 implementation
+
+[Game](../Modules/Game/README.md) is a parent module. Inventory and Crafting
+are separately buildable features. The [crafting example](../Examples/crafting/main.cpp)
+uses both. [AI](../Modules/AI/README.md) owns behaviour trees and pathfinding.
+Legacy Game headers and Game.a still provide access to those implementations.
+[CardGame](../Modules/CardGame/README.md) keeps tightly coupled match operations
+together in Turn. [Voxel](../Modules/Voxel/README.md) separates chunk storage,
+generation, lighting and meshing. Each feature lists dependencies and test
+selectors in its parent's Make manifest. The feature build follows dependencies
+and rejects cycles. Focused test targets filter the shared tester by name.
+
+### First Engine/Core implementation
+
+[Engine/Core](../Modules/Engine/Core/README.md) provides explicit initialization,
+single stepping, bounded and continuous runs, stop requests and teardown.
+The [headless example](../Examples/engine_core/main.cpp) combines manual and
+automatic updates in one session. Input and presentation are optional callbacks.
+One successful update commits one tick. Presentation cannot advance the tick.
+The caller owns callback targets and services.
+
+### Fixed-time simulation
+
+[Engine/Simulation](../Modules/Engine/Simulation/README.md) can be used
+independently or inside the Core update callback. A Core step then represents
+one frame. The simulation owns the tick index and advances by integer elapsed
+nanoseconds. The [example](../Examples/engine_simulation/main.cpp) demonstrates
+input edges, bounded catch-up, checkpoint restoration and replay verification.
+The simulation stores scheduler state and tick records. The game supplies its
+own state, random streams and canonical hash. Persistent files, field-level
+diagnostics and device input adapters remain future work.
+
+### 2D transforms
+
+[Engine/Transform](../Modules/Engine/Transform/README.md) provides a fixed-capacity
+hierarchy for the first 2D game. Game code owns stable IDs. Live handles survive
+tree moves and expire on removal or destruction. Parent changes preserve local
+values and reject cycles. The [lantern example](../Examples/engine_transform/main.cpp)
+and [point reference](../Test/Reference/test_engine_transform_points.cpp) use only
+the public feature archive. Phase 5 continues with Input. Entity registration
+and 3D transforms remain separate work.
 
 ### Release checks
 
