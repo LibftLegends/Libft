@@ -1,14 +1,14 @@
 Crypto_TARGET := crypto.a
 Crypto_DEBUG_TARGET := crypto_debug.a
 
-Crypto_SOURCES := crypto_primitives.cpp \
-        crypto_chacha20.cpp \
-        crypto_poly1305.cpp \
-        crypto_aead.cpp \
-        crypto_x25519.cpp \
-        crypto_random.cpp \
-        crypto_session.cpp \
-        crypto_network_backend.cpp
+Crypto_SOURCES := security_crypto_primitives.cpp \
+        security_crypto_chacha20.cpp \
+        security_crypto_poly1305.cpp \
+        security_crypto_aead.cpp \
+        security_crypto_x25519.cpp \
+        security_crypto_random.cpp \
+        security_crypto_session.cpp \
+        security_crypto_network_backend.cpp
 
 Crypto_HEADERS := crypto_primitives.hpp \
         crypto_test_hooks.hpp \

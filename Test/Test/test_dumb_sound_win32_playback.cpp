@@ -226,7 +226,7 @@ static MMRESULT fixture_restart(HWAVEOUT handle)
 # define waveOutClose test_wave_close
 # define cmp_create_sound_device test_wave_create_device
 # define ft_sound_device_win32 test_dumb_sound_device_win32
-# include "../../Modules/Compatebility/Compatebility_dumb_sound_win32.cpp"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_sound_win32.cpp"
 # undef CMP_WAVE_TEST_STORAGE
 # undef CMP_WAVE_ALLOCATE
 # undef CMP_WAVE_RELEASE

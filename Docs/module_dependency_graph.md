@@ -13,59 +13,58 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 
 | Module | Direct dependencies |
 | --- | --- |
-| `API` | `Basic`, `CMA`, `CPP_class`, `Compression`, `Encryption`, `Errno`, `JSon`, `Logger`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template`, `Threading`, `Time` |
-| `Advanced` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils` |
-| `BMP` | `Basic`, `Errno`, `System_utils` |
+| `API` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Encryption`, `Errno`, `JSon`, `Logger`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template`, `Threading`, `Time`, `URI` |
+| `Advanced` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils`, `Template` |
+| `Analytics` | `Basic`, `CMA`, `CPP_class`, `Errno`, `Template` |
 | `Application` | `Basic`, `CMA`, `CPP_class`, `Encoding`, `Encryption`, `Errno`, `File`, `Filesystem`, `PThread`, `Printf`, `Storage`, `System_utils`, `Template`, `Time` |
+| `BMP` | `Basic`, `Errno`, `PThread`, `System_utils` |
 | `Basic` | `Errno` |
 | `Buffer` | `Basic`, `CMA`, `Errno`, `PThread` |
 | `CLI` | `Basic`, `CPP_class`, `Errno`, `File`, `PThread` |
-| `CMA` | `Basic`, `Compatebility`, `Errno`, `PThread`, `Sink`, `System_utils` |
+| `CMA` | `Analytics`, `Basic`, `Compatebility`, `Errno`, `PThread`, `Sink`, `System_utils` |
 | `CPP_class` | `Advanced`, `Basic`, `CMA`, `Errno`, `PThread`, `Printf`, `System_utils`, `Template` |
 | `CSV` | `Basic`, `CPP_class`, `Errno`, `File`, `PThread`, `Parser`, `Template` |
+| `CardGame` | `Basic`, `Buffer`, `CMA`, `CPP_class`, `Crypto`, `Encoding`, `Errno`, `File`, `Scripting` |
 | `Command` | `Basic`, `Errno` |
-| `Compatebility` | `Basic`, `CMA`, `CrossProcess`, `DUMB`, `Errno`, `File`, `PThread`, `System_utils` |
-| `Compression` | `Basic`, `CPP_class`, `PThread`, `Printf`, `System_utils`, `Template` |
-| `Config` | `Advanced`, `Basic`, `CMA`, `Compatebility`, `Errno`, `File`, `JSon`, `PThread`, `Printf` |
-| `CrossProcess` | `Basic`, `CPP_class`, `Compatebility`, `Errno`, `PThread` |
+| `Compatebility` | `Basic`, `CMA`, `CrossProcess`, `DUMB`, `Errno`, `File`, `PThread`, `Printf`, `System_utils`, `Time` |
+| `Compression` | `Basic`, `CPP_class`, `Errno`, `PThread`, `Printf`, `System_utils`, `Template` |
+| `Config` | `Advanced`, `Basic`, `CMA`, `Compatebility`, `Errno`, `File`, `JSon`, `PThread`, `Printf`, `Template` |
+| `CrossProcess` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno` |
 | `Crypto` | `Basic`, `Errno`, `RNG`, `Template` |
 | `DUMB` | `Basic`, `CMA`, `Compatebility`, `Errno`, `GetNextLine`, `PThread` |
 | `Debug` | `Basic`, `Compatebility`, `Errno` |
 | `Encoding` | `Basic`, `CMA`, `Errno` |
 | `Encryption` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `RNG`, `System_utils`, `Template` |
-| `Errno` | `Basic`, `Compatebility`, `PThread` |
+| `Errno` | `Basic`, `Compatebility` |
 | `File` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Encryption`, `Errno`, `Observability`, `PThread`, `RNG`, `Template`, `Threading` |
 | `Filesystem` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `Time` |
-| `Game` | `Basic`, `Buffer`, `CMA`, `CPP_class`, `Errno`, `File`, `Geometry`, `JSon`, `Lua`, `Networking`, `Observability`, `PThread`, `Printf`, `Storage`, `System_utils`, `Template`, `Time` |
-| `Lua` | None (vendored third-party C runtime) |
-| `GPGR` | `Basic`, `Compatebility`, `Printf` |
+| `GPGR` | `Basic`, `Compatebility`, `Errno`, `Printf` |
+| `Game` | `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
 | `Geometry` | `Errno`, `Math`, `PThread` |
-| `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Template` |
-| `HTML` | `Advanced`, `Basic`, `CMA`, `Compatebility`, `Errno`, `PThread`, `Printf`, `System_utils` |
-| `JSon` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Parser`, `Printf`, `System_utils`, `Template` |
+| `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
+| `HTML` | `Advanced`, `Basic`, `CMA`, `Errno`, `PThread`, `System_utils`, `Template` |
+| `JSon` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Parser`, `System_utils`, `Template` |
 | `Logger` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `Printf`, `Sink`, `System_utils`, `Template`, `Time` |
 | `Math` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `Printf`, `RNG`, `Template` |
-| `Networking` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Crypto`, `Encryption`, `Errno`, `Observability`, `PThread`, `Printf`, `RNG`, `System_utils`, `Template`, `Threading`, `Time` |
+| `Networking` | `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Crypto`, `Encryption`, `Errno`, `Observability`, `PThread`, `Printf`, `RNG`, `System_utils`, `Template`, `Threading`, `Time` |
 | `Observability` | `Basic`, `CMA`, `Errno`, `PThread`, `Template`, `Threading`, `Time` |
-| `Analytics` | `Basic`, `CMA`, `CPP_class`, `Errno`, `Template` |
-| `CardGame` | `Basic`, `Errno`, `Scripting` |
-| `PThread` | `Basic`, `Compatebility`, `Errno`, `System_utils`, `Time` |
-| `Parser` | `Basic`, `CMA`, `CPP_class`, `Errno`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template` |
-| `Printf` | `Basic`, `CPP_class`, `Errno`, `PThread`, `System_utils` |
+| `PThread` | `Analytics`, `Basic`, `Compatebility`, `Errno`, `System_utils`, `Template`, `Time` |
+| `Parser` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template` |
+| `Printf` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils` |
 | `RNG` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Math`, `PThread`, `Printf`, `Template` |
 | `ReadLine` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `GetNextLine`, `JSon`, `PThread`, `Printf`, `System_utils`, `Template` |
 | `Regex` | `Basic`, `CPP_class`, `Errno` |
-| `SCMA` | `Basic`, `Compatebility`, `Errno`, `PThread` |
-| `Sink` | `Basic`, `Errno` |
-| `Storage` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Encryption`, `Errno`, `File`, `JSon`, `PThread`, `Parser`, `Template`, `Threading`, `Time` |
+| `SCMA` | `Basic`, `Compatebility`, `Errno`, `PThread`, `System_utils` |
 | `Scripting` | `Basic`, `Errno` |
-| `System_utils` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `Printf`, `SCMA`, `Sink`, `Template` |
+| `Sink` | `Basic`, `Errno`, `PThread` |
+| `Storage` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Encryption`, `Errno`, `File`, `JSon`, `PThread`, `Parser`, `Template`, `Threading`, `Time` |
+| `System_utils` | `API`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `GetNextLine`, `Logger`, `Networking`, `Observability`, `PThread`, `Printf`, `SCMA`, `Sink`, `Template`, `Threading` |
 | `Template` | `Basic`, `CMA`, `CPP_class`, `Errno`, `JSon`, `PThread`, `Printf`, `RNG`, `YAML` |
-| `Threading` | `Basic`, `CMA`, `Errno`, `PThread`, `System_utils`, `Template`, `Time` |
-| `Time` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread` |
+| `Threading` | `Basic`, `CMA`, `Compatebility`, `Errno`, `PThread`, `System_utils`, `Template`, `Time` |
+| `Time` | `Basic`, `CPP_class`, `Compatebility`, `Errno`, `PThread` |
 | `URI` | `Basic`, `CMA`, `Errno` |
-| `Voxel` | `Basic`, `Buffer`, `Errno`, `File`, `Game`, `Geometry`, `Math`, `PThread`, `RNG`, `System_utils`, `Template` |
-| `XML` | `Basic`, `CMA`, `Errno`, `PThread`, `Parser`, `Template` |
+| `Voxel` | `Basic`, `Buffer`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Game`, `Geometry`, `Math`, `PThread`, `RNG`, `System_utils`, `Template` |
+| `XML` | `Advanced`, `Basic`, `CMA`, `Compatebility`, `Errno`, `PThread`, `Parser`, `Template` |
 | `YAML` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `Parser`, `System_utils`, `Template` |
 
 ## Visual summary
@@ -76,6 +75,7 @@ graph TD
     API --> Basic
     API --> CMA
     API --> CPP_class
+    API --> Compatebility
     API --> Compression
     API --> Encryption
     API --> Errno
@@ -89,12 +89,19 @@ graph TD
     API --> Template
     API --> Threading
     API --> Time
+    API --> URI
     Advanced --> Basic
     Advanced --> CMA
     Advanced --> CPP_class
     Advanced --> Errno
     Advanced --> PThread
     Advanced --> System_utils
+    Advanced --> Template
+    Analytics --> Basic
+    Analytics --> CMA
+    Analytics --> CPP_class
+    Analytics --> Errno
+    Analytics --> Template
     Application --> Basic
     Application --> CMA
     Application --> CPP_class
@@ -109,6 +116,10 @@ graph TD
     Application --> System_utils
     Application --> Template
     Application --> Time
+    BMP --> Basic
+    BMP --> Errno
+    BMP --> PThread
+    BMP --> System_utils
     Basic --> Errno
     Buffer --> Basic
     Buffer --> CMA
@@ -119,6 +130,7 @@ graph TD
     CLI --> Errno
     CLI --> File
     CLI --> PThread
+    CMA --> Analytics
     CMA --> Basic
     CMA --> Compatebility
     CMA --> Errno
@@ -140,6 +152,15 @@ graph TD
     CSV --> PThread
     CSV --> Parser
     CSV --> Template
+    CardGame --> Basic
+    CardGame --> Buffer
+    CardGame --> CMA
+    CardGame --> CPP_class
+    CardGame --> Crypto
+    CardGame --> Encoding
+    CardGame --> Errno
+    CardGame --> File
+    CardGame --> Scripting
     Command --> Basic
     Command --> Errno
     Compatebility --> Basic
@@ -149,9 +170,12 @@ graph TD
     Compatebility --> Errno
     Compatebility --> File
     Compatebility --> PThread
+    Compatebility --> Printf
     Compatebility --> System_utils
+    Compatebility --> Time
     Compression --> Basic
     Compression --> CPP_class
+    Compression --> Errno
     Compression --> PThread
     Compression --> Printf
     Compression --> System_utils
@@ -165,11 +189,12 @@ graph TD
     Config --> JSon
     Config --> PThread
     Config --> Printf
+    Config --> Template
     CrossProcess --> Basic
+    CrossProcess --> CMA
     CrossProcess --> CPP_class
     CrossProcess --> Compatebility
     CrossProcess --> Errno
-    CrossProcess --> PThread
     Crypto --> Basic
     Crypto --> Errno
     Crypto --> RNG
@@ -198,7 +223,6 @@ graph TD
     Encryption --> Template
     Errno --> Basic
     Errno --> Compatebility
-    Errno --> PThread
     File --> Basic
     File --> CMA
     File --> CPP_class
@@ -218,26 +242,28 @@ graph TD
     Filesystem --> File
     Filesystem --> PThread
     Filesystem --> Time
+    GPGR --> Basic
+    GPGR --> Compatebility
+    GPGR --> Errno
+    GPGR --> Printf
     Game --> Basic
     Game --> Buffer
     Game --> CMA
     Game --> CPP_class
+    Game --> Compatebility
     Game --> Errno
     Game --> File
     Game --> Geometry
     Game --> JSon
-    Game --> Lua
     Game --> Networking
     Game --> Observability
     Game --> PThread
     Game --> Printf
+    Game --> Scripting
     Game --> Storage
     Game --> System_utils
     Game --> Template
     Game --> Time
-    GPGR --> Basic
-    GPGR --> Compatebility
-    GPGR --> Printf
     Geometry --> Errno
     Geometry --> Math
     Geometry --> PThread
@@ -246,16 +272,17 @@ graph TD
     GetNextLine --> CPP_class
     GetNextLine --> Compatebility
     GetNextLine --> Errno
+    GetNextLine --> File
     GetNextLine --> PThread
+    GetNextLine --> System_utils
     GetNextLine --> Template
     HTML --> Advanced
     HTML --> Basic
     HTML --> CMA
-    HTML --> Compatebility
     HTML --> Errno
     HTML --> PThread
-    HTML --> Printf
     HTML --> System_utils
+    HTML --> Template
     JSon --> Advanced
     JSon --> Basic
     JSon --> CMA
@@ -264,7 +291,6 @@ graph TD
     JSon --> Errno
     JSon --> PThread
     JSon --> Parser
-    JSon --> Printf
     JSon --> System_utils
     JSon --> Template
     Logger --> Basic
@@ -288,6 +314,7 @@ graph TD
     Math --> RNG
     Math --> Template
     Networking --> Basic
+    Networking --> Buffer
     Networking --> CMA
     Networking --> CPP_class
     Networking --> Compatebility
@@ -310,25 +337,17 @@ graph TD
     Observability --> Template
     Observability --> Threading
     Observability --> Time
-    Analytics --> Basic
-    Analytics --> CMA
-    Analytics --> CPP_class
-    Analytics --> Errno
-    Analytics --> Template
-    CardGame --> Basic
-    CardGame --> Errno
-    CardGame --> File
-    CardGame --> Scripting
-    Scripting --> Basic
-    Scripting --> Errno
+    PThread --> Analytics
     PThread --> Basic
     PThread --> Compatebility
     PThread --> Errno
     PThread --> System_utils
+    PThread --> Template
     PThread --> Time
     Parser --> Basic
     Parser --> CMA
     Parser --> CPP_class
+    Parser --> Compatebility
     Parser --> Errno
     Parser --> Networking
     Parser --> Observability
@@ -337,6 +356,7 @@ graph TD
     Parser --> System_utils
     Parser --> Template
     Printf --> Basic
+    Printf --> CMA
     Printf --> CPP_class
     Printf --> Errno
     Printf --> PThread
@@ -370,8 +390,12 @@ graph TD
     SCMA --> Compatebility
     SCMA --> Errno
     SCMA --> PThread
+    SCMA --> System_utils
+    Scripting --> Basic
+    Scripting --> Errno
     Sink --> Basic
     Sink --> Errno
+    Sink --> PThread
     Storage --> Basic
     Storage --> CMA
     Storage --> CPP_class
@@ -386,17 +410,23 @@ graph TD
     Storage --> Template
     Storage --> Threading
     Storage --> Time
+    System_utils --> API
     System_utils --> Basic
     System_utils --> CMA
     System_utils --> CPP_class
     System_utils --> Compatebility
     System_utils --> Errno
     System_utils --> File
+    System_utils --> GetNextLine
+    System_utils --> Logger
+    System_utils --> Networking
+    System_utils --> Observability
     System_utils --> PThread
     System_utils --> Printf
     System_utils --> SCMA
     System_utils --> Sink
     System_utils --> Template
+    System_utils --> Threading
     Template --> Basic
     Template --> CMA
     Template --> CPP_class
@@ -408,13 +438,13 @@ graph TD
     Template --> YAML
     Threading --> Basic
     Threading --> CMA
+    Threading --> Compatebility
     Threading --> Errno
     Threading --> PThread
     Threading --> System_utils
     Threading --> Template
     Threading --> Time
     Time --> Basic
-    Time --> CMA
     Time --> CPP_class
     Time --> Compatebility
     Time --> Errno
@@ -424,6 +454,8 @@ graph TD
     URI --> Errno
     Voxel --> Basic
     Voxel --> Buffer
+    Voxel --> CPP_class
+    Voxel --> Compatebility
     Voxel --> Errno
     Voxel --> File
     Voxel --> Game
@@ -433,8 +465,10 @@ graph TD
     Voxel --> RNG
     Voxel --> System_utils
     Voxel --> Template
+    XML --> Advanced
     XML --> Basic
     XML --> CMA
+    XML --> Compatebility
     XML --> Errno
     XML --> PThread
     XML --> Parser
@@ -452,4 +486,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 611 source file(s) and 251 header file(s).
+Generated from 692 source file(s) and 393 header file(s).

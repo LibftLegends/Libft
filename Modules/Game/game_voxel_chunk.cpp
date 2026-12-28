@@ -1,20 +1,20 @@
 #include "game_voxel_chunk.hpp"
 #include "game_world_delta.hpp"
-#include "../Basic/basic.hpp"
-#include "../Buffer/buffer_endian.hpp"
-#include "../Buffer/byte_buffer_internal.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../File/file_utils.hpp"
-#include "../Printf/printf.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
+#include "../Memory/Buffer/byte_buffer_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../IO/File/file_utils.hpp"
+#include "../IO/Printf/printf.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <new>
 #include <type_traits>
 
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 #include <functional>
 #define GAME_VOXEL_CHUNK_MAGIC 0x474D4348U
 #define GAME_VOXEL_CHUNK_VERSION 5U

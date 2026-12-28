@@ -120,7 +120,7 @@ int32_t observed_close(FILE *file)
 #define fread observed_read
 #define fwrite observed_write
 #define fclose observed_close
-#include "../../Modules/DUMB/dumb_io.cpp"
+#include "../../Modules/Backends/DUMB/backends_dumb_io.cpp"
 #undef fclose
 #undef fwrite
 #undef fread

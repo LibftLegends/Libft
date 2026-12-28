@@ -11,9 +11,11 @@ people and coding agents. A developer can write a game with a text editor, a
 compiler, Make and a debugger. An agent can build, inspect, reproduce and test
 that same game without controlling a graphical editor.
 
-**First step.** Group the existing library before changing gameplay or engine
-code. Start with [the proposed foundation families](#group-the-foundations-before-engine-work)
-and verify the layout on two small modules before touching shared primitives.
+**Foundation migration.** The [source family index](../Modules/README.md)
+records the implemented layout. The [Make map](../mk/module_families.mk)
+places 48 reusable modules in 13 families and DUMB and GPGR in Backends.
+Game, CardGame and Voxel retain their own roots. The remaining gameplay and
+engine sections are proposals. Keep the compatibility paths through migration.
 
 [Engine map](#3-target-module-map) · [Writing a game](#5-writing-a-game-by-hand) ·
 [Build and tests](#6-build-and-test-selection) · [Development workflow](#7-development-workflow) ·
@@ -165,13 +167,13 @@ is needed for the engine.
 
 ### Group the foundations before engine work
 
-**Proposed first milestone.** Give the current library a stable directory map
+**First milestone.** Give the current library a stable directory map
 before adding engine modules. Start with the index and build metadata, then move
 one family at a time. The table assigns all 53 current directories exactly one
 home. The first 13 families cover 48 reusable modules. The last two rows
 account for the five existing backend and game modules.
 
-| Proposed family | Existing modules | What belongs here |
+| Family | Existing modules | What belongs here |
 | --- | --- | --- |
 | Core | Basic, Errno, Advanced, CPP_class, Template | Shared primitives, errors, utility classes and general containers |
 | Memory | CMA, SCMA, Buffer | Allocation, handles and byte storage |

@@ -64,7 +64,7 @@ ssize_t fixture_send(int32_t, const void *, ft_size_t length, int32_t)
 #define ft_log_set_remote_sink set_test_remote
 #define ft_network_sink write_test_remote
 int32_t write_test_remote(const char *message, void *user_data);
-#include "../../Modules/Logger/logger_network.cpp"
+#include "../../Modules/Diagnostics/Logger/diagnostics_logger_network.cpp"
 #undef ft_network_sink
 #undef ft_log_set_remote_sink
 #undef logger_configure_remote

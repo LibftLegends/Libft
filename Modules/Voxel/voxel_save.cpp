@@ -1,13 +1,13 @@
 #include <stdint.h>
 #include <stdio.h>
-#include "../Basic/basic.hpp"
+#include "../Core/Basic/basic.hpp"
 #include "voxel_api.hpp"
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
-#include "../Buffer/buffer_endian.hpp"
-#include "../Compatebility/compatebility_internal.hpp"
-#include "../Errno/errno.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
+#include "../System/Compatebility/compatebility_internal.hpp"
+#include "../Core/Errno/errno.hpp"
 #include "voxel_block_registry.hpp"
 #include "voxel_internal.hpp"
 #include "voxel_lifecycle_guard.hpp"

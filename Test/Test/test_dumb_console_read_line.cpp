@@ -17,7 +17,7 @@ static char *test_dumb_console_get_next_line(int32_t, ft_size_t)
 #define ft_print_char test_dumb_console_print_char
 #define ft_print_string test_dumb_console_print_string
 #define ft_print_line test_dumb_console_print_line
-#include "../../Modules/DUMB/dumb_console.cpp"
+#include "../../Modules/Backends/DUMB/backends_dumb_console.cpp"
 #undef get_next_line
 #undef ft_read_line
 #undef ft_print_char

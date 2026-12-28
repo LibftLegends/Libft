@@ -53,7 +53,7 @@ int32_t intercept_start(pthread_t *thread, const pthread_attr_t *attributes,
 #define pt_thread_create observed_start
 #define pt_thread_id observed_thread_id_for_creation
 #define s_pt_thread_start_payload observed_start_payload
-#include "../../Modules/PThread/pthread_thread_create.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_thread_create.cpp"
 #undef s_pt_thread_start_payload
 #undef pt_thread_id
 #undef pt_thread_create

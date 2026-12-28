@@ -1,20 +1,20 @@
-#include "../Printf/printf.hpp"
-#include "../PThread/pthread_internal.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../IO/Printf/printf.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include "game_crafting.hpp"
 #include <algorithm>
 #include <new>
 #include <limits>
 #include <stdexcept>
 #include <vector>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Template/map.hpp"
-#include "../Template/pair.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../Template/vector.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Core/Template/map.hpp"
+#include "../Core/Template/pair.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/Template/vector.hpp"
 
 thread_local int32_t game_crafting_ingredient::_last_error = FT_ERR_SUCCESS;
 thread_local int32_t game_crafting::_last_error = FT_ERR_SUCCESS;

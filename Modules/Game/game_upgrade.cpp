@@ -1,11 +1,11 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_upgrade.hpp"
-#include "../Printf/printf.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../IO/Printf/printf.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 
 thread_local int32_t game_upgrade::_last_error = FT_ERR_SUCCESS;
 

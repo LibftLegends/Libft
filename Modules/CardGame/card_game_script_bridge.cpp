@@ -1,8 +1,8 @@
 #include "card_game_script_bridge.hpp"
-#include "../Buffer/buffer_endian.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../Basic/basic.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Core/Basic/basic.hpp"
 #include <new>
 
 static void card_game_script_hash_byte(uint64_t *hash,

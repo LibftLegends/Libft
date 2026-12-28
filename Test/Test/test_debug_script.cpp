@@ -97,7 +97,7 @@ static int32_t debug_check_lookup(const void *address, int32_t status, const cha
                 base = cursor + 1;
             cursor++;
         }
-        FT_ASSERT_EQ(0, ft_strcmp(base, "debug.cpp"));
+        FT_ASSERT_EQ(0, ft_strcmp(base, "diagnostics_debug.cpp"));
     }
     else
         FT_ASSERT_EQ(0, ft_strcmp(location, path));

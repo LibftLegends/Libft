@@ -1,10 +1,10 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_debuff.hpp"
 #include <new>
-#include "../Errno/errno_internal.hpp"
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 
 thread_local int32_t game_debuff::_last_error = FT_ERR_SUCCESS;
 

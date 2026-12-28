@@ -3,15 +3,15 @@
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
-#include "../Basic/class_nullptr.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Buffer/byte_buffer.hpp"
-#include "../File/file_utils.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/pthread_internal.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Memory/Buffer/byte_buffer.hpp"
+#include "../IO/File/file_utils.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include <cstdio>
 #include <array>
 #include <cstdlib>

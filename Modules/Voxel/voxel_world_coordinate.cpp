@@ -3,7 +3,7 @@
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 #include "voxel_internal.hpp"
-#include "../Errno/errno.hpp"
+#include "../Core/Errno/errno.hpp"
 
 static constexpr uint64_t voxel_hash_coordinate_digits(
     const char *digits, uint64_t hash_value) noexcept

@@ -35,7 +35,7 @@ static void test_dumb_platform_poll_x11(ft_bool *control_down, ft_dumb_mouse_del
 #endif
 #define ft_dumb_platform_control_is_down test_dumb_platform_control_is_down
 #define ft_dumb_platform_mouse_delta test_dumb_platform_mouse_delta
-#include "../../Modules/DUMB/dumb_controls.cpp"
+#include "../../Modules/Backends/DUMB/backends_dumb_controls.cpp"
 #undef ft_dumb_platform_control_is_down
 #undef ft_dumb_platform_mouse_delta
 #undef ft_dumb_platform_poll_x11

@@ -1,9 +1,9 @@
 #include "game_character_snapshot.hpp"
 #include "game_character.hpp"
 #include "game_inventory.hpp"
-#include "../Basic/limits.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 #include <charconv>
 #include <limits>

@@ -4,8 +4,8 @@
 #include "card_game.hpp"
 #include <algorithm>
 #include <new>
-#include "../CMA/CMA.hpp"
-#include "../Basic/class_nullptr.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
 
 inline uint64_t card_game_match_random_next(uint64_t *state) noexcept
 {

@@ -2,7 +2,7 @@
 # define VOXEL_SAVE_TEST_HPP
 
 #ifdef LIBFT_TEST_BUILD
-#include "../Basic/basic.hpp"
+#include "../Core/Basic/basic.hpp"
 
 struct voxel_save_probe
 {

@@ -2,16 +2,16 @@
 # define GAME_EVENT_SCHEDULER_HPP
 
 #include "game_event.hpp"
-#include "../Template/priority_queue.hpp"
-#include "../Template/vector.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
-#include "../Time/time.hpp"
+#include "../Core/Template/priority_queue.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../System/Time/time.hpp"
 #include <cstddef>
 #include <stdint.h>
 

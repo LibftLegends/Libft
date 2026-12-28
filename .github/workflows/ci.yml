@@ -31,6 +31,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
+      - name: Check module family map, sources and forwarding headers
+        run: python3 tools/module_families.py
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         shell: bash
@@ -443,14 +446,14 @@ jobs:
           set -euo pipefail
           mkdir -p build/native-posix-poll
           cat > build/native-posix-poll/force_poll.hpp <<'EOF'
-          #include "Modules/Networking/networking.hpp"
+          #include "Modules/Network/Networking/networking.hpp"
           #undef NETWORKING_USE_EPOLL
           #define NETWORKING_USE_SELECT 1
           EOF
           flags=(-std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD)
           g++ "${flags[@]}" -I. -include build/native-posix-poll/force_poll.hpp \
-            -c Modules/Networking/networking_event_loop.cpp -o build/native-posix-poll/event_loop.o
-          g++ "${flags[@]}" -c Modules/Networking/networking_select.cpp -o build/native-posix-poll/select.o
+            -c Modules/Network/Networking/network_networking_event_loop.cpp -o build/native-posix-poll/event_loop.o
+          g++ "${flags[@]}" -c Modules/Network/Networking/network_networking_select.cpp -o build/native-posix-poll/select.o
           g++ "${flags[@]}" -DLIBFT_STANDALONE_POSIX_EVENT_LOOP \
             Test/Efficiency/Standalone/check_networking_posix_poll.cpp \
             build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/Full_Libft_test.a \
@@ -1266,8 +1269,8 @@ jobs:
             c++ -std=c++17 -O2 -Wall -Wextra -Werror -DLIBFT_INTERNAL_HEADERS \
               Test/Efficiency/Standalone/check_networking_posix_poll.cpp \
               Test/Efficiency/Standalone/check_networking_kqueue_allocator.cpp \
-              Modules/Networking/networking_kqueue.cpp \
-              Modules/CPP_class/cpp_class_nullptr.cpp -o build/native-freebsd-kqueue/check
+              Modules/Network/Networking/network_networking_kqueue.cpp \
+              Modules/Core/CPP_class/core_cpp_class_nullptr.cpp -o build/native-freebsd-kqueue/check
             uname -sr
             sh mk/ci_run_with_timeout.sh 15 build/native-freebsd-kqueue/check
 

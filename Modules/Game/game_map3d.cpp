@@ -1,15 +1,15 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_map3d.hpp"
 #include "game_pathfinding.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Printf/printf.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../IO/Printf/printf.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <atomic>
 #include <new>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 
 thread_local int32_t game_map3d::_last_error = FT_ERR_SUCCESS;
 static std::atomic<uint64_t> g_next_map_route_identity{1U};

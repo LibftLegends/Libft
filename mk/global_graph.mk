@@ -48,6 +48,12 @@ LIBFT_GLOBAL_MODULE_NAMES := Basic BMP Advanced Compatebility Debug Errno CMA SC
     Filesystem XML Storage Networking URI API Application Observability Analytics CardGame Sink \
     Logger Parser Scripting Game Voxel GPGR
 
+include $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
+LIBFT_GLOBAL_ARCHIVE_CONFIG_INPUTS += $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
+ifneq ($(sort $(LIBFT_GLOBAL_MODULE_NAMES)),$(sort $(LIBFT_MAPPED_MODULES)))
+$(error Module families and global build manifests disagree)
+endif
+
 LIBFT_GLOBAL_ARCHIVE_MODULE_NAMES := $(filter-out Template,$(LIBFT_GLOBAL_MODULE_NAMES))
 
 LIBFT_GLOBAL_MANIFESTS := $(addprefix $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/modules/,$(addsuffix .mk,$(LIBFT_GLOBAL_MODULE_NAMES)))
@@ -56,12 +62,12 @@ define LIBFT_LOAD_GLOBAL_MANIFEST
 LIBFT_GLOBAL_MANIFEST_LOAD := 1
 include $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/modules/$(1).mk
 LIBFT_GLOBAL_$(1)_MANIFEST := $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/modules/$(1).mk
-LIBFT_GLOBAL_$(1)_DIRECTORY := $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)
+LIBFT_GLOBAL_$(1)_DIRECTORY := $(call libft_module_dir,$(1))
 LIBFT_GLOBAL_$(1)_TARGET := $(LIBFT_OUTPUT_PREFIX)Modules/$(1)/$$(patsubst %.a,%$(LIBFT_GLOBAL_ARCHIVE_SUFFIX).a,$$($(1)_TARGET))
 LIBFT_GLOBAL_$(1)_DEBUG_TARGET := $(LIBFT_OUTPUT_PREFIX)Modules/$(1)/$$(patsubst %.a,%$(LIBFT_GLOBAL_ARCHIVE_SUFFIX).a,$$($(1)_DEBUG_TARGET))
-LIBFT_GLOBAL_$(1)_SOURCES := $$(addprefix $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/,$$($(1)_SOURCES))
-LIBFT_GLOBAL_$(1)_TEST_ONLY_SOURCES := $$(addprefix $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/,$$($(1)_TEST_ONLY_SOURCES))
-LIBFT_GLOBAL_$(1)_MM_SOURCES := $$(addprefix $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/,$$($(1)_MM_SOURCES))
+LIBFT_GLOBAL_$(1)_SOURCES := $$(addprefix $(call libft_module_dir,$(1))/,$$($(1)_SOURCES))
+LIBFT_GLOBAL_$(1)_TEST_ONLY_SOURCES := $$(addprefix $(call libft_module_dir,$(1))/,$$($(1)_TEST_ONLY_SOURCES))
+LIBFT_GLOBAL_$(1)_MM_SOURCES := $$(addprefix $(call libft_module_dir,$(1))/,$$($(1)_MM_SOURCES))
 LIBFT_GLOBAL_$(1)_CPP_FLAGS := $$($(1)_CPP_FLAGS)
 LIBFT_GLOBAL_$(1)_MM_FLAGS := $$($(1)_MM_FLAGS)
 LIBFT_GLOBAL_$(1)_C_FLAGS := $$($(1)_C_FLAGS)
@@ -90,18 +96,18 @@ LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX := .config
 
 define LIBFT_DEFINE_GLOBAL_MODULE
 LIBFT_GLOBAL_$(1)_RELEASE_SOURCES := $$(filter-out $$(LIBFT_GLOBAL_$(1)_TEST_ONLY_SOURCES),$$(LIBFT_GLOBAL_$(1)_SOURCES) $$(LIBFT_GLOBAL_$(1)_MM_SOURCES))
-LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
-LIBFT_GLOBAL_$(1)_RELEASE_C_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
-LIBFT_GLOBAL_$(1)_RELEASE_MM_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.mm,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
-LIBFT_GLOBAL_$(1)_DEBUG_CPP_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp,$(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
-LIBFT_GLOBAL_$(1)_DEBUG_C_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c,$(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
-LIBFT_GLOBAL_$(1)_DEBUG_MM_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm,$(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.mm,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
-LIBFT_GLOBAL_$(1)_TEST_CPP_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp,$(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
-LIBFT_GLOBAL_$(1)_TEST_C_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c,$(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
-LIBFT_GLOBAL_$(1)_TEST_MM_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm,$(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o,$$(LIBFT_GLOBAL_$(1)_MM_SOURCES))
-LIBFT_GLOBAL_$(1)_TEST_DEBUG_CPP_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
-LIBFT_GLOBAL_$(1)_TEST_DEBUG_C_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
-LIBFT_GLOBAL_$(1)_TEST_DEBUG_MM_OBJECTS := $$(patsubst $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o,$$(LIBFT_GLOBAL_$(1)_MM_SOURCES))
+LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.cpp,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
+LIBFT_GLOBAL_$(1)_RELEASE_C_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.c,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
+LIBFT_GLOBAL_$(1)_RELEASE_MM_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.mm,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.mm,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
+LIBFT_GLOBAL_$(1)_DEBUG_CPP_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.cpp,$(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
+LIBFT_GLOBAL_$(1)_DEBUG_C_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.c,$(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
+LIBFT_GLOBAL_$(1)_DEBUG_MM_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.mm,$(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.mm,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
+LIBFT_GLOBAL_$(1)_TEST_CPP_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.cpp,$(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
+LIBFT_GLOBAL_$(1)_TEST_C_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.c,$(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
+LIBFT_GLOBAL_$(1)_TEST_MM_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.mm,$(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o,$$(LIBFT_GLOBAL_$(1)_MM_SOURCES))
+LIBFT_GLOBAL_$(1)_TEST_DEBUG_CPP_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.cpp,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
+LIBFT_GLOBAL_$(1)_TEST_DEBUG_C_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.c,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o,$$(filter %.c,$$(LIBFT_GLOBAL_$(1)_SOURCES)))
+LIBFT_GLOBAL_$(1)_TEST_DEBUG_MM_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.mm,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o,$$(LIBFT_GLOBAL_$(1)_MM_SOURCES))
 LIBFT_GLOBAL_$(1)_RELEASE_OBJECTS := $$(LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS) $$(LIBFT_GLOBAL_$(1)_RELEASE_C_OBJECTS) $$(LIBFT_GLOBAL_$(1)_RELEASE_MM_OBJECTS)
 LIBFT_GLOBAL_$(1)_DEBUG_OBJECTS := $$(LIBFT_GLOBAL_$(1)_DEBUG_CPP_OBJECTS) $$(LIBFT_GLOBAL_$(1)_DEBUG_C_OBJECTS) $$(LIBFT_GLOBAL_$(1)_DEBUG_MM_OBJECTS)
 LIBFT_GLOBAL_$(1)_TEST_OBJECTS := $$(LIBFT_GLOBAL_$(1)_TEST_CPP_OBJECTS) $$(LIBFT_GLOBAL_$(1)_TEST_C_OBJECTS) $$(LIBFT_GLOBAL_$(1)_TEST_MM_OBJECTS)
@@ -259,25 +265,25 @@ define LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE
 endef
 
 define LIBFT_DEFINE_CPP_RULES
-$$(LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS): $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp | $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS): $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.cpp | $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_CPP_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_DEBUG_CPP_OBJECTS): $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp | $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_DEBUG_CPP_OBJECTS): $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.cpp | $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_DEBUG_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_TEST_CPP_OBJECTS): $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp | $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_TEST_CPP_OBJECTS): $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.cpp | $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_TEST_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_CPP_OBJECTS): $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.cpp | $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_CPP_OBJECTS): $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.cpp | $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_TEST_DEBUG_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
@@ -287,25 +293,25 @@ endef
 $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(eval $(call LIBFT_DEFINE_CPP_RULES,$(module_name))))
 
 define LIBFT_DEFINE_C_RULES
-$$(LIBFT_GLOBAL_$(1)_RELEASE_C_OBJECTS): $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c | $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_RELEASE_C_OBJECTS): $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.c | $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(LIBFT_GLOBAL_CC) $$(LIBFT_GLOBAL_$(1)_C_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_DEBUG_C_OBJECTS): $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c | $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_DEBUG_C_OBJECTS): $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.c | $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(LIBFT_GLOBAL_CC) $$(LIBFT_GLOBAL_$(1)_C_FLAGS) -DDEBUG=1 -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_TEST_C_OBJECTS): $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c | $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_TEST_C_OBJECTS): $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.c | $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(LIBFT_GLOBAL_CC) $$(LIBFT_GLOBAL_$(1)_C_FLAGS) -DLIBFT_TEST_BUILD -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_C_OBJECTS): $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.c | $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_C_OBJECTS): $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.c | $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(LIBFT_GLOBAL_CC) $$(LIBFT_GLOBAL_$(1)_C_FLAGS) -DLIBFT_TEST_BUILD -DDEBUG=1 -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
@@ -315,25 +321,25 @@ endef
 $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(eval $(call LIBFT_DEFINE_C_RULES,$(module_name))))
 
 define LIBFT_DEFINE_MM_RULES
-$$(LIBFT_GLOBAL_$(1)_RELEASE_MM_OBJECTS): $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm | $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_RELEASE_MM_OBJECTS): $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.mm | $(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_CPP_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) $$(LIBFT_GLOBAL_$(1)_MM_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_DEBUG_MM_OBJECTS): $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm | $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_DEBUG_MM_OBJECTS): $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.mm | $(LIBFT_GLOBAL_DEBUG_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_DEBUG_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) $$(LIBFT_GLOBAL_$(1)_MM_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_TEST_MM_OBJECTS): $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm | $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_TEST_MM_OBJECTS): $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.mm | $(LIBFT_GLOBAL_TEST_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_TEST_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) $$(LIBFT_GLOBAL_$(1)_MM_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
 $(call LIBFT_GLOBAL_COMPILE_PROGRESS_RECIPE,$(1))
 
-$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_MM_OBJECTS): $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o: $(LIBFT_GLOBAL_GRAPH_PREFIX)Modules/$(1)/%.mm | $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)
+$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_MM_OBJECTS): $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)/%.o: $(call libft_module_dir,$(1))/%.mm | $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Modules/$(1)
 	@if [ "$$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|compile|libft|$(1)|$$<"; fi
 	@$$(CXX) $$(LIBFT_GLOBAL_TEST_DEBUG_COMPILE_FLAGS) $$(LIBFT_GLOBAL_$(1)_CPP_FLAGS) $$(LIBFT_GLOBAL_$(1)_MM_FLAGS) -MMD -MP -MF $$(@:.o=.d) -MT $$@ -c $$< -o $$@
 	@sh $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/normalize_make_depfile.sh "$$(@:.o=.d)"
@@ -359,3 +365,14 @@ $(LIBFT_GLOBAL_DIRECTORIES):
 # module-wrapper targets.  Restricting them to aggregate goals makes a command
 # such as `make Modules/Basic/Basic.a` miss a private-header change.
 -include $(wildcard $(LIBFT_GLOBAL_DEPENDENCY_FILES))
+
+# Only the standalone library owns public selection targets.
+ifeq ($(LIBFT_GLOBAL_GRAPH_PREFIX),)
+define LIBFT_MODULE_SELECTOR
+.PHONY: $(1) $(LIBFT_PATH_$(1))
+$(1) $(LIBFT_PATH_$(1)): $(LIBFT_GLOBAL_$(1)_TARGET)
+endef
+$(foreach leaf,$(LIBFT_GROUPED_MODULES),$(eval $(call LIBFT_MODULE_SELECTOR,$(leaf))))
+.PHONY: $(LIBFT_FAMILIES)
+$(foreach family,$(LIBFT_FAMILIES),$(eval $(family): $(LIBFT_FAMILY_$(family))))
+endif

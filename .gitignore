@@ -81,3 +81,5 @@ performance_benchmarks_failed.json
 core
 core.*
 *.core
+!Modules/Core/
+__pycache__/

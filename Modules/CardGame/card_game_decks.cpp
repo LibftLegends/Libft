@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include "card_game_rng.hpp"
 
 int32_t card_game_engine::deck_push_top_instance(uint32_t player_id,

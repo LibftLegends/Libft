@@ -1,7 +1,7 @@
 #include "game_character.hpp"
-#include "../Observability/observability_game_metrics.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno.hpp"
+#include "../Diagnostics/Observability/observability_game_metrics.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno.hpp"
 
 void game_character::emit_game_metric(const char *event_name, const char *attribute,
     int64_t delta_value, int64_t total_value, const char *unit) const noexcept

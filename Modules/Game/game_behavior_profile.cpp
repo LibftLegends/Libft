@@ -1,11 +1,11 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_behavior_profile.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <new>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Template/vector.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Core/Template/vector.hpp"
 #include "game_behavior_action.hpp"
 
 thread_local int32_t game_behavior_profile::_last_error = FT_ERR_SUCCESS;

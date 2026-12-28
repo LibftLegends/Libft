@@ -1,5 +1,7 @@
 # Module Layering
 
+See the [source family index](../Modules/README.md) for current directories and build selectors.
+
 This document gives a coarse architecture view of the library by grouping modules into layers.
 It is not a hard build rule. Some modules intentionally straddle layers, and the detailed
 truth always lives in [Docs/module_dependency_graph.md](module_dependency_graph.md).

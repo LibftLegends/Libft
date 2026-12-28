@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 
 static int32_t card_game_clamp_stat(int64_t value) noexcept

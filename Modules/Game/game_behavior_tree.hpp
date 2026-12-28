@@ -1,11 +1,11 @@
 #ifndef GAME_BEHAVIOR_TREE_HPP
 # define GAME_BEHAVIOR_TREE_HPP
 
-#include "../Template/vector.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../Template/function.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/Template/function.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno.hpp"
 
 class game_character;
 

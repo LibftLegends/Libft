@@ -321,7 +321,7 @@ fi
 default_config_root=${release_root%/release}
 
 # A module-private header must rebuild exactly its dependency closure.
-private_header='Modules/Crypto/crypto_random.hpp'
+private_header='Modules/Security/Crypto/crypto_random.hpp'
 touch "$private_header"
 build_plan private_header_plan global-all
 assert_plan_matches_dependencies "$private_header" \
@@ -330,7 +330,7 @@ assert_plan_matches_dependencies "$private_header" \
 run_make private_header_build global-all
 
 # A common header must rebuild every dependent release object and nothing else.
-common_header='Modules/Basic/basic.hpp'
+common_header='Modules/Core/Basic/basic.hpp'
 sleep 1
 touch "$common_header"
 build_plan common_header_plan global-all
@@ -340,19 +340,19 @@ assert_plan_matches_dependencies "$common_header" \
 run_make common_header_build global-all
 
 # Removing an object must restore it and relink both archive levels.
-deleted_object="$release_root/Modules/Crypto/crypto_random.o"
+deleted_object="$release_root/Modules/Crypto/security_crypto_random.o"
 rm -f "$deleted_object"
 run_make deleted_object_build global-all
 if [ ! -f "$deleted_object" ] || \
-    ! archive_has_member Modules/Crypto/crypto.a crypto_random.o || \
-    ! archive_has_member build/archives/Full_Libft.a crypto_random.o; then
+    ! archive_has_member Modules/Crypto/crypto.a security_crypto_random.o || \
+    ! archive_has_member build/archives/Full_Libft.a security_crypto_random.o; then
     printf '%s\n' 'deleted object was not restored to both archives' >&2
     exit 1
 fi
 
 # Removing an archive member must make ordinary Make detect and repair the
 # archive even when every object file is older and unchanged.
-ar d Modules/Crypto/crypto.a crypto_random.o >/dev/null
+ar d Modules/Crypto/crypto.a security_crypto_random.o >/dev/null
 build_plan deleted_member_plan global-all
 if ! grep -F '__BUILD_PLAN__|archive|libft|Crypto|' \
     "$log_directory/deleted_member_plan.plan" >/dev/null 2>&1 \
@@ -363,7 +363,7 @@ if ! grep -F '__BUILD_PLAN__|archive|libft|Crypto|' \
     exit 1
 fi
 run_make deleted_member_build global-all
-if ! archive_has_member Modules/Crypto/crypto.a crypto_random.o; then
+if ! archive_has_member Modules/Crypto/crypto.a security_crypto_random.o; then
     printf '%s\n' 'deleted archive member was not restored' >&2
     exit 1
 fi
@@ -372,22 +372,22 @@ fi
 # archives.  Restore the manifest before continuing with the next scenario.
 manifest='mk/modules/Crypto.mk'
 cp "$manifest" "$manifest.incremental-backup"
-awk '$0 !~ /crypto_random[.]cpp/ { print }' "$manifest" \
+awk '$0 !~ /security_crypto_random[.]cpp/ { print }' "$manifest" \
     >"$manifest.incremental-rewritten"
 mv "$manifest.incremental-rewritten" "$manifest"
-if grep -F 'crypto_random.cpp' "$manifest" >/dev/null 2>&1; then
-    printf '%s\n' 'manifest rewrite did not remove crypto_random.cpp' >&2
+if grep -F 'security_crypto_random.cpp' "$manifest" >/dev/null 2>&1; then
+    printf '%s\n' 'manifest rewrite did not remove security_crypto_random.cpp' >&2
     diff -u "$manifest.incremental-backup" "$manifest" >&2 || true
     exit 1
 fi
 run_make manifest_removal_build global-all
-if archive_has_member Modules/Crypto/crypto.a crypto_random.o || \
-    archive_has_member build/archives/Full_Libft.a crypto_random.o; then
+if archive_has_member Modules/Crypto/crypto.a security_crypto_random.o || \
+    archive_has_member build/archives/Full_Libft.a security_crypto_random.o; then
     printf '%s\n' 'stale member survived manifest removal' >&2
     printf '%s\n' 'Crypto archive members:' >&2
     ar t Modules/Crypto/crypto.a >&2 || true
-    printf '%s\n' 'Full archive members matching crypto_random:' >&2
-    ar t build/archives/Full_Libft.a | grep -F 'crypto_random' >&2 || true
+    printf '%s\n' 'Full archive members matching security_crypto_random:' >&2
+    ar t build/archives/Full_Libft.a | grep -F 'security_crypto_random' >&2 || true
     printf '%s\n' 'Manifest-removal build log:' >&2
     cat "$log_directory/manifest_removal_build.log" >&2
     exit 1
@@ -396,20 +396,20 @@ mv "$manifest.incremental-backup" "$manifest"
 run_make manifest_restore_build global-all
 
 # A source rename must remove the old member and add the new one.
-mv Modules/Crypto/crypto_random.cpp Modules/Crypto/crypto_random_renamed.cpp
+mv Modules/Security/Crypto/security_crypto_random.cpp Modules/Security/Crypto/security_crypto_random_renamed.cpp
 cp "$manifest" "$manifest.incremental-backup"
-sed 's/crypto_random\.cpp/crypto_random_renamed.cpp/' \
+sed 's/security_crypto_random\.cpp/security_crypto_random_renamed.cpp/' \
     "$manifest" >"$manifest.incremental-rewritten"
 mv "$manifest.incremental-rewritten" "$manifest"
 run_make source_rename_build global-all
-if archive_has_member Modules/Crypto/crypto.a crypto_random.o || \
-    ! archive_has_member Modules/Crypto/crypto.a crypto_random_renamed.o || \
-    archive_has_member build/archives/Full_Libft.a crypto_random.o || \
-    ! archive_has_member build/archives/Full_Libft.a crypto_random_renamed.o; then
+if archive_has_member Modules/Crypto/crypto.a security_crypto_random.o || \
+    ! archive_has_member Modules/Crypto/crypto.a security_crypto_random_renamed.o || \
+    archive_has_member build/archives/Full_Libft.a security_crypto_random.o || \
+    ! archive_has_member build/archives/Full_Libft.a security_crypto_random_renamed.o; then
     printf '%s\n' 'source rename archive membership is incorrect' >&2
     exit 1
 fi
-mv Modules/Crypto/crypto_random_renamed.cpp Modules/Crypto/crypto_random.cpp
+mv Modules/Security/Crypto/security_crypto_random_renamed.cpp Modules/Security/Crypto/security_crypto_random.cpp
 mv "$manifest.incremental-backup" "$manifest"
 run_make source_restore_build global-all
 
@@ -488,19 +488,19 @@ if [ -z "$opt1_root" ] || [ "$opt1_root" = "$default_config_root" ]; then
     exit 1
 fi
 run_make debug_build global-debug
-debug_object="$default_config_root/debug/Modules/Crypto/crypto_random.o"
-if [ ! -f "$debug_object" ] || [ "$debug_object" = "$release_root/Modules/Crypto/crypto_random.o" ]; then
+debug_object="$default_config_root/debug/Modules/Crypto/security_crypto_random.o"
+if [ ! -f "$debug_object" ] || [ "$debug_object" = "$release_root/Modules/Crypto/security_crypto_random.o" ]; then
     printf '%s\n' 'debug build reused or omitted release objects' >&2
     exit 1
 fi
 run_make test_build tests
-test_object="$default_config_root/test/Modules/Crypto/crypto_random.o"
-if [ ! -f "$test_object" ] || [ "$test_object" = "$release_root/Modules/Crypto/crypto_random.o" ]; then
+test_object="$default_config_root/test/Modules/Crypto/security_crypto_random.o"
+if [ ! -f "$test_object" ] || [ "$test_object" = "$release_root/Modules/Crypto/security_crypto_random.o" ]; then
     printf '%s\n' 'test build reused or omitted release objects' >&2
     exit 1
 fi
 run_make test_debug_build debug-tests
-test_debug_object="$default_config_root/test_debug/Modules/Crypto/crypto_random.o"
+test_debug_object="$default_config_root/test_debug/Modules/Crypto/security_crypto_random.o"
 if [ ! -f "$test_debug_object" ] || [ "$test_debug_object" = "$test_object" ]; then
     printf '%s\n' 'test-debug build reused or omitted incompatible objects' >&2
     exit 1
@@ -509,7 +509,7 @@ run_optional_sanitizer_build asan_build address
 run_optional_sanitizer_build ubsan_build undefined
 
 # Multiple dependency roots in a parallel build must leave unique archives.
-touch Modules/Crypto/crypto_random.hpp Modules/Networking/message_transport.hpp
+touch Modules/Security/Crypto/crypto_random.hpp Modules/Network/Networking/message_transport.hpp
 parallel_jobs=$make_jobs
 make_jobs=32
 run_make parallel32_build global-all
@@ -537,7 +537,7 @@ fi
 exec "$LIBFT_SLOW_COMPILER_REAL" "$@"
 SLOW_COMPILER
 chmod +x "$slow_compiler"
-touch Modules/Basic/basic.hpp
+touch Modules/Core/Basic/basic.hpp
 build_plan interrupted_build_plan "$slow_compiler_make_assignment" global-all
 if ! grep -F '__BUILD_PLAN__|compile|libft|' \
     "$log_directory/interrupted_build_plan.plan" >/dev/null 2>&1; then
@@ -631,10 +631,10 @@ if [ ! -d "$parent_one/build/libft" ] || \
     exit 1
 fi
 if ! find "$parent_one/build/libft" -type f \
-    -path '*/release/Modules/Crypto/crypto_random.o' -print -quit \
+    -path '*/release/Modules/Crypto/security_crypto_random.o' -print -quit \
     | grep . >/dev/null 2>&1 || \
     ! find "$parent_two/build/libft" -type f \
-        -path '*/release/Modules/Crypto/crypto_random.o' -print -quit \
+        -path '*/release/Modules/Crypto/security_crypto_random.o' -print -quit \
         | grep . >/dev/null 2>&1; then
     printf '%s\n' 'concurrent parent builds did not compile in both roots' >&2
     exit 1
@@ -694,7 +694,7 @@ if ! (
 fi
 if [ ! -f "$long_path_checkout/Modules/Crypto/crypto.a" ] || \
     ! archive_has_member "$long_path_checkout/Modules/Crypto/crypto.a" \
-        crypto_random.o; then
+        security_crypto_random.o; then
     printf '%s\n' 'long-path build did not produce a complete Crypto archive' >&2
     exit 1
 fi

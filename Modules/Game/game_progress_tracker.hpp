@@ -3,10 +3,10 @@
 
 #include "game_achievement.hpp"
 #include "game_quest.hpp"
-#include "../Template/map.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Template/map.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 
 class game_progress_tracker

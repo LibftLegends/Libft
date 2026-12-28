@@ -1,9 +1,9 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_behavior_action.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <new>
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 
 thread_local int32_t game_behavior_action::_last_error = FT_ERR_SUCCESS;
 game_behavior_action::game_behavior_action() noexcept

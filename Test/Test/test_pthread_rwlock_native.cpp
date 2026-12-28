@@ -98,7 +98,7 @@ int32_t reject_legacy(pthread_rwlock_t *, const pthread_rwlockattr_t * = ft_null
 #define s_pt_rwlock_tls_state checked_s_pt_rwlock_tls_state
 int32_t checked_strategy_rdunlock(t_pt_rwlock *rwlock);
 int32_t checked_strategy_wrunlock(t_pt_rwlock *rwlock);
-#include "../../Modules/PThread/pthread_rwlock.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_rwlock.cpp"
 #undef pthread_cond_destroy
 #undef pthread_mutex_destroy
 #undef pthread_mutex_lock

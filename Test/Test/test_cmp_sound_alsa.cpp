@@ -135,7 +135,7 @@ static int32_t join_pcm_thread(pthread_t thread, void **)
 # define pthread_join join_pcm_thread
 # define cmp_create_sound_device test_alsa_create_device
 # define ft_sound_device_alsa test_sound_device_alsa
-# include "../../Modules/Compatebility/Compatebility_dumb_sound_linux_alsa.cpp"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_sound_linux_alsa.cpp"
 # undef snd_pcm_open
 # undef snd_pcm_close
 # undef snd_pcm_hw_params_any

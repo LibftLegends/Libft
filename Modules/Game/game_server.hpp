@@ -3,16 +3,16 @@
 
 #include "game_world.hpp"
 #include "game_event.hpp"
-#include "../Networking/websocket_server.hpp"
-#include "../JSon/json.hpp"
-#include "../Template/map.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Network/Networking/websocket_server.hpp"
+#include "../Formats/JSon/json.hpp"
+#include "../Core/Template/map.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 
 typedef int32_t (*game_server_message_callback)(int32_t client_handle,
     const char *message, void *user_data);

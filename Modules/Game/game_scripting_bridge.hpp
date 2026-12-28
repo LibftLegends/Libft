@@ -3,15 +3,15 @@
 
 #include "game_state.hpp"
 #include "game_world.hpp"
-#include "../Scripting/scripting.hpp"
-#include "../Template/function.hpp"
-#include "../Template/map.hpp"
-#include "../Template/vector.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Services/Scripting/scripting.hpp"
+#include "../Core/Template/function.hpp"
+#include "../Core/Template/map.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <cstddef>
 
 class game_script_context

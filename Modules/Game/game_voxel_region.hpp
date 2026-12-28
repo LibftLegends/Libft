@@ -2,10 +2,10 @@
 # define GAME_VOXEL_REGION_HPP
 
 #include "game_voxel_chunk.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Geometry/geometry.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Numerics/Geometry/geometry.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno.hpp"
 #include <stdint.h>
 
 #define GAME_VOXEL_REGION_CHUNKS_X 32

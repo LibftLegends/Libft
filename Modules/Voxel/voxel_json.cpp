@@ -1,10 +1,10 @@
 #include "voxel_api.hpp"
-#include "../Basic/basic.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Compatebility/compatebility_internal.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../System/Compatebility/compatebility_internal.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 #include <fcntl.h>
 #include <cerrno>
 

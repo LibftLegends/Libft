@@ -169,7 +169,7 @@ static BOOL fake_blit(HDC out, int x, int y, int width, int height,
 # define ft_render_platform_set_fullscreen fixture_render_set_fullscreen
 # define ft_render_platform_poll_events fixture_render_poll_events
 # define ft_render_platform_present fixture_render_present
-# include "../../Modules/Compatebility/Compatebility_dumb_render_win32.cpp"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_render_win32.cpp"
 # undef HeapAlloc
 # undef HeapFree
 # undef RegisterClass

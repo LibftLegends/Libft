@@ -1,6 +1,6 @@
 #include "card_game_internal.hpp"
-#include "../Buffer/buffer_endian.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <cstring>
 #include <limits>
 #include <new>

@@ -4,7 +4,7 @@
 # include <cstdint>
 # include <vector>
 # include "card_game.hpp"
-# include "../Scripting/scripting.hpp"
+# include "../Services/Scripting/scripting.hpp"
 
 static const uint32_t FT_CARD_GAME_SCRIPT_MAX_EFFECTS = 64U;
 static const uint32_t FT_CARD_GAME_SCRIPT_MAX_CONTEXT_KEYS = 64U;

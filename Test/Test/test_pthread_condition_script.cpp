@@ -157,7 +157,7 @@ class condition_probe_mutex : public pt_mutex
 #define pthread_cond_timedwait cv_wait
 #define pt_cond_signal cv_signal
 #define pt_cond_broadcast cv_broadcast
-#include "../../Modules/PThread/pthread_condition_variable.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_condition_variable.cpp"
 #undef pt_cond_broadcast
 #undef pt_cond_signal
 #undef pthread_cond_timedwait

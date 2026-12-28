@@ -1,6 +1,6 @@
 #include "card_game_resources.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
 
 card_game_resource_ledger::card_game_resource_ledger() noexcept
     : _initialised_state(FT_CLASS_STATE_UNINITIALISED), _pool_count(0U),

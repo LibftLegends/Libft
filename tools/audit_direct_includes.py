@@ -22,6 +22,11 @@ from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 from functools import lru_cache
 
+if __package__:
+    from .module_families import canonical, module_name as module_name_for_path
+else:
+    from module_families import canonical, module_name as module_name_for_path
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HEADER_EXTENSIONS = {".h", ".hh", ".hpp", ".ipp", ".tpp"}
@@ -83,20 +88,8 @@ def collect_header_files(inputs: Sequence[Path]) -> List[Path]:
             for child in resolved_path.rglob("*"):
                 if child.is_file() and child.suffix.lower() in HEADER_EXTENSIONS:
                     header_files.append(child.resolve())
-    unique_files = sorted({path for path in header_files if REPO_ROOT in path.parents})
+    unique_files = sorted({canonical(path) for path in header_files if REPO_ROOT in path.parents})
     return unique_files
-
-
-def module_name_for_path(path: Path) -> Optional[str]:
-    try:
-        relative_parts = path.resolve().relative_to(REPO_ROOT).parts
-    except ValueError:
-        return None
-    if len(relative_parts) < 2:
-        return None
-    if relative_parts[0] != "Modules":
-        return None
-    return relative_parts[1]
 
 
 def collect_module_dependency_graph(inputs: Sequence[Path]) -> ModuleDependencyGraph:
@@ -277,7 +270,7 @@ def parse_direct_repo_includes(source_path: Path) -> Set[Path]:
         for candidate_path in candidate_paths:
             if candidate_path.exists() and candidate_path.is_file():
                 if candidate_path.suffix.lower() in HEADER_EXTENSIONS:
-                    included_headers.add(candidate_path)
+                    included_headers.add(canonical(candidate_path))
                 break
 
     return included_headers

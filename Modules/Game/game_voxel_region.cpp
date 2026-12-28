@@ -1,19 +1,19 @@
 #include "game_voxel_region.hpp"
-#include "../Basic/basic.hpp"
-#include "../Buffer/buffer_endian.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Compatebility/compatebility_internal.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../File/file_internal.hpp"
-#include "../System_utils/system_utils.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../System/Compatebility/compatebility_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../IO/File/file_internal.hpp"
+#include "../System/System_utils/system_utils.hpp"
 #include <charconv>
 #include <climits>
 #include <cstdio>
 #include <new>
 
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 static constexpr uint32_t GAME_VOXEL_REGION_MAGIC = 0x474D5247U;
 static constexpr uint32_t GAME_VOXEL_REGION_VERSION = 1U;
 static constexpr ft_size_t GAME_VOXEL_REGION_HEADER_PREFIX_SIZE = 4U * sizeof(uint32_t);

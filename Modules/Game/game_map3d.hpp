@@ -4,11 +4,11 @@
 #include <atomic>
 #include <cstddef>
 #include <stdint.h>
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 
 class game_pathfinding;
 

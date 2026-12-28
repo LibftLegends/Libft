@@ -1,6 +1,6 @@
 #include "card_game_resources.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
 #include <algorithm>
 
 struct card_game_snapshot_pool_key

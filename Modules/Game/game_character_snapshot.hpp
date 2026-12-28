@@ -1,7 +1,7 @@
 #ifndef GAME_CHARACTER_SNAPSHOT_HPP
 # define GAME_CHARACTER_SNAPSHOT_HPP
 
-# include "../Basic/basic.hpp"
+# include "../Core/Basic/basic.hpp"
 
 class ft_string;
 class game_character;

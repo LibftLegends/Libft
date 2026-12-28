@@ -2,13 +2,13 @@
 # define GAME_PATHFINDING_HPP
 
 #include "game_map3d.hpp"
-#include "../Template/vector.hpp"
-#include "../Template/graph.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/pthread_internal.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Template/graph.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 
 class game_path_step

@@ -4,7 +4,7 @@
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 # include <stdint.h>
-# include "../Errno/errno.hpp"
+# include "../Core/Errno/errno.hpp"
 
 /* One byte: low nibble is skylight, high nibble is block light. */
 uint8_t voxel_light_pack(uint8_t sky_light, uint8_t block_light) noexcept;

@@ -1,9 +1,9 @@
 #ifndef FT_BEHAVIOR_ACTION_HPP
 # define FT_BEHAVIOR_ACTION_HPP
 
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 
 class game_behavior_action
 {

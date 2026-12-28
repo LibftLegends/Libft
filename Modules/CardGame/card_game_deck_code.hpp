@@ -3,9 +3,9 @@
 
 # include <cstdint>
 # include "card_game_limits.hpp"
-# include "../Basic/basic.hpp"
-# include "../CPP_class/class_string.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/CPP_class/class_string.hpp"
+# include "../Core/Errno/errno.hpp"
 
 static const uint32_t FT_CARD_GAME_DECK_CODE_MAX_ZONES = 8U;
 static const uint32_t FT_CARD_GAME_DECK_CODE_MAX_ENTRIES = 128U;

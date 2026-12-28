@@ -3,8 +3,8 @@
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
-# include "../Template/vector.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Template/vector.hpp"
+# include "../Core/Errno/errno.hpp"
 # include "voxel_lighting.hpp"
 # include <stdint.h>
 

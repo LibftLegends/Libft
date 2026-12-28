@@ -2,9 +2,9 @@
 # define VOXEL_BLOCK_REGISTRY_HPP
 
 # include "voxel_types.hpp"
-# include "../CPP_class/class_string.hpp"
-# include "../Buffer/byte_buffer.hpp"
-# include "../Template/shared_ptr.hpp"
+# include "../Core/CPP_class/class_string.hpp"
+# include "../Memory/Buffer/byte_buffer.hpp"
+# include "../Core/Template/shared_ptr.hpp"
 # include <atomic>
 
 struct voxel_runtime_block

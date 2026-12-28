@@ -1,6 +1,6 @@
 # Module Catalog
 
-Each top-level module is listed below with every `.cpp` and `.hpp` file currently contained within it along with the functions declared or defined there.
+This catalogue predates the family migration. Its headings use the earlier file names. See the [source family index](../Modules/README.md) for current directories and build selectors.
 
 ## API
 

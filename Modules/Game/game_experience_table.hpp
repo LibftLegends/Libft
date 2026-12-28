@@ -1,9 +1,9 @@
 #ifndef GAME_EXPERIENCE_TABLE_HPP
 # define GAME_EXPERIENCE_TABLE_HPP
 
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <cstdint>
 
 class game_experience_table

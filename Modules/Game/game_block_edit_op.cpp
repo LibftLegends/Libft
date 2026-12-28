@@ -1,5 +1,5 @@
 #include "game_block_edit_op.hpp"
-#include "../Buffer/buffer_endian.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
 
 static constexpr ft_size_t GAME_BLOCK_EDIT_RECORD_SIZE = 24U;
 

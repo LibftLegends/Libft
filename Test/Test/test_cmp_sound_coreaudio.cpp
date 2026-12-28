@@ -117,7 +117,7 @@ static OSStatus stop_queue(AudioQueueRef queue, Boolean immediate)
 # define AudioQueueOfflineRender(queue, time, buffer, frames) ((void)(time), (void)(buffer), noErr)
 # define cmp_create_sound_device fixture_create_coreaudio
 # define ft_sound_device_coreaudio fixture_coreaudio
-# include "../../Modules/Compatebility/Compatebility_dumb_sound_macos_coreaudio.cpp"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_sound_macos_coreaudio.cpp"
 # undef AudioQueueNewOutput
 # undef AudioQueueAllocateBuffer
 # undef AudioQueueDispose

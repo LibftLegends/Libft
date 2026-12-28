@@ -4,7 +4,7 @@
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 # include "voxel_config.hpp"
-# include "../CPP_class/class_big_number.hpp"
+# include "../Core/CPP_class/class_big_number.hpp"
 
 class voxel_generation_context
 {

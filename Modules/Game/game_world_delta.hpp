@@ -1,8 +1,8 @@
 #ifndef GAME_WORLD_DELTA_HPP
 # define GAME_WORLD_DELTA_HPP
 
-#include "../Buffer/byte_buffer.hpp"
-#include "../Template/vector.hpp"
+#include "../Memory/Buffer/byte_buffer.hpp"
+#include "../Core/Template/vector.hpp"
 #include <stdint.h>
 
 #define GAME_WORLD_DELTA_PROTOCOL_VERSION 1U

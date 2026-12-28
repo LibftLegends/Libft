@@ -1,10 +1,10 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_equipment.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <new>
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Template/shared_ptr.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Core/Template/shared_ptr.hpp"
 
 thread_local int32_t game_equipment::_last_error = FT_ERR_SUCCESS;
 

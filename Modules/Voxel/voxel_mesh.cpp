@@ -5,9 +5,9 @@
 #include "voxel_lifecycle_guard.hpp"
 
 #include "voxel_api.hpp"
-#include "../Errno/errno.hpp"
+#include "../Core/Errno/errno.hpp"
 #include "../Game/game_voxel_chunk.hpp"
-#include "../Template/vector.hpp"
+#include "../Core/Template/vector.hpp"
 
 static void chunk_mesh_reset_bounds(chunk_mesh &mesh) noexcept
 {

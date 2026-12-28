@@ -3,7 +3,7 @@
 set -eu
 
 make_command=${1:-make}
-source_file='Modules/Basic/basic_memcpy.cpp'
+source_file='Modules/Core/Basic/core_basic_memcpy.cpp'
 backup_file=$(mktemp "${TMPDIR:-/tmp}/libft-progress-source.XXXXXX")
 
 cleanup()
@@ -37,7 +37,7 @@ printf '%s\n' "$build_output"
 printf '%s\n' "$build_output" \
     | grep -F '[BUILD PLAN] 1 source files require rebuilding' >/dev/null
 printf '%s\n' "$build_output" \
-    | grep -F '[LIBFT][Basic] Compiling Modules/Basic/basic_memcpy.cpp (1/1 files completed)' >/dev/null
+    | grep -F '[LIBFT][Basic] Compiling Modules/Core/Basic/core_basic_memcpy.cpp (1/1 files completed)' >/dev/null
 printf '%s\n' "$build_output" \
     | grep -F '1/1 archives completed' >/dev/null
 printf '%s\n' "$build_output" \

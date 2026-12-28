@@ -1,7 +1,7 @@
 #include "card_game_replay.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../File/file_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../IO/File/file_internal.hpp"
 
 static const uint32_t CARD_GAME_REPLAY_MAGIC = 0x43524732U;
 static const uint32_t CARD_GAME_REPLAY_VERSION = 12U;

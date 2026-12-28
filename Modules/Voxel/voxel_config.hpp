@@ -4,7 +4,7 @@
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 # include "voxel_types.hpp"
-# include "../CPP_class/class_string.hpp"
+# include "../Core/CPP_class/class_string.hpp"
 
 class voxel_biome_definition
 {

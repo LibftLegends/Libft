@@ -1,6 +1,6 @@
 #include "card_game_usage_limits.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
 #include <algorithm>
 
 card_game_usage_limit_ledger::card_game_usage_limit_ledger() noexcept

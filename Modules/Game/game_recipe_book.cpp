@@ -1,8 +1,8 @@
 #include "game_recipe_book.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../Basic/limits.hpp"
-#include "../Buffer/buffer_endian.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
 #include <algorithm>
 #include <type_traits>
 

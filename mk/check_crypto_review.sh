@@ -3,10 +3,10 @@
 set -eu
 
 root_directory=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-aead_source="$root_directory/Modules/Crypto/crypto_aead.cpp"
-x25519_source="$root_directory/Modules/Crypto/crypto_x25519.cpp"
-chacha_source="$root_directory/Modules/Crypto/crypto_chacha20.cpp"
-poly1305_source="$root_directory/Modules/Crypto/crypto_poly1305.cpp"
+aead_source="$root_directory/Modules/Security/Crypto/security_crypto_aead.cpp"
+x25519_source="$root_directory/Modules/Security/Crypto/security_crypto_x25519.cpp"
+chacha_source="$root_directory/Modules/Security/Crypto/security_crypto_chacha20.cpp"
+poly1305_source="$root_directory/Modules/Security/Crypto/security_crypto_poly1305.cpp"
 
 require_text()
 {

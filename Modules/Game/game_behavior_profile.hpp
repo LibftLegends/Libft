@@ -1,11 +1,11 @@
 #ifndef FT_BEHAVIOR_PROFILE_HPP
 # define FT_BEHAVIOR_PROFILE_HPP
 
-#include "../Errno/errno.hpp"
-#include "../Template/vector.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include "game_behavior_action.hpp"
 #include <stdint.h>
 

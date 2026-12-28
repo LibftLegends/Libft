@@ -1,6 +1,6 @@
 #include "card_game_choices.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 #include <new>
 

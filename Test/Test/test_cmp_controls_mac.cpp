@@ -61,7 +61,7 @@ static int32_t fixture_key(CGKeyCode key)
 # define ft_dumb_controls_get_mouse_captured() FT_TRUE
 # define ft_dumb_platform_control_is_down fixture_mac_down
 # define ft_dumb_platform_mouse_delta fixture_mac_delta
-# include "../../Modules/Compatebility/Compatebility_dumb_controls_platform_macos.mm"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_controls_platform_macos.mm"
 # undef ft_dumb_platform_mouse_delta
 # undef ft_dumb_platform_control_is_down
 # undef ft_dumb_controls_get_mouse_captured

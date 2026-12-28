@@ -35,7 +35,7 @@ int64_t scripted_now()
 #define ft_this_thread_sleep_until observed_sleep_until
 #define ft_this_thread_yield observed_yield
 #define ft_this_thread_get_id observed_thread_id
-#include "../../Modules/PThread/pthread_this_thread.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_this_thread.cpp"
 #undef ft_this_thread_get_id
 #undef ft_this_thread_yield
 #undef ft_this_thread_sleep_until

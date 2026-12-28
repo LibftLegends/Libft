@@ -1,5 +1,5 @@
 #include "card_game_collection.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 static uint64_t card_game_collection_random(uint64_t *random_state) noexcept
 {

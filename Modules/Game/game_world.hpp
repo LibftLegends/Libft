@@ -2,11 +2,11 @@
 # define GAME_WORLD_HPP
 
 #include "game_event_scheduler.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno.hpp"
 #include "game_pathfinding.hpp"
-#include "../CPP_class/class_string.hpp"
+#include "../Core/CPP_class/class_string.hpp"
 #include "game_world_replay.hpp"
 #include "game_economy_table.hpp"
 #include "game_crafting.hpp"

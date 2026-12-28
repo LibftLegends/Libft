@@ -3,8 +3,8 @@
 
 # include <cstdint>
 # include <vector>
-# include "../Basic/basic.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/Errno/errno.hpp"
 # include "card_game_limits.hpp"
 
 static const uint32_t FT_CARD_GAME_MAX_EFFECTS = 256U;

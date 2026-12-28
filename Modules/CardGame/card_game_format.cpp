@@ -1,8 +1,8 @@
 #include "card_game_format.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../Crypto/crypto_primitives.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Security/Crypto/crypto_primitives.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
 #include <algorithm>
 
 struct card_game_format_hash_batch

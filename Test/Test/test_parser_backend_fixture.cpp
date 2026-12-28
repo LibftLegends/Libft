@@ -153,7 +153,7 @@ int32_t probe_http_post_body(const char *host, const char *path, const char *dat
 #define cmp_file_descriptor_size probe_cmp_file_descriptor_size
 #define http_get_body probe_http_get_body
 #define http_post_body probe_http_post_body
-#include "../../Modules/Parser/parser_document_backend.cpp"
+#include "../../Modules/Text/Parser/text_parser_document_backend.cpp"
 #undef ft_document_source
 #undef ft_document_sink
 #undef ft_file_document_source

@@ -1,13 +1,13 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_item.hpp"
 #include "game_inventory.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/pthread.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/pthread.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <functional>
 #include <new>
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 
 thread_local int32_t game_item_modifier::_last_error = FT_ERR_SUCCESS;
 thread_local int32_t game_item::_last_error = FT_ERR_SUCCESS;

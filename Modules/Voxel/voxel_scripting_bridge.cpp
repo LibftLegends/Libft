@@ -5,12 +5,12 @@
 
 #include "voxel_lifecycle_guard.hpp"
 
-#include "../Basic/basic.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno.hpp"
-#include "../Template/function.hpp"
-#include "../Template/vector.hpp"
-#include "../File/file_utils.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Template/function.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../IO/File/file_utils.hpp"
 
 struct voxel_script_execution_context
 {

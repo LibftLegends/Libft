@@ -3,6 +3,15 @@
 FullLibft collects the project's reusable C and C++ helper modules under a single build.
 Each module below has a short purpose statement to clarify its role in the tree.
 
+## Source families
+
+Browse the [family index](Modules/README.md) or start with the
+[architecture and migration plan](Docs/code_first_game_engine_architecture.md).
+The module ID is stable across source moves. From this directory, `make Formats`
+builds all format archives and `make Formats/BMP` or `make BMP` selects the BMP
+archive alone. Consumers can continue to use `Modules/BMP/bmp.hpp`. New code
+can include `Modules/Formats/BMP/bmp.hpp`. The archive remains `Modules/BMP/bmp.a`.
+
 ## Campus builds
 
 Run `make -j1 campus` for normal and analytics builds, `make -j1 campus-analytics`

@@ -10,6 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import DefaultDict, Dict, Iterable, Mapping, Sequence, Set, Tuple
 
+if __package__:
+    from .module_families import canonical
+else:
+    from module_families import canonical
+
 
 SOURCE_EXTENSIONS: Set[str] = {
     ".c",
@@ -22,7 +27,7 @@ SOURCE_EXTENSIONS: Set[str] = {
     ".ipp",
 }
 
-EXCLUDED_DIRS: Set[str] = {"Docs", "tools", ".git"}
+EXCLUDED_DIRS: Set[str] = {"Docs", "tools", "build", ".git"}
 
 CONTROL_KEYWORDS: Set[str] = {
     "if",
@@ -59,7 +64,7 @@ def collect_source_files(root: Path) -> Sequence[Path]:
             continue
         if path.suffix.lower() not in SOURCE_EXTENSIONS:
             continue
-        if EXCLUDED_DIRS & set(path.parts):
+        if EXCLUDED_DIRS & set(path.relative_to(root).parts) or canonical(path) != path:
             continue
         files.append(path)
     return sorted(files)

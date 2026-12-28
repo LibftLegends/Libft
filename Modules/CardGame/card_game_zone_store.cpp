@@ -1,6 +1,6 @@
 #include "card_game_zone_store.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 
 card_game_zone_store::card_game_zone_store() noexcept

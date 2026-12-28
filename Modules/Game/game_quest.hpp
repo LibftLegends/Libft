@@ -1,14 +1,14 @@
 #ifndef GAME_QUEST_HPP
 # define GAME_QUEST_HPP
 
-#include "../CPP_class/class_string.hpp"
-#include "../Template/vector.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Template/vector.hpp"
 #include "game_item.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 
 class game_quest

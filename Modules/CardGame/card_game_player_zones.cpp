@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 int32_t card_game_engine::get_player_health(uint32_t player_id,
     uint32_t *health) const noexcept

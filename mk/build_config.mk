@@ -60,56 +60,9 @@ else
     RMDIR  = rm -rf
 endif
 
-SUBDIRS := Modules/Basic \
-           Modules/BMP \
-           Modules/Advanced \
-           Modules/Compatebility \
-           Modules/Debug \
-           Modules/Errno \
-           Modules/CMA \
-           Modules/SCMA \
-           Modules/GetNextLine \
-           Modules/DUMB \
-           Modules/Math \
-           Modules/Geometry \
-           Modules/System_utils \
-           Modules/Printf \
-           Modules/ReadLine \
-           Modules/Regex \
-           Modules/PThread \
-           Modules/Threading \
-           Modules/CPP_class \
-           Modules/Template \
-           Modules/Buffer \
-           Modules/CLI \
-           Modules/Command \
-           Modules/Config \
-           Modules/CrossProcess \
-           Modules/Compression \
-           Modules/CSV \
-           Modules/Encryption \
-           Modules/Crypto \
-           Modules/Encoding \
-           Modules/RNG \
-           Modules/JSon \
-           Modules/YAML \
-           Modules/File \
-           Modules/HTML \
-           Modules/Time \
-           Modules/Filesystem \
-           Modules/XML \
-           Modules/Storage \
-           Modules/Networking \
-           Modules/URI \
-           Modules/API \
-           Modules/Application \
-           Modules/Observability \
-           Modules/Sink \
-           Modules/Logger \
-           Modules/Parser \
-           Modules/Game \
-           Modules/Voxel \
-           Modules/GPGR
+# Derive source directories from the same map used by the global graph.
+include $(dir $(lastword $(MAKEFILE_LIST)))module_families.mk
+SUBDIRS := $(foreach leaf,$(LIBFT_MAPPED_MODULES),Modules/$(LIBFT_PATH_$(leaf)))
 
 LIB_BASES := \
   Modules/Basic/Basic \

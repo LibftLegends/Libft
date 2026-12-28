@@ -4,8 +4,8 @@
 # include <cstdint>
 # include "card_game.hpp"
 # include "card_game_limits.hpp"
-# include "../Basic/basic.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/Errno/errno.hpp"
 
 static const uint32_t FT_CARD_GAME_MAX_REPLAY_EVENTS =
     FT_CARD_GAME_MAX_EVENT_RECORDS;

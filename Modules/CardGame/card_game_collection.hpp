@@ -2,8 +2,8 @@
 # define CARD_GAME_COLLECTION_HPP
 
 # include <cstdint>
-# include "../Basic/basic.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/Errno/errno.hpp"
 
 static const uint32_t FT_CARD_GAME_MAX_SET_ENTRIES = 512U;
 static const uint32_t FT_CARD_GAME_MAX_PRODUCTS = 64U;

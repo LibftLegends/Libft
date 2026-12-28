@@ -4,7 +4,7 @@
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 # include "voxel_generation.hpp"
-# include "../Buffer/byte_buffer.hpp"
+# include "../Memory/Buffer/byte_buffer.hpp"
 
 class game_voxel_region;
 

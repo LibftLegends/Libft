@@ -1,15 +1,15 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_pathfinding.hpp"
-#include "../Printf/printf.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../IO/Printf/printf.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <new>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Template/vector.hpp"
-#include "../Template/unordered_map.hpp"
-#include "../Template/priority_queue.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Template/unordered_map.hpp"
+#include "../Core/Template/priority_queue.hpp"
 
 static ft_size_t distance_component(ft_size_t left_value, ft_size_t right_value)
 {

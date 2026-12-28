@@ -1,6 +1,6 @@
 #include "card_game_deck_code.hpp"
-#include "../Encoding/encoding_internal.hpp"
-#include "../Crypto/crypto_primitives.hpp"
+#include "../Text/Encoding/encoding_internal.hpp"
+#include "../Security/Crypto/crypto_primitives.hpp"
 #include <algorithm>
 
 static int32_t deck_code_write_u32(uint8_t *output, uint32_t capacity,

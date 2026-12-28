@@ -1,54 +1,54 @@
 Networking_TARGET := networking.a
 Networking_DEBUG_TARGET := networking_debug.a
 
-Networking_SOURCES := networking_socket_class.cpp \
-        networking_send_utils.cpp \
-        networking.cpp \
-        networking_dns_resolver.cpp \
-        networking_setup_server.cpp \
-        networking_setup_client.cpp \
-        networking_setup_udp.cpp \
-        networking_udp_event_loop.cpp \
-        networking_socket_wrapper_functions.cpp \
-        networking_socket_handle.cpp \
-        networking_ssl_wrapper.cpp \
-        networking_tls_aead.cpp \
-        networking_quic_experimental.cpp \
-        networking_message_transport.cpp \
-        networking_secure_channel.cpp \
-        networking_handshake.cpp \
-        networking_simulator.cpp \
-        networking_nat_traversal.cpp \
-        networking_replication_protocol.cpp \
-        networking_replication_revision_tracker.cpp \
-        networking_replication_apply_budget.cpp \
-        networking_replication_client.cpp \
-        networking_replication_retention_window.cpp \
-        networking_nonblocking.cpp \
-        networking_event_loop.cpp \
-        networking_http_client.cpp \
-        networking_http2_client.cpp \
-        networking_http_server.cpp \
-        networking_websocket_client.cpp \
-        networking_websocket_server.cpp \
-        networking_socket_config_thread_safety.cpp
+Networking_SOURCES := network_networking_socket_class.cpp \
+        network_networking_send_utils.cpp \
+        network_networking.cpp \
+        network_networking_dns_resolver.cpp \
+        network_networking_setup_server.cpp \
+        network_networking_setup_client.cpp \
+        network_networking_setup_udp.cpp \
+        network_networking_udp_event_loop.cpp \
+        network_networking_socket_wrapper_functions.cpp \
+        network_networking_socket_handle.cpp \
+        network_networking_ssl_wrapper.cpp \
+        network_networking_tls_aead.cpp \
+        network_networking_quic_experimental.cpp \
+        network_networking_message_transport.cpp \
+        network_networking_secure_channel.cpp \
+        network_networking_handshake.cpp \
+        network_networking_simulator.cpp \
+        network_networking_nat_traversal.cpp \
+        network_networking_replication_protocol.cpp \
+        network_networking_replication_revision_tracker.cpp \
+        network_networking_replication_apply_budget.cpp \
+        network_networking_replication_client.cpp \
+        network_networking_replication_retention_window.cpp \
+        network_networking_nonblocking.cpp \
+        network_networking_event_loop.cpp \
+        network_networking_http_client.cpp \
+        network_networking_http2_client.cpp \
+        network_networking_http_server.cpp \
+        network_networking_websocket_client.cpp \
+        network_networking_websocket_server.cpp \
+        network_networking_socket_config_thread_safety.cpp
 
 ifeq ($(OS),Windows_NT)
-    Networking_SOURCES += networking_select.cpp
+    Networking_SOURCES += network_networking_select.cpp
 else
     UNAME_S := $(shell uname -s)
     ifeq ($(UNAME_S),Linux)
-        Networking_SOURCES += networking_epoll.cpp
+        Networking_SOURCES += network_networking_epoll.cpp
     else ifeq ($(UNAME_S),Darwin)
-        Networking_SOURCES += networking_kqueue.cpp
+        Networking_SOURCES += network_networking_kqueue.cpp
     else ifeq ($(UNAME_S),FreeBSD)
-        Networking_SOURCES += networking_kqueue.cpp
+        Networking_SOURCES += network_networking_kqueue.cpp
     else ifeq ($(UNAME_S),NetBSD)
-        Networking_SOURCES += networking_kqueue.cpp
+        Networking_SOURCES += network_networking_kqueue.cpp
     else ifeq ($(UNAME_S),OpenBSD)
-        Networking_SOURCES += networking_kqueue.cpp
+        Networking_SOURCES += network_networking_kqueue.cpp
     else
-        Networking_SOURCES += networking_select.cpp
+        Networking_SOURCES += network_networking_select.cpp
     endif
 endif
 

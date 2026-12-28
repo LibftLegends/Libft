@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 static ft_bool card_game_command_request_ids_unique(uint64_t *begin,
     uint64_t *end) noexcept

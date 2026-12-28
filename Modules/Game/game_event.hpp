@@ -1,11 +1,11 @@
 #ifndef GAME_EVENT_HPP
 # define GAME_EVENT_HPP
 
-#include "../Template/function.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Template/function.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 
 class game_world;
 

@@ -70,7 +70,7 @@ int32_t install_value(pthread_key_t key, const void *value)
 #define pthread_key_create install_key
 #define pthread_setspecific install_value
 #define std runtime
-#include "../../Modules/PThread/pthread_lock_tracking.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_lock_tracking.cpp"
 #undef std
 #undef pthread_setspecific
 #undef pthread_key_create

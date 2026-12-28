@@ -4,7 +4,7 @@
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 # include <stdint.h>
-# include "../Errno/errno.hpp"
+# include "../Core/Errno/errno.hpp"
 
 typedef ft_bool (*voxel_shadow_solid_lookup_fn)(void *user_data,
     int32_t world_x, int32_t world_y, int32_t world_z) noexcept;

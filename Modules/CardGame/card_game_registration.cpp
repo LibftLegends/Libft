@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 
 static uint32_t card_game_card_bucket(uint32_t card_id,

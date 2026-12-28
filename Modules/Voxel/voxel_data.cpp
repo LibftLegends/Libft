@@ -1,14 +1,14 @@
 #include <stdint.h>
-#include "../Basic/class_nullptr.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
 #include "voxel_api.hpp"
 
 #ifdef GAME_USE_VOXEL_REGION_BACKEND
 
 #include "voxel_lifecycle_guard.hpp"
 
-#include "../Errno/errno.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../RNG/rng.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Numerics/RNG/rng.hpp"
 #include "../Game/game_voxel_chunk.hpp"
 #include "voxel_internal.hpp"
 #include "voxel_block_registry.hpp"

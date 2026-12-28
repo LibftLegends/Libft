@@ -112,7 +112,7 @@ static void fake_translate(Display *display, Window src, Window root,
 # define ft_dumb_platform_control_is_down fixture_down
 # define ft_dumb_platform_mouse_delta fixture_delta
 # define ft_dumb_platform_poll_x11 fixture_poll
-# include "../../Modules/Compatebility/Compatebility_dumb_controls_linux_x11.cpp"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_controls_linux_x11.cpp"
 # undef ft_dumb_platform_poll_x11
 # undef ft_dumb_platform_mouse_delta
 # undef ft_dumb_platform_control_is_down

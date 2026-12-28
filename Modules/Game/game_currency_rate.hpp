@@ -1,10 +1,10 @@
 #ifndef FT_CURRENCY_RATE_HPP
 # define FT_CURRENCY_RATE_HPP
 
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 
 class game_currency_rate

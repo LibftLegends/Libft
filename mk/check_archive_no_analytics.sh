@@ -9,7 +9,7 @@ if [ -z "$archive_path" ] || [ ! -f "$archive_path" ]; then
 fi
 
 analytics_members="$(ar t "$archive_path" | \
-    grep -E '(^|/)analytics([_.]|$)' || true)"
+    grep -E '(^|/)(diagnostics_)?analytics([_.]|$)' || true)"
 if [ -n "$analytics_members" ]; then
     printf 'analytics objects leaked into normal archive: %s\n' \
         "$archive_path" >&2

@@ -72,7 +72,7 @@ FT_TEST(test_debug_symbolize_address_reports_symbol_and_location)
         location_buffer, sizeof(location_buffer));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, error_code);
     FT_ASSERT(ft_strstr(symbol_buffer, "dbg_print_stack_trace") != ft_nullptr);
-    FT_ASSERT(ft_strstr(location_buffer, "debug.cpp") != ft_nullptr);
+    FT_ASSERT(ft_strstr(location_buffer, "diagnostics_debug.cpp") != ft_nullptr);
     return (1);
 }
 
@@ -107,7 +107,7 @@ FT_TEST(test_debug_symbolize_address_handles_cached_and_dll_frames_concurrently)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, cmp_stack_trace_symbolize_address(address, symbol, sizeof(symbol),
         location, sizeof(location)));
     FT_ASSERT(ft_strstr(symbol, "dbg_print_stack_trace") != ft_nullptr);
-    FT_ASSERT(location[0] == '\0' || ft_strstr(location, "debug.cpp") != ft_nullptr);
+    FT_ASSERT(location[0] == '\0' || ft_strstr(location, "diagnostics_debug.cpp") != ft_nullptr);
 
     std::atomic<uint32_t> failures{0};
     auto read_repeatedly = [&]()

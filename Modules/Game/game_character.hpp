@@ -1,7 +1,7 @@
 #ifndef GAME_CHARACTER_HPP
 # define GAME_CHARACTER_HPP
 
-#include "../Template/map.hpp"
+#include "../Core/Template/map.hpp"
 #include "game_quest.hpp"
 #include "game_achievement.hpp"
 #include "game_reputation.hpp"
@@ -13,9 +13,9 @@
 #include "game_equipment.hpp"
 #include "game_experience_table.hpp"
 #include "game_resistance.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <cstdint>
 #include <string>
 

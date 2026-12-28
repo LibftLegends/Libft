@@ -1,6 +1,6 @@
 #include "game_character.hpp"
-#include "../Errno/errno.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 struct game_character::counter_metric
 {

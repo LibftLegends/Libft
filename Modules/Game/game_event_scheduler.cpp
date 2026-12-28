@@ -1,20 +1,20 @@
-#include "../PThread/pthread_internal.hpp"
+#include "../Concurrency/PThread/pthread_internal.hpp"
 #include "game_event_scheduler.hpp"
-#include "../JSon/json.hpp"
-#include "../CMA/CMA.hpp"
-#include "../Printf/printf.hpp"
-#include "../System_utils/system_utils.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../Template/move.hpp"
+#include "../Formats/JSon/json.hpp"
+#include "../Memory/CMA/CMA.hpp"
+#include "../IO/Printf/printf.hpp"
+#include "../System/System_utils/system_utils.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Core/Template/move.hpp"
 #include <cstdio>
 #include <charconv>
 #include <new>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../Template/priority_queue.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../Template/vector.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Core/Template/priority_queue.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/Template/vector.hpp"
 #include "game_event.hpp"
 
 thread_local int32_t game_event_scheduler::_last_error = FT_ERR_SUCCESS;

@@ -2,11 +2,11 @@
 # define GAME_EQUIPMENT_HPP
 
 #include "game_item.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <cstdint>
 
 enum game_equipment_slot

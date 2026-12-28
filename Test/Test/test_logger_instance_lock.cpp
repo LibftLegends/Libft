@@ -125,7 +125,7 @@ void reset_metrics()
 #define logger_configure_remote(host, port, use_tcp) ((void)(host), (void)(port), (void)(use_tcp), reject_adapter())
 #define logger_configure_file(path, max_size) ((void)(path), (void)(max_size), reject_adapter())
 #define logger_probe_remote_health() (reject_adapter())
-#include "../../Modules/Logger/logger.cpp"
+#include "../../Modules/Diagnostics/Logger/diagnostics_logger.cpp"
 #undef pt_recursive_mutex
 #undef pthread_mutex_lock
 #undef logger_begin_runtime_close

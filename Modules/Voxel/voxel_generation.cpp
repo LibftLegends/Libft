@@ -8,7 +8,7 @@
 #include "voxel_lifecycle_guard.hpp"
 
 #include "voxel_internal.hpp"
-#include "../Errno/errno.hpp"
+#include "../Core/Errno/errno.hpp"
 #include "../Game/game_voxel_chunk.hpp"
 #include "../Game/game_voxel_region.hpp"
 

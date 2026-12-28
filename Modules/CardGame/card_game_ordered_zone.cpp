@@ -1,8 +1,8 @@
 #include "card_game_ordered_zone.hpp"
 #include "card_game_rng.hpp"
 
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 static_assert(FT_CARD_GAME_MAX_CARDS > 0U
     && FT_CARD_GAME_MAX_CARDS <= UINT8_MAX + 1U

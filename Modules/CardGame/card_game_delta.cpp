@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 static ft_bool card_game_host_intents_equal(
     const card_game_host_intent_record &left,

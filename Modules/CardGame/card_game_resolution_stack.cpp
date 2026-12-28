@@ -1,8 +1,8 @@
 #include "card_game_resolution_stack.hpp"
 
-#include "../Basic/class_nullptr.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../CMA/CMA.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Memory/CMA/CMA.hpp"
 #include <algorithm>
 
 card_game_resolution_stack::card_game_resolution_stack() noexcept

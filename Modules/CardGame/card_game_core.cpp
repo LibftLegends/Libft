@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 card_game_snapshot::card_game_snapshot() noexcept
     : format_version(0U), state_sequence(0U), player_count(0U),

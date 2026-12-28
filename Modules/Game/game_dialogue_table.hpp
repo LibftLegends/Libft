@@ -3,11 +3,11 @@
 
 #include "game_dialogue_line.hpp"
 #include "game_dialogue_script.hpp"
-#include "../Template/map.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
-#include "../Template/shared_ptr.hpp"
+#include "../Core/Template/map.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Core/Template/shared_ptr.hpp"
 #include <stdint.h>
 
 class game_dialogue_table

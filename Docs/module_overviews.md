@@ -1,5 +1,7 @@
 # Module Overviews
 
+See the [source family index](../Modules/README.md) for current directories and build selectors.
+
 Libft exposes a large surface area with many cooperating modules. This document summarizes the purpose of each subsystem, key invariants the implementation relies on, and the error-reporting conventions callers must follow. Each section points back to headers in the repository and highlights the macros or hooks that change behaviour at compile time.
 
 ## Libft (core C utilities)

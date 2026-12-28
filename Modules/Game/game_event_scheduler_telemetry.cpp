@@ -1,11 +1,11 @@
 #include "game_event_scheduler_telemetry.hpp"
-#include "../Observability/observability_game_metrics.hpp"
-#include "../Errno/errno.hpp"
-#include "../Basic/class_nullptr.hpp"
+#include "../Diagnostics/Observability/observability_game_metrics.hpp"
+#include "../Core/Errno/errno.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
 #include <limits>
-#include "../Basic/limits.hpp"
-#include "../PThread/mutex.hpp"
-#include "../PThread/recursive_mutex.hpp"
+#include "../Core/Basic/limits.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
 #include "game_event.hpp"
 
 static constexpr int64_t NANOSECONDS_PER_SECOND = 1000000000;

@@ -1,12 +1,12 @@
 #ifndef GAME_VOXEL_CHUNK_HPP
 # define GAME_VOXEL_CHUNK_HPP
 
-#include "../Buffer/byte_buffer.hpp"
-#include "../Basic/basic.hpp"
-#include "../Errno/errno.hpp"
+#include "../Memory/Buffer/byte_buffer.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Core/Errno/errno.hpp"
 #include "game_block_edit_op.hpp"
 #include "game_world_delta.hpp"
-#include "../PThread/pthread.hpp"
+#include "../Concurrency/PThread/pthread.hpp"
 #include <stdint.h>
 
 #define GAME_VOXEL_CHUNK_WIDTH 16

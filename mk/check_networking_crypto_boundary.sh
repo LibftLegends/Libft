@@ -2,14 +2,14 @@
 
 set -eu
 
-core_sources="Modules/Networking/networking_message_transport.cpp
-Modules/Networking/networking_secure_channel.cpp
-Modules/Networking/networking_handshake.cpp
-Modules/Networking/networking_replication_protocol.cpp
-Modules/Networking/networking_replication_revision_tracker.cpp
-Modules/Networking/networking_replication_apply_budget.cpp
-Modules/Networking/networking_replication_client.cpp
-Modules/Networking/networking_replication_retention_window.cpp"
+core_sources="Modules/Network/Networking/network_networking_message_transport.cpp
+Modules/Network/Networking/network_networking_secure_channel.cpp
+Modules/Network/Networking/network_networking_handshake.cpp
+Modules/Network/Networking/network_networking_replication_protocol.cpp
+Modules/Network/Networking/network_networking_replication_revision_tracker.cpp
+Modules/Network/Networking/network_networking_replication_apply_budget.cpp
+Modules/Network/Networking/network_networking_replication_client.cpp
+Modules/Network/Networking/network_networking_replication_retention_window.cpp"
 
 for source_path in $core_sources; do
     if [ ! -f "$source_path" ]; then
@@ -25,7 +25,7 @@ for source_path in $core_sources; do
 done
 
 crypto_dependency="$(grep -R -E -i 'Networking/|\.\./Networking' \
-    Modules/Crypto --include='*.cpp' --include='*.hpp' || true)"
+    Modules/Security/Crypto --include='*.cpp' --include='*.hpp' || true)"
 if [ -n "$crypto_dependency" ]; then
     printf '%s\n' 'Networking dependency leaked into Crypto module:' >&2
     printf '%s\n' "$crypto_dependency" >&2

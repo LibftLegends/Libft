@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 
 int32_t card_game_engine::find_host_intent_definition(uint32_t type_id,

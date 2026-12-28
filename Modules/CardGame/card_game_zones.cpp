@@ -1,5 +1,5 @@
 #include "card_game_internal.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 
 int32_t card_game_engine::zone_push_top(uint32_t player_id,
     uint32_t zone_id, uint32_t card_id, uint32_t *instance_id) noexcept

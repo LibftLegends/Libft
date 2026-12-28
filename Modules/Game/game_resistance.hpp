@@ -1,9 +1,9 @@
 #ifndef GAME_RESISTANCE_HPP
 # define GAME_RESISTANCE_HPP
 
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 
 class game_resistance
 {

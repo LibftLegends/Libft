@@ -143,8 +143,8 @@ struct held_worker
 # define clock_gettime join_clock
 # define pthread_timedjoin_np join_deadline
 #endif
-#include "../../Modules/PThread/pthread_thread_join.cpp"
-#include "../../Modules/PThread/pthread_thread_detach.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_thread_join.cpp"
+#include "../../Modules/Concurrency/PThread/concurrency_pthread_thread_detach.cpp"
 #undef pthread_timedjoin_np
 #undef clock_gettime
 #undef WaitForSingleObject

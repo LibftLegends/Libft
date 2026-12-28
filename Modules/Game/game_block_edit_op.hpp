@@ -1,7 +1,7 @@
 #ifndef GAME_BLOCK_EDIT_OP_HPP
 # define GAME_BLOCK_EDIT_OP_HPP
 
-#include "../Buffer/byte_buffer.hpp"
+#include "../Memory/Buffer/byte_buffer.hpp"
 #include <stdint.h>
 
 /*

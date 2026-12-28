@@ -5,11 +5,11 @@
 #include "game_character.hpp"
 #include "game_inventory.hpp"
 #include "game_pathfinding.hpp"
-#include "../Template/shared_ptr.hpp"
-#include "../CPP_class/class_string.hpp"
-#include "../Basic/class_nullptr.hpp"
-#include "../Template/vector.hpp"
-#include "../Template/function.hpp"
+#include "../Core/Template/shared_ptr.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Basic/class_nullptr.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Core/Template/function.hpp"
 #include <stdint.h>
 
 class game_world_replay_session

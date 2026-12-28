@@ -3,10 +3,10 @@
 
 #include "game_region_definition.hpp"
 #include "game_world_region.hpp"
-#include "../Template/map.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/Template/map.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 
 class game_world_registry

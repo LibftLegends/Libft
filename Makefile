@@ -364,9 +364,9 @@ crypto-assembly-review:
 	@mkdir -p build/crypto-review
 	@printf 'CXX=%s\nCOMPILE_FLAGS=%s\n' '$(CXX)' '$(COMPILE_FLAGS)' \
 		> build/crypto-review/compiler.txt
-	@$(CXX) $(COMPILE_FLAGS) -I. -S Modules/Crypto/crypto_aead.cpp \
+	@$(CXX) $(COMPILE_FLAGS) -I. -S Modules/Security/Crypto/security_crypto_aead.cpp \
 		-o build/crypto-review/crypto_aead.s
-	@$(CXX) $(COMPILE_FLAGS) -I. -S Modules/Crypto/crypto_x25519.cpp \
+	@$(CXX) $(COMPILE_FLAGS) -I. -S Modules/Security/Crypto/security_crypto_x25519.cpp \
 		-o build/crypto-review/crypto_x25519.s
 	@$(CXX) --version >> build/crypto-review/compiler.txt
 

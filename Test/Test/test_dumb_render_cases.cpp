@@ -7,7 +7,7 @@
 #define ft_render_platform_present test_ft_render_platform_present
 #define ft_render_platform_set_fullscreen test_ft_render_platform_set_fullscreen
 #define ft_render_platform_get_primary_screen_size test_ft_render_platform_get_primary_screen_size
-#include "../../Modules/DUMB/dumb_render.cpp"
+#include "../../Modules/Backends/DUMB/backends_dumb_render.cpp"
 #undef ft_render_window
 #undef ft_render_get_primary_screen_size
 #undef ft_render_platform_create_window

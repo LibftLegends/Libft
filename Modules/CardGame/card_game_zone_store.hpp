@@ -4,8 +4,8 @@
 # include <cstdint>
 # include "card_game_ordered_zone.hpp"
 # include "card_game_limits.hpp"
-# include "../Basic/basic.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/Errno/errno.hpp"
 
 struct card_game_zone_store_definition
 {

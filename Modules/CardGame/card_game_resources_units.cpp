@@ -1,5 +1,5 @@
 #include "card_game_resources.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
 #include <algorithm>
 
 int32_t card_game_resource_ledger::add_units(uint32_t owner_id,

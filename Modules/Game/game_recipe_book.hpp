@@ -1,8 +1,8 @@
 #ifndef GAME_RECIPE_BOOK_HPP
 # define GAME_RECIPE_BOOK_HPP
 
-#include "../Template/vector.hpp"
-#include "../Buffer/byte_buffer.hpp"
+#include "../Core/Template/vector.hpp"
+#include "../Memory/Buffer/byte_buffer.hpp"
 #include <stdint.h>
 
 #define GAME_RECIPE_BOOK_FORMAT_VERSION 1U

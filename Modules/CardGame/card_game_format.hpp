@@ -4,8 +4,8 @@
 # include <cstdint>
 # include "card_game_deck_code.hpp"
 # include "card_game_limits.hpp"
-# include "../Basic/basic.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/Errno/errno.hpp"
 
 static const uint32_t FT_CARD_GAME_FORMAT_MAX_LEGAL_CARDS = 65536U;
 static const uint32_t FT_CARD_GAME_FORMAT_MAX_BAN_ENTRIES = 4096U;

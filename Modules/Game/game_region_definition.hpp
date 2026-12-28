@@ -1,10 +1,10 @@
 #ifndef FT_REGION_DEFINITION_HPP
 # define FT_REGION_DEFINITION_HPP
 
-#include "../CPP_class/class_string.hpp"
-#include "../Basic/basic.hpp"
-#include "../PThread/recursive_mutex.hpp"
-#include "../PThread/mutex.hpp"
+#include "../Core/CPP_class/class_string.hpp"
+#include "../Core/Basic/basic.hpp"
+#include "../Concurrency/PThread/recursive_mutex.hpp"
+#include "../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 
 class game_region_definition

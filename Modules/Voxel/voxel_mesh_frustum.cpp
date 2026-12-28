@@ -4,8 +4,8 @@
 
 #include <stdint.h>
 #include "../Game/game_voxel_chunk.hpp"
-#include "../Geometry/geometry_3d.hpp"
-#include "../Math/vector3.hpp"
+#include "../Numerics/Geometry/geometry_3d.hpp"
+#include "../Numerics/Math/vector3.hpp"
 
 static ft_bool chunk_mesh_intersect_chunk_box(const geometry_frustum &frustum,
     double minimum_x, double minimum_y, double minimum_z,

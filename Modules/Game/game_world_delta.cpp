@@ -1,9 +1,9 @@
 #include "game_world_delta.hpp"
 #include "game_voxel_chunk.hpp"
-#include "../Buffer/buffer_endian.hpp"
-#include "../Buffer/byte_buffer_internal.hpp"
-#include "../Errno/errno_internal.hpp"
-#include "../PThread/pthread.hpp"
+#include "../Memory/Buffer/buffer_endian.hpp"
+#include "../Memory/Buffer/byte_buffer_internal.hpp"
+#include "../Core/Errno/errno_internal.hpp"
+#include "../Concurrency/PThread/pthread.hpp"
 
 static uint32_t game_world_delta_snapshot_checksum(const uint8_t *data,
     ft_size_t size) noexcept

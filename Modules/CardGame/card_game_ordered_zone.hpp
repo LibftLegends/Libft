@@ -2,8 +2,8 @@
 # define CARD_GAME_ORDERED_ZONE_HPP
 
 # include <cstdint>
-# include "../Basic/basic.hpp"
-# include "../Errno/errno.hpp"
+# include "../Core/Basic/basic.hpp"
+# include "../Core/Errno/errno.hpp"
 # include "card_game_limits.hpp"
 
 struct card_game_zone_entry

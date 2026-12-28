@@ -146,7 +146,7 @@ ft_dumb_keyboard_layout fixture_layout()
 # define ft_dumb_controls_win32_unregister_capture_window test_dumb_unregister_capture_window
 # define ft_dumb_platform_control_is_down test_dumb_control_is_down
 # define ft_dumb_platform_mouse_delta test_dumb_mouse_delta
-# include "../../Modules/Compatebility/Compatebility_dumb_controls_win32.cpp"
+# include "../../Modules/System/Compatebility/system_Compatebility_dumb_controls_win32.cpp"
 # undef ClipCursor
 # undef SetCapture
 # undef ReleaseCapture
