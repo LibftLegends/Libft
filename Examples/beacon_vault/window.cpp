@@ -1,4 +1,4 @@
-#include "view.hpp"
+#include "menu.hpp"
 #include "../graphics_renderer/window/present.hpp"
 #include "../../Modules/Backends/DUMB/controls.hpp"
 #include <algorithm>
@@ -13,29 +13,7 @@ static ft_bool select_option(vault &room, vault_menu &menu, const char *path) no
         menu.selection = (menu.selection + 1U) % 5U;
     if (!ft_dumb_control_was_pressed(FT_DUMB_CONTROL_CONFIRM))
         return (FT_FALSE);
-    if (menu.selection == 4U)
-        return (FT_TRUE);
-    if (menu.selection == 0U)
-        menu.open = FT_FALSE;
-    else if (menu.selection == 1U)
-    {
-        menu.message = "SAVE FAILED";
-        if (vault_save(room, path) == FT_ERR_SUCCESS)
-            menu.message = "SAVED";
-    }
-    else if (menu.selection == 2U)
-    {
-        menu.message = "LOAD FAILED";
-        if (vault_load(room, path) == FT_ERR_SUCCESS)
-            menu.open = FT_FALSE;
-    }
-    else
-    {
-        menu.message = "RESTART FAILED";
-        if (vault_restore(room, 0, 350, 0U) == FT_ERR_SUCCESS)
-            menu.open = FT_FALSE;
-    }
-    return (FT_FALSE);
+    return (vault_confirm(room, menu, path));
 }
 
 static uint64_t movement() noexcept

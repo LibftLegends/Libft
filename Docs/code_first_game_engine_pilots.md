@@ -39,7 +39,7 @@ mkdir -p "$out"
 make -j1 OPT_LEVEL=3 LIBFT_ARCHIVE_SUFFIX="$suffix" \
     Engine/Input Engine/Scene UI/Layout UI/Font Graphics/Render3D \
     Physics/Character Game/Inventory File RNG Observability
-flags="-std=c++17 -Wall -Wextra -Werror -O3 -DLIBFT_INTERNAL_HEADERS"
+flags="-std=c++17 -Wall -Wextra -Werror -O3"
 features=(build/features/{UI/Font,UI/Layout,Engine/Input,Engine/Scene,Graphics/Render3D,Physics/Character,Game/Inventory}"$suffix".a)
 g++ $flags Test/Efficiency/Standalone/check_engine_frames.cpp \
     Examples/lanterns/game.cpp Examples/ui_layout/menu.cpp \
@@ -47,9 +47,10 @@ g++ $flags Test/Efficiency/Standalone/check_engine_frames.cpp \
     -pthread -lz $platform -o "$out/measure"
 ```
 
-The inventory templates currently require the internal-header definition.
-The File, RNG and Observability archives are needed only by the checkpoint
-test below. The frame driver and game executables have no Development
+The game and reference drivers use public headers. Verify them with
+`python3 -B Test/Reference/test_engine_public_headers.py`.
+The File, RNG and Observability archives are needed by the checkpoint and
+mixed-session tests below. The frame driver and game executables have no Development
 dependency. The compiler and feature list belong in the run manifest.
 
 ## Checkpoint replay
@@ -140,6 +141,38 @@ Sample the process externally so instrumentation stays out of the game.
 Cover physical window changes, I/O, allocation failures and the two-hour
 mixed session separately under the full review protocol.
 
+## Mixed sessions
+
+Run this in the same Bash session as the selected build above. Use an
+unused scratch path in a private directory. The driver refuses existing
+files, reserves the slot for one cycle and removes it before the next.
+Only run one process per slot.
+
+```sh
+g++ $flags Test/Efficiency/Standalone/check_engine_session.cpp \
+    Examples/beacon_vault/{vault,view,save}.cpp \
+    Modules/{File/file,RNG/RNG,Observability/Observability}"$suffix".a \
+    "${features[@]}" -pthread -lz $platform -o "$out/session"
+python3 -B Test/Reference/test_engine_session.py "$out/session"
+"$out/session" --soak 300 "$out/unused.tmp" > "$out/mixed.jsonl"
+python3 -B Test/tools/engine_frames.py session "$out/mixed.jsonl" --cycles 300
+```
+
+For a quick check use `--check 2` and `--cycles 2`. Each paced cycle
+targets 1,440 frames in 24 seconds with a fixed deadline per frame.
+It keeps drawing when paused, alternating the first key on each playthrough.
+The driver fails an empty load, saves, restarts, reloads and compares the
+restored pixels and key. It checks four resizes, an invalid resize and
+a rejected presentation followed by a successful retry. It verifies
+victory, returns to the menu and quits before destroying the room.
+
+Each JSON line records one cycle. The analyser verifies ordering and
+counts, totals frames with work exceeding 1/60 s and reports distributions
+of save time, load time and the maximum work time in each cycle. Work
+includes game updates and software drawing through the presenter callback.
+It excludes sleeping, checkpoint comparison and setup/teardown. This
+does not measure display latency or physical window changes.
+
 ## Evidence at `fbc95056`
 
 These are single-run observations for the fixture code committed at
@@ -147,6 +180,8 @@ These are single-run observations for the fixture code committed at
 an Intel Core i9-14900HX host on balanced power. Windows 11 build 26300
 used MinGW GCC 13.2. Ubuntu 24.04 under WSL2 used GCC 13.3 and Linux
 5.15.167.4. Both used libstdc++, the selected archives above and `-O3`.
+That historical build defined `LIBFT_INTERNAL_HEADERS` for the inventory
+templates. The current public build no longer needs it.
 The full tester, sanitizer and endurance processes had finished before
 these runs. Other host activity was uncontrolled. Keep each profile as an
 individual observation. A revision comparison requires paired runs.

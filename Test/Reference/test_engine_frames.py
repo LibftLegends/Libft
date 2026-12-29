@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -16,6 +17,39 @@ FIRST = "1,0,1,2,16,80,45,0,123\n"
 SECOND = "2,3,4,0,2,79,-1,1,0\n"
 LANTERNS = HEADER + FIRST + SECOND
 VAULT = HEADER + "1,0,0,0,3,-625,-350,1,18446744073709551615\n"
+
+
+class MixedSessions(unittest.TestCase):
+    def row(self, **changes):
+        row = dict(cycle=1, frames=1440, ticks=1332, slowest_frame=457,
+                   save_ns=500, load_ns=20, longest_ns=16_666_666, over_budget=0)
+        return json.dumps({**row, **changes}) + "\n"
+
+    def test_summary(self):
+        second = self.row(cycle=2, slowest_frame=1440, longest_ns=16_666_667, over_budget=2)
+        result = frames.verify_sessions(io.StringIO(self.row() + second), 2)
+        self.assertEqual(result["over_60hz_budget"], 2)
+        self.assertEqual(result["ticks"], 2664)
+        self.assertEqual(result["frames"], 2880)
+        self.assertEqual(result["per_cycle"]["longest_ns"]["max"], 16_666_667)
+        self.assertEqual(result["per_cycle"]["save_ns"]["p50"], 500)
+
+    def test_corrupt_rows(self):
+        for changes in (dict(cycle=True), dict(cycle=2), dict(frames=1441), dict(ticks=0),
+                        dict(save_ns=-1), dict(save_ns=16_666_667), dict(load_ns=1.5),
+                        dict(load_ns=2**63), dict(slowest_frame=0), dict(slowest_frame=1441),
+                        dict(over_budget=1441), dict(over_budget=1), dict(longest_ns=16_666_667),
+                        dict(extra=0)):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                frames.verify_sessions(io.StringIO(self.row(**changes)), 1)
+
+    def test_missing_duplicate_or_trailing_data(self):
+        for trace, count in (("", 0), ("", 3601), ("", 1), ("[]\n", 1), ("{}\n", 1),
+                             (self.row().strip(), 1), (self.row(), 2), (self.row() * 2, 1),
+                             (self.row() * 2, 2), ('{"cycle":1,' + self.row()[1:], 1),
+                             (" " * 1024 + self.row(), 1)):
+            with self.subTest(count=count, trace=trace), self.assertRaises(ValueError):
+                frames.verify_sessions(io.StringIO(trace), count)
 
 
 def fingerprint(text):

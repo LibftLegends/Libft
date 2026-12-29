@@ -94,18 +94,58 @@ def verify_cycles(stream, cycles):
     return {"cycles": cycles, "frames": frames}
 
 
+def session_fields(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise ValueError("duplicate session field")
+    return row
+
+
+def verify_sessions(stream, cycles):
+    """Report one save, load and maximum per cycle, never per-frame quantiles."""
+    if not 1 <= cycles <= 3600:
+        raise ValueError("expected 1 to 3600 sessions")
+    fields = {"cycle", "frames", "ticks", "save_ns", "load_ns",
+              "longest_ns", "slowest_frame", "over_budget"}
+    times = {key: [] for key in ("save_ns", "load_ns", "longest_ns")}
+    total = 0
+    for cycle in range(1, cycles + 1):
+        line = stream.readline(1025)
+        if not line.endswith("\n") or len(line) > 1024:
+            raise ValueError(f"missing or invalid line for session {cycle}")
+        row = json.loads(line, object_pairs_hook=session_fields)
+        if (not isinstance(row, dict) or set(row) != fields
+                or any(type(value) is not int or not 0 <= value < 2**63
+                       for value in row.values())
+                or row["cycle"] != cycle or row["frames"] != 1440 or row["ticks"] != 1332
+                or not 1 <= row["slowest_frame"] <= 1440 or row["over_budget"] > 1440
+                or (row["over_budget"] > 0) != (row["longest_ns"] > 16_666_666)
+                or row["longest_ns"] < max(row["save_ns"], row["load_ns"])):
+            raise ValueError(f"inconsistent session {cycle}")
+        for key in times:
+            times[key].append(row[key])
+        total += row["over_budget"]
+    if stream.read(1):
+        raise ValueError("unexpected data after last session")
+    return {"cycles": cycles, "frames": cycles * 1440, "ticks": cycles * 1332,
+            "over_60hz_budget": total,
+            "per_cycle": {key: distribution(values) for key, values in times.items()}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("fixture", choices=[*FIXTURES, "soak"])
+    parser.add_argument("fixture", choices=[*FIXTURES, "soak", "session"])
     parser.add_argument("trace", type=Path)
     parser.add_argument("--hz", type=int, default=60)
     parser.add_argument("--cycles", type=int)
     args = parser.parse_args()
-    if (args.fixture == "soak") != (args.cycles is not None):
-        parser.error("--cycles is required for soak only")
+    if (args.fixture in ("soak", "session")) != (args.cycles is not None):
+        parser.error("--cycles is required only for soak and session")
     try:
         with args.trace.open(encoding="ascii", newline="") as stream:
-            if args.fixture == "soak":
+            if args.fixture == "session":
+                result = verify_sessions(stream, args.cycles)
+            elif args.fixture == "soak":
                 result = verify_cycles(stream, args.cycles)
             else:
                 result = summarize(read_samples(stream, args.fixture), args.hz)

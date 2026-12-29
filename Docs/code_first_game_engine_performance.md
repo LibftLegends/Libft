@@ -93,6 +93,10 @@ for backend, allocation, time, storage and threading diagnostics.
 
 ## Long sessions and failure recovery
 
+Use the [mixed-session driver](code_first_game_engine_pilots.md#mixed-sessions)
+for the repeatable software path. Record process counters alongside it.
+Run real input and window transitions separately on the target hardware.
+
 - Run a two-hour mixed workload with repeated menu, play, reload, pause,
   resize and return-to-menu cycles. Run an overnight soak on release
   candidates. Track temperature, clock speeds, throttling and memory
