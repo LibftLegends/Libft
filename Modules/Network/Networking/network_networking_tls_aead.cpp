@@ -65,24 +65,40 @@ static const EVP_CIPHER *networking_tls_resolve_cipher(const SSL_CIPHER *cipher)
     return (NULL);
 }
 
-static ft_bool networking_tls_prepare_buffer(ft_vector<unsigned char> &buffer,
-        ft_size_t length)
+// Reserve any growth privately so a later provider or allocation failure
+// leaves the caller's data, capacity and allocation ownership unchanged.
+static ft_bool networking_tls_prepare_buffer(const ft_vector<unsigned char> &buffer,
+        ft_vector<unsigned char> &replacement, ft_size_t length)
 {
-    int32_t initialize_error;
-
-    if (buffer.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        initialize_error = buffer.initialize();
-        if (initialize_error != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
 #ifdef LIBFT_TEST_BUILD
     if (tls_reject_stage(tls_seen_stage_for_test + 1U))
         return (FT_FALSE);
 #endif
-    buffer.resize(length, 0);
-    if (buffer.get_error() != FT_ERR_SUCCESS)
+    if (buffer.is_initialised() == FT_CLASS_STATE_INITIALISED && buffer.capacity() >= length)
+        return (FT_TRUE);
+    if (replacement.initialize() != FT_ERR_SUCCESS)
         return (FT_FALSE);
+    replacement.resize(length, 0);
+    return (replacement.get_error() == FT_ERR_SUCCESS);
+}
+
+static ft_bool networking_tls_commit_buffer(ft_vector<unsigned char> &buffer,
+        ft_vector<unsigned char> &replacement, const unsigned char *data, ft_size_t length)
+{
+    if (buffer.is_initialised() == FT_CLASS_STATE_INITIALISED && buffer.size())
+        OPENSSL_cleanse(buffer.begin(), buffer.size());
+    if (replacement.is_initialised() == FT_CLASS_STATE_INITIALISED)
+    {
+        if (buffer.move(replacement) != FT_ERR_SUCCESS)
+            return (FT_FALSE);
+    }
+    else
+    {
+        buffer.resize(length, 0);
+        if (buffer.get_error() != FT_ERR_SUCCESS)
+            return (FT_FALSE);
+    }
+    ft_memcpy(buffer.begin(), data, length);
     return (FT_TRUE);
 }
 
@@ -132,20 +148,23 @@ ft_bool    networking_tls_export_aead_keys(SSL *ssl_session, ft_bool outbound,
         ft_vector<unsigned char> &receive_key,
         ft_vector<unsigned char> &receive_iv)
 {
+    ft_vector<unsigned char> new_send_key;
+    ft_vector<unsigned char> new_receive_key;
+    ft_vector<unsigned char> new_send_iv;
+    ft_vector<unsigned char> new_receive_iv;
     networking_tls_aead_material material;
     if (!networking_tls_export_material(ssl_session, outbound, material)
-        || !networking_tls_prepare_buffer(send_key, material.key_length)
-        || !networking_tls_prepare_buffer(send_iv, material.iv_length)
-        || !networking_tls_prepare_buffer(receive_key, material.key_length)
-        || !networking_tls_prepare_buffer(receive_iv, material.iv_length))
+        || !networking_tls_prepare_buffer(send_key, new_send_key, material.key_length)
+        || !networking_tls_prepare_buffer(send_iv, new_send_iv, material.iv_length)
+        || !networking_tls_prepare_buffer(receive_key, new_receive_key, material.key_length)
+        || !networking_tls_prepare_buffer(receive_iv, new_receive_iv, material.iv_length))
         return (FT_FALSE);
-    ft_memcpy(send_key.begin(), material.send_key, material.key_length);
-    ft_memcpy(receive_key.begin(), material.receive_key, material.key_length);
-    ft_memcpy(send_iv.begin(), material.send_key + material.key_length,
-        material.iv_length);
-    ft_memcpy(receive_iv.begin(), material.receive_key + material.key_length,
-        material.iv_length);
-    return (FT_TRUE);
+    return (networking_tls_commit_buffer(send_key, new_send_key, material.send_key, material.key_length)
+        && networking_tls_commit_buffer(receive_key, new_receive_key, material.receive_key, material.key_length)
+        && networking_tls_commit_buffer(send_iv, new_send_iv, material.send_key + material.key_length,
+            material.iv_length)
+        && networking_tls_commit_buffer(receive_iv, new_receive_iv, material.receive_key + material.key_length,
+            material.iv_length));
 }
 
 ft_bool    networking_tls_initialize_aead_contexts(SSL *ssl_session, ft_bool outbound,
@@ -154,34 +173,38 @@ ft_bool    networking_tls_initialize_aead_contexts(SSL *ssl_session, ft_bool out
         ft_vector<unsigned char> &send_iv,
         ft_vector<unsigned char> &receive_iv)
 {
+    ft_vector<unsigned char> new_send_iv;
+    ft_vector<unsigned char> new_receive_iv;
     networking_tls_aead_material material;
     if (!networking_tls_export_material(ssl_session, outbound, material)
-        || !networking_tls_prepare_buffer(send_iv, material.iv_length)
-        || !networking_tls_prepare_buffer(receive_iv, material.iv_length))
+        || !networking_tls_prepare_buffer(send_iv, new_send_iv, material.iv_length)
+        || !networking_tls_prepare_buffer(receive_iv, new_receive_iv, material.iv_length))
         return (FT_FALSE);
-    ft_memcpy(send_iv.begin(), material.send_key + material.key_length,
-        material.iv_length);
-    ft_memcpy(receive_iv.begin(), material.receive_key + material.key_length,
-        material.iv_length);
-    if (send_context.initialize() != FT_ERR_SUCCESS)
-        return (FT_FALSE);
-    if (receive_context.initialize() != FT_ERR_SUCCESS)
+    encryption_aead_context sender;
+    encryption_aead_context receiver;
+    const unsigned char *send_bytes = material.send_key + material.key_length;
+    const unsigned char *receive_bytes = material.receive_key + material.key_length;
+
+    if (sender.initialize() != FT_ERR_SUCCESS || receiver.initialize() != FT_ERR_SUCCESS)
         return (FT_FALSE);
 #ifdef LIBFT_TEST_BUILD
     if (tls_reject_stage(6U))
         return (FT_FALSE);
 #endif
-    if (send_context.initialize_encrypt(material.send_key, material.key_length,
-            send_iv.begin(), material.iv_length) != FT_ERR_SUCCESS)
+    if (sender.initialize_encrypt(material.send_key, material.key_length,
+            send_bytes, material.iv_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);
 #ifdef LIBFT_TEST_BUILD
     if (tls_reject_stage(7U))
         return (FT_FALSE);
 #endif
-    if (receive_context.initialize_decrypt(material.receive_key,
-            material.key_length, receive_iv.begin(), material.iv_length) != FT_ERR_SUCCESS)
+    if (receiver.initialize_decrypt(material.receive_key,
+            material.key_length, receive_bytes, material.iv_length) != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    return (FT_TRUE);
+    return (send_context.move(sender) == FT_ERR_SUCCESS
+        && receive_context.move(receiver) == FT_ERR_SUCCESS
+        && networking_tls_commit_buffer(send_iv, new_send_iv, send_bytes, material.iv_length)
+        && networking_tls_commit_buffer(receive_iv, new_receive_iv, receive_bytes, material.iv_length));
 }
 
 #endif

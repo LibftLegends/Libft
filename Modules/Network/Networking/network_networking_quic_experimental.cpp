@@ -92,26 +92,18 @@ int32_t quic_experimental_session::initialize() noexcept
     this->_send_sequence = 0;
     this->_receive_sequence = 0;
     vector_initialise_error = this->_send_key.initialize();
+    if (vector_initialise_error == FT_ERR_SUCCESS)
+        vector_initialise_error = this->_receive_key.initialize();
+    if (vector_initialise_error == FT_ERR_SUCCESS)
+        vector_initialise_error = this->_send_iv.initialize();
+    if (vector_initialise_error == FT_ERR_SUCCESS)
+        vector_initialise_error = this->_receive_iv.initialize();
     if (vector_initialise_error != FT_ERR_SUCCESS)
     {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (vector_initialise_error);
-    }
-    vector_initialise_error = this->_receive_key.initialize();
-    if (vector_initialise_error != FT_ERR_SUCCESS)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (vector_initialise_error);
-    }
-    vector_initialise_error = this->_send_iv.initialize();
-    if (vector_initialise_error != FT_ERR_SUCCESS)
-    {
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (vector_initialise_error);
-    }
-    vector_initialise_error = this->_receive_iv.initialize();
-    if (vector_initialise_error != FT_ERR_SUCCESS)
-    {
+        (void)this->_receive_iv.destroy();
+        (void)this->_send_iv.destroy();
+        (void)this->_receive_key.destroy();
+        (void)this->_send_key.destroy();
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (vector_initialise_error);
     }
@@ -127,6 +119,10 @@ int32_t quic_experimental_session::destroy() noexcept
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
         return (FT_ERR_SUCCESS);
     this->clear_key_material();
+    (void)this->_receive_iv.destroy();
+    (void)this->_send_iv.destroy();
+    (void)this->_receive_key.destroy();
+    (void)this->_send_key.destroy();
     this->_ssl_session = ft_nullptr;
     this->_outbound = FT_FALSE;
     this->_configured = FT_FALSE;
@@ -208,33 +204,7 @@ ft_bool    quic_experimental_session::ensure_configured() const noexcept
 
 ft_bool    quic_experimental_session::derive_keys(SSL *ssl_session, ft_bool outbound) noexcept
 {
-    int32_t initialise_error;
-
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "quic_experimental_session::derive_keys");
-    if (this->_send_key.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        initialise_error = this->_send_key.initialize();
-        if (initialise_error != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
-    if (this->_send_iv.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        initialise_error = this->_send_iv.initialize();
-        if (initialise_error != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
-    if (this->_receive_key.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        initialise_error = this->_receive_key.initialize();
-        if (initialise_error != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
-    if (this->_receive_iv.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        initialise_error = this->_receive_iv.initialize();
-        if (initialise_error != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
 #ifdef LIBFT_TEST_BUILD
     quic_observed_for_test = quic_provider_step::configure;
     if (quic_failure_for_test == quic_provider_step::configure)
@@ -280,7 +250,6 @@ ft_bool    quic_experimental_session::configure(SSL *ssl_session,
         return (FT_FALSE);
     if (SSL_is_init_finished(ssl_session) != 1)
         return (FT_FALSE);
-    this->clear_key_material();
     if (!this->derive_keys(ssl_session, outbound))
         return (FT_FALSE);
     this->_ssl_session = ssl_session;
@@ -302,11 +271,6 @@ ft_bool    quic_experimental_session::encrypt_datagram(const quic_datagram_plain
         return (FT_FALSE);
     if (this->_send_sequence == UINT64_MAX)
         return (FT_FALSE);
-    if (out_ciphertext.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        if (out_ciphertext.initialize() != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
     const ft_size_t payload_length = plaintext.payload_length;
     if (payload_length > FT_SYSTEM_SIZE_MAX - QUIC_EXPERIMENTAL_TAG_LENGTH
         || (payload_length > 0U && plaintext.payload == ft_nullptr))
@@ -318,10 +282,14 @@ ft_bool    quic_experimental_session::encrypt_datagram(const quic_datagram_plain
         this->_send_iv, nonce);
     if (nonce_length == 0U)
         return (FT_FALSE);
-    out_ciphertext.resize(payload_length + QUIC_EXPERIMENTAL_TAG_LENGTH, 0);
-    if (out_ciphertext.get_error() != FT_ERR_SUCCESS)
+    ft_vector<unsigned char> staged;
+
+    if (staged.initialize() != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    unsigned char *ciphertext_pointer = out_ciphertext.begin();
+    staged.resize(payload_length + QUIC_EXPERIMENTAL_TAG_LENGTH, 0);
+    if (staged.get_error() != FT_ERR_SUCCESS)
+        return (FT_FALSE);
+    unsigned char *ciphertext_pointer = staged.begin();
     unsigned char *tag_pointer = ciphertext_pointer + payload_length;
 #ifdef LIBFT_TEST_BUILD
     quic_observed_for_test = quic_provider_step::encrypt;
@@ -332,6 +300,8 @@ ft_bool    quic_experimental_session::encrypt_datagram(const quic_datagram_plain
             nonce, nonce_length, plaintext.associated_data,
             plaintext.associated_data_length, plaintext.payload, payload_length,
             ciphertext_pointer, tag_pointer, QUIC_EXPERIMENTAL_TAG_LENGTH))
+        return (FT_FALSE);
+    if (out_ciphertext.move(staged) != FT_ERR_SUCCESS)
         return (FT_FALSE);
     this->_send_sequence += 1;
     return (FT_TRUE);
@@ -349,11 +319,6 @@ ft_bool    quic_experimental_session::decrypt_datagram(const ft_vector<unsigned 
         return (FT_FALSE);
     if (this->_receive_sequence == UINT64_MAX)
         return (FT_FALSE);
-    if (out_plaintext.is_initialised() != FT_CLASS_STATE_INITIALISED)
-    {
-        if (out_plaintext.initialize() != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
     const ft_size_t ciphertext_length = ciphertext.size();
     if (ciphertext_length < QUIC_EXPERIMENTAL_TAG_LENGTH)
         return (FT_FALSE);
@@ -367,12 +332,13 @@ ft_bool    quic_experimental_session::decrypt_datagram(const ft_vector<unsigned 
     const ft_size_t payload_length = ciphertext_length - QUIC_EXPERIMENTAL_TAG_LENGTH;
     const unsigned char *ciphertext_pointer = ciphertext.begin();
     const unsigned char *tag_pointer = ciphertext_pointer + payload_length;
-    if (&ciphertext != &out_plaintext)
-    {
-        out_plaintext.resize(payload_length, 0);
-        if (out_plaintext.get_error() != FT_ERR_SUCCESS)
-            return (FT_FALSE);
-    }
+    ft_vector<unsigned char> staged;
+
+    if (staged.initialize() != FT_ERR_SUCCESS)
+        return (FT_FALSE);
+    staged.resize(payload_length, 0);
+    if (staged.get_error() != FT_ERR_SUCCESS)
+        return (FT_FALSE);
 #ifdef LIBFT_TEST_BUILD
     quic_observed_for_test = quic_provider_step::decrypt;
     if (quic_failure_for_test == quic_provider_step::decrypt)
@@ -381,13 +347,13 @@ ft_bool    quic_experimental_session::decrypt_datagram(const ft_vector<unsigned 
     if (!encryption_aead_decrypt(this->_receive_key.begin(), this->_receive_key.size(),
             nonce, nonce_length, associated_data, associated_data_length,
             ciphertext_pointer, payload_length, tag_pointer,
-            QUIC_EXPERIMENTAL_TAG_LENGTH, out_plaintext.begin()))
+            QUIC_EXPERIMENTAL_TAG_LENGTH, staged.begin()))
         return (FT_FALSE);
-    if (&ciphertext == &out_plaintext)
+    if (out_plaintext.move(staged) != FT_ERR_SUCCESS)
     {
-        out_plaintext.resize(payload_length, 0);
-        if (out_plaintext.get_error() != FT_ERR_SUCCESS)
-            return (FT_FALSE);
+        if (payload_length)
+            (void)encryption_secure_wipe(staged.begin(), payload_length);
+        return (FT_FALSE);
     }
     this->_receive_sequence += 1;
     return (FT_TRUE);

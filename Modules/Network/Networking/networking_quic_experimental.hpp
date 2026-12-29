@@ -84,6 +84,8 @@ class quic_experimental_session
         ft_bool configure(SSL *ssl_session,
                     const quic_feature_configuration &configuration,
                     ft_bool outbound) noexcept;
+        // A successful datagram operation transfers a fresh vector to the
+        // output through ft_vector::move, including for a new or destroyed slot.
         ft_bool encrypt_datagram(const quic_datagram_plaintext &plaintext,
                     ft_vector<unsigned char> &out_ciphertext) noexcept;
         ft_bool decrypt_datagram(const ft_vector<unsigned char> &ciphertext,
