@@ -23,7 +23,7 @@ struct signing_probe
     signing_probe()
     {
         active = this;
-        api_signing_test::observe = [](signing_step stage, ft_size_t entries)
+        api_signing_test::observe = [](signing_step stage, ft_size_t entry_count)
         {
             auto &probe = *active;
             ++probe.count;
@@ -33,9 +33,9 @@ struct signing_probe
             if (!probe.heap || probe.target != stage || probe.armed)
                 return ;
             if ((stage == signing_step::entry || stage == signing_step::key
-                || stage == signing_step::value) && entries != 6)
+                || stage == signing_step::value) && entry_count != 6)
                 return ;
-            probe.entries = entries;
+            probe.entries = entry_count;
             auto operation = TEST_CMA_FAILURE_ALLOCATE;
             if (stage == signing_step::signature || stage == signing_step::commit
                 || stage == signing_step::base || stage == signing_step::encoded
@@ -73,7 +73,7 @@ FT_TEST(test_api_signature_guard_uninitialised)
     FT_ASSERT_EQ(1, argument_guard(FT_CLASS_STATE_UNINITIALISED,
         "api_sign_request_hmac_sha256", "ft_string::",
         [&]() { (void)api_sign_request_hmac_sha256(input.request, sample_key, sizeof(sample_key), output); },
-        [&]() { return (watch.count == 0); }));
+        [&]() { return (watch.count > 0 && watch.last == signing_step::signature); }));
     return (1);
 }
 
@@ -88,7 +88,7 @@ FT_TEST(test_api_signature_guard_destroyed)
     FT_ASSERT_EQ(1, argument_guard(FT_CLASS_STATE_DESTROYED,
         "api_sign_request_hmac_sha256", "ft_string::",
         [&]() { (void)api_sign_request_hmac_sha256(input.request, sample_key, sizeof(sample_key), output); },
-        [&]() { return (watch.count == 0); }));
+        [&]() { return (watch.count > 0 && watch.last == signing_step::signature); }));
     return (1);
 }
 
@@ -101,7 +101,7 @@ FT_TEST(test_api_hmac_header_guard_uninitialised)
     FT_ASSERT_EQ(1, argument_guard(FT_CLASS_STATE_UNINITIALISED,
         "api_apply_hmac_signature_header", "ft_string::",
         [&]() { (void)api_apply_hmac_signature_header(input.request, sample_key, sizeof(sample_key), "X-Test", output); },
-        [&]() { return (watch.count == 0); }));
+        [&]() { return (watch.count > 0 && watch.last == signing_step::commit); }));
     return (1);
 }
 
@@ -116,7 +116,7 @@ FT_TEST(test_api_hmac_header_guard_destroyed)
     FT_ASSERT_EQ(1, argument_guard(FT_CLASS_STATE_DESTROYED,
         "api_apply_hmac_signature_header", "ft_string::",
         [&]() { (void)api_apply_hmac_signature_header(input.request, sample_key, sizeof(sample_key), "X-Test", output); },
-        [&]() { return (watch.count == 0); }));
+        [&]() { return (watch.count > 0 && watch.last == signing_step::commit); }));
     return (1);
 }
 
@@ -129,7 +129,7 @@ FT_TEST(test_api_oauth_header_guard_uninitialised)
     FT_ASSERT_EQ(1, argument_guard(FT_CLASS_STATE_UNINITIALISED,
         "api_build_oauth1_authorization_header", "ft_string::",
         [&]() { (void)api_build_oauth1_authorization_header(input.oauth, output); },
-        [&]() { return (watch.count == 0); }));
+        [&]() { return (watch.count > 0 && watch.last == signing_step::output); }));
     return (1);
 }
 
@@ -144,7 +144,7 @@ FT_TEST(test_api_oauth_header_guard_destroyed)
     FT_ASSERT_EQ(1, argument_guard(FT_CLASS_STATE_DESTROYED,
         "api_build_oauth1_authorization_header", "ft_string::",
         [&]() { (void)api_build_oauth1_authorization_header(input.oauth, output); },
-        [&]() { return (watch.count == 0); }));
+        [&]() { return (watch.count > 0 && watch.last == signing_step::output); }));
     return (1);
 }
 

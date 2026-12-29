@@ -17,6 +17,8 @@ struct api_hmac_signature_input
 };
 
 #if NETWORKING_HAS_OPENSSL
+// Callers initialise output strings before use. Signatures replace the
+// existing value and the two header builders append to it.
 int32_t api_sign_request_hmac_sha256(const api_hmac_signature_input &input,
     const unsigned char *key, ft_size_t key_length,
     ft_string &signature_output) noexcept;
