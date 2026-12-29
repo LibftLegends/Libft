@@ -44,6 +44,10 @@ The `Networking` module provides portable socket wrappers, DNS resolution, event
 - `ft_socket` - Lifecycle socket object for configure, bind/connect/listen/accept/send/receive/close workflows.
 - `udp_socket` - Lifecycle UDP socket wrapper supporting bind, sendto/recvfrom, multicast, close, and optional thread safety.
 
+UDP and TCP server address setup recognize `localhost` and `localhost.`
+case-insensitively and use the selected family's loopback address without
+a DNS lookup. An empty bind address still selects the wildcard address.
+
 ## HTTP, HTTP/2, and TLS
 
 - `http_client.hpp` - HTTP client helpers for request/response exchange.

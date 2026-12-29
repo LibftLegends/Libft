@@ -483,6 +483,14 @@ void ft_render_window::shutdown(void)
 
 int32_t ft_render_window::poll_events(void)
 {
+    ft_render_click ignored = {};
+
+    return (this->poll_events(ignored));
+}
+
+int32_t ft_render_window::poll_events(ft_render_click &click)
+{
+    ft_render_click pending = {};
     ft_render_platform_result  platform_result;
     int32_t                    lock_error;
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
@@ -492,48 +500,60 @@ int32_t ft_render_window::poll_events(void)
         return (lock_error);
     if (this->_is_initialised == FT_FALSE)
     {
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
         return (FT_ERR_NOT_INITIALISED);
     }
-    platform_result = ft_render_platform_poll_events(
-        this->_platform_state,
-        &this->_should_close
-    );
-    if (platform_result.error_code != FT_ERR_SUCCESS)
+    if (this->_shade_active)
     {
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        return (platform_result.error_code);
+        (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
+        return (FT_ERR_INVALID_STATE);
     }
+    platform_result = ft_render_platform_poll_events(this->_platform_state,
+        &this->_should_close, &this->_framebuffer, &this->_depth_buffer, pending);
+    if (platform_result.error_code == FT_ERR_SUCCESS)
+        click = pending;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    return (FT_ERR_SUCCESS);
+    return (platform_result.error_code);
 }
 
 int32_t ft_render_window::present(void)
 {
-    ft_render_platform_result  platform_result;
-    int32_t                    lock_error;
+    return (this->present_internal(nullptr));
+}
+
+int32_t ft_render_window::present_pixels(const ft_render_pixel_view &source)
+{
+    return (this->present_internal(&source));
+}
+
+int32_t ft_render_window::present_internal(const ft_render_pixel_view *source)
+{
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_render_window::present");
-    lock_error = pt_recursive_mutex_lock_if_not_null(this->_mutex);
-    if (lock_error != FT_ERR_SUCCESS)
-        return (lock_error);
-    if (this->_is_initialised == FT_FALSE)
+    int32_t status = pt_recursive_mutex_lock_if_not_null(this->_mutex);
+
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    const uint32_t *pixels = this->_framebuffer.pixels;
+
+    if (!this->_is_initialised)
+        status = FT_ERR_NOT_INITIALISED;
+    else if (source != nullptr)
     {
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        return (FT_ERR_NOT_INITIALISED);
+        pixels = source->pixels;
+        if (pixels == nullptr || source->width <= 0 || source->height <= 0)
+            status = FT_ERR_INVALID_ARGUMENT;
+        else if (source->width != this->_framebuffer.width
+            || source->height != this->_framebuffer.height
+            || source->count < static_cast<ft_size_t>(source->width)
+                * static_cast<ft_size_t>(source->height))
+            status = FT_ERR_OUT_OF_RANGE;
     }
-    platform_result = ft_render_platform_present(
-        this->_platform_state,
-        &this->_framebuffer,
-        &this->_depth_buffer
-    );
-    if (platform_result.error_code != FT_ERR_SUCCESS)
-    {
+    if (status == FT_ERR_SUCCESS)
+        status = ft_render_platform_present(this->_platform_state, &this->_framebuffer,
+            &this->_depth_buffer, pixels).error_code;
     (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        return (platform_result.error_code);
-    }
-    (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-    return (FT_ERR_SUCCESS);
+    return (status);
 }
 
 ft_render_framebuffer &ft_render_window::framebuffer(void)

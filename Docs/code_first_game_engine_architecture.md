@@ -57,13 +57,15 @@ edges, not a transcription of the current include graph.
 ```text
 Game executable
   -> Engine/Core runner -> Engine/Simulation + Engine/Event
+  -> Physics/Character -> Physics/Collision -> Geometry + Math
   -> Game/Crafting -> Game/Inventory -> foundation modules
   -> CardGame/Turn -> CardGame/Board
   -> UI/Menu -> UI/Widget -> UI/Layout
   -> Graphics/Render2D -> Graphics/Renderer
+  -> Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
   -> selected backend adapter -> DUMB or GPGR
 
-Development/Scenario -> Engine/Simulation + game-provided actions and queries
+Development/Scenario -> Development/Inspector + Engine/Simulation + game-provided actions and queries
 Development/Inspector -> game-provided queries + Observability
 ```
 
@@ -606,14 +608,27 @@ The simulation stores scheduler state and tick records. The game supplies its
 own state, random streams and canonical hash. Persistent files, field-level
 diagnostics and device input adapters remain future work.
 
-### 2D transforms
+### Shared transforms and entity identity
 
 [Engine/Transform](../Modules/Engine/Transform/README.md) provides a fixed-capacity
-hierarchy for the first 2D game. Game code owns stable IDs. Live handles survive
+hierarchy shared by planar and spatial objects. Game code owns stable IDs. Live handles survive
 tree moves and expire on removal or destruction. Parent changes preserve local
 values and reject cycles. The [lantern example](../Examples/engine_transform/main.cpp)
 and [point reference](../Test/Reference/test_engine_transform_points.cpp) use only
-the public feature archive. Entity registration and 3D transforms remain separate work.
+the public feature archive. Rotations apply in X, Y, Z order, with the
+original planar angle around Z. The tree indexes IDs and tracks direct
+children. The [link reference](../Test/Reference/test_engine_transform_links.cpp)
+checks 100,000 changes. The [population benchmark](../Test/Reference/test_engine_transform_population.cpp)
+times creation, lookup, world matrices and removal for 10,000 nodes.
+The [camera](../Modules/Graphics/Camera/README.md) consumes a snapshot of
+the same world matrix to project points and compute picking rays.
+
+[Engine/Entity](../Modules/Engine/Entity/README.md) supplies optional identity
+for ordinary game objects. A scene can resolve saved IDs to live handles and
+defer removals until the simulation commit phase. The
+[actor example](../Examples/engine_entity/main.cpp) keeps stats in game storage.
+Tests cover 10,000 live entities, stale references, visit rollback and event
+visibility. An independent flat table checks 100,000 seeded operations.
 
 ### Digital input
 
@@ -640,8 +655,87 @@ canvas inside the framebuffer and maps window input through that viewport.
 The software path supports clipping, frame capture and optional presentation.
 The [menu](../Examples/graphics_renderer/main.cpp) exercises resize and DPI
 changes. A [DUMB adapter](../Examples/graphics_renderer/window/main.cpp)
-checks presentation across fullscreen transitions. Render2D is next in
-phase 5. Sprite, font and layout APIs remain separate work.
+checks presentation across fullscreen transitions.
+
+### 2D sprites
+
+[Graphics/Render2D](../Modules/Graphics/Render2D/README.md) draws borrowed
+atlas regions into the software renderer. Clipping and scaling use the
+same canvas cells as hit testing. The [icon example](../Examples/graphics_render2d/main.cpp)
+draws two button states without a window. The [pixel reference](../Test/Reference/test_graphics_render2d_pixels.cpp)
+checks the result against pointer positions.
+
+### Bitmap labels
+
+[UI/Font](../Modules/UI/Font/README.md) measures UTF-8 labels without a
+window or pixel storage and draws them through Render2D. The [example](../Examples/ui_font/main.cpp)
+centers a label from its measured size. The [reference](../Test/Reference/test_ui_font_pixels.cpp)
+checks scaling, multiline text and clipping.
+
+### Responsive controls
+
+[UI/Layout](../Modules/UI/Layout/README.md) positions measured controls and
+maps window hits through the current viewport. The [menu](../Examples/ui_layout/main.cpp)
+and [software comparison](../Test/Reference/test_ui_layout_menu.cpp)
+exercise resize, letterboxing and DPI changes. Real display transitions
+still require a windowed run.
+
+### Scene transitions
+
+[Engine/Scene](../Modules/Engine/Scene/README.md) owns a scene and queues
+one replacement for an explicit commit boundary. Setup failure retains
+the active scene. The [example](../Examples/engine_scene/main.cpp) connects
+transitions to Simulation.
+
+### Local gameplay inspection
+
+[Development/Inspector](../Modules/Development/Inspector/README.md) samples
+a named game property and the committed simulation tick count. The
+[example](../Examples/development_inspector/main.cpp) inspects a score.
+The ordinary release aggregate excludes development tools.
+
+[Development/Scenario](../Modules/Development/Scenario/README.md) runs
+versioned C++ fixtures. The [scenario CLI](../Examples/development_scenario/main.cpp)
+checks forward movement and the collision boundary, with reproducible
+faults and versioned JSON. File import, persistent replay bundles and
+the remaining CLI commands are still open.
+
+[Lanterns](../Examples/lanterns/README.md) is a hand-written 2D game using
+public headers. The headless pilot and Linux window share the game rules,
+bindings, menu, level and sprite renderer. The virtual Linux display test
+compares captured menu images across resize, fullscreen and restore, then
+exercises keyboard input and primary clicks, including short taps after
+each resize. Physical display tests and other desktop backends remain open. The game and
+scenario CLI currently build as separate examples.
+
+The [crowd example](../Examples/sprite_crowd/README.md) updates actor
+positions and stats without Graphics. Its sprite view converts that
+state into an ordered batch. The same simulation can supply a ground
+plane view in 3D. [Graphics/Render3D](../Modules/Graphics/Render3D/README.md)
+shares frame ownership, resize, presentation and input mapping with the
+existing renderer. Its optional depth buffer supports opaque flat-colored
+triangles. The [cube example](../Examples/graphics_render3d/scene.cpp)
+draws a 2D crosshair over geometry and uses the visible depth for picking.
+It runs headlessly and in an interactive Linux window. The
+[plane reference](../Test/Reference/test_graphics_render3d.cpp) checks
+clipping and depth in perspective and orthographic views.
+[Physics/Character](../Modules/Physics/README.md) resolves swept motion and
+sliding against static boxes. The wall scenario uses the actual physics
+callback and verifies that the player moves before stopping at Z = 4.5.
+A [replay regression](../Test/Test/test_physics_character_replay.cpp)
+detects the first divergent tick after removing the wall. [Beacon Vault](../Examples/beacon_vault/README.md)
+uses the same character controller in a playable 3D room. It combines
+fixed-step movement, collision, inventory, menus and versioned save/load.
+Its headless pilot solves both routes. A virtual Linux window check
+compares the gameplay frame before saving and after loading.
+
+### Performance review after the 2D game
+
+Run the [engine performance review](code_first_game_engine_performance.md)
+before expanding the example into 3D. Cover frame pacing, input latency,
+loading, simulation recovery, long-session memory and CPU and GPU costs.
+Keep repeatable fixtures, per-platform budgets and before/after traces.
+Repeat the review for new backends and the 3D milestone.
 
 ### Release checks
 

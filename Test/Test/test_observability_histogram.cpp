@@ -356,3 +356,53 @@ FT_TEST(test_observability_histogram_json_comma_locale)
     return (1);
 }
 #endif
+
+FT_TEST(test_observability_histogram_json_finite_precision_and_exponents)
+{
+    ft_observability_histogram_bucket buckets[] = {{-1.25, 0U}, {0.1, 0U},
+        {1e+20, 0U}, {std::numeric_limits<double>::infinity(), 0U}};
+    ft_observability_histogram histogram = {};
+    histogram_output output;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, observability_histogram_initialize(&histogram,
+        "duration", "s", buckets, 4U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, observability_histogram_record(&histogram, -0.0));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, observability_histogram_export_json(&histogram,
+        capture_histogram, &output));
+    FT_ASSERT(output.bytes == R"({"name":"duration","unit":"s","count":1,"sum":0,"buckets":[)"
+        R"({"upper_bound":-1.25,"count":0},{"upper_bound":0.10000000000000001,"count":1},)"
+        R"({"upper_bound":1e+20,"count":1},{"upper_bound":null,"count":1}]})");
+    return (1);
+}
+
+#ifndef _WIN32
+FT_TEST(test_observability_histogram_json_numeric_locale)
+{
+    ft_observability_histogram_bucket bucket = {2.5, 0U};
+    ft_observability_histogram histogram = {};
+    histogram_output output;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, observability_histogram_initialize(&histogram,
+        "duration", "s", &bucket, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, observability_histogram_record(&histogram, -1.25));
+    const std::string saved = std::setlocale(LC_NUMERIC, nullptr);
+    const char *locales[] = {"ru_RU.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8", "C"};
+    ft_size_t index = 0U;
+
+    while (index < sizeof(locales) / sizeof(locales[0]))
+    {
+        if (std::setlocale(LC_NUMERIC, locales[index]) != nullptr)
+            break ;
+        ++index;
+    }
+    const int32_t result = observability_histogram_export_json(&histogram,
+        capture_histogram, &output);
+    const ft_bool restored = std::setlocale(LC_NUMERIC, saved.c_str()) != nullptr;
+
+    FT_ASSERT(restored);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, result);
+    FT_ASSERT(output.bytes == R"({"name":"duration","unit":"s","count":1,"sum":-1.25,)"
+        R"("buckets":[{"upper_bound":2.5,"count":1}]})");
+    return (1);
+}
+#endif

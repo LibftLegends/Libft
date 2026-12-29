@@ -191,7 +191,7 @@ void ft_sound_device_alsa::stop(void)
 
 ft_sound_device *cmp_create_sound_device(void)
 {
-    return (new ft_sound_device_alsa());
+    return (new (std::nothrow) ft_sound_device_alsa());
 }
 
 #endif

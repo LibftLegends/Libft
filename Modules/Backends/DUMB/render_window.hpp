@@ -20,6 +20,23 @@ struct ft_render_window_desc
     uint32_t        flags;
 };
 
+// First primary press during a successful poll, in top-left framebuffer pixels.
+struct ft_render_click
+{
+    ft_bool pressed;
+    int32_t x;
+    int32_t y;
+};
+
+// Tightly packed, borrowed for the duration of present_pixels.
+struct ft_render_pixel_view
+{
+    const uint32_t *pixels;
+    ft_size_t count;
+    int32_t width;
+    int32_t height;
+};
+
 struct ft_render_framebuffer
 {
     int32_t         width;
@@ -83,6 +100,7 @@ class ft_render_window
         ft_bool                      _shade_active = FT_FALSE;
 
         void                         *_platform_state = ft_nullptr;
+        int32_t                      present_internal(const ft_render_pixel_view *source);
         void                         reset_render_window_runtime(void) noexcept;
         int32_t                      prepare_thread_safety(void) noexcept;
         int32_t                     teardown_thread_safety(void) noexcept;
@@ -104,7 +122,9 @@ class ft_render_window
         void                         shutdown(void);
 
         int32_t                      poll_events(void);
+        int32_t                      poll_events(ft_render_click &click);
         int32_t                      present(void);
+        int32_t                      present_pixels(const ft_render_pixel_view &source);
 
         ft_render_framebuffer        &framebuffer(void);
         ft_render_depth_buffer       &depth_buffer(void);

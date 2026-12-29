@@ -18,11 +18,11 @@ make test-Graphics-Renderer
 ```
 
 The optional [DUMB smoke test](../../../Examples/graphics_renderer/window/main.cpp)
-copies each frame to an initialized window and presents it. For example,
+submits each completed frame with `present_pixels`. For example,
 from a Windows MinGW shell with the standard archive suffix, run the following.
 
 ```sh
-g++ -std=c++17 -DLIBFT_INTERNAL_HEADERS Examples/graphics_renderer/menu.cpp Examples/graphics_renderer/window/main.cpp Modules/Backends/DUMB/backends_dumb_render.cpp build/features/Graphics/Renderer.a -lws2_32 -lgdi32 -lwinmm -ldbghelp -lz -o build/menu-window.exe
+g++ -std=c++17 -DLIBFT_INTERNAL_HEADERS Examples/graphics_renderer/menu.cpp Examples/graphics_renderer/window/main.cpp Examples/graphics_renderer/window/present.cpp Modules/Backends/DUMB/backends_dumb_render.cpp build/features/Graphics/Renderer.a -lws2_32 -lgdi32 -lwinmm -ldbghelp -lz -o build/menu-window.exe
 ./build/menu-window.exe --fullscreen
 ```
 
@@ -30,6 +30,11 @@ The smoke test switches back to windowed mode and exits. DUMB on Windows
 stretches its own framebuffer to the client area. The example uses DUMB
 framebuffer coordinates. In a game, supply actual client dimensions for
 window-space input and the actual buffer dimensions for the pixel target.
+
+The software renderer composites magnified scenes at canvas resolution,
+then expands them into the viewport before presentation. The working
+pixels share the back buffer. Captures and callbacks always see the full
+framebuffer, including borders.
 
 ## Coordinate contract
 

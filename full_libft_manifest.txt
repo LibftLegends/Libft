@@ -98,8 +98,10 @@ Modules/Diagnostics/Observability/observability_game_metrics.hpp
 Modules/Diagnostics/Observability/observability_networking_metrics.hpp
 Modules/Diagnostics/Observability/observability_task_scheduler_bridge.hpp
 Modules/Engine/Core/engine.hpp
+Modules/Engine/Entity/entity_registry.hpp
 Modules/Engine/Input/input.hpp
 Modules/Engine/Resource/resource.hpp
+Modules/Engine/Scene/scene.hpp
 Modules/Engine/Simulation/simulation.hpp
 Modules/Engine/Transform/transform.hpp
 Modules/Formats/CSV/csv.hpp
@@ -159,6 +161,9 @@ Modules/Game/World/world.hpp
 Modules/Game/World/world_region.hpp
 Modules/Game/World/world_registry.hpp
 Modules/Game/World/world_replay.hpp
+Modules/Graphics/Camera/camera.hpp
+Modules/Graphics/Render2D/render2d.hpp
+Modules/Graphics/Render3D/render3d.hpp
 Modules/Graphics/Renderer/renderer.hpp
 Modules/IO/File/file_utils.hpp
 Modules/IO/File/file_watch.hpp
@@ -230,6 +235,8 @@ Modules/Numerics/RNG/loot_table.hpp
 Modules/Numerics/RNG/rng.hpp
 Modules/Numerics/RNG/rng_internal.hpp
 Modules/Numerics/RNG/rng_stream.hpp
+Modules/Physics/Character/character.hpp
+Modules/Physics/Collision/collision.hpp
 Modules/Security/Encryption/encryption.hpp
 Modules/Security/Encryption/encryption_aead_context.hpp
 Modules/Security/Encryption/encryption_internal.hpp
@@ -252,6 +259,8 @@ Modules/System/Time/time_timer.hpp
 Modules/Text/Encoding/encoding.hpp
 Modules/Text/Parser/document_backend.hpp
 Modules/Text/Parser/dom.hpp
+Modules/UI/Font/font.hpp
+Modules/UI/Layout/layout.hpp
 Modules/Voxel/Block/config.hpp
 Modules/Voxel/Block/types.hpp
 Modules/Voxel/Generation/api.hpp

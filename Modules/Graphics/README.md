@@ -4,6 +4,23 @@
 color buffer and a shared viewport for drawing and hit testing. It can
 run without a display. The application chooses how to present each frame.
 
+[Render2D](Render2D/README.md) adds `ft_sprite_view` and `render2d_sprite`
+for drawing a borrowed atlas region into an open frame. Build with
+`make Graphics/Render2D` and run `make test-Graphics-Render2D`.
+Use `render2d_batch` with `ft_sprite_instance` arrays to draw many regions
+in order. Try the [10,000 actor demo](../../Examples/sprite_crowd/README.md).
+See the [play and pause example](../../Examples/graphics_render2d/main.cpp).
+
+[Camera](Camera/README.md) provides `ft_camera`, `camera_project`,
+`camera_unproject` and `camera_pick` for perspective and orthographic views.
+Use `make -j1 Graphics/Camera` and `make -j1 test-Graphics-Camera`.
+
+[Render3D](Render3D/README.md) adds `render3d_clear` and `render3d_batch`
+for drawing opaque triangles with a borrowed depth buffer. The
+[example](../../Examples/graphics_render3d/scene.cpp) draws a rotating
+cube and picks through a 2D crosshair in the same frame.
+Use `make -j1 Graphics/Render3D` and `make -j1 test-Graphics-Render3D`.
+
 Use `make Graphics/Renderer` for the standalone feature and `make Graphics`
 for the parent archive. Run `make test-Graphics` for registered tests.
 Start with the [menu example](../../Examples/graphics_renderer/main.cpp).

@@ -350,7 +350,7 @@ FT_TEST(test_cmp_render_win_empty_width)
     state.window_device_context = screen_id;
     state.memory_device_context = memory_id;
     ft_render_framebuffer frame = {4, 3, win.pixels};
-    const auto result = fixture_render_present(&state, &frame, ft_nullptr);
+    const auto result = fixture_render_present(&state, &frame, ft_nullptr, frame.pixels);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result.error_code);
     FT_ASSERT_EQ(0, std::strcmp("G", win.events));
     FT_ASSERT(win.valid && !win.state);
@@ -367,7 +367,7 @@ FT_TEST(test_cmp_render_win_geometry_error)
     state.window_device_context = screen_id;
     state.memory_device_context = memory_id;
     ft_render_framebuffer frame = {4, 3, win.pixels};
-    const auto result = fixture_render_present(&state, &frame, ft_nullptr);
+    const auto result = fixture_render_present(&state, &frame, ft_nullptr, frame.pixels);
     FT_ASSERT_EQ(FT_ERR_IO, result.error_code);
     FT_ASSERT_EQ(ERROR_ACCESS_DENIED, result.system_error_code);
     FT_ASSERT_EQ(0, std::strcmp("G", win.events));
@@ -385,7 +385,7 @@ FT_TEST(test_cmp_render_win_failed_blit)
     state.window_device_context = screen_id;
     state.memory_device_context = memory_id;
     ft_render_framebuffer frame = {4, 3, win.pixels};
-    const auto result = fixture_render_present(&state, &frame, ft_nullptr);
+    const auto result = fixture_render_present(&state, &frame, ft_nullptr, frame.pixels);
     FT_ASSERT_EQ(FT_ERR_IO, result.error_code);
     FT_ASSERT_EQ(0, std::strcmp("GP", win.events));
     FT_ASSERT(win.valid && !win.state);

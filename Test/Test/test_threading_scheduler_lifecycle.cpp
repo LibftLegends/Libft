@@ -8,20 +8,24 @@
 #include "../../Modules/CMA/CMA.hpp"
 #include <thread>
 
-static bool scheduler_idle(ft_task_scheduler &scheduler)
+static ft_bool scheduler_idle(ft_task_scheduler &scheduler)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
     while (std::chrono::steady_clock::now() < deadline)
     {
-        if (scheduler._queue._waiting_workers.load() == 1
+        // On a fresh scheduler the timer creates its condition at its first
+        // wait, after releasing its startup allocation. The worker alone can
+        // be idle while that allocation is still counted in a leak baseline.
+        if (scheduler._scheduled_condition._condition_initialised.load(std::memory_order_acquire)
+            && scheduler._queue._waiting_workers.load() == 1
             && scheduler.get_worker_idle_count() == 1
             && scheduler.get_worker_active_count() == 0
             && scheduler.get_worker_total_count() == 1U
             && scheduler.get_queue_size() == 0 && scheduler.get_scheduled_task_count() == 0)
-            return (true);
+            return (FT_TRUE);
         std::this_thread::yield();
     }
-    return (false);
+    return (FT_FALSE);
 }
 
 // TS-L02

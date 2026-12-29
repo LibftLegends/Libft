@@ -3,6 +3,7 @@
 #include "compatebility_internal.hpp"
 #include "compatebility_sound_device_coreaudio.hpp"
 #include <AudioToolbox/AudioToolbox.h>
+#include <new>
 
 static constexpr uint32_t COREAUDIO_BUFFER_BYTES = 4096U;
 
@@ -252,7 +253,7 @@ void ft_sound_device_coreaudio::stop(void)
 
 ft_sound_device *cmp_create_sound_device(void)
 {
-    return (new ft_sound_device_coreaudio());
+    return (new (std::nothrow) ft_sound_device_coreaudio());
 }
 
 #if defined(LIBFT_TEST_BUILD)

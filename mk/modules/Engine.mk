@@ -1,10 +1,14 @@
 Engine_TARGET := Engine.a
 Engine_DEBUG_TARGET := Engine_debug.a
-Engine_FEATURES := Engine/Core Engine/Simulation Engine/Transform Engine/Input Engine/Resource
+Engine_FEATURES := Engine/Core Engine/Entity Engine/Simulation Engine/Transform Engine/Input Engine/Resource Engine/Scene
 
 Engine/Core_TESTS := test_engine_core_
 Engine/Core_SOURCES := engine_core.cpp
 Engine/Core_HEADERS := engine.hpp
+
+Engine/Entity_TESTS := test_engine_entity_
+Engine/Entity_SOURCES := engine_entity.cpp
+Engine/Entity_HEADERS := entity_registry.hpp
 
 Engine/Simulation_TESTS := test_engine_simulation_
 Engine/Simulation_SOURCES := engine_simulation.cpp
@@ -22,6 +26,11 @@ Engine/Input_HEADERS := input.hpp
 Engine/Resource_TESTS := test_engine_resource_
 Engine/Resource_SOURCES := engine_resource.cpp
 Engine/Resource_HEADERS := resource.hpp
+
+Engine/Scene_TESTS := test_engine_scene_
+Engine/Scene_DEPENDS := Engine/Simulation
+Engine/Scene_SOURCES := engine_scene.cpp
+Engine/Scene_HEADERS := scene.hpp
 
 Engine_SOURCES := $(foreach group,$(Engine_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Engine_HEADERS := $(foreach group,$(Engine_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

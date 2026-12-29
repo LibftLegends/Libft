@@ -184,7 +184,7 @@ class networking_memory_io : public networking_datagram_io
                 return (FT_ERR_SOCKET_SEND_FAILED);
             if (size > NETWORKING_MEMORY_DATAGRAM_CAPACITY)
                 return (FT_ERR_OUT_OF_RANGE);
-            this->_bytes_sent += static_cast<uint64_t>(size);
+            this->_bytes_sent += ft_platform_cast<uint64_t>(size);
             if (this->_drop_next != FT_FALSE)
             {
                 this->_drop_next = FT_FALSE;
@@ -226,7 +226,7 @@ class networking_memory_io : public networking_datagram_io
             if (datagram.size != 0U)
                 ft_memcpy(data, datagram.payload, datagram.size);
             *received_size = datagram.size;
-            this->_bytes_received += static_cast<uint64_t>(datagram.size);
+            this->_bytes_received += ft_platform_cast<uint64_t>(datagram.size);
             return (FT_ERR_SUCCESS);
         }
 

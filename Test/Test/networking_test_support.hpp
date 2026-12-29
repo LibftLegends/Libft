@@ -161,7 +161,7 @@ class networking_test_memory_datagram_io : public networking_datagram_io
             this->_peer->_incoming.push_back(datagram);
             if (this->_peer->_incoming.get_error() != FT_ERR_SUCCESS)
                 return (this->_peer->_incoming.get_error());
-            this->_bytes_sent += static_cast<uint64_t>(size);
+            this->_bytes_sent += ft_platform_cast<uint64_t>(size);
             return (FT_ERR_SUCCESS);
         }
 
@@ -184,7 +184,7 @@ class networking_test_memory_datagram_io : public networking_datagram_io
             if (datagram.size != 0U)
                 ft_memcpy(data, datagram.payload, datagram.size);
             *received_size = datagram.size;
-            this->_bytes_received += static_cast<uint64_t>(datagram.size);
+            this->_bytes_received += ft_platform_cast<uint64_t>(datagram.size);
             return (FT_ERR_SUCCESS);
         }
 

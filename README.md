@@ -3,7 +3,60 @@
 FullLibft collects the project's reusable C and C++ helper modules under a single build.
 Each module below has a short purpose statement to clarify its role in the tree.
 
+## Play Lanterns
+
+[Build the 2D game](Examples/lanterns/README.md) to collect lanterns in
+a Linux window or run a seeded headless game. Both use the same fixed-step
+movement, scene changes and rendering.
+
+## Play Beacon Vault
+
+[Explore the 3D vault](Examples/beacon_vault/README.md), collect two
+keys and unlock the gate. Save and resume from the pause menu.
+
+## Profile a crowd
+
+The [interactive crowd](Examples/sprite_crowd/README.md) runs 10,000 actors
+with independent stats. Click an actor to inspect it. See the [CPU and
+window timings](Docs/code_first_game_engine_crowd.md).
+
+## Development
+
+[Development/Scenario](Modules/Development/Scenario/README.md) runs scripted
+inputs and checks game properties. Try the [wall collision CLI](Examples/development_scenario/main.cpp).
+
+[Development/Inspector](Modules/Development/Inspector/README.md) reads
+committed game state in development builds. Try the [score example](Examples/development_inspector/main.cpp)
+with `make Development/Inspector` and run `make test-Development-Inspector`.
+
+## UI
+
+[UI/Layout](Modules/UI/Layout/README.md) positions controls and maps window
+clicks to their visible bounds. Try the [menu](Examples/ui_layout/main.cpp)
+with `make UI/Layout UI/Font` and run `make test-UI-Layout`.
+
+[UI/Font](Modules/UI/Font/README.md) measures UTF-8 text and draws bitmap
+labels. Build the [centered label](Examples/ui_font/main.cpp) with
+`make UI/Font` and run `make test-UI-Font`.
+
+## Physics
+
+[Physics](Modules/Physics/README.md) sweeps a moving box against static
+geometry and resolves sliding along walls, floors and ceilings. Build with
+`make -j1 Physics/Character` and check with `make -j1 test-Physics`.
+
 ## Graphics
+
+[Graphics/Camera](Modules/Graphics/Camera/README.md) projects world points
+and generates picking rays in perspective and orthographic views.
+[Graphics/Render3D](Modules/Graphics/Render3D/README.md) draws depth-tested
+triangles alongside sprites and UI. Build with `make -j1 Graphics/Render3D`
+and run `make -j1 test-Graphics-Render3D`. Try the
+[interactive cube](Modules/Graphics/Render3D/README.md#interactive-window).
+
+[Graphics/Render2D](Modules/Graphics/Render2D/README.md) draws scaled,
+clipped sprites with alpha blending. Try the [icon example](Examples/graphics_render2d/main.cpp)
+with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
 [Graphics/Renderer](Modules/Graphics/Renderer/README.md) draws software frames
 with matching pointer coordinates and optional presentation. Try the
@@ -11,6 +64,10 @@ with matching pointer coordinates and optional presentation. Try the
 and check with `make test-Graphics-Renderer`.
 
 ## Engine
+
+[Engine/Scene](Modules/Engine/Scene/README.md) commits scene changes at a game-defined
+boundary. Try the [menu to level example](Examples/engine_scene/main.cpp)
+with `make Engine/Scene` and run `make test-Engine-Scene`.
 
 [Engine/Resource](Modules/Engine/Resource/README.md) caches assets by ID
 and releases dependent assets first. Try the [menu atlas example](Examples/engine_resource/main.cpp)
@@ -20,7 +77,11 @@ with `make Engine/Resource` and run `make test-Engine-Resource`.
 to fixed-tick actions. Try the [menu example](Examples/engine_input/main.cpp)
 with `make Engine/Input` and run `make test-Engine-Input`.
 
-[Engine/Transform](Modules/Engine/Transform/README.md) provides 2D local and
+[Engine/Entity](Modules/Engine/Entity/README.md) provides optional live handles,
+stable IDs and deferred removals for game-owned objects in any dimension.
+Try the [actor example](Examples/engine_entity/main.cpp) with `make Engine/Entity`.
+
+[Engine/Transform](Modules/Engine/Transform/README.md) provides 2D and 3D local and
 world transforms, stable IDs and cycle-safe parenting. See the
 [lantern example](Examples/engine_transform/main.cpp). Build with
 `make Engine/Transform` and run `make test-Engine-Transform`.

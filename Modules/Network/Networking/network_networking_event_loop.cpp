@@ -901,7 +901,9 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
         loop->backend_event_capacity = registration_count;
 #endif
     }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(NETWORKING_USE_EPOLL) || defined(NETWORKING_USE_KQUEUE)
+    // Clear old notifications before publishing the wait. Once unlocked, a
+    // concurrent clear or registration change must be able to wake this wait.
     drain_loop_signal(loop);
 #endif
     loop->wait_active = FT_TRUE;
@@ -912,7 +914,6 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
 #ifdef NETWORKING_USE_EPOLL
     if (registration_count == 0U)
         registration_count = 1U;
-    drain_loop_signal(loop);
     backend_events = static_cast<struct epoll_event *>(loop->backend_events);
     if (has_registrations == FT_FALSE)
     {
@@ -1041,7 +1042,6 @@ static int32_t event_loop_wait_impl(event_loop *loop, event_loop_ready_event *ev
 #elif defined(NETWORKING_USE_KQUEUE)
     if (registration_count == 0U)
         registration_count = 1U;
-    drain_loop_signal(loop);
     backend_events = static_cast<struct kevent *>(loop->backend_events);
     if (has_registrations == FT_FALSE)
     {

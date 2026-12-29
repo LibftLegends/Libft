@@ -225,7 +225,10 @@ ft_sound_device *ft_create_sound_device(void)
     ft_sound_device *sound_device;
 
     sound_device = cmp_create_sound_device();
-    if (sound_device != ft_nullptr)
-        (void)sound_device->initialize();
+    if (sound_device != ft_nullptr && sound_device->initialize() != FT_ERR_SUCCESS)
+    {
+        delete sound_device;
+        return (ft_nullptr);
+    }
     return (sound_device);
 }

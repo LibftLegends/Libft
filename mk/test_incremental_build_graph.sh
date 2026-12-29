@@ -494,6 +494,13 @@ if [ ! -f "$debug_object" ] || [ "$debug_object" = "$release_root/Modules/Crypto
     exit 1
 fi
 run_make test_build tests
+# A feature selector still needs library test objects from the full runner.
+build_plan focused_header_plan -W Modules/Graphics/Renderer/graphics_renderer_internal.hpp test-UI-Font
+if ! grep -F '__BUILD_PLAN__|compile|libft|Graphics|Modules/Graphics/Renderer/graphics_renderer.cpp' \
+    "$log_directory/focused_header_plan.plan" >/dev/null 2>&1; then
+    printf '%s\n' 'focused tester missed a library header dependency' >&2
+    exit 1
+fi
 test_object="$default_config_root/test/Modules/Crypto/security_crypto_random.o"
 if [ ! -f "$test_object" ] || [ "$test_object" = "$release_root/Modules/Crypto/security_crypto_random.o" ]; then
     printf '%s\n' 'test build reused or omitted release objects' >&2

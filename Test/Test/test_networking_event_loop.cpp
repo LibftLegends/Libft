@@ -502,23 +502,45 @@ FT_TEST(test_networking_event_loop_recovers_after_large_snapshot_allocation_fail
 }
 #endif
 
+static constexpr int32_t WAIT_PENDING = INT32_MIN;
+
+// Synchronize with publication under the loop lock. A completed wait can
+// also end the handshake, for example when backend initialization fails.
+static ft_bool await_active_wait(event_loop &loop, const std::atomic<int32_t> &result)
+{
+    while (result.load() == WAIT_PENDING)
+    {
+        if (event_loop_lock(&loop, ft_nullptr) == FT_ERR_SUCCESS)
+        {
+            const ft_bool active = loop.wait_active;
+
+            event_loop_unlock(&loop, FT_TRUE);
+            if (active)
+                return (FT_TRUE);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return (FT_FALSE);
+}
+
 FT_TEST(test_networking_event_loop_interrupt_wakes_waiter)
 {
     event_loop loop;
     event_loop_ready_event event;
     uint32_t event_count;
-    std::atomic<int> wait_result;
+    std::atomic<int32_t> wait_result;
     std::thread waiter;
 
     event_loop_init(&loop);
-    wait_result.store(99);
+    wait_result.store(WAIT_PENDING);
     waiter = std::thread([&loop, &event, &event_count, &wait_result]()
     {
         event_count = 0U;
         wait_result.store(event_loop_wait(&loop, &event, 1U, &event_count, -1));
+        return ;
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    if (event_loop_interrupt(&loop) != FT_ERR_SUCCESS)
+    const ft_bool active = await_active_wait(loop, wait_result);
+    if (!active || event_loop_interrupt(&loop) != FT_ERR_SUCCESS)
     {
         event_loop_clear(&loop);
         waiter.join();
@@ -731,12 +753,11 @@ FT_TEST(test_networking_event_loop_add_while_waiting_wakes_and_reports)
     std::thread waiter;
     int descriptors[2];
     char value;
-    uint32_t attempt_index;
 
     if (make_pipe(descriptors) != 0)
         return (0);
     event_loop_init(&loop);
-    wait_result.store(FT_ERR_INVALID_STATE);
+    wait_result.store(WAIT_PENDING);
     observed_count.store(0U);
     waiter = std::thread([&loop, &event, &event_count, &wait_result,
         &observed_count]()
@@ -757,9 +778,10 @@ FT_TEST(test_networking_event_loop_add_while_waiting_wakes_and_reports)
         }
         wait_result.store(result_code);
         observed_count.store(event_count);
+        return ;
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    if (event_loop_add_interest(&loop, descriptors[0],
+    const ft_bool active = await_active_wait(loop, wait_result);
+    if (!active || event_loop_add_interest(&loop, descriptors[0],
         EVENT_LOOP_INTEREST_READ) != FT_ERR_SUCCESS
         || write_test_descriptor(descriptors[1], "x", 1U) != 1)
     {
@@ -770,14 +792,6 @@ FT_TEST(test_networking_event_loop_add_while_waiting_wakes_and_reports)
         event_loop_clear(&loop);
         close_pipe(descriptors);
         return (0);
-    }
-    attempt_index = 0U;
-    while (attempt_index < 100U && waiter.joinable())
-    {
-        if (observed_count.load() != 0U || wait_result.load() != FT_ERR_INVALID_STATE)
-            break ;
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        attempt_index += 1U;
     }
     waiter.join();
     if (wait_result.load() != FT_ERR_SUCCESS || observed_count.load() != 1U
@@ -817,15 +831,16 @@ FT_TEST(test_networking_event_loop_remove_while_waiting_is_safe)
         close_pipe(descriptors);
         return (0);
     }
-    wait_result.store(FT_ERR_INVALID_STATE);
+    wait_result.store(WAIT_PENDING);
     waiter = std::thread([&loop, &event, &event_count, &wait_result]()
     {
         event_count = 0U;
         wait_result.store(event_loop_wait(&loop, &event, 1U, &event_count,
             -1));
+        return ;
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    if (event_loop_remove_interest(&loop, descriptors[0],
+    const ft_bool active = await_active_wait(loop, wait_result);
+    if (!active || event_loop_remove_interest(&loop, descriptors[0],
         EVENT_LOOP_INTEREST_READ) != FT_ERR_SUCCESS)
     {
         (void)event_loop_interrupt(&loop);
@@ -864,17 +879,18 @@ FT_TEST(test_networking_event_loop_destroy_wakes_waiter)
     std::thread waiter;
 
     event_loop_init(&loop);
-    wait_result.store(FT_ERR_SUCCESS);
+    wait_result.store(WAIT_PENDING);
     waiter = std::thread([&loop, &event, &event_count, &wait_result]()
     {
         event_count = 0U;
         wait_result.store(event_loop_wait(&loop, &event, 1U, &event_count,
             -1));
+        return ;
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    const ft_bool active = await_active_wait(loop, wait_result);
     event_loop_clear(&loop);
     waiter.join();
-    if (wait_result.load() != FT_ERR_INVALID_STATE)
+    if (!active || wait_result.load() != FT_ERR_INVALID_STATE)
         return (0);
     return (1);
 }
@@ -971,17 +987,18 @@ FT_TEST(test_networking_event_loop_second_waiter_is_rejected)
     std::thread waiter;
 
     event_loop_init(&loop);
-    first_result.store(FT_ERR_INVALID_STATE);
+    first_result.store(WAIT_PENDING);
     waiter = std::thread([&loop, &first_event, &first_event_count,
         &first_result]()
     {
         first_event_count = 0U;
         first_result.store(event_loop_wait(&loop, &first_event, 1U,
             &first_event_count, -1));
+        return ;
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    const ft_bool active = await_active_wait(loop, first_result);
     second_event_count = 0U;
-    if (event_loop_wait(&loop, &second_event, 1U, &second_event_count, 0)
+    if (!active || event_loop_wait(&loop, &second_event, 1U, &second_event_count, 0)
         != FT_ERR_THREAD_BUSY)
     {
         (void)event_loop_interrupt(&loop);

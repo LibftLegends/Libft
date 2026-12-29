@@ -9,6 +9,7 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/Xdbe.h>
 #include <errno.h>
+#include <new>
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,6 +30,8 @@ struct ft_render_x11_state
     int32_t             width;
     int32_t             height;
 
+    int32_t             pending_width;
+    int32_t             pending_height;
     ft_bool             is_fullscreen;
     ft_bool             has_back_buffer;
     XdbeBackBuffer      back_buffer;
@@ -109,7 +112,7 @@ static ft_render_platform_result ft_render_x11_create_software_window(
     int32_t                 dbe_major_version;
     int32_t                 dbe_minor_version;
 
-    event_mask = ExposureMask | StructureNotifyMask;
+    event_mask = ExposureMask | StructureNotifyMask | ButtonPressMask;
     state->window = XCreateSimpleWindow(
         state->display,
         RootWindow(state->display, state->screen),
@@ -228,6 +231,8 @@ ft_render_platform_result ft_render_platform_create_window(
     state->screen = DefaultScreen(state->display);
     state->width = desc.width;
     state->height = desc.height;
+    state->pending_width = desc.width;
+    state->pending_height = desc.height;
     state->is_fullscreen = FT_FALSE;
     create_result = ft_render_x11_create_software_window(state, out_framebuffer,
         desc);
@@ -243,6 +248,18 @@ ft_render_platform_result ft_render_platform_create_window(
     return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
 }
 
+static void ft_render_x11_release_image(XImage *image)
+{
+    if (image != nullptr)
+    {
+        if (image->data != nullptr)
+            free(image->data);
+        image->data = nullptr;
+        XDestroyImage(image);
+    }
+    return ;
+}
+
 ft_render_platform_result ft_render_platform_destroy_window(
     void **platform_state,
     ft_render_framebuffer *framebuffer
@@ -255,16 +272,7 @@ ft_render_platform_result ft_render_platform_destroy_window(
         return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
     }
     state = static_cast<ft_render_x11_state *>(*platform_state);
-    if (state->image != NULL)
-    {
-        if (state->image->data != NULL)
-        {
-            free(state->image->data);
-            state->image->data = NULL;
-        }
-        XDestroyImage(state->image);
-        state->image = NULL;
-    }
+    ft_render_x11_release_image(state->image);
     if (state->has_back_buffer == FT_TRUE)
     {
         XdbeDeallocateBackBufferName(state->display, state->back_buffer);
@@ -295,15 +303,61 @@ ft_render_platform_result ft_render_platform_destroy_window(
     return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
 }
 
+static ft_render_platform_result ft_render_x11_resize(ft_render_x11_state *state,
+    ft_render_framebuffer *framebuffer, ft_render_depth_buffer *depth_buffer)
+{
+    const int32_t width = state->pending_width;
+    const int32_t height = state->pending_height;
+
+    if (width <= 0 || height <= 0 || (width == state->width && height == state->height))
+        return (ft_render_platform_result{FT_ERR_SUCCESS, 0});
+    const ft_size_t columns = static_cast<ft_size_t>(width);
+    const ft_size_t rows = static_cast<ft_size_t>(height);
+
+    if (columns > FT_INT32_MAX / FRAMEBUFFER_BYTES_PER_PIXEL
+        || rows > FT_SYSTEM_SIZE_MAX / (columns * FRAMEBUFFER_BYTES_PER_PIXEL))
+        return (ft_render_platform_result{FT_ERR_OUT_OF_RANGE, 0});
+    ft_render_x11_state replacement = *state;
+    ft_render_framebuffer color = {};
+
+    replacement.width = width;
+    replacement.height = height;
+    replacement.image = nullptr;
+    const ft_render_platform_result result = ft_render_x11_create_image(&replacement, &color);
+
+    if (result.error_code != FT_ERR_SUCCESS)
+        return (result);
+    uint8_t *depth = new (std::nothrow) uint8_t[columns * rows]();
+
+    if (depth == nullptr)
+    {
+        ft_render_x11_release_image(replacement.image);
+        return (ft_render_platform_result{FT_ERR_NO_MEMORY, 0});
+    }
+    memset(color.pixels, 0, columns * rows * FRAMEBUFFER_BYTES_PER_PIXEL);
+    ft_render_x11_release_image(state->image);
+    delete[] depth_buffer->values;
+    state->width = width;
+    state->height = height;
+    state->image = replacement.image;
+    *framebuffer = color;
+    *depth_buffer = {width, height, depth};
+    return (result);
+}
+
 ft_render_platform_result ft_render_platform_poll_events(
     void *platform_state,
-    ft_bool *out_should_close
+    ft_bool *out_should_close,
+    ft_render_framebuffer *framebuffer,
+    ft_render_depth_buffer *depth_buffer,
+    ft_render_click &click
 )
 {
     ft_render_x11_state      *state;
     XEvent                   event;
 
-    if (platform_state == NULL || out_should_close == NULL)
+    if (platform_state == NULL || out_should_close == NULL
+        || framebuffer == nullptr || depth_buffer == nullptr)
     {
         return ((ft_render_platform_result){ FT_ERR_INVALID_ARGUMENT, 0 });
     }
@@ -318,15 +372,33 @@ ft_render_platform_result ft_render_platform_poll_events(
             if (event.type == ClientMessage && static_cast<Atom>(event.xclient.data.l[0])
                     == state->wm_delete_window)
                 *out_should_close = FT_TRUE;
+            if (event.type == ButtonPress && event.xbutton.window == state->window
+                && event.xbutton.button == Button1 && !click.pressed)
+            {
+                if (event.xbutton.x >= 0 && event.xbutton.x < state->pending_width
+                    && event.xbutton.y >= 0 && event.xbutton.y < state->pending_height)
+                    click = {FT_TRUE, event.xbutton.x, event.xbutton.y};
+            }
+            if (event.type == ConfigureNotify && event.xconfigure.window == state->window)
+            {
+                // A press on an older geometry must never activate a newly moved button.
+                if (state->pending_width != event.xconfigure.width
+                    || state->pending_height != event.xconfigure.height)
+                    click = {};
+                state->pending_width = event.xconfigure.width;
+                state->pending_height = event.xconfigure.height;
+            }
             --pending;
         }
         pending = XPending(state->display);
     }
-    return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
+    if (*out_should_close)
+        return (ft_render_platform_result{FT_ERR_SUCCESS, 0});
+    return (ft_render_x11_resize(state, framebuffer, depth_buffer));
 }
 
 static void ft_render_x11_present_software(ft_render_x11_state *state,
-    ft_render_framebuffer *framebuffer)
+    ft_render_framebuffer *framebuffer, XImage *image)
 {
     Drawable target_drawable;
 
@@ -339,7 +411,7 @@ static void ft_render_x11_present_software(ft_render_x11_state *state,
         state->display,
         target_drawable,
         state->graphics_context,
-        state->image,
+        image,
         0,
         0,
         0,
@@ -362,7 +434,8 @@ static void ft_render_x11_present_software(ft_render_x11_state *state,
 ft_render_platform_result ft_render_platform_present(
     void *platform_state,
     ft_render_framebuffer *framebuffer,
-    const ft_render_depth_buffer *depth_buffer
+    const ft_render_depth_buffer *depth_buffer,
+    const uint32_t *source
 )
 {
     ft_render_x11_state      *state;
@@ -374,7 +447,20 @@ ft_render_platform_result ft_render_platform_present(
         return ((ft_render_platform_result){ FT_ERR_INVALID_ARGUMENT, 0 });
     }
     state = static_cast<ft_render_x11_state *>(platform_state);
-    ft_render_x11_present_software(state, framebuffer);
+    if (source == nullptr || state->image == nullptr || state->width != framebuffer->width
+        || state->height != framebuffer->height)
+        return (ft_render_platform_result{FT_ERR_INVALID_ARGUMENT, 0});
+    if (source == framebuffer->pixels)
+        ft_render_x11_present_software(state, framebuffer, state->image);
+    else
+    {
+        // XPutImage consumes the pixels before returning. Only the local
+        // descriptor borrows them, and Xlib declares its data field mutable.
+        XImage borrowed = *state->image;
+
+        borrowed.data = reinterpret_cast<char *>(const_cast<uint32_t *>(source));
+        ft_render_x11_present_software(state, framebuffer, &borrowed);
+    }
     return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
 }
 

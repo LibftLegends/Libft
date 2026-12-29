@@ -22,7 +22,6 @@ static void byte_buffer_append_destroyed(void)
 static void byte_buffer_initialize_twice(void)
 {
     (void)g_byte_buffer_lifecycle_target->initialize();
-    (void)g_byte_buffer_lifecycle_target->initialize();
     return ;
 }
 
@@ -179,6 +178,7 @@ FT_TEST(test_buffer_byte_buffer_lifecycle_guards_invalid_state_operations)
     g_byte_buffer_lifecycle_target = &g_byte_buffer_lifecycle_destroyed;
     FT_ASSERT_EQ(1, test_expect_sigabrt_signal(byte_buffer_append_destroyed));
     g_byte_buffer_lifecycle_target = &g_byte_buffer_lifecycle_uninitialised;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, g_byte_buffer_lifecycle_uninitialised.initialize());
     FT_ASSERT_EQ(1, test_expect_sigabrt_signal(byte_buffer_initialize_twice));
     FT_ASSERT_EQ(FT_TRUE, g_byte_buffer_lifecycle_uninitialised.is_initialised());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, g_byte_buffer_lifecycle_uninitialised.destroy());

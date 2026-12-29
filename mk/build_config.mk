@@ -112,14 +112,16 @@ LIB_BASES := \
   Modules/Logger/Logger \
   Modules/Parser/parser \
   Modules/Engine/Engine \
+  Modules/Physics/Physics \
   Modules/Graphics/Graphics \
+  Modules/UI/UI \
   Modules/Game/Game \
   Modules/Voxel/Voxel \
   Modules/GPGR/GPGR
 
 LIBS       := $(addsuffix $(LIBFT_ARCHIVE_SUFFIX).a, $(LIB_BASES))
-DEBUG_LIBS := $(addsuffix $(LIBFT_ARCHIVE_SUFFIX)_debug.a, $(LIB_BASES))
-TEST_LIBS  := $(addsuffix $(LIBFT_ARCHIVE_SUFFIX)_test.a, $(LIB_BASES))
+DEBUG_LIBS := $(addsuffix $(LIBFT_ARCHIVE_SUFFIX)_debug.a, $(LIB_BASES) Modules/Development/Development)
+TEST_LIBS  := $(addsuffix $(LIBFT_ARCHIVE_SUFFIX)_test.a, $(LIB_BASES) Modules/Development/Development)
 TOTAL_LIBS := $(words $(LIBS))
 TOTAL_DEBUG_LIBS := $(words $(DEBUG_LIBS))
 TOTAL_TEST_LIBS := $(words $(TEST_LIBS))

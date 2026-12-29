@@ -4,6 +4,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <cstring>
 
 struct ft_render_win32_state
 {
@@ -282,17 +283,23 @@ ft_render_platform_result ft_render_platform_destroy_window(
 
 ft_render_platform_result ft_render_platform_poll_events(
     void *platform_state,
-    ft_bool *out_should_close
+    ft_bool *out_should_close,
+    ft_render_framebuffer *framebuffer,
+    ft_render_depth_buffer *depth_buffer,
+    ft_render_click &click
 )
 {
     MSG message;
     ft_render_win32_state *state;
 
+    (void)framebuffer;
+    (void)depth_buffer;
     if (platform_state == NULL || out_should_close == NULL)
     {
         return ((ft_render_platform_result){ FT_ERR_INVALID_ARGUMENT, 0 });
     }
 
+    state = static_cast<ft_render_win32_state *>(platform_state);
     *out_should_close = FT_FALSE;
 
     while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE) != 0)
@@ -301,10 +308,24 @@ ft_render_platform_result ft_render_platform_poll_events(
         {
             *out_should_close = FT_TRUE;
         }
+        if (message.hwnd == state->window_handle && message.message == WM_LBUTTONDOWN
+            && !click.pressed)
+        {
+            RECT client = {};
+            const int32_t column = static_cast<int16_t>(LOWORD(message.lParam));
+            const int32_t row = static_cast<int16_t>(HIWORD(message.lParam));
+
+            if (GetClientRect(state->window_handle, &client) != 0 && column >= 0 && row >= 0
+                && column < client.right && row < client.bottom)
+            {
+                click = {FT_TRUE,
+                    static_cast<int32_t>(static_cast<int64_t>(column) * state->width / client.right),
+                    static_cast<int32_t>(static_cast<int64_t>(row) * state->height / client.bottom)};
+            }
+        }
         TranslateMessage(&message);
         DispatchMessage(&message);
     }
-    state = static_cast<ft_render_win32_state *>(platform_state);
     if (GetWindowLongPtr(state->window_handle, GWLP_USERDATA) == FT_TRUE)
         *out_should_close = FT_TRUE;
 
@@ -314,7 +335,8 @@ ft_render_platform_result ft_render_platform_poll_events(
 ft_render_platform_result ft_render_platform_present(
     void *platform_state,
     ft_render_framebuffer *framebuffer,
-    const ft_render_depth_buffer *depth_buffer
+    const ft_render_depth_buffer *depth_buffer,
+    const uint32_t *source
 )
 {
     ft_render_win32_state  *state;
@@ -333,6 +355,11 @@ ft_render_platform_result ft_render_platform_present(
         return ((ft_render_platform_result){ FT_ERR_IO, static_cast<int32_t>(GetLastError()) });
     if (client_rect.right == client_rect.left || client_rect.bottom == client_rect.top)
         return ((ft_render_platform_result){ FT_ERR_SUCCESS, 0 });
+    if (source == nullptr || framebuffer->pixels == nullptr)
+        return (ft_render_platform_result{FT_ERR_INVALID_ARGUMENT, 0});
+    if (source != framebuffer->pixels)
+        std::memmove(framebuffer->pixels, source, static_cast<ft_size_t>(framebuffer->width)
+            * static_cast<ft_size_t>(framebuffer->height) * sizeof(uint32_t));
     if (StretchBlt(
         state->window_device_context,
         0,

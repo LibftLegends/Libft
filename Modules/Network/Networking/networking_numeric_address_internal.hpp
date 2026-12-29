@@ -11,6 +11,13 @@
 static inline ft_bool networking_configure_numeric_address(struct sockaddr_storage &storage,
     int32_t family, const char *host, uint16_t port)
 {
+    if (ft_strcasecmp(host, "localhost") == 0 || ft_strcasecmp(host, "localhost.") == 0)
+    {
+        if (family == AF_INET)
+            host = "127.0.0.1";
+        else if (family == AF_INET6)
+            host = "::1";
+    }
     if (family == AF_INET)
     {
         struct sockaddr_in address{};

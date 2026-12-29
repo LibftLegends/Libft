@@ -1,19 +1,20 @@
 # Engine/Transform
 
 Use [transform.hpp](transform.hpp) to attach a sprite, camera or prop to a
-moving object in 2D. An ordinary game class can store a handle. The game owns
+moving object in 2D or 3D. An ordinary game class can store a handle. The game owns
 one `ft_transform_tree` per hierarchy and serializes access to it. No entity
 registry, renderer, clock or game loop is required.
 
 The [lantern example](../../../Examples/engine_transform/main.cpp) mirrors a
-player and reads the attached lantern's new position. Run from the Libft root.
+player, tilts it around X and reads the attached lantern's position in each
+pose. Run from the Libft root.
 
 ```sh
-make Engine/Transform
+make -j1 Engine/Transform
 g++ -std=c++17 Examples/engine_transform/main.cpp build/features/Engine/Transform.a -pthread -o build/lantern
 ./build/lantern
-make test-Engine-Transform
-make test-Engine
+make -j1 test-Engine-Transform
+make -j1 test-Engine
 ```
 
 With MinGW append `-lws2_32` to the link command for the Libft runtime.
@@ -46,31 +47,97 @@ With MinGW append `-lws2_32` to the link command for the Libft runtime.
 
 ## Coordinates and hierarchy
 
-`set_local` accepts finite position, rotation in radians and independent
-scales. Negative scale reflects an axis and zero collapses it. Invalid numbers
-return `FT_ERR_INVALID_ARGUMENT`. Use `get_local` to read the stored values.
+`ft_transform_local` stores position, rotation in radians and independent
+scales. All axes default to zero translation, zero rotation and unit scale.
+`set_local` replaces the entire local pose. Negative scale reflects an axis
+and zero collapses it. Nonfinite numbers return `FT_ERR_INVALID_ARGUMENT`.
+Use `get_local` to read the stored values.
+
+The original five fields are `position_x`, `position_y`, `radians` (about Z),
+`scale_x` and `scale_y`. Planar initializers keep their meaning. The additional
+fields are `position_z`, `radians_x`, `radians_y` and `scale_z`. The two
+transform structs and tree have changed size. Recompile clients with the
+new header and archive. Serialize named values and supply the defaults for
+older planar saves.
+
+```cpp
+ft_transform_local pose;
+
+pose.position_z = 4.0;
+pose.radians_y = 1.5707963267948966;
+const int32_t status = tree.set_local(player, pose);
+```
 
 `set_parent(child, parent)` keeps local values. Use `{}` as the parent to
 detach. `get_parent` returns the same empty handle for roots. A self-link or
 cycle returns `FT_ERR_INVALID_ARGUMENT` and preserves the old parent.
 
-`get_world` applies scale, counterclockwise rotation in Y-up coordinates and
-translation, then repeats for each ancestor. It returns an affine matrix so
-nonuniform scales and rotations can produce shear. A point maps to
-`(xx*x + xy*y + position_x, yx*x + yy*y + position_y)`. A nonfinite
-intermediate result returns `FT_ERR_OUT_OF_RANGE`. Failed operations leave
-outputs and links unchanged. World values are computed on demand. Allow for
-platform rounding when comparing floating-point results.
+`get_world` first scales a point, rotates around X, then Y, then Z using
+right-handed axes, and finally translates it. It repeats these operations
+for each ancestor. Planar and spatial nodes can parent one another. The
+resulting `ft_transform_world` preserves shear from nonuniform scales and
+rotations. For column vectors, read its fields as follows.
 
-Creation, lookup by ID and removal scan the slots. Parenting and world queries
-walk the ancestor chain iteratively. Other handle operations take constant
-time. No operation after setup needs additional slot storage.
+```text
+| xx  xy  xz  position_x |
+| yx  yy  yz  position_y |
+| zx  zy  zz  position_z |
+|  0   0   0       1     |
+```
+
+The first six fields keep their original planar order in memory. Access
+matrix elements by name. World values are computed on demand. A nonfinite
+intermediate matrix returns `FT_ERR_OUT_OF_RANGE`. Failed operations leave
+outputs and links unchanged. Allow for platform rounding in comparisons.
+
+The tree keeps a free list, an ID hash table and links between direct
+siblings in its initial allocation. Creation and ID lookup take constant
+time on average. ID collisions can require a linear search within one
+bucket. Removal also visits each direct child. Parenting and world queries
+walk the ancestor chain iteratively. No operation after setup allocates.
 
 ## Regression coverage
 
-The 56 named cases cover lifecycle, moves, handles, hierarchy, world matrices
-and a real Core update and presentation loop. The
-[public reference](../../../Test/Reference/test_engine_transform_points.cpp)
-checks 64 frames at 64 depths using four points per matrix. It independently
-applies local operations to each point and reports the first failing frame
-and node. Compile it in place of the lantern example using the same command.
+The 63 registered cases cover lifecycle, moves, handles, hierarchy,
+spatial and planar matrices, slot reuse and a Core update and presentation
+loop. Run these independent checks against the public feature archive.
+
+```sh
+g++ -std=c++17 Test/Reference/test_engine_transform_points.cpp build/features/Engine/Transform.a -pthread -o build/transform-points
+./build/transform-points
+g++ -std=c++17 Test/Reference/test_engine_transform_links.cpp build/features/Engine/Transform.a -pthread -o build/transform-links
+./build/transform-links
+```
+
+The [point reference](../../../Test/Reference/test_engine_transform_points.cpp)
+applies rotations directly to five points at each depth across 64 planar
+and 64 mixed frames with 64 nodes. The
+[link reference](../../../Test/Reference/test_engine_transform_links.cpp)
+checks 100,000 seeded changes against an independent table of parent IDs.
+
+## Population timing
+
+The [population benchmark](../../../Test/Reference/test_engine_transform_population.cpp)
+creates 1,000 chains of ten nodes, looks up every ID in reverse order,
+computes all world matrices and removes parents before their children.
+Run from the root after building the feature. Compile the implementation
+directly at the optimization level used for timing.
+
+```sh
+nice -n 15 g++ -std=c++17 -O3 -DLIBFT_INTERNAL_HEADERS Test/Reference/test_engine_transform_population.cpp Modules/Engine/Transform/engine_transform.cpp build/features/Engine/Transform.a -pthread -o build/transform-population
+nice -n 15 ./build/transform-population
+```
+
+Median milliseconds per 10,000 nodes over seven runs on a shared Linux
+Core i5-6500 with GCC 10.5, one thread at low priority. Both versions use
+the same spatial calculations and returned the same sum of Z positions.
+
+| Version | Create, pose and parent | Find | World matrices | Remove |
+| --- | ---: | ---: | ---: | ---: |
+| Full table scans, first run | 164.181 | 71.206 | 3.655 | 152.400 |
+| Indexed | 0.611 | 0.275 | 3.288 | 0.273 |
+| Full table scans, repeat | 131.313 | 60.318 | 3.095 | 125.473 |
+
+The extra links cost five pointers per slot. The index speeds up structural
+changes. Computing a world matrix still depends on hierarchy depth. These
+measurements exclude rendering and game logic.

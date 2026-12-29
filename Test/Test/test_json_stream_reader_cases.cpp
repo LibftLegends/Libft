@@ -4,9 +4,9 @@
 FT_TEST(test_json_stream_replace_callback)
 {
     stream_case f;
+    stream_case other;
     FT_ASSERT_EQ(1, f.track());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, f.start());
-    stream_case other;
     auto *original = f.reader.buffer;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, f.traverse());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, json_stream_reader_init_callback(&f.reader, stream_case::replacement, &other, 127U));
@@ -28,9 +28,9 @@ FT_TEST(test_json_stream_replace_callback)
 FT_TEST(test_json_stream_deny_replacement)
 {
     stream_case f;
+    stream_case other;
     FT_ASSERT_EQ(1, f.track());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, f.start());
-    stream_case other;
     auto *original = f.reader.buffer;
     f.reader.buffer[0] = ' ';
     f.reader.buffer[1] = '{';

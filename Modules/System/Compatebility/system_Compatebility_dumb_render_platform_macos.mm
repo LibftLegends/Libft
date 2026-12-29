@@ -315,12 +315,17 @@ ft_render_platform_result ft_render_platform_destroy_window(
 
 ft_render_platform_result ft_render_platform_poll_events(
     void *platform_state,
-    ft_bool *out_should_close
+    ft_bool *out_should_close,
+    ft_render_framebuffer *framebuffer,
+    ft_render_depth_buffer *depth_buffer,
+    ft_render_click &click
 )
 {
     ft_render_macos_state *state;
     NSEvent *event;
 
+    (void)framebuffer;
+    (void)depth_buffer;
     if (platform_state == NULL || out_should_close == NULL)
     {
         return ((ft_render_platform_result){ FT_ERR_INVALID_ARGUMENT, 0 });
@@ -336,6 +341,21 @@ ft_render_platform_result ft_render_platform_poll_events(
 
     while (event != nil)
     {
+        if ([event type] == NSEventTypeLeftMouseDown && [event window] == state->window
+            && !click.pressed)
+        {
+            NSView *view = [state->window contentView];
+            const NSRect bounds = [view bounds];
+            const NSPoint point = [view convertPoint:[event locationInWindow] fromView:nil];
+            const CGFloat column = point.x - NSMinX(bounds);
+            CGFloat row = NSMaxY(bounds) - point.y;
+
+            if ([view isFlipped])
+                row = point.y - NSMinY(bounds);
+            if (column >= 0 && column < NSWidth(bounds) && row >= 0 && row < NSHeight(bounds))
+                click = {FT_TRUE, static_cast<int32_t>(column * state->width / NSWidth(bounds)),
+                    static_cast<int32_t>(row * state->height / NSHeight(bounds))};
+        }
         if ([event type] == NSEventTypeKeyDown
             || [event type] == NSEventTypeKeyUp
             || [event type] == NSEventTypeFlagsChanged)
@@ -364,7 +384,8 @@ ft_render_platform_result ft_render_platform_poll_events(
 ft_render_platform_result ft_render_platform_present(
     void *platform_state,
     ft_render_framebuffer *framebuffer,
-    const ft_render_depth_buffer *depth_buffer
+    const ft_render_depth_buffer *depth_buffer,
+    const uint32_t *source
 )
 {
     ft_render_macos_state *state;
@@ -380,7 +401,7 @@ ft_render_platform_result ft_render_platform_present(
 
     state = (ft_render_macos_state *)platform_state;
 
-    if (framebuffer->pixels == NULL
+    if (source == nullptr || framebuffer->pixels == NULL
         || framebuffer->width != state->width
         || framebuffer->height != state->height
         || state->display_pixels == NULL)
@@ -396,7 +417,7 @@ ft_render_platform_result ft_render_platform_present(
         layer = [[state->window contentView] layer];
     if (layer == nil)
         return (ft_render_platform_result{FT_ERR_INITIALIZATION_FAILED, 0});
-    ft_memcpy(state->display_pixels, framebuffer->pixels, state->frame_bytes);
+    ft_memcpy(state->display_pixels, source, state->frame_bytes);
 
 #ifdef LIBFT_TEST_BUILD
     if (render_log)
@@ -551,7 +572,7 @@ void mac_render_exercise(mac_render_log &log)
                         [test_layer setContents:(id)prior];
                     }
                 }
-                log.error = ft_render_platform_present(&state, &frame, NULL).error_code;
+                log.error = ft_render_platform_present(&state, &frame, NULL, frame.pixels).error_code;
                 log.unchanged = log.stage == 25 || (prior && [test_layer contents] == (id)prior);
                 if (prior)
                     CGImageRelease(prior);

@@ -57,6 +57,8 @@ class ft_renderer
 #else
     private:
 #endif
+        friend struct ft_renderer_access;
+
         uint8_t _initialised_state;
         ft_render_layout _layout;
         uint32_t *_storage;

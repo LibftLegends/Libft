@@ -166,6 +166,7 @@ FT_TEST(test_ft_random_uint32_failure_returns_zero)
     FT_ASSERT_EQ(low | (high << 16U), result);
     const auto next = ft_random_int();
     FT_ASSERT_EQ(expected_integer(reference), next);
+    return (1);
 }
 
 FT_TEST(test_ft_random_uint32_eof_returns_zero)
@@ -182,5 +183,6 @@ FT_TEST(test_ft_random_uint32_eof_returns_zero)
     FT_ASSERT_EQ(low | (high << 16U), result);
     const auto next = ft_random_int();
     FT_ASSERT_EQ(expected_integer(reference), next);
+    return (1);
 }
 #endif

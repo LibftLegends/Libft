@@ -815,6 +815,7 @@ FT_TEST(test_json_doc_sink_error)
     auto &doc = f.doc;
     counting_sink sink;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, sink.initialize());
+    sink.bytes.reserve(sizeof(SERIALIZED));
     FT_ASSERT_EQ(1, f.track());
     sink.status = FT_ERR_IO;
     const auto result = doc.write_to_backend(sink);

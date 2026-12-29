@@ -46,7 +46,7 @@ LIBFT_GLOBAL_MODULE_NAMES := Basic BMP Advanced Compatebility Debug Errno CMA SC
     Threading CPP_class Template Buffer CLI Command Config CrossProcess \
     Compression CSV Encryption Crypto Encoding RNG JSon YAML File HTML Time \
     Filesystem XML Storage Networking URI API Application Observability Analytics CardGame Sink \
-    Logger Parser Scripting AI Engine Graphics Game Voxel GPGR
+    Logger Parser Scripting AI Engine Development Physics Graphics UI Game Voxel GPGR
 
 include $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
 LIBFT_GLOBAL_ARCHIVE_CONFIG_INPUTS += $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
@@ -77,7 +77,8 @@ endef
 $(foreach module_name,$(LIBFT_GLOBAL_MODULE_NAMES),$(eval $(call LIBFT_LOAD_GLOBAL_MANIFEST,$(module_name))))
 
 LIBFT_GLOBAL_ALL_RELEASE_ARCHIVES := $(foreach module_name,$(LIBFT_GLOBAL_ARCHIVE_MODULE_NAMES),$(LIBFT_GLOBAL_$(module_name)_TARGET))
-LIBFT_GLOBAL_RELEASE_ARCHIVES := $(LIBFT_GLOBAL_ALL_RELEASE_ARCHIVES)
+# Development tools are opt-in through feature archives, debug and tests.
+LIBFT_GLOBAL_RELEASE_ARCHIVES := $(filter-out $(LIBFT_GLOBAL_Development_TARGET),$(LIBFT_GLOBAL_ALL_RELEASE_ARCHIVES))
 ifneq ($(filter 1,$(FT_VOX_ANALYTICS)),1)
 LIBFT_GLOBAL_RELEASE_ARCHIVES := $(filter-out $(LIBFT_GLOBAL_Analytics_TARGET),$(LIBFT_GLOBAL_RELEASE_ARCHIVES))
 endif
@@ -251,6 +252,11 @@ ifeq ($(strip $(LIBFT_GLOBAL_GRAPH_PREFIX)),)
     ifneq ($(filter debug-tests run-debug-tests Test/libft_tests_debug%,$(MAKECMDGOALS)),)
         LIBFT_GLOBAL_DEPENDENCY_FILES := $(LIBFT_GLOBAL_TEST_DEBUG_DEPENDENCY_FILES)
         LIBFT_GLOBAL_DEPENDENCY_ROOTS := $(LIBFT_GLOBAL_TEST_DEBUG_ROOT)
+    endif
+    # Focused suites link the full test archive, including other domains.
+    ifneq ($(filter test-%,$(MAKECMDGOALS)),)
+        LIBFT_GLOBAL_DEPENDENCY_FILES := $(sort $(LIBFT_GLOBAL_DEPENDENCY_FILES) $(LIBFT_GLOBAL_TEST_DEPENDENCY_FILES))
+        LIBFT_GLOBAL_DEPENDENCY_ROOTS := $(sort $(LIBFT_GLOBAL_DEPENDENCY_ROOTS) $(LIBFT_GLOBAL_TEST_ROOT))
     endif
 endif
 

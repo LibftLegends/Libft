@@ -9,6 +9,19 @@ Run `make Engine/Core` to build the feature with its Libft dependencies.
 `make Engine` builds the parent module archive. `make test-Engine` selects
 the engine tests in the shared runner.
 
+## Game objects
+
+[Entity](Entity/README.md) lets a game refer to actors by stable ID or
+checked handle while retaining ownership of stats and spatial data.
+The [example](../../Examples/engine_entity/main.cpp) reuses an actor slot
+at the end of an update. Run `make test-Engine-Entity` to check the registry.
+
+## Scene transitions
+
+[Engine/Scene](Scene/README.md) commits scene changes at a game-defined
+boundary. Try the [menu to level example](../../Examples/engine_scene/main.cpp)
+with `make Engine/Scene` and run `make test-Engine-Scene`.
+
 ## Asset ownership
 
 [Resource](Resource/README.md) owns cached assets and checks live handles.
@@ -22,9 +35,10 @@ to actions. Feed events or sample held controls, then submit to Simulation
 before advancing time. Build with `make Engine/Input` and check with
 `make test-Engine-Input`. See the [menu example](../../Examples/engine_input/main.cpp).
 
-## 2D hierarchies
+## Shared 2D and 3D hierarchies
 
-[Transform](Transform/README.md) stores local position, rotation and scale.
+[Transform](Transform/README.md) stores position, rotation and scale on
+three axes. Planar and spatial objects share handles and parent links.
 Use `make Engine/Transform` and `make test-Engine-Transform`. The
 [lantern example](../../Examples/engine_transform/main.cpp) uses the
 standalone feature without Core or Simulation.

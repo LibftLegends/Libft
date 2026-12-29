@@ -1,8 +1,9 @@
-#include "renderer.hpp"
+#include "graphics_renderer_internal.hpp"
 #include "../../Core/Basic/class_nullptr.hpp"
 #include "../../Core/Errno/errno_internal.hpp"
 #include "../../Memory/CMA/CMA.hpp"
 #include <new>
+#include <cstring>
 
 static ft_bool same_size(ft_render_size left, ft_render_size right) noexcept
 {
@@ -27,6 +28,8 @@ static int32_t boundary(int64_t value, int32_t target, int32_t source) noexcept
         return (0);
     if (value >= source)
         return (target);
+    if (target == source)
+        return (static_cast<int32_t>(value));
     return (static_cast<int32_t>((value * target + source - 1) / source));
 }
 
@@ -252,6 +255,110 @@ static void paint(uint32_t *pixels, int32_t stride, ft_render_rect area,
     return ;
 }
 
+// A magnified canvas repeats whole pixels even at fractional zoom.
+// Compose each cell once, then expand the completed viewport in place.
+static ft_bool magnified(const ft_render_layout &layout) noexcept
+{
+    const ft_render_size canvas = layout.surface.canvas;
+    const ft_render_rect viewport = layout.viewport;
+
+    return (viewport.width >= canvas.width && viewport.height >= canvas.height
+        && (viewport.width > canvas.width || viewport.height > canvas.height));
+}
+
+ft_render_layout ft_renderer_access::raster_layout(const ft_renderer &renderer) noexcept
+{
+    ft_render_layout layout = renderer._layout;
+
+    if (magnified(layout))
+    {
+        layout.viewport.width = layout.surface.canvas.width;
+        layout.viewport.height = layout.surface.canvas.height;
+    }
+    return (layout);
+}
+
+static void expand_row(const uint32_t *source, uint32_t *line,
+    int32_t width, int32_t output_width) noexcept
+{
+    const int32_t scale = output_width / width;
+    int32_t column = 0;
+
+    // When source and destination coincide, work backwards to avoid
+    // overwriting unread cells. The remainder tracks floor(x * width / output_width).
+    if (source == line || output_width % width != 0)
+    {
+        int32_t remaining = output_width;
+        int32_t sample = width - 1;
+        int32_t remainder = output_width - width;
+
+        while (remaining > 0)
+        {
+            line[--remaining] = source[sample];
+            remainder -= width;
+            if (remainder < 0)
+            {
+                remainder += output_width;
+                --sample;
+            }
+        }
+        return ;
+    }
+    if (scale == 2)
+    {
+        while (column < width)
+        {
+            line[2 * column] = source[column];
+            line[2 * column + 1] = source[column];
+            ++column;
+        }
+        return ;
+    }
+    while (column < width)
+    {
+        int32_t offset = 0;
+
+        while (offset < scale)
+        {
+            line[column * scale + offset] = source[column];
+            ++offset;
+        }
+        ++column;
+    }
+    return ;
+}
+
+static void expand_canvas(uint32_t *pixels, const ft_render_layout &layout) noexcept
+{
+    if (!magnified(layout))
+        return ;
+    const ft_render_size canvas = layout.surface.canvas;
+    const ft_render_rect viewport = layout.viewport;
+    const ft_size_t stride = static_cast<ft_size_t>(layout.surface.framebuffer.width);
+    const ft_size_t bytes = static_cast<ft_size_t>(viewport.width) * sizeof(uint32_t);
+    uint32_t *origin = pixels + static_cast<ft_size_t>(viewport.y) * stride + viewport.x;
+    int32_t row = canvas.height;
+    int32_t end = viewport.height;
+
+    // Write the last row of each vertical run first, then duplicate it
+    // upwards. Every destination is at or below its source.
+    while (row > 0)
+    {
+        --row;
+        const int32_t first = boundary(row, viewport.height, canvas.height);
+        const uint32_t *source = origin + static_cast<ft_size_t>(row) * stride;
+        uint32_t *line = origin + static_cast<ft_size_t>(--end) * stride;
+
+        expand_row(source, line, canvas.width, viewport.width);
+        while (end > first)
+        {
+            --end;
+            std::memcpy(origin + static_cast<ft_size_t>(end) * stride, line, bytes);
+        }
+    }
+    return ;
+}
+
 int32_t ft_renderer::begin(uint32_t background, uint32_t border) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
@@ -263,23 +370,30 @@ int32_t ft_renderer::begin(uint32_t background, uint32_t border) noexcept
     const ft_render_size size = this->_layout.surface.framebuffer;
     const ft_render_rect viewport = this->_layout.viewport;
 
-    if (viewport.width != size.width || viewport.height != size.height)
-        paint(this->_back, size.width, {0, 0, size.width, size.height}, border);
-    paint(this->_back, size.width, viewport, background);
+    if (viewport.width != size.width)
+    {
+        const int32_t right = viewport.x + viewport.width;
+
+        paint(this->_back, size.width, {0, 0, viewport.x, size.height}, border);
+        paint(this->_back, size.width, {right, 0, size.width - right, size.height}, border);
+    }
+    else if (viewport.height != size.height)
+    {
+        const int32_t bottom = viewport.y + viewport.height;
+
+        paint(this->_back, size.width, {0, 0, size.width, viewport.y}, border);
+        paint(this->_back, size.width, {0, bottom, size.width, size.height - bottom}, border);
+    }
+    paint(this->_back, size.width, ft_renderer_access::raster_layout(*this).viewport, background);
     this->_drawing = FT_TRUE;
     return (FT_ERR_SUCCESS);
 }
 
-int32_t ft_renderer::fill(ft_render_rect rectangle, uint32_t color) noexcept
+ft_render_rect ft_renderer_access::clip(const ft_render_layout &layout,
+    ft_render_rect rectangle) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "ft_renderer::fill");
-    if (!this->_drawing || this->_presenting)
-        return (FT_ERR_INVALID_STATE);
-    if (rectangle.width < 0 || rectangle.height < 0)
-        return (FT_ERR_INVALID_ARGUMENT);
-    const ft_render_rect viewport = this->_layout.viewport;
-    const ft_render_size canvas = this->_layout.surface.canvas;
+    const ft_render_rect viewport = layout.viewport;
+    const ft_render_size canvas = layout.surface.canvas;
     const int32_t left = boundary(rectangle.x, viewport.width, canvas.width);
     const int32_t top = boundary(rectangle.y, viewport.height, canvas.height);
     const int32_t right = boundary(static_cast<int64_t>(rectangle.x) + rectangle.width,
@@ -287,8 +401,32 @@ int32_t ft_renderer::fill(ft_render_rect rectangle, uint32_t color) noexcept
     const int32_t bottom = boundary(static_cast<int64_t>(rectangle.y) + rectangle.height,
         viewport.height, canvas.height);
 
-    paint(this->_back, this->_layout.surface.framebuffer.width,
-        {viewport.x + left, viewport.y + top, right - left, bottom - top}, color);
+    return (ft_render_rect{viewport.x + left, viewport.y + top, right - left, bottom - top});
+}
+
+int32_t ft_renderer_access::target(ft_renderer &renderer, ft_render_rect rectangle,
+    ft_render_rect &area, uint32_t *&pixels, const char *method) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(renderer._initialised_state, method);
+    if (!renderer._drawing || renderer._presenting)
+        return (FT_ERR_INVALID_STATE);
+    if (rectangle.width < 0 || rectangle.height < 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+    area = ft_renderer_access::clip(ft_renderer_access::raster_layout(renderer), rectangle);
+    pixels = renderer._back;
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t ft_renderer::fill(ft_render_rect rectangle, uint32_t color) noexcept
+{
+    ft_render_rect area = {};
+    uint32_t *pixels = ft_nullptr;
+    const int32_t status = ft_renderer_access::target(*this, rectangle, area,
+        pixels, "ft_renderer::fill");
+
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    paint(pixels, this->_layout.surface.framebuffer.width, area, color);
     return (FT_ERR_SUCCESS);
 }
 
@@ -300,6 +438,7 @@ int32_t ft_renderer::finish() noexcept
         return (FT_ERR_INVALID_STATE);
     this->_drawing = FT_FALSE;
     const ft_render_size size = this->_layout.surface.framebuffer;
+    expand_canvas(this->_back, this->_layout);
     const ft_render_frame frame = {this->_layout, this->_back, this->_number + 1U};
 
     if (this->_present != ft_nullptr)

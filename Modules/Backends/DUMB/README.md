@@ -27,8 +27,29 @@
 
 - Lifecycle: `ft_render_window`, `~ft_render_window`, `initialize`, descriptor initialization, copy/move initialization, `destroy`, and `move`.
 - `shutdown()` - Requests window shutdown.
-- `poll_events()` - Processes window events and close requests.
+- `poll_events()` processes window events and close requests. It returns
+  `FT_ERR_INVALID_STATE` during shading. On X11 a size change replaces
+  the color and depth buffers together and clears both. Reacquire their
+  data pointers after polling. Multiple resize events coalesce, and an
+  allocation failure preserves both old buffers for retry at the next
+  poll. Redraw before presenting. See the [Lanterns window](../../../Examples/lanterns/window.cpp).
+- `poll_events(ft_render_click &click)` also reports the first primary press
+  on this window during the poll. Read `click.pressed` before using `x` and
+  `y`, measured from the top left in framebuffer pixels. The button can
+  already be up when polling returns. On X11 a size change discards presses
+  from the previous geometry. Success with no press clears the result.
+  Failure leaves the previous output unchanged. Disable mouse capture for
+  pointer menus. Poll once per frame on the window thread.
 - `present()` - Presents the software framebuffer to the platform window.
+- `present_pixels(const ft_render_pixel_view &source)` borrows a contiguous
+  row-major array through the synchronous presentation call. Supply a
+  pointer, count in pixels, width and height in that order. Keep the
+  source stable for the call. Null pixels or nonpositive dimensions
+  return `FT_ERR_INVALID_ARGUMENT`. Size mismatch or a short buffer
+  returns `FT_ERR_OUT_OF_RANGE`. X11 sends the supplied pixels directly,
+  macOS copies into its display storage and Win32 stages through its DIB.
+  Treat the window's own framebuffer contents as unspecified after an
+  external submission. Redraw it before switching back to `present()`.
 - `framebuffer()` / `depth_buffer()` - Return mutable framebuffer/depth-buffer references.
 - `clear(uint32_t color)` - Clears the framebuffer.
 - `put_pixel(...)` - Writes one pixel by coordinate.

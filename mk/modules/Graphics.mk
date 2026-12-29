@@ -1,10 +1,25 @@
 Graphics_TARGET := Graphics.a
 Graphics_DEBUG_TARGET := Graphics_debug.a
-Graphics_FEATURES := Graphics/Renderer
+Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Camera Graphics/Render3D
+
+Graphics/Camera_TESTS := test_graphics_camera_
+Graphics/Camera_DEPENDS := Graphics/Renderer Engine/Transform
+Graphics/Camera_SOURCES := graphics_camera.cpp
+Graphics/Camera_HEADERS := camera.hpp graphics_camera_internal.hpp
 
 Graphics/Renderer_TESTS := test_graphics_renderer_
 Graphics/Renderer_SOURCES := graphics_renderer.cpp
-Graphics/Renderer_HEADERS := renderer.hpp
+Graphics/Renderer_HEADERS := renderer.hpp graphics_renderer_internal.hpp
+
+Graphics/Render2D_TESTS := test_graphics_render2d_
+Graphics/Render2D_DEPENDS := Graphics/Renderer
+Graphics/Render2D_SOURCES := graphics_render2d.cpp
+Graphics/Render2D_HEADERS := render2d.hpp
+
+Graphics/Render3D_TESTS := test_graphics_render3d_
+Graphics/Render3D_DEPENDS := Graphics/Camera
+Graphics/Render3D_SOURCES := graphics_render3d.cpp
+Graphics/Render3D_HEADERS := render3d.hpp
 
 Graphics_SOURCES := $(foreach group,$(Graphics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Graphics_HEADERS := $(foreach group,$(Graphics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

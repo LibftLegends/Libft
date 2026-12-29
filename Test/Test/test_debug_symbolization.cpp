@@ -1,4 +1,5 @@
 #include "../test_internal.hpp"
+#include "../../Modules/Basic/basic.hpp"
 #include "../../Modules/Printf/printf.hpp"
 #include "../../Modules/Debug/debug.hpp"
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
@@ -42,7 +43,7 @@ FT_TEST(test_debug_stack_trace_print_preserves_order_across_batches)
         {
             char prefix[32];
             const int32_t length = std::snprintf(prefix, sizeof(prefix), "    #%zu ",
-                static_cast<size_t>(expected_index));
+                ft_platform_cast<std::size_t>(expected_index));
             if (length < 0 || ft_strncmp(line, prefix, static_cast<ft_size_t>(length)) != 0)
                 ordered = FT_FALSE;
             if (expected_index == 3U && ft_strcmp(expected, line) == 0)

@@ -17,6 +17,10 @@ struct x_script
     void *state = ft_nullptr;
     void *pixels = ft_nullptr;
     XImage image{};
+    XImage resized{};
+    void *previous = nullptr;
+    const XEvent *queued = nullptr;
+    const uint32_t *external = nullptr;
     int32_t pending = 0;
     int32_t consumed = 0;
     int32_t polls = 0;
@@ -51,6 +55,7 @@ static void *fake_pixels(ft_size_t size)
     x11.record('P', size == 48U);
     if (x11.id == 16)
         return (ft_nullptr);
+    x11.previous = x11.pixels;
     x11.pixels = std::malloc(size);
     return (x11.pixels);
 }
@@ -61,6 +66,11 @@ static void free_resource(void *ptr)
     {
         x11.record('a');
         x11.state = ft_nullptr;
+    }
+    else if (ptr && ptr == x11.previous)
+    {
+        x11.record('p');
+        x11.previous = nullptr;
     }
     else if (ptr && ptr == x11.pixels)
     {
@@ -119,6 +129,12 @@ static XdbeBackBuffer fake_back(Display *display, Window window, XdbeSwapAction)
 static XImage *fake_image(Display *display, Visual *, unsigned int, int, int, char *pixels,
     unsigned int width, unsigned int height, int, int stride)
 {
+    if (x11.id == 21 && x11.previous != nullptr)
+    {
+        x11.record('I', width == 3 && height == 4 && stride == 12);
+        x11.resized.data = pixels;
+        return (&x11.resized);
+    }
     x11.record('I', display == display_id && pixels == x11.pixels
         && width == 4 && height == 3 && stride == 16);
     if (x11.id == 17)
@@ -133,6 +149,12 @@ static void fake_put(Display *display, Drawable target, GC gc, XImage *image,
     Drawable expected = 61;
     if (x11.id == 18)
         expected = 42;
+    if (x11.external != nullptr)
+    {
+        x11.record('T', image != &x11.image && image->data == reinterpret_cast<const char *>(x11.external)
+            && x11.image.data == x11.pixels && width == 4 && height == 3);
+        return ;
+    }
     x11.record('T', display == display_id && target == expected && gc == graphics_id
         && image == &x11.image && width == 4 && height == 3);
 }
@@ -153,6 +175,11 @@ static void fake_next(Display *display, XEvent *event)
     if (display != display_id || x11.pending <= 0)
         x11.valid = FT_FALSE;
     --x11.pending;
+    if (x11.queued != nullptr)
+    {
+        *event = x11.queued[x11.consumed++];
+        return ;
+    }
     *event = XEvent{};
     event->xclient.window = 42;
     event->type = ClientMessage;
@@ -161,6 +188,15 @@ static void fake_next(Display *display, XEvent *event)
         event->type = Expose;
     if (x11.consumed == 2)
         event->xclient.data.l[0] = 77;
+    if (x11.id == 21 || x11.id == 16)
+    {
+        event->type = ConfigureNotify;
+        event->xconfigure.window = 42;
+        event->xconfigure.width = 3;
+        event->xconfigure.height = 4;
+        if (x11.consumed == 0)
+            event->xconfigure.width = 7;
+    }
     ++x11.consumed;
 }
 }
@@ -205,7 +241,7 @@ void fixture_x_unregister(unsigned long window)
 # define XDestroyWindow(d, w) x11.record('w', d == display_id && w == 42)
 # define XCloseDisplay(d) x11.record('d', d == display_id)
 # undef XDestroyImage
-# define XDestroyImage(im) x11.record('i', im == &x11.image && !(im)->data)
+# define XDestroyImage(im) x11.record('i', (im == &x11.image || im == &x11.resized) && !(im)->data)
 # define ft_dumb_controls_linux_register_window fixture_x_register
 # define ft_dumb_controls_linux_unregister_window fixture_x_unregister
 # define XPutImage fake_put
@@ -382,7 +418,7 @@ FT_TEST(test_cmp_render_x11_direct_present)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result.error_code);
     FT_ASSERT(state && state == x11.state);
     FT_ASSERT(frame.pixels == x11.pixels && frame.width == 4 && frame.height == 3);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_present(state, &frame, ft_nullptr).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_present(state, &frame, ft_nullptr, frame.pixels).error_code);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
     FT_ASSERT_EQ(0, std::strcmp("ADWGBPIRTFpigrwda", x11.events));
     FT_ASSERT(x11.valid && !x11.state && !x11.pixels);
@@ -402,7 +438,7 @@ FT_TEST(test_cmp_render_x11_buffered_present)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result.error_code);
     FT_ASSERT(state && state == x11.state);
     FT_ASSERT(frame.pixels == x11.pixels && frame.width == 4 && frame.height == 3);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_present(state, &frame, ft_nullptr).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_present(state, &frame, ft_nullptr, frame.pixels).error_code);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
     FT_ASSERT_EQ(0, std::strcmp("ADWGBPIRTSFpibgrwda", x11.events));
     FT_ASSERT(x11.valid && !x11.state && !x11.pixels);
@@ -422,17 +458,164 @@ FT_TEST(test_cmp_render_x11_close_events)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, result.error_code);
     FT_ASSERT(state && state == x11.state);
     FT_ASSERT(frame.pixels == x11.pixels && frame.width == 4 && frame.height == 3);
+    ft_render_depth_buffer depth = {};
+    ft_render_click click = {};
     ft_bool close = FT_TRUE;
     x11.pending = 2;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
     FT_ASSERT_EQ(FT_FALSE, close);
     x11.pending = 2;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
     FT_ASSERT_EQ(FT_TRUE, close);
     FT_ASSERT_EQ(4, x11.consumed);
     FT_ASSERT_EQ(0, x11.pending);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
     FT_ASSERT_EQ(0, std::strcmp("ADWGBPIRpibgrwda", x11.events));
+    FT_ASSERT(x11.valid && !x11.state && !x11.pixels);
+    return (1);
+}
+
+FT_TEST(test_cmp_render_x11_resize_coalesces_retries_and_clears)
+{
+    x11 = x_script{};
+    const ft_render_window_desc desc = {4, 3, "resize", FT_RENDER_WINDOW_FLAG_RESIZABLE};
+    void *state = nullptr;
+    ft_render_framebuffer frame = {};
+    ft_render_depth_buffer depth = {};
+    ft_render_click click = {};
+    ft_bool close = FT_FALSE;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_create_window(&state, &frame, desc).error_code);
+    depth = {4, 3, new (std::nothrow) uint8_t[12]()};
+    FT_ASSERT(depth.values != nullptr);
+    depth.values[0] = 45U;
+    frame.pixels[0] = 123U;
+    x11.id = 16;
+    x11.pending = 2;
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
+    FT_ASSERT_EQ(4, frame.width);
+    FT_ASSERT_EQ(3, depth.height);
+    FT_ASSERT_EQ(123U, frame.pixels[0]);
+    FT_ASSERT_EQ(45U, depth.values[0]);
+    FT_ASSERT_EQ(2, x11.consumed);
+    x11.id = 21;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
+    FT_ASSERT_EQ(3, frame.width);
+    FT_ASSERT_EQ(4, frame.height);
+    FT_ASSERT_EQ(3, depth.width);
+    FT_ASSERT_EQ(4, depth.height);
+    ft_size_t index = 0U;
+
+    while (index < 12U)
+    {
+        FT_ASSERT_EQ(0U, frame.pixels[index]);
+        FT_ASSERT_EQ(0U, depth.values[index]);
+        ++index;
+    }
+    frame.pixels[0] = 99U;
+    depth.values[0] = 27U;
+    x11.pending = 1;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
+    FT_ASSERT_EQ(99U, frame.pixels[0]);
+    FT_ASSERT_EQ(27U, depth.values[0]);
+    delete[] depth.values;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
+    FT_ASSERT(x11.valid && !x11.state && !x11.pixels && !x11.previous);
+    return (1);
+}
+
+static XEvent pointer_event(int32_t column, int32_t row)
+{
+    XEvent event = {};
+
+    event.type = ButtonPress;
+    event.xbutton.window = 42;
+    event.xbutton.button = Button1;
+    event.xbutton.x = column;
+    event.xbutton.y = row;
+    return (event);
+}
+
+FT_TEST(test_cmp_render_x11_first_primary_press_within_own_window)
+{
+    x11 = x_script{};
+    const ft_render_window_desc desc = {4, 3, "pointer", FT_RENDER_WINDOW_FLAG_RESIZABLE};
+    void *state = nullptr;
+    ft_render_framebuffer frame = {};
+    ft_render_depth_buffer depth = {};
+    ft_render_click click = {};
+    ft_bool close = FT_FALSE;
+    XEvent events[] = {pointer_event(0, 0), pointer_event(0, 1), pointer_event(2, 1),
+        pointer_event(-1, 0), pointer_event(0, -1), pointer_event(4, 0), pointer_event(0, 3),
+        pointer_event(3, 2), pointer_event(0, 1)};
+
+    events[0].xbutton.window = 43;
+    events[1].xbutton.button = Button3;
+    events[2].type = ButtonRelease;
+    x11.queued = events;
+    x11.pending = 9;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_create_window(&state, &frame, desc).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
+    FT_ASSERT_EQ(FT_FALSE, close);
+    FT_ASSERT_EQ(FT_TRUE, click.pressed);
+    FT_ASSERT_EQ(3, click.x);
+    FT_ASSERT_EQ(2, click.y);
+    FT_ASSERT_EQ(9, x11.consumed);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
+    FT_ASSERT(x11.valid && !x11.state && !x11.pixels);
+    return (1);
+}
+
+FT_TEST(test_cmp_render_x11_press_tracks_last_geometry)
+{
+    x11 = x_script{};
+    x11.id = 21;
+    const ft_render_window_desc desc = {4, 3, "geometry", FT_RENDER_WINDOW_FLAG_RESIZABLE};
+    void *state = nullptr;
+    ft_render_framebuffer frame = {};
+    ft_render_depth_buffer depth = {};
+    ft_render_click click = {};
+    ft_bool close = FT_FALSE;
+    XEvent events[] = {pointer_event(1, 1), {}, pointer_event(0, 3), {}};
+
+    events[1].type = ConfigureNotify;
+    events[1].xconfigure.window = 42;
+    events[1].xconfigure.width = 3;
+    events[1].xconfigure.height = 4;
+    events[3] = events[1];
+    x11.queued = events;
+    x11.pending = 4;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_create_window(&state, &frame, desc).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_poll_events(state, &close, &frame, &depth, click).error_code);
+    FT_ASSERT_EQ(FT_TRUE, click.pressed);
+    FT_ASSERT_EQ(0, click.x);
+    FT_ASSERT_EQ(3, click.y);
+    FT_ASSERT_EQ(4, frame.height);
+    FT_ASSERT_EQ(4, depth.height);
+    delete[] depth.values;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
+    FT_ASSERT(x11.valid && !x11.state && !x11.pixels && !x11.previous);
+    return (1);
+}
+
+FT_TEST(test_cmp_render_x11_borrowed_image_does_not_replace_storage)
+{
+    x11 = x_script{};
+    const ft_render_window_desc desc = {4, 3, "borrow", 0};
+    void *state = nullptr;
+    ft_render_framebuffer frame = {};
+    const uint32_t external[12] = {321U};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_create_window(&state, &frame, desc).error_code);
+    frame.pixels[0] = 123U;
+    x11.external = external;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_present(state, &frame, nullptr, external).error_code);
+    FT_ASSERT(frame.pixels == x11.pixels);
+    FT_ASSERT_EQ(123U, frame.pixels[0]);
+    x11.external = nullptr;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_present(state, &frame, nullptr, frame.pixels).error_code);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, fixture_render_destroy_window(&state, &frame).error_code);
+    FT_ASSERT_EQ(0, std::strcmp("ADWGBPIRTSFTSFpibgrwda", x11.events));
     FT_ASSERT(x11.valid && !x11.state && !x11.pixels);
     return (1);
 }

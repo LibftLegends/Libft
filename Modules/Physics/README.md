@@ -1,0 +1,73 @@
+# Physics
+
+[Collision](Collision/collision.hpp) sweeps a moving axis-aligned box against
+static [Geometry](../Numerics/Geometry/README.md) boxes. [Character](Character/character.hpp)
+resolves the remaining motion along walls, floors and ceilings. Games can
+use either feature without a renderer or a simulation clock. For planar
+motion keep one component fixed and give the bodies overlapping thickness
+along that axis.
+
+## Moving a character
+
+```cpp
+geometry_aabb3 wall;
+ft_physics_body player = {{0.0, 0.0, 0.0}, {0.5, 1.0, 0.5}};
+ft_character_motion motion = {};
+
+if (wall.minimum.initialize(-10.0, -2.0, 5.0) != FT_ERR_SUCCESS
+    || wall.maximum.initialize(10.0, 2.0, 5.1) != FT_ERR_SUCCESS)
+    return (1);
+if (physics_move_character(player, {1.0, 0.0, 12.0}, &wall, 1U, motion) != FT_ERR_SUCCESS)
+    return (1);
+player.center = motion.center;
+```
+
+The player reaches X = 1 and stops at Z = 4.5. Pass the displacement for
+one tick, in the same units as the geometry. The game controls acceleration,
+gravity and time. The [scenario CLI](../../Examples/development_scenario/main.cpp)
+uses the physics callback of a 60 Hz simulation.
+
+- `ft_physics_vector` holds three doubles. `ft_physics_body` contains a center
+  and positive half extents. Initialize both vectors of each
+  `geometry_aabb3` and keep the obstacle list stable for the entire call.
+- `physics_sweep_box(body, displacement, obstacles, count, contact)` returns
+  the first contact along the segment. `ft_physics_contact.fraction` ranges
+  from zero through one. Its `center` is the body's center there. Each
+  blocked axis in `normal` has the outward face sign, including simultaneous
+  hits. This mask can have multiple nonzero components. A clear path returns
+  the endpoint with fraction one and all signs zero.
+- `physics_move_character(body, displacement, obstacles, count, motion)`
+  writes the final `center` and accumulated face signs to `ft_character_motion`.
+  Each collision stops movement along the blocked axes for the rest of the
+  tick. It can take up to three sweeps. It does not bounce or climb steps.
+
+Touching a wall allows movement parallel to or away from it. Moving into
+the wall blocks at fraction zero. An instantaneous edge graze is clear.
+Starting strictly inside an expanded obstacle returns `FT_ERR_INVALID_STATE`.
+Place or restore the body outside solids before stepping.
+
+Nonfinite inputs, nonpositive extents, unordered or flat boxes and a null
+array with a nonzero count return `FT_ERR_INVALID_ARGUMENT`. Unaddressable
+counts, nonfinite endpoints and overflowing expanded bounds return
+`FT_ERR_OUT_OF_RANGE`. Vector read errors propagate. Failure preserves the
+output. An empty list accepts a null pointer. Each sweep reads the list
+linearly and allocates nothing. Supply a nearby subset for large worlds.
+
+## Linux checks
+
+```sh
+make -j1 Physics/Collision Physics/Character
+make -j1 test-Physics-Collision test-Physics-Character
+g++ -std=c++17 -O2 Test/Reference/test_physics_motion.cpp build/features/Physics/Character.a -pthread -o build/physics-motion
+./build/physics-motion
+```
+
+The [independent reference](../../Test/Reference/test_physics_motion.cpp)
+compares 100,000 sweeps against integer interval samples and 100,000
+successive movements against exact room bounds. The registered tests
+cover high speed, thin walls, corner ties, near-simultaneous impacts,
+sliding, sustained contact, validation, vector lock failures and allocation
+limits. The [replay check](../../Test/Test/test_physics_character_replay.cpp)
+compares all 121 ticks with the wall present. With the wall removed the
+first mismatch occurs at tick 90, when the center reaches 455 cm instead
+of 450 cm.

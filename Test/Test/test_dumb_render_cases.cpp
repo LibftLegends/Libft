@@ -31,6 +31,8 @@ struct render_probe
     int32_t status = FT_ERR_SUCCESS;
     ft_render_window_desc descriptor{};
     ft_bool fullscreen{};
+    ft_render_click click{};
+    const uint32_t *source{};
     void *state{};
     ft_render_framebuffer *frame{};
     const ft_render_depth_buffer *depth{};
@@ -82,17 +84,22 @@ ft_render_platform_result test_ft_render_platform_destroy_window(void **state,
     return {FT_ERR_SUCCESS, 0};
 }
 
-ft_render_platform_result test_ft_render_platform_poll_events(void *state, ft_bool *close)
+ft_render_platform_result test_ft_render_platform_poll_events(void *state, ft_bool *close,
+    ft_render_framebuffer *frame, ft_render_depth_buffer *depth, ft_render_click &click)
 {
+    click = display.click;
     ++display.calls;
     display.state = state;
+    display.frame = frame;
+    display.depth = depth;
     *close = FT_TRUE;
     return {display.status, 0};
 }
 
 ft_render_platform_result test_ft_render_platform_present(void *state,
-    ft_render_framebuffer *frame, const ft_render_depth_buffer *depth)
+    ft_render_framebuffer *frame, const ft_render_depth_buffer *depth, const uint32_t *source)
 {
+    display.source = source;
     ++display.calls;
     display.state = state;
     display.frame = frame;
@@ -536,7 +543,12 @@ FT_TEST(test_dumb_window_poll_events_error)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.enable_thread_safety());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(desc));
     display.status = FT_ERR_IO;
+    owner._shade_active = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, owner.poll_events());
+    FT_ASSERT_EQ(0U, owner._mutex->_lock_depth.load());
+    owner._shade_active = FT_FALSE;
     FT_ASSERT_EQ(FT_ERR_IO, owner.poll_events());
+    FT_ASSERT(display.frame == &owner._framebuffer && display.depth == &owner._depth_buffer);
     FT_ASSERT(display.state == display.pixels[0]);
     FT_ASSERT_EQ(0U, owner._mutex->_lock_depth.load());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.disable_thread_safety());
@@ -890,5 +902,67 @@ FT_TEST(test_dumb_window_mutex_failure_native)
     FT_ASSERT_EQ(live, control.allocation_slots);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.enable_thread_safety());
     FT_ASSERT(owner.is_thread_safe());
+    return (1);
+}
+
+FT_TEST(test_dumb_window_click_publishes_only_on_success)
+{
+    display = {};
+    const ft_render_window_desc desc = {3, 2, "click", FT_RENDER_WINDOW_FLAG_RESIZABLE};
+    test_ft_render_window owner;
+    ft_render_click click = {FT_TRUE, 9, 8};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, owner.poll_events(click));
+    FT_ASSERT_EQ(9, click.x);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(desc));
+    display.click = {FT_TRUE, 2, 1};
+    display.status = FT_ERR_IO;
+    FT_ASSERT_EQ(FT_ERR_IO, owner.poll_events(click));
+    FT_ASSERT_EQ(9, click.x);
+    FT_ASSERT_EQ(8, click.y);
+    display.status = FT_ERR_SUCCESS;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.poll_events(click));
+    FT_ASSERT_EQ(FT_TRUE, click.pressed);
+    FT_ASSERT_EQ(2, click.x);
+    FT_ASSERT_EQ(1, click.y);
+    display.click = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.poll_events(click));
+    FT_ASSERT_EQ(FT_FALSE, click.pressed);
+    FT_ASSERT_EQ(0, click.x);
+    FT_ASSERT_EQ(0, click.y);
+    return (1);
+}
+
+FT_TEST(test_dumb_window_present_pixels_validation_and_retry)
+{
+    display = {};
+    const ft_render_window_desc desc = {3, 2, "pixels", FT_RENDER_WINDOW_FLAG_RESIZABLE};
+    test_ft_render_window owner;
+    const uint32_t image[6] = {0xFF010203U};
+    const ft_render_pixel_view view = {image, 6U, 3, 2};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_NOT_INITIALISED, owner.present_pixels(view));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(desc));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.enable_thread_safety());
+    const int32_t calls = display.calls;
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, owner.present_pixels({nullptr, 6U, 3, 2}));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, owner.present_pixels({image, 6U, 3, 0}));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, owner.present_pixels({image, 5U, 3, 2}));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, owner.present_pixels({image, 6U, 2, 3}));
+    FT_ASSERT_EQ(calls, display.calls);
+    FT_ASSERT_EQ(0U, owner._mutex->_lock_depth.load());
+    display.status = FT_ERR_IO;
+    FT_ASSERT_EQ(FT_ERR_IO, owner.present_pixels(view));
+    FT_ASSERT(display.source == image);
+    FT_ASSERT_EQ(0U, owner._mutex->_lock_depth.load());
+    display.status = FT_ERR_SUCCESS;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.present_pixels(view));
+    FT_ASSERT(display.source == image);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.present());
+    FT_ASSERT(display.source == owner.framebuffer().pixels);
+    FT_ASSERT_EQ(0U, owner._mutex->_lock_depth.load());
     return (1);
 }

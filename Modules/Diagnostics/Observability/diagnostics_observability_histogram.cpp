@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <charconv>
 #include <cmath>
+#include <cstring>
 #include "../../Core/Basic/class_nullptr.hpp"
 
 static int32_t observability_histogram_export_emit(
@@ -57,11 +58,31 @@ static int32_t observability_histogram_export_json_number(
     if (!std::isfinite(value))
         return (observability_histogram_export_emit(exporter, user_data, "null"));
     char number_buffer[64];
+#if defined(__cpp_lib_to_chars)
     const auto conversion = std::to_chars(number_buffer, number_buffer + sizeof(number_buffer) - 1,
         value, std::chars_format::general, 17);
     if (conversion.ec != std::errc())
         return (FT_ERR_OUT_OF_RANGE);
     *conversion.ptr = '\0';
+#else
+    // Older standard libraries provide only integer to_chars. A finite %g
+    // has no grouping, so the only separator before the exponent is the radix.
+    const int32_t length = std::snprintf(number_buffer, sizeof(number_buffer), "%.17g", value);
+
+    if (length < 0)
+        return (FT_ERR_SYSTEM);
+    if (static_cast<ft_size_t>(length) >= sizeof(number_buffer))
+        return (FT_ERR_OUT_OF_RANGE);
+    char *radix = number_buffer + std::strspn(number_buffer, "-0123456789");
+
+    if (*radix != '\0' && *radix != 'e' && *radix != '.')
+    {
+        const char *fraction = radix + std::strcspn(radix, "0123456789");
+
+        *radix = '.';
+        std::memmove(radix + 1, fraction, std::strlen(fraction) + 1U);
+    }
+#endif
     return (observability_histogram_export_emit(exporter, user_data, number_buffer));
 }
 

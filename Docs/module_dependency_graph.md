@@ -34,6 +34,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Crypto` | `Basic`, `Errno`, `RNG`, `Template` |
 | `DUMB` | `Basic`, `CMA`, `Compatebility`, `Errno`, `GetNextLine`, `PThread` |
 | `Debug` | `Basic`, `Compatebility`, `Errno` |
+| `Development` | `Engine` |
 | `Encoding` | `Basic`, `CMA`, `Errno` |
 | `Encryption` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `RNG`, `System_utils`, `Template` |
 | `Engine` | `Basic`, `CMA`, `Errno` |
@@ -44,7 +45,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Game` | `AI`, `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
 | `Geometry` | `Errno`, `Math`, `PThread` |
 | `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
-| `Graphics` | `Basic`, `CMA`, `Errno` |
+| `Graphics` | `Basic`, `CMA`, `Engine`, `Errno` |
 | `HTML` | `Advanced`, `Basic`, `CMA`, `Errno`, `PThread`, `System_utils`, `Template` |
 | `JSon` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Parser`, `System_utils`, `Template` |
 | `Logger` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `Printf`, `Sink`, `System_utils`, `Template`, `Time` |
@@ -53,6 +54,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Observability` | `Basic`, `CMA`, `Errno`, `PThread`, `Template`, `Threading`, `Time` |
 | `PThread` | `Analytics`, `Basic`, `Compatebility`, `Errno`, `System_utils`, `Template`, `Time` |
 | `Parser` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template` |
+| `Physics` | `Geometry` |
 | `Printf` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils` |
 | `RNG` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Math`, `PThread`, `Printf`, `Template` |
 | `ReadLine` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `GetNextLine`, `JSon`, `PThread`, `Printf`, `System_utils`, `Template` |
@@ -65,6 +67,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Template` | `Basic`, `CMA`, `CPP_class`, `Errno`, `JSon`, `PThread`, `Printf`, `RNG`, `YAML` |
 | `Threading` | `Basic`, `CMA`, `Compatebility`, `Errno`, `PThread`, `System_utils`, `Template`, `Time` |
 | `Time` | `Basic`, `CPP_class`, `Compatebility`, `Errno`, `PThread` |
+| `UI` | `Basic`, `Graphics` |
 | `URI` | `Basic`, `CMA`, `Errno` |
 | `Voxel` | `Basic`, `Buffer`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Game`, `Geometry`, `Math`, `PThread`, `RNG`, `System_utils`, `Template` |
 | `XML` | `Advanced`, `Basic`, `CMA`, `Compatebility`, `Errno`, `PThread`, `Parser`, `Template` |
@@ -218,6 +221,7 @@ graph TD
     Debug --> Basic
     Debug --> Compatebility
     Debug --> Errno
+    Development --> Engine
     Encoding --> Basic
     Encoding --> CMA
     Encoding --> Errno
@@ -292,6 +296,7 @@ graph TD
     GetNextLine --> Template
     Graphics --> Basic
     Graphics --> CMA
+    Graphics --> Engine
     Graphics --> Errno
     HTML --> Advanced
     HTML --> Basic
@@ -372,6 +377,7 @@ graph TD
     Parser --> Printf
     Parser --> System_utils
     Parser --> Template
+    Physics --> Geometry
     Printf --> Basic
     Printf --> CMA
     Printf --> CPP_class
@@ -466,6 +472,8 @@ graph TD
     Time --> Compatebility
     Time --> Errno
     Time --> PThread
+    UI --> Basic
+    UI --> Graphics
     URI --> Basic
     URI --> CMA
     URI --> Errno
@@ -503,4 +511,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 698 source file(s) and 400 header file(s).
+Generated from 709 source file(s) and 413 header file(s).

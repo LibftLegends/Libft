@@ -1,22 +1,6 @@
 #include "../menu.hpp"
-#include "../../../Modules/Backends/DUMB/render_window.hpp"
+#include "present.hpp"
 #include <cstring>
-
-static int32_t present_menu(void *context, const ft_render_frame &frame) noexcept
-{
-    ft_render_window &window = *static_cast<ft_render_window *>(context);
-    ft_render_framebuffer &target = window.framebuffer();
-    const ft_render_size size = frame.layout.surface.framebuffer;
-
-    if (target.width != size.width || target.height != size.height
-        || target.pixels == ft_nullptr)
-        return (FT_ERR_INVALID_STATE);
-    const ft_size_t area = static_cast<ft_size_t>(size.width)
-        * static_cast<ft_size_t>(size.height);
-
-    std::memcpy(target.pixels, frame.pixels, area * sizeof(uint32_t));
-    return (window.present());
-}
 
 static int32_t display(ft_render_window &window, ft_renderer &renderer)
 {
@@ -41,7 +25,7 @@ int main(int argc, char **argv)
 
     if (window.initialize() != FT_ERR_SUCCESS || window.initialize(description) != FT_ERR_SUCCESS)
         return (1);
-    if (renderer.initialize({MENU_CANVAS, {}, {}}, present_menu, &window) != FT_ERR_SUCCESS)
+    if (renderer.initialize({MENU_CANVAS, {}, {}}, present_frame, &window) != FT_ERR_SUCCESS)
         return (2);
     if (display(window, renderer) != FT_ERR_SUCCESS)
         return (3);

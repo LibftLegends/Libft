@@ -122,10 +122,11 @@ FT_TEST(test_game_checkpoint_inventory_lock_retry)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize("prior"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.enable_thread_safety());
-    const int previous = pt_recursive_mutex_lock_override_error_code.exchange(
-        FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    const pt_recursive_mutex *previous = pt_recursive_mutex_fail_lock_for_test;
+
+    pt_recursive_mutex_fail_lock_for_test = inventory._mutex;
     const int32_t result = game_character_save_snapshot(output, character, inventory);
-    pt_recursive_mutex_lock_override_error_code.store(previous);
+    pt_recursive_mutex_fail_lock_for_test = previous;
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, result);
     FT_ASSERT_STR_EQ("prior", output.c_str());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, game_character_save_snapshot(output, character, inventory));
@@ -144,10 +145,11 @@ FT_TEST(test_game_checkpoint_character_lock_retry)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, inventory.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize("prior"));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, character.enable_thread_safety());
-    const int previous = pt_recursive_mutex_lock_override_error_code.exchange(
-        FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    const pt_recursive_mutex *previous = pt_recursive_mutex_fail_lock_for_test;
+
+    pt_recursive_mutex_fail_lock_for_test = character._mutex;
     const int32_t result = game_character_save_snapshot(output, character, inventory);
-    pt_recursive_mutex_lock_override_error_code.store(previous);
+    pt_recursive_mutex_fail_lock_for_test = previous;
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, result);
     FT_ASSERT_STR_EQ("prior", output.c_str());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, game_character_save_snapshot(output, character, inventory));
@@ -174,10 +176,11 @@ FT_TEST(test_game_checkpoint_skill_lock_retry)
     game_skill *stored = character.get_skill(73);
     FT_ASSERT(stored != ft_nullptr);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, stored->enable_thread_safety());
-    const int previous = pt_recursive_mutex_lock_override_error_code.exchange(
-        FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    const pt_recursive_mutex *previous = pt_recursive_mutex_fail_lock_for_test;
+
+    pt_recursive_mutex_fail_lock_for_test = stored->_mutex;
     const int32_t result = game_character_save_snapshot(output, character, inventory);
-    pt_recursive_mutex_lock_override_error_code.store(previous);
+    pt_recursive_mutex_fail_lock_for_test = previous;
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, result);
     FT_ASSERT_STR_EQ("prior", output.c_str());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, game_character_save_snapshot(output, character, inventory));
@@ -206,10 +209,11 @@ FT_TEST(test_game_checkpoint_equipment_lock_retry)
     helmet->set_height(1);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, character.equip_item(EQUIP_HEAD, helmet));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, helmet->enable_thread_safety());
-    const int previous = pt_recursive_mutex_lock_override_error_code.exchange(
-        FT_ERR_SYS_MUTEX_LOCK_FAILED);
+    const pt_recursive_mutex *previous = pt_recursive_mutex_fail_lock_for_test;
+
+    pt_recursive_mutex_fail_lock_for_test = helmet->_mutex;
     const int32_t result = game_character_save_snapshot(output, character, inventory);
-    pt_recursive_mutex_lock_override_error_code.store(previous);
+    pt_recursive_mutex_fail_lock_for_test = previous;
     FT_ASSERT_EQ(FT_ERR_SYS_MUTEX_LOCK_FAILED, result);
     FT_ASSERT_STR_EQ("prior", output.c_str());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, game_character_save_snapshot(output, character, inventory));

@@ -13,12 +13,17 @@ struct ft_transform_local
 {
     double position_x = 0.0;
     double position_y = 0.0;
-    double radians = 0.0;
+    double radians = 0.0; // Rotation about Z.
     double scale_x = 1.0;
     double scale_y = 1.0;
+    double position_z = 0.0;
+    double radians_x = 0.0;
+    double radians_y = 0.0;
+    double scale_z = 1.0;
 };
 
-// Rows of the world matrix. The implicit third row is (0, 0, 1).
+// Affine matrix acting on column vectors. The first six members retain
+// their planar order. The implicit fourth row is (0, 0, 0, 1).
 struct ft_transform_world
 {
     double xx;
@@ -27,11 +32,17 @@ struct ft_transform_world
     double yx;
     double yy;
     double position_y;
+    double xz = 0.0;
+    double yz = 0.0;
+    double zx = 0.0;
+    double zy = 0.0;
+    double zz = 1.0;
+    double position_z = 0.0;
 };
 
 struct ft_transform_slot;
 
-// Single-threaded 2D hierarchy. Persist IDs, never live handles.
+// Single-threaded hierarchy. Persist IDs, never live handles.
 class ft_transform_tree
 {
 #ifdef LIBFT_TEST_BUILD
@@ -42,7 +53,10 @@ class ft_transform_tree
         uint8_t _initialised_state;
         ft_transform_slot *_slots;
         ft_size_t _capacity;
+        ft_transform_slot *_free;
 
+        ft_transform_slot **lookup(uint64_t stable_id) const noexcept;
+        void detach(ft_transform_slot &slot) noexcept;
         ft_bool contains(ft_transform_handle handle) const noexcept;
 
     public:
