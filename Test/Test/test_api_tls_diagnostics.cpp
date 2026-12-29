@@ -7,6 +7,8 @@
 #endif
 
 #if defined(NETWORKING_HAS_OPENSSL) && NETWORKING_HAS_OPENSSL
+#include "../../Modules/System_utils/test_system_utils_runner.hpp"
+#include "../../Modules/Printf/printf.hpp"
 #include "../../Modules/API/api.hpp"
 #include "../../Modules/API/tls_client.hpp"
 #include "../../Modules/Networking/networking.hpp"
@@ -365,7 +367,7 @@ static void tls_test_server_run(tls_test_server_context *context)
             SSL_CTX_free(ssl_context);
             return ;
         }
-        response_length = static_cast<int32_t>(ft_strlen(context->response_text));
+        response_length = ft_strlen(context->response_text);
         bytes_sent = SSL_write(ssl_session, context->response_text,
             response_length);
         if (bytes_sent != response_length)

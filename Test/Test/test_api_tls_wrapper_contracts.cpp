@@ -65,7 +65,7 @@ struct tls_transport_capture
         };
         hooks.request_string_tls = [](const char *host, uint16_t port,
             const char *method, const char *path, json_group *payload,
-            const char *headers, int32_t *status, int32_t timeout,
+            const char *headers, int32_t *status_output, int32_t timeout,
             const api_retry_policy *retry_policy, void *user_data) -> char *
         {
             auto &probe = *static_cast<tls_transport_capture *>(user_data);
@@ -74,12 +74,12 @@ struct tls_transport_capture
                 && method && !ft_strcmp(method, "GET") && path && !ft_strcmp(path, "/check")
                 && !payload && headers && !ft_strcmp(headers, probe.header)
                 && timeout == 731 && retry_policy == &probe.policy
-                && status != ft_nullptr;
+                && status_output != ft_nullptr;
             return (ft_nullptr);
         };
         hooks.request_string_tls_http2 = [](const char *host, uint16_t port,
             const char *method, const char *path, json_group *payload,
-            const char *headers, int32_t *status, int32_t timeout, ft_bool *used_http2,
+            const char *headers, int32_t *status_output, int32_t timeout, ft_bool *used_http2,
             const api_retry_policy *retry_policy, void *user_data) -> char *
         {
             auto &probe = *static_cast<tls_transport_capture *>(user_data);
@@ -88,13 +88,13 @@ struct tls_transport_capture
                 && method && !ft_strcmp(method, "GET") && path && !ft_strcmp(path, "/check")
                 && !payload && headers && !ft_strcmp(headers, probe.header)
                 && timeout == 731 && retry_policy == &probe.policy
-                && status != ft_nullptr
+                && status_output != ft_nullptr
                 && used_http2 && !*used_http2;
             return (ft_nullptr);
         };
         hooks.request_https = [](const char *ip_address, uint16_t port,
             const char *method, const char *path, json_group *payload,
-            const char *headers, int32_t *status, int32_t timeout,
+            const char *headers, int32_t *status_output, int32_t timeout,
             const char *ca_certificate, ft_bool verify_peer,
             const api_retry_policy *retry_policy, void *user_data) -> char *
         {
@@ -104,13 +104,13 @@ struct tls_transport_capture
                 && method && !ft_strcmp(method, "GET") && path && !ft_strcmp(path, "/check")
                 && !payload && headers && !ft_strcmp(headers, probe.header)
                 && timeout == 731 && retry_policy == &probe.policy
-                && status != ft_nullptr
+                && status_output != ft_nullptr
                 && ca_certificate == probe.ca && !verify_peer;
             return (ft_nullptr);
         };
         hooks.request_https_http2 = [](const char *ip_address, uint16_t port,
             const char *method, const char *path, json_group *payload,
-            const char *headers, int32_t *status, int32_t timeout,
+            const char *headers, int32_t *status_output, int32_t timeout,
             const char *ca_certificate, ft_bool verify_peer, ft_bool *used_http2,
             const api_retry_policy *retry_policy, void *user_data) -> char *
         {
@@ -120,7 +120,7 @@ struct tls_transport_capture
                 && method && !ft_strcmp(method, "GET") && path && !ft_strcmp(path, "/check")
                 && !payload && headers && !ft_strcmp(headers, probe.header)
                 && timeout == 731 && retry_policy == &probe.policy
-                && status != ft_nullptr
+                && status_output != ft_nullptr
                 && ca_certificate == probe.ca && !verify_peer
                 && used_http2 && !*used_http2;
             return (ft_nullptr);

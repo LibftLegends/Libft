@@ -262,15 +262,24 @@ FT_TEST(test_threading_ts_op_06)
 {
     std::atomic<int32_t> ran{};
     ft_task_scheduler scheduler(1U);
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, scheduler.initialize());
     ft_future<int32_t> output;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
     ft_size_t before = 0;
     ft_size_t after = 0;
     ft_size_t freed = 0;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_get_stats(&before, &freed));
+    // Create workers inside the guard. On POSIX a fork cannot inherit
+    // running workers to release locks they held in the parent.
     FT_ASSERT(argument_guard(FT_CLASS_STATE_INITIALISED, "ft_future::initialize",
-        "ft_future::initialize", [&]() { (void)scheduler.submit(output, [&]() { ++ran; return (79); }); },
-        [&]() { return (cma_get_stats(&after, &freed) == FT_ERR_SUCCESS && before == after && !output.valid() && !ran.load() && scheduler.get_queue_size() == 0); }));
+        "ft_future::initialize", [&]()
+        {
+            if (scheduler.initialize() == FT_ERR_SUCCESS
+                && cma_get_stats(&before, &freed) == FT_ERR_SUCCESS)
+                (void)scheduler.submit(output, [&]() { ++ran; return (79); });
+            return ;
+        }, [&]()
+        {
+            return (cma_get_stats(&after, &freed) == FT_ERR_SUCCESS && before == after
+                && !output.valid() && !ran.load() && scheduler.get_queue_size() == 0);
+        }));
     return (1);
 }

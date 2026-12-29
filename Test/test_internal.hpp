@@ -16,6 +16,9 @@
 #include <fcntl.h>
 #if !defined(_WIN32) && !defined(_WIN64)
 # include <sys/resource.h>
+# if defined(__linux__)
+#  include <sys/prctl.h>
+# endif
 # include <sys/types.h>
 # include <sys/wait.h>
 # include <pthread.h>
@@ -402,6 +405,11 @@ static void test_disable_child_core_dumps(void)
     core_limit.rlim_cur = 0;
     core_limit.rlim_max = 0;
     (void)setrlimit(RLIMIT_CORE, &core_limit);
+# if defined(__linux__)
+    // Piped core handlers ignore RLIMIT_CORE. Only the expected-abort child
+    // opts out of dumping. Its parent still checks the terminating signal.
+    (void)prctl(PR_SET_DUMPABLE, 0L, 0L, 0L, 0L);
+# endif
     return ;
 }
 
