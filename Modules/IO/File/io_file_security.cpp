@@ -100,7 +100,10 @@ static int32_t file_security_open_temp_candidate(const char *path, int32_t *file
             return (error_code);
         return (FT_ERR_IO);
     }
-    return (cmp_file_error_to_errno(open_error));
+    const int32_t mapped_error = cmp_file_error_to_errno(open_error);
+    if (mapped_error == FT_ERR_SUCCESS)
+        return (FT_ERR_IO);
+    return (mapped_error);
 }
 
 static int32_t file_security_open_temp(const char *native_directory_path,
