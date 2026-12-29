@@ -56,14 +56,12 @@ encryption_aead_context::~encryption_aead_context() noexcept
     return ;
 }
 
-uint32_t encryption_aead_context::move(encryption_aead_context &other) noexcept
+int32_t encryption_aead_context::move(encryption_aead_context &other) noexcept
 {
     int32_t destroy_result;
     pt_recursive_mutex *source_mutex;
     int32_t lock_result;
 
-    if (this == &other)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
@@ -71,6 +69,8 @@ uint32_t encryption_aead_context::move(encryption_aead_context &other) noexcept
             "source object is uninitialised");
         return (FT_ERR_INVALID_STATE);
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         destroy_result = this->destroy();
@@ -194,8 +194,6 @@ int32_t encryption_aead_context::initialize(
     int32_t lock_result;
     int32_t enable_result;
 
-    if (&other == this)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
@@ -203,10 +201,14 @@ int32_t encryption_aead_context::initialize(
             "source object is uninitialised");
         return (FT_ERR_INVALID_STATE);
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        if (this->destroy() != FT_ERR_SUCCESS)
-            return (FT_ERR_INTERNAL);
+        const int32_t destroy_error = this->destroy();
+
+        if (destroy_error != FT_ERR_SUCCESS)
+            return (destroy_error);
     }
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
@@ -239,7 +241,9 @@ int32_t encryption_aead_context::initialize(
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_INVALID_STATE);
     }
-    if (AEAD_PROVIDER_CALL(copy, EVP_CIPHER_CTX_copy(temporary_context._context, other._context)) != 1)
+    // A newly allocated context has no cipher state for OpenSSL to copy.
+    if (other._cipher != ft_nullptr
+        && AEAD_PROVIDER_CALL(copy, EVP_CIPHER_CTX_copy(temporary_context._context, other._context)) != 1)
     {
         (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
         (void)temporary_context.destroy();
@@ -263,14 +267,12 @@ int32_t encryption_aead_context::initialize(
         }
     }
     (void)pt_recursive_mutex_unlock_if_not_null(other._mutex);
-    return (static_cast<int32_t>(this->move(temporary_context)));
+    return (this->move(temporary_context));
 }
 
 int32_t encryption_aead_context::initialize(
     encryption_aead_context &&other) noexcept
 {
-    if (&other == this)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
@@ -278,12 +280,16 @@ int32_t encryption_aead_context::initialize(
             "source object is uninitialised");
         return (FT_ERR_INVALID_STATE);
     }
+    if (this == &other)
+        return (FT_ERR_SUCCESS);
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        if (this->destroy() != FT_ERR_SUCCESS)
-            return (FT_ERR_INTERNAL);
+        const int32_t destroy_error = this->destroy();
+
+        if (destroy_error != FT_ERR_SUCCESS)
+            return (destroy_error);
     }
-    return (static_cast<int32_t>(this->move(other)));
+    return (this->move(other));
 }
 
 int32_t encryption_aead_context::destroy() noexcept

@@ -44,7 +44,7 @@ class encryption_aead_context
         int32_t initialize(const encryption_aead_context &other) noexcept;
         int32_t initialize(encryption_aead_context &&other) noexcept;
         int32_t destroy() noexcept;
-        uint32_t move(encryption_aead_context &other) noexcept;
+        int32_t move(encryption_aead_context &other) noexcept;
         int32_t enable_thread_safety() noexcept;
         int32_t disable_thread_safety() noexcept;
         ft_bool is_thread_safe() const noexcept;

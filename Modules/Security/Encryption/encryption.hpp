@@ -104,6 +104,11 @@ ft_bool encryption_try_hardware_aes_decrypt(uint8_t *block_buffer,
 #if NETWORKING_HAS_OPENSSL
 struct hmac_sha256_stream
 {
+    hmac_sha256_stream() noexcept = default;
+    ~hmac_sha256_stream() noexcept;
+    hmac_sha256_stream(const hmac_sha256_stream &) = delete;
+    hmac_sha256_stream &operator=(const hmac_sha256_stream &) = delete;
+
     EVP_MAC     *mac_handle = ft_nullptr;
     EVP_MAC_CTX *context_handle = ft_nullptr;
     ft_bool     initialised = FT_FALSE;

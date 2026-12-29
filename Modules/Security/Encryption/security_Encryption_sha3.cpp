@@ -55,17 +55,18 @@ static int32_t sha3_hash_internal(const EVP_MD *algorithm, const void *data,
             return (FT_ERR_INTERNAL);
         }
     }
+    uint8_t staged[EVP_MAX_MD_SIZE] = {};
+
     output_length = 0;
-    if (DIGEST_END(EVP_DigestFinal_ex(context, digest, &output_length), &output_length) != 1)
-    {
-        DIGEST_FREE(free_context, EVP_MD_CTX_free(context));
-        return (FT_ERR_INTERNAL);
-    }
+    const ft_bool complete = DIGEST_END(EVP_DigestFinal_ex(context, staged, &output_length),
+        &output_length) == 1 && static_cast<ft_size_t>(output_length) == expected_length;
+
     DIGEST_FREE(free_context, EVP_MD_CTX_free(context));
-    if (static_cast<ft_size_t>(output_length) != expected_length)
-    {
+    if (complete)
+        (void)ft_memcpy(digest, staged, expected_length);
+    (void)encryption_secure_wipe(staged, sizeof(staged));
+    if (!complete)
         return (FT_ERR_INTERNAL);
-    }
     return (FT_ERR_SUCCESS);
 }
 

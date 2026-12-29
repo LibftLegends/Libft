@@ -8,6 +8,7 @@
 #include <openssl/core_names.h>
 #include <openssl/params.h>
 #include "../../Core/Errno/errno.hpp"
+#include "../../Core/Errno/errno_lifecycle.hpp"
 #include "../../Core/Basic/class_nullptr.hpp"
 #include "encryption.hpp"
 #ifdef LIBFT_TEST_BUILD
@@ -32,6 +33,22 @@ static void hmac_sha256_stream_release(hmac_sha256_stream &stream)
     return ;
 }
 
+hmac_sha256_stream::~hmac_sha256_stream() noexcept
+{
+    hmac_sha256_stream_release(*this);
+    return ;
+}
+
+static void hmac_sha256_stream_require_active(const hmac_sha256_stream &stream,
+    const char *method)
+{
+    if (stream.finished)
+        errno_abort_if_uninitialised_or_destroyed(FT_CLASS_STATE_DESTROYED, method);
+    if (!stream.initialised)
+        errno_abort_if_uninitialised_or_destroyed(FT_CLASS_STATE_UNINITIALISED, method);
+    return ;
+}
+
 int32_t hmac_sha256_stream_init(hmac_sha256_stream &stream,
     const uint8_t *key_buffer, ft_size_t key_length)
 {
@@ -41,37 +58,35 @@ int32_t hmac_sha256_stream_init(hmac_sha256_stream &stream,
     if (key_buffer == ft_nullptr)
         key_buffer = &empty_key;
 
+    if (!stream.initialised)
+        stream.finished = FT_TRUE;
     hmac_sha256_stream staged;
     staged.mac_handle = DIGEST_CALL(fetch, EVP_MAC_fetch(ft_nullptr, "HMAC", ft_nullptr));
     if (staged.mac_handle == ft_nullptr)
         return (FT_ERR_INTERNAL);
     staged.context_handle = DIGEST_CALL(allocate, EVP_MAC_CTX_new(staged.mac_handle));
     if (staged.context_handle == ft_nullptr)
-    {
-        hmac_sha256_stream_release(staged);
         return (FT_ERR_NO_MEMORY);
-    }
     char digest[] = "SHA256";
     OSSL_PARAM parameters[] = {OSSL_PARAM_utf8_string(OSSL_MAC_PARAM_DIGEST, digest, 0),
         OSSL_PARAM_END};
     if (DIGEST_CALL(setup, EVP_MAC_init(staged.context_handle, key_buffer, key_length, parameters)) != 1)
-    {
-        hmac_sha256_stream_release(staged);
         return (FT_ERR_INITIALIZATION_FAILED);
-    }
     hmac_sha256_stream_release(stream);
-    staged.initialised = FT_TRUE;
-    stream = staged;
+    stream.context_handle = staged.context_handle;
+    stream.mac_handle = staged.mac_handle;
+    staged.context_handle = ft_nullptr;
+    staged.mac_handle = ft_nullptr;
+    stream.initialised = FT_TRUE;
+    stream.finished = FT_FALSE;
     return (FT_ERR_SUCCESS);
 }
 
 int32_t hmac_sha256_stream_update(hmac_sha256_stream &stream, const void *data,
     ft_size_t length)
 {
-    if (stream.initialised == FT_FALSE
-        || stream.context_handle == ft_nullptr)
-        return (FT_ERR_INVALID_STATE);
-    if (stream.finished != FT_FALSE)
+    hmac_sha256_stream_require_active(stream, "hmac_sha256_stream_update");
+    if (stream.context_handle == ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     if (length == 0)
         return (FT_ERR_SUCCESS);
@@ -88,29 +103,32 @@ int32_t hmac_sha256_stream_final(hmac_sha256_stream &stream, uint8_t *digest,
 {
     ft_size_t output_length;
 
-    if (stream.initialised == FT_FALSE
-        || stream.context_handle == ft_nullptr)
-        return (FT_ERR_INVALID_STATE);
-    if (stream.finished != FT_FALSE)
+    hmac_sha256_stream_require_active(stream, "hmac_sha256_stream_final");
+    if (stream.context_handle == ft_nullptr)
         return (FT_ERR_INVALID_STATE);
     if (digest == ft_nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (digest_length < 32)
         return (FT_ERR_INVALID_ARGUMENT);
-    output_length = digest_length;
-    if (DIGEST_END(EVP_MAC_final(stream.context_handle, digest, &output_length,
-            digest_length), &output_length) != 1)
+    uint8_t staged[32] = {};
+
+    output_length = sizeof(staged);
+    const ft_bool complete = DIGEST_END(EVP_MAC_final(stream.context_handle, staged,
+        &output_length, sizeof(staged)), &output_length) == 1 && output_length == sizeof(staged);
+
+    if (complete)
+        (void)ft_memcpy_fixed<sizeof(staged)>(digest, staged);
+    (void)encryption_secure_wipe(staged, sizeof(staged));
+    hmac_sha256_stream_cleanup(stream);
+    if (!complete)
         return (FT_ERR_INTERNAL);
-    if (output_length != 32)
-        return (FT_ERR_INTERNAL);
-    hmac_sha256_stream_release(stream);
-    stream.initialised = FT_FALSE;
-    stream.finished = FT_TRUE;
     return (FT_ERR_SUCCESS);
 }
 
 void hmac_sha256_stream_cleanup(hmac_sha256_stream &stream)
 {
+    if (!stream.initialised)
+        return ;
     hmac_sha256_stream_release(stream);
     stream.initialised = FT_FALSE;
     stream.finished = FT_TRUE;
@@ -133,6 +151,7 @@ void hmac_sha256(const uint8_t *key_buffer, ft_size_t key_length,
             data_length, digest, sizeof(digest), &output_length), &output_length) != ft_nullptr
         && output_length == sizeof(digest))
         (void)ft_memcpy_fixed<sizeof(digest)>(digest_buffer, digest);
+    (void)encryption_secure_wipe(digest, sizeof(digest));
 #ifdef LIBFT_TEST_BUILD
     digest_probe::observe(digest);
 #endif

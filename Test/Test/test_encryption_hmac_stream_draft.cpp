@@ -6,6 +6,10 @@
 
 #if NETWORKING_HAS_OPENSSL
 #include "../../Modules/Encryption/encryption_digest_test.hpp"
+#include <type_traits>
+
+static_assert(!std::is_copy_constructible_v<hmac_sha256_stream>);
+static_assert(!std::is_copy_assignable_v<hmac_sha256_stream>);
 
 namespace
 {

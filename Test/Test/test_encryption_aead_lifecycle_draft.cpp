@@ -955,7 +955,7 @@ FT_TEST(test_encryption_enc_l26)
 {
     encryption_aead_context owner;
     FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "encryption_aead_context::reset",
-        "encryption_aead_context::reset", [&]() { (void)owner.reset(); },
+        "encryption_aead_context::reset", [&]() { owner.reset(); },
         [&]() { return (FT_TRUE); }));
     return (1);
 }
@@ -967,7 +967,7 @@ FT_TEST(test_encryption_enc_l27)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
     FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "encryption_aead_context::reset",
-        "encryption_aead_context::reset", [&]() { (void)owner.reset(); },
+        "encryption_aead_context::reset", [&]() { owner.reset(); },
         [&]() { return (FT_TRUE); }));
     return (1);
 }

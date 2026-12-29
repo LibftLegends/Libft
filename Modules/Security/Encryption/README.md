@@ -29,6 +29,12 @@ The `Encryption` module provides AES block operations, save-game encryption help
 - `hmac_sha256(...)` - Writes an HMAC-SHA-256 digest when OpenSSL support is available.
 - `hmac_sha256_stream` - Owns the OpenSSL streaming HMAC state. Successful initialization replaces the previous context. A null key with zero length represents an empty key.
 - `hmac_sha256_stream_init(...)`, `update(...)`, `final(...)`, and `cleanup(...)` - Manage streaming HMAC-SHA-256.
+  A stream owns its handles exclusively and cannot be copied. Cleanup and the
+  destructor release any remaining handles. Initialise the stream before
+  updating or finalising it and initialise it again after finalisation or
+  cleanup. Using an inactive stream for either operation triggers the lifecycle
+  guard. Failed setup leaves the previous context usable. Failed digest
+  operations leave the caller's output bytes unchanged.
 - `rsa_generate_key_pair(...)` - Generates a small demonstration RSA key pair. Accepts size parameters from 6 through 64, inclusive. The legacy generator draws primes of at most 31 bits.
 - `rsa_encrypt(...)` / `rsa_decrypt(...)` - Perform RSA modular exponentiation for small integer payloads.
 - `rsa_set_force_mod_inverse_failure(ft_bool enable)` - Test-build hook for RSA inverse-failure paths.
