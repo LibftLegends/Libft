@@ -44,6 +44,7 @@ CardGame_TESTS := test_card_game_
 Voxel_TESTS := test_voxel_
 AI_TESTS := test_ai_
 Engine_TESTS := test_engine_
+Graphics_TESTS := test_graphics_
 define LIBFT_FEATURE_TEST
 .PHONY: test-$(subst /,-,$(1))
 test-$(subst /,-,$(1)): $(LIBFT_GLOBAL_TEST_EXECUTABLE)

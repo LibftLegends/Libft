@@ -3,6 +3,13 @@
 FullLibft collects the project's reusable C and C++ helper modules under a single build.
 Each module below has a short purpose statement to clarify its role in the tree.
 
+## Graphics
+
+[Graphics/Renderer](Modules/Graphics/Renderer/README.md) draws software frames
+with matching pointer coordinates and optional presentation. Try the
+[menu](Examples/graphics_renderer/main.cpp). Build with `make Graphics/Renderer`
+and check with `make test-Graphics-Renderer`.
+
 ## Engine
 
 [Engine/Resource](Modules/Engine/Resource/README.md) caches assets by ID

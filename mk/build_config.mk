@@ -112,6 +112,7 @@ LIB_BASES := \
   Modules/Logger/Logger \
   Modules/Parser/parser \
   Modules/Engine/Engine \
+  Modules/Graphics/Graphics \
   Modules/Game/Game \
   Modules/Voxel/Voxel \
   Modules/GPGR/GPGR

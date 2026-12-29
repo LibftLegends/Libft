@@ -631,7 +631,17 @@ game-supplied loader and release callback. Handles survive cache moves and
 expire when their asset is replaced. A failed reload preserves the current
 version. The [menu example](../Examples/engine_resource/main.cpp) keeps the
 atlas alive until its icon is released. The first implementation supports
-one parent per asset and synchronous loading. Renderer is next in phase 5.
+one parent per asset and synchronous loading.
+
+### Rendering and pointer coordinates
+
+[Graphics/Renderer](../Modules/Graphics/Renderer/README.md) fits a logical
+canvas inside the framebuffer and maps window input through that viewport.
+The software path supports clipping, frame capture and optional presentation.
+The [menu](../Examples/graphics_renderer/main.cpp) exercises resize and DPI
+changes. A [DUMB adapter](../Examples/graphics_renderer/window/main.cpp)
+checks presentation across fullscreen transitions. Render2D is next in
+phase 5. Sprite, font and layout APIs remain separate work.
 
 ### Release checks
 

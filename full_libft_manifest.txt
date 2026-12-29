@@ -159,6 +159,7 @@ Modules/Game/World/world.hpp
 Modules/Game/World/world_region.hpp
 Modules/Game/World/world_registry.hpp
 Modules/Game/World/world_replay.hpp
+Modules/Graphics/Renderer/renderer.hpp
 Modules/IO/File/file_utils.hpp
 Modules/IO/File/file_watch.hpp
 Modules/IO/File/file_watch_event.hpp

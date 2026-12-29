@@ -162,6 +162,7 @@
 #include "Modules/Game/World/world_region.hpp"
 #include "Modules/Game/World/world_registry.hpp"
 #include "Modules/Game/World/world_replay.hpp"
+#include "Modules/Graphics/Renderer/renderer.hpp"
 #include "Modules/IO/File/file_utils.hpp"
 #include "Modules/IO/File/file_watch.hpp"
 #include "Modules/IO/File/file_watch_event.hpp"

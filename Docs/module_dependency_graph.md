@@ -44,6 +44,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Game` | `AI`, `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
 | `Geometry` | `Errno`, `Math`, `PThread` |
 | `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
+| `Graphics` | `Basic`, `CMA`, `Errno` |
 | `HTML` | `Advanced`, `Basic`, `CMA`, `Errno`, `PThread`, `System_utils`, `Template` |
 | `JSon` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Parser`, `System_utils`, `Template` |
 | `Logger` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `Printf`, `Sink`, `System_utils`, `Template`, `Time` |
@@ -289,6 +290,9 @@ graph TD
     GetNextLine --> PThread
     GetNextLine --> System_utils
     GetNextLine --> Template
+    Graphics --> Basic
+    Graphics --> CMA
+    Graphics --> Errno
     HTML --> Advanced
     HTML --> Basic
     HTML --> CMA
@@ -499,4 +503,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 697 source file(s) and 399 header file(s).
+Generated from 698 source file(s) and 400 header file(s).
