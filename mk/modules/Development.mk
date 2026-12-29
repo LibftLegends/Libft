@@ -9,8 +9,8 @@ Development/Inspector_HEADERS := inspector.hpp
 
 Development/Scenario_TESTS := test_development_scenario_
 Development/Scenario_DEPENDS := Development/Inspector Engine/Simulation
-Development/Scenario_SOURCES := development_scenario.cpp
-Development/Scenario_HEADERS := scenario.hpp
+Development/Scenario_SOURCES := development_scenario.cpp development_scenario_file.cpp
+Development/Scenario_HEADERS := scenario.hpp scenario_file.hpp
 
 Development_SOURCES := $(foreach group,$(Development_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Development_HEADERS := $(foreach group,$(Development_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

@@ -9,4 +9,4 @@ boundaries. Run `make -j1 Development/Inspector` to build it and
 `make -j1 test-Development` to run the registered development checks.
 
 [Scenario](Scenario/README.md) runs ordered inputs and typed checks on a
-fresh simulation. Build with `make -j1 Development/Scenario`.
+fresh simulation from C++ arrays or a bounded version 1 scenario file. Build with `make -j1 Development/Scenario`.

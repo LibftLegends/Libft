@@ -469,8 +469,10 @@ distribution outside the source tree.
 
 ### Reproduce a gameplay failure
 
-This **proposed file representation** mirrors the [compiled fixture](../Examples/development_scenario/main.cpp).
-The current CLI accepts the fixture name. It has no YAML loader.
+The [example CLI](../Examples/development_scenario/main.cpp) accepts the
+compiled fixture name or `--file Examples/development_scenario/player_cannot_walk_through_wall.yaml`.
+Both use the same runner. The [file reader](../Modules/Development/Scenario/README.md)
+accepts this bounded subset of YAML. The game binds names locally.
 The character's collision shape limits its centre to Z = 4.5.
 Verify that it moved as well as that it stopped, so a broken input binding
 cannot pass the test.
@@ -526,12 +528,10 @@ bit-identical behaviour across targets.
 
 ### First file-based scenario increment
 
-Keep the first importer small. Accept a scenario like the wall example,
-resolve its scene and action names against a game-owned table and produce
-the same arrays that [Development/Scenario](../Modules/Development/Scenario/README.md)
-already borrows. Let the host own that storage until the result and any
-failing check have been formatted. The runner must remain usable from C++
-without a file loader or a command-line process.
+The [importer](../Modules/Development/Scenario/scenario_file.hpp) binds the
+scene, actions and properties before publishing a fixture. The host owns the
+storage until it has formatted any failing check. The runner also works with
+C++ arrays alone. Use these acceptance checks when extending the format.
 
 | Boundary | Required behaviour | Regression to add before shipping the importer |
 | --- | --- | --- |
@@ -798,11 +798,10 @@ compares the gameplay frame before saving and after loading.
    Reproduce a missing collision and a short menu tap, then verify the fixed
    game with the same trace. Keep file parsing and diagnostics in Development.
 3. **Prove the package boundary.** Build a game from the selected archives
-   and installed public headers. Remove the need for the internal header flag
-   in the [Beacon Vault build](../Examples/beacon_vault/README.md) before
-   using it as the public-only installation example. The path is `inventory.hpp`
-   through `map.hpp` to `errno_internal.hpp` and `pthread_internal.hpp`.
-   Keep private-header guards intact. Require `g++ -std=c++17 -fsyntax-only Examples/beacon_vault/main.cpp` to succeed without the flag. Test from a clean
+   and installed public headers. The [Beacon Vault build](../Examples/beacon_vault/README.md)
+   now compiles with narrow public lifecycle and mutex headers. The
+   [header tests](../Test/Reference/test_engine_public_headers.py) check
+   the private guards and public includes. Also test from a clean
    directory without the source tree.
 
 Keep hardware checks open when only headless or virtual display runs are
