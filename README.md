@@ -5,6 +5,10 @@ Each module below has a short purpose statement to clarify its role in the tree.
 
 ## Engine
 
+[Engine/Resource](Modules/Engine/Resource/README.md) caches assets by ID
+and releases dependent assets first. Try the [menu atlas example](Examples/engine_resource/main.cpp)
+with `make Engine/Resource` and run `make test-Engine-Resource`.
+
 [Engine/Input](Modules/Engine/Input/README.md) maps events and polled controls
 to fixed-tick actions. Try the [menu example](Examples/engine_input/main.cpp)
 with `make Engine/Input` and run `make test-Engine-Input`.

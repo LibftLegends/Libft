@@ -9,6 +9,12 @@ Run `make Engine/Core` to build the feature with its Libft dependencies.
 `make Engine` builds the parent module archive. `make test-Engine` selects
 the engine tests in the shared runner.
 
+## Asset ownership
+
+[Resource](Resource/README.md) owns cached assets and checks live handles.
+The [menu atlas](../../Examples/engine_resource/main.cpp) shows how to bind
+one asset to another. Use `make Engine/Resource` and `make test-Engine-Resource`.
+
 ## Action input
 
 [Input](Input/README.md) maps keyboard, mouse, controller and touch buttons

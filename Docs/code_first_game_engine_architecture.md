@@ -622,7 +622,16 @@ polled button lists to the existing Simulation action masks. The
 [menu example](../Examples/engine_input/main.cpp) exercises click and key
 bindings without a display. Real device polling belongs to optional backend
 adapters. Analog axes, pointer coordinates and gestures are separate from
-the digital action contract. Resource is the next shared feature in phase 5.
+the digital action contract.
+
+### Asset lifetime
+
+[Engine/Resource](../Modules/Engine/Resource/README.md) owns assets through a
+game-supplied loader and release callback. Handles survive cache moves and
+expire when their asset is replaced. A failed reload preserves the current
+version. The [menu example](../Examples/engine_resource/main.cpp) keeps the
+atlas alive until its icon is released. The first implementation supports
+one parent per asset and synchronous loading. Renderer is next in phase 5.
 
 ### Release checks
 
