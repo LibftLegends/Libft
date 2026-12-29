@@ -277,7 +277,7 @@ FT_TEST(test_networking_http2_header_field_clear_uninitialised)
 {
     http2_header_field owner;
     FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "http2_header_field::clear",
-        "http2_header_field::lock", [&]() { (void)owner.clear(); },
+        "http2_header_field::lock", [&]() { owner.clear(); },
         [&]() { return (FT_TRUE); }));
     return (1);
 }
@@ -289,7 +289,7 @@ FT_TEST(test_networking_http2_header_field_clear_destroyed)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
     FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "http2_header_field::clear",
-        "http2_header_field::lock", [&]() { (void)owner.clear(); },
+        "http2_header_field::lock", [&]() { owner.clear(); },
         [&]() { return (FT_TRUE); }));
     return (1);
 }
@@ -511,7 +511,7 @@ FT_TEST(test_networking_http2_frame_clear_payload_uninitialised)
 {
     http2_frame owner;
     FT_ASSERT(argument_guard(FT_CLASS_STATE_UNINITIALISED, "http2_frame::clear_payload",
-        "http2_frame::lock", [&]() { (void)owner.clear_payload(); },
+        "http2_frame::lock", [&]() { owner.clear_payload(); },
         [&]() { return (FT_TRUE); }));
     return (1);
 }
@@ -523,7 +523,7 @@ FT_TEST(test_networking_http2_frame_clear_payload_destroyed)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
     FT_ASSERT(argument_guard(FT_CLASS_STATE_DESTROYED, "http2_frame::clear_payload",
-        "http2_frame::lock", [&]() { (void)owner.clear_payload(); },
+        "http2_frame::lock", [&]() { owner.clear_payload(); },
         [&]() { return (FT_TRUE); }));
     return (1);
 }

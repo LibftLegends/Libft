@@ -837,13 +837,22 @@ int32_t ft_http_document_source::read_all(ft_string &output)
     if (status != FT_ERR_SUCCESS)
         return (status);
 
+    // An empty, private destination can receive the response directly.
+    // Discard any partial bytes on failure. Otherwise stage the whole body.
+    if (output.empty() && !output.is_thread_safe())
+    {
+        status = http_get_body(endpoint.host, endpoint.path, output, endpoint.use_ssl, endpoint.port);
+        if (status != FT_ERR_SUCCESS)
+            (void)output.clear();
+        return (status);
+    }
     ft_string response;
     status = response.initialize();
     if (status == FT_ERR_SUCCESS)
         status = http_get_body(endpoint.host, endpoint.path, response, endpoint.use_ssl, endpoint.port);
     if (status != FT_ERR_SUCCESS)
         return (status);
-    return (output.move(response));
+    return (output.assign(response));
 }
 
 

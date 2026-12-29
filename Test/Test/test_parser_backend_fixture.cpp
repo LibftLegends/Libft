@@ -121,7 +121,10 @@ int32_t probe_http_get_body(const char *host, const char *path, ft_string &respo
 {
     observe_endpoint(host, path, ssl, port);
     if (request.status != FT_ERR_SUCCESS)
+    {
+        (void)response.assign("partial", 7U);
         return (request.status);
+    }
     if (request.prepared)
         return (response.move(*request.prepared));
     return (response.assign("done", 4U));

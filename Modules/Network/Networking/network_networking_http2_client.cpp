@@ -1906,11 +1906,6 @@ uint32_t http2_settings_state::get_max_header_list_size() const noexcept
 ft_bool http2_encode_frame(const http2_frame &frame, ft_string &out_buffer,
     int32_t &error_code) noexcept
 {
-    if (out_buffer.clear() != FT_ERR_SUCCESS)
-    {
-        error_code = FT_ERR_NO_MEMORY;
-        return (FT_FALSE);
-    }
     ft_bool lock_acquired = FT_FALSE;
     if (frame.lock(&lock_acquired) != FT_ERR_SUCCESS)
     {
@@ -1936,16 +1931,18 @@ ft_bool http2_encode_frame(const http2_frame &frame, ft_string &out_buffer,
         static_cast<unsigned char>((stream_identifier >> 8) & 0xFF),
         static_cast<unsigned char>(stream_identifier & 0xFF),
     };
-    const ft_bool success = out_buffer.append(reinterpret_cast<const char *>(header),
-        sizeof(header)) == FT_ERR_SUCCESS
-        && (payload_length == 0
-            || out_buffer.append(frame._payload.c_str(), payload_length) == FT_ERR_SUCCESS);
+    ft_string staged;
+
+    error_code = staged.initialize();
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = staged.append(reinterpret_cast<const char *>(header), sizeof(header));
+    if (error_code == FT_ERR_SUCCESS && payload_length != 0U)
+        error_code = staged.append(frame._payload.c_str(), payload_length);
     frame.unlock(lock_acquired);
-    if (!success)
-    {
-        error_code = FT_ERR_NO_MEMORY;
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = out_buffer.assign(staged.c_str(), staged.size());
+    if (error_code != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    }
     error_code = FT_ERR_SUCCESS;
     return (FT_TRUE);
 }
@@ -2002,7 +1999,9 @@ ft_bool http2_decode_frame(const unsigned char *buffer, ft_size_t buffer_size,
 ft_bool http2_compress_headers(const ft_vector<http2_header_field> &headers,
     ft_string &out_block, int32_t &error_code) noexcept
 {
-    error_code = out_block.clear();
+    ft_string staged;
+
+    error_code = staged.initialize();
     if (error_code != FT_ERR_SUCCESS)
         return (FT_FALSE);
     const ft_size_t header_count = headers.size();
@@ -2014,7 +2013,13 @@ ft_bool http2_compress_headers(const ft_vector<http2_header_field> &headers,
         error_code = FT_ERR_OUT_OF_RANGE;
         return (FT_FALSE);
     }
-    error_code = http2_append_uint16(out_block, static_cast<uint16_t>(header_count));
+    error_code = staged.resize_length(2U);
+    if (error_code != FT_ERR_SUCCESS)
+        return (FT_FALSE);
+    char *prefix = staged.data();
+
+    prefix[0] = static_cast<char>((header_count >> 8) & 0xFF);
+    prefix[1] = static_cast<char>(header_count & 0xFF);
     ft_size_t index = 0;
     while (error_code == FT_ERR_SUCCESS && index < header_count)
     {
@@ -2031,28 +2036,31 @@ ft_bool http2_compress_headers(const ft_vector<http2_header_field> &headers,
             error_code = FT_ERR_OUT_OF_RANGE;
         else
         {
-            error_code = http2_append_uint16(out_block, static_cast<uint16_t>(name_length));
+            error_code = http2_append_uint16(staged, static_cast<uint16_t>(name_length));
             if (error_code == FT_ERR_SUCCESS)
-                error_code = out_block.append(field._name.c_str(), name_length);
+                error_code = staged.append(field._name.c_str(), name_length);
             if (error_code == FT_ERR_SUCCESS)
-                error_code = http2_append_uint16(out_block, static_cast<uint16_t>(value_length));
+                error_code = http2_append_uint16(staged, static_cast<uint16_t>(value_length));
             if (error_code == FT_ERR_SUCCESS)
-                error_code = out_block.append(field._value.c_str(), value_length);
+                error_code = staged.append(field._value.c_str(), value_length);
         }
         field.unlock(lock_acquired);
         ++index;
     }
+    if (error_code == FT_ERR_SUCCESS)
+        error_code = out_block.assign(staged.c_str(), staged.size());
     return (error_code == FT_ERR_SUCCESS);
 }
 
 ft_bool http2_decompress_headers(const ft_string &block,
     ft_vector<http2_header_field> &out_headers, int32_t &error_code) noexcept
 {
+    const ft_size_t buffer_length = block.size();
+
     out_headers.clear();
     error_code = out_headers.get_error();
     if (error_code != FT_ERR_SUCCESS)
         return (FT_FALSE);
-    const ft_size_t buffer_length = block.size();
     if (buffer_length < 2U)
     {
         error_code = FT_ERR_OUT_OF_RANGE;

@@ -1494,17 +1494,24 @@ int32_t http_post(const char *host, const char *path, const ft_string &body, ft_
     ft_bool use_ssl, const char *custom_port)
 {
     const http_client_request_timing timing = http_client_begin_metrics();
-    int32_t status = http_client_prepare_buffer_adapter(&response, FT_TRUE, FT_FALSE);
     ft_string snapshot;
     const ft_string *source = &body;
-    if (status == FT_ERR_SUCCESS && body.is_thread_safe())
+    int32_t status = FT_ERR_SUCCESS;
+
+    if (body.is_thread_safe() || &body == &response)
     {
         status = snapshot.initialize(body);
         source = &snapshot;
     }
     if (status != FT_ERR_SUCCESS)
         return (http_client_finish_with_metrics("POST", host, path, 0, status, timing));
-    return (http_client_post_span(host, path, source->c_str(), source->size(), use_ssl, custom_port, timing));
+    const ft_size_t length = source->size();
+    const char *data = source->c_str();
+
+    status = http_client_prepare_buffer_adapter(&response, FT_TRUE, FT_FALSE);
+    if (status != FT_ERR_SUCCESS)
+        return (http_client_finish_with_metrics("POST", host, path, 0, status, timing));
+    return (http_client_post_span(host, path, data, length, use_ssl, custom_port, timing));
 }
 
 int32_t http_post_body(const char *host, const char *path, const char *body, ft_size_t body_length,

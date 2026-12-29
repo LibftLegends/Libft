@@ -10,7 +10,7 @@ FT_TEST(test_parser_http_document_source_configure_fresh)
     FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner._initialised_state);
     return (parser_guard(FT_CLASS_STATE_UNINITIALISED, "ft_http_document_source::configure", [&]()
     {
-        (void)owner.configure("example.test", "/probe", FT_TRUE, "443");
+        owner.configure("example.test", "/probe", FT_TRUE, "443");
         return ;
     }));
 }
@@ -24,7 +24,7 @@ FT_TEST(test_parser_http_document_source_configure_destroyed)
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
     return (parser_guard(FT_CLASS_STATE_DESTROYED, "ft_http_document_source::configure", [&]()
     {
-        (void)owner.configure("example.test", "/probe", FT_TRUE, "443");
+        owner.configure("example.test", "/probe", FT_TRUE, "443");
         return ;
     }));
 }
@@ -170,7 +170,7 @@ FT_TEST(test_parser_http_document_sink_configure_fresh)
     FT_ASSERT_EQ(FT_CLASS_STATE_UNINITIALISED, owner._initialised_state);
     return (parser_guard(FT_CLASS_STATE_UNINITIALISED, "ft_http_document_sink::configure", [&]()
     {
-        (void)owner.configure("example.test", "/probe", FT_TRUE, "443");
+        owner.configure("example.test", "/probe", FT_TRUE, "443");
         return ;
     }));
 }
@@ -184,7 +184,7 @@ FT_TEST(test_parser_http_document_sink_configure_destroyed)
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, owner._initialised_state);
     return (parser_guard(FT_CLASS_STATE_DESTROYED, "ft_http_document_sink::configure", [&]()
     {
-        (void)owner.configure("example.test", "/probe", FT_TRUE, "443");
+        owner.configure("example.test", "/probe", FT_TRUE, "443");
         return ;
     }));
 }
@@ -717,6 +717,65 @@ FT_TEST(test_parser_http_post_error)
     FT_ASSERT_EQ(FT_ERR_IO, owner.write_all("a\0b", 3U));
     FT_ASSERT_EQ(1, request.calls);
     FT_ASSERT(request.matched);
+    return (1);
+}
+
+FT_TEST(test_parser_http_get_partial_failure_empty_retry)
+{
+    parser_fixture::scoped_request scope;
+    probe_ft_http_document_source owner;
+    ft_string output;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    owner.configure("example.test", "/probe", FT_TRUE, "443");
+    request.status = FT_ERR_IO;
+    FT_ASSERT_EQ(FT_ERR_IO, owner.read_all(output));
+    FT_ASSERT(output.empty());
+    FT_ASSERT_EQ(1, request.calls);
+    request.status = FT_ERR_SUCCESS;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.read_all(output));
+    FT_ASSERT_STR_EQ("done", output.c_str());
+    FT_ASSERT_EQ(2, request.calls);
+    return (1);
+}
+
+FT_TEST(test_parser_http_get_partial_failure_keeps_binary_output)
+{
+    parser_fixture::scoped_request scope;
+    probe_ft_http_document_source owner;
+    ft_string output;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.assign("a\0b", 3U));
+    owner.configure("example.test", "/probe", FT_TRUE, "443");
+    request.status = FT_ERR_IO;
+    FT_ASSERT_EQ(FT_ERR_IO, owner.read_all(output));
+    FT_ASSERT_EQ(3U, output.size());
+    FT_ASSERT_EQ(0, std::memcmp(output.c_str(), "a\0b", 3U));
+    FT_ASSERT_EQ(1, request.calls);
+    return (1);
+}
+
+FT_TEST(test_parser_http_get_retry_preserves_output_mutex)
+{
+    parser_fixture::scoped_request scope;
+    probe_ft_http_document_source owner;
+    ft_string output;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.enable_thread_safety());
+    owner.configure("example.test", "/probe", FT_TRUE, "443");
+    request.status = FT_ERR_IO;
+    FT_ASSERT_EQ(FT_ERR_IO, owner.read_all(output));
+    FT_ASSERT(output.empty() && output.is_thread_safe());
+    request.status = FT_ERR_SUCCESS;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.read_all(output));
+    FT_ASSERT_STR_EQ("done", output.c_str());
+    FT_ASSERT(output.is_thread_safe());
+    FT_ASSERT_EQ(2, request.calls);
     return (1);
 }
 #endif
