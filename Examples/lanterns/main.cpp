@@ -1,25 +1,8 @@
-#include "game.hpp"
+#include "pilot.hpp"
 #include <charconv>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
-
-static uint64_t steer(const lantern_game &game, uint64_t scene)
-{
-    if (scene == MENU_SCENE)
-        return (1ULL << ACCEPT);
-    uint64_t actions = 0U;
-
-    if (game.player.x < game.target.x)
-        actions |= 1ULL << RIGHT;
-    if (game.player.x > game.target.x)
-        actions |= 1ULL << LEFT;
-    if (game.player.y < game.target.y)
-        actions |= 1ULL << DOWN;
-    if (game.player.y > game.target.y)
-        actions |= 1ULL << UP;
-    return (actions);
-}
 
 static int32_t run(uint64_t seed, uint64_t ticks, ft_bool json)
 {
@@ -37,7 +20,7 @@ static int32_t run(uint64_t seed, uint64_t ticks, ft_bool json)
 
     while (index < ticks)
     {
-        if (lantern_sample(input, steer(game, scenes.active_id())) != FT_ERR_SUCCESS
+        if (lantern_sample(input, lantern_steer(game, scenes.active_id())) != FT_ERR_SUCCESS
             || input.submit(simulation) != FT_ERR_SUCCESS || simulation.step() != FT_ERR_SUCCESS
             || scenes.present() != FT_ERR_SUCCESS)
             return (1);
