@@ -12,17 +12,38 @@ The default is `beacon-vault.sav` in the working directory.
 ## Build from the repository root on Linux
 
 Run these commands in Bash with X11 and Xext development headers installed.
-The inventory templates currently require the internal header build flag.
-The example uses the public inventory, physics, simulation and rendering APIs.
+Compile the two backend implementations separately. Only those library
+sources need the internal header flag. The game and its tests use the
+public headers. Run `python3 -B Test/Reference/test_engine_public_headers.py`
+to check that boundary without opening a display.
 
 ```bash
 nice -n 15 make -j1 global-all
-nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 -DLIBFT_INTERNAL_HEADERS \
+for part in controls render; do
+    nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 -DLIBFT_INTERNAL_HEADERS \
+        -c "Modules/Backends/DUMB/backends_dumb_${part}.cpp" -o "build/vault-${part}.o"
+done
+nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 \
     Examples/beacon_vault/{window,view,vault,save}.cpp Examples/graphics_renderer/window/present.cpp \
-    Modules/Backends/DUMB/backends_dumb_{controls,render}.cpp \
+    build/vault-{controls,render}.o \
     build/archives/Full_Libft.a -lz -ldl -pthread -lX11 -lXext -o build/vault-window
 ./build/vault-window
 ```
+
+## Public package check
+
+Stage a temporary kit containing only the listed public headers, the game
+sources and selected archives. The test compiles the save and view sources
+and plays both headless routes without a display. It intentionally retains
+the relative `Modules` and `Examples` layout. This checks one consumer and
+does not install a system-wide SDK.
+
+```sh
+make -j1 Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font File RNG Observability
+python3 -B Test/Reference/test_engine_package.py
+```
+
+Pass `--suffix` to match a nondefault `LIBFT_ARCHIVE_SUFFIX`.
 
 ## Verification
 
@@ -33,20 +54,23 @@ The last test requires Xvfb, xauth and Python Xlib. It runs in its own
 virtual display and compares the frame before saving and after loading.
 
 ```bash
-nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 -DLIBFT_INTERNAL_HEADERS \
+nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 \
     Examples/beacon_vault/{vault,main}.cpp \
     build/archives/Full_Libft.a -pthread -ldl -lz -o build/vault
 nice -n 15 ./build/vault
-nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 -DLIBFT_INTERNAL_HEADERS \
+nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 \
     Examples/beacon_vault/{vault,save}.cpp Test/Reference/test_beacon_vault.cpp \
     build/archives/Full_Libft.a -pthread -ldl -lz -o build/vault-save
 nice -n 15 ./build/vault-save build/vault-test.tmp
-nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 -DLIBFT_INTERNAL_HEADERS \
+nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 \
     Examples/beacon_vault/{vault,view}.cpp Test/Reference/test_beacon_vault_view.cpp \
     build/archives/Full_Libft.a -pthread -ldl -lz -o build/vault-view
 nice -n 15 ./build/vault-view
 python3 Test/Reference/test_beacon_vault_window.py
 ```
+
+For a smaller headless build, follow the [selected feature commands](../../Docs/code_first_game_engine_pilots.md#build-a-selected-consumer).
+That check includes both routes, saved progress and simulation replay at seven boundaries.
 
 ## State
 

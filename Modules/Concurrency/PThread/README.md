@@ -2,6 +2,12 @@
 
 The `PThread` module wraps the low-level pthread-style primitives used by the rest of the library. It is the compatibility layer for mutexes, recursive mutexes, condition variables, native thread wrappers, reader/writer locks, atomic helpers, and lock tracking.
 
+[recursive_mutex_helpers.hpp](recursive_mutex_helpers.hpp) supplies
+`pt_recursive_mutex_lock_if_not_null` and `pt_recursive_mutex_unlock_if_not_null`
+for public templates with optional locking. Both return `FT_ERR_SUCCESS` for
+a null pointer and otherwise forward the result of the mutex method.
+The caller owns the mutex and its lifetime.
+
 ## Mutexes, Conditions, and Locks
 
 - `pt_mutex` - Lifecycle mutex with `initialize`, `destroy`, `lock`, `unlock`, `try_lock`, ownership checks, state-lock helpers, and legacy `lockState`.

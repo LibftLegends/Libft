@@ -8,7 +8,7 @@
 #include <cstdint>
 #include "../../Core/Errno/errno.hpp"
 #include "mutex.hpp"
-#include "recursive_mutex.hpp"
+#include "recursive_mutex_helpers.hpp"
 
 #ifdef LIBFT_TEST_BUILD
 extern thread_local int32_t pt_cond_init_override_error_for_test;
@@ -37,28 +37,12 @@ static inline int    pt_mutex_unlock_if_not_null(const pt_mutex *mutex_pointer)
     return (mutex_pointer->unlock());
 }
 
-static inline int    pt_recursive_mutex_lock_if_not_null(
-    const pt_recursive_mutex *mutex_pointer)
-{
-    if (mutex_pointer == ft_nullptr)
-        return (FT_ERR_SUCCESS);
-    return (mutex_pointer->lock());
-}
-
 static inline int    pt_recursive_mutex_try_lock_if_not_null(
     const pt_recursive_mutex *mutex_pointer)
 {
     if (mutex_pointer == ft_nullptr)
         return (FT_ERR_SUCCESS);
     return (mutex_pointer->try_lock(pt_thread_self()));
-}
-
-static inline int    pt_recursive_mutex_unlock_if_not_null(
-    const pt_recursive_mutex *mutex_pointer)
-{
-    if (mutex_pointer == ft_nullptr)
-        return (FT_ERR_SUCCESS);
-    return (mutex_pointer->unlock());
 }
 
 static inline int32_t pt_rwlock_rdlock_if_not_null(t_pt_rwlock *rwlock)

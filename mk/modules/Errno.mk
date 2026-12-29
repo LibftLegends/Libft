@@ -6,7 +6,7 @@ Errno_SOURCES :=        core_errno_strerror.cpp \
         core_errno_exit.cpp \
         core_errno_internal.cpp
 
-Errno_HEADERS := errno.hpp errno_internal.hpp
+Errno_HEADERS := errno.hpp errno_lifecycle.hpp errno_internal.hpp
 
 
 GENERATED_FILES += strMTL29

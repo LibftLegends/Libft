@@ -2,6 +2,12 @@
 
 The `Errno` module defines shared error codes, lifecycle-state constants, and basic error reporting helpers used across the library.
 
+[errno_lifecycle.hpp](errno_lifecycle.hpp) declares the lifecycle guards
+used by public templates. `errno_abort_if_uninitialised` rejects a fresh
+object. `errno_abort_if_uninitialised_or_destroyed` requires a live object.
+`errno_abort_lifecycle` reports a specific invariant violation and aborts.
+The internal diagnostics and test probes stay in the guarded header.
+
 ## Types and Constants
 
 - `ft_size_t` - Project size type, currently `uint64_t`.

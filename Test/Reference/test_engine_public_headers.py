@@ -1,0 +1,69 @@
+"""Verify the engine pilots compile as ordinary C++17 consumers from the repo root."""
+
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import unittest
+
+
+COMPILER = shlex.split(os.environ.get("CXX", "g++"))
+OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
+PUBLIC = [
+    "Modules/Core/Errno/errno_lifecycle.hpp",
+    "Modules/Concurrency/PThread/recursive_mutex_helpers.hpp",
+    "Modules/Core/CPP_class/class_string.hpp",
+    "Modules/Core/Template/map.hpp",
+    "Modules/Core/Template/shared_ptr.hpp",
+    "Modules/Core/Template/vector.hpp",
+    "Modules/Game/Inventory/inventory.hpp",
+    "Modules/IO/File/file_utils.hpp",
+]
+PRIVATE = [
+    "Modules/Core/Errno/errno_internal.hpp",
+    "Modules/Concurrency/PThread/pthread_internal.hpp",
+]
+
+
+def compile_source(*sources, contents=""):
+    return subprocess.run(COMPILER + OPTIONS + list(sources), input=contents,
+                          capture_output=True, text=True, timeout=180)
+
+
+class EngineHeaders(unittest.TestCase):
+    def test_self_contained_public_headers(self):
+        for header in PUBLIC:
+            with self.subTest(header=header):
+                result = compile_source("-x", "c++", "-", contents=(
+                    f'#include "{header}"\n#include "{header}"\n'
+                    '#ifdef LIBFT_INTERNAL_HEADERS\n#error "internal flag leaked"\n#endif\n'
+                ))
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_private_headers_still_guarded(self):
+        for header in PRIVATE:
+            with self.subTest(header=header):
+                result = compile_source("-x", "c++", "-", contents=f'#include "{header}"\n')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("This is a libft internal header", result.stderr)
+
+    def test_public_and_internal_includes_coexist(self):
+        for order in [PUBLIC + PRIVATE, PRIVATE + PUBLIC]:
+            with self.subTest(first=order[0]):
+                source = "".join(f'#include "{path}"\n' for path in order)
+                result = compile_source("-DLIBFT_INTERNAL_HEADERS", "-x", "c++", "-", contents=source)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_vault_consumers(self):
+        sources = sorted(str(path) for path in Path("Examples/beacon_vault").glob("*.cpp"))
+        self.assertIn(str(Path("Examples/beacon_vault/main.cpp")), sources)
+        result = compile_source(*sources, "Examples/graphics_renderer/window/present.cpp",
+                                "Test/Reference/test_beacon_vault.cpp",
+                                "Test/Reference/test_beacon_vault_view.cpp",
+                                "Test/Reference/test_beacon_vault_replay.cpp",
+                                "Test/Efficiency/Standalone/check_engine_frames.cpp")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

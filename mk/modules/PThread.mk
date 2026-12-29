@@ -28,4 +28,4 @@ PThread_SOURCES := concurrency_pthread_lock_mutex.cpp \
         concurrency_pthread_rwlock.cpp \
         concurrency_pthread_lock_tracking.cpp \
 
-PThread_HEADERS := pthread.hpp mutex.hpp condition.hpp pthread_lock_tracking.hpp recursive_mutex.hpp
+PThread_HEADERS := pthread.hpp mutex.hpp condition.hpp pthread_lock_tracking.hpp recursive_mutex.hpp recursive_mutex_helpers.hpp

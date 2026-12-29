@@ -5,7 +5,7 @@
 #include <climits>
 #include <cstdint>
 #include "../Errno/errno.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Errno/errno_lifecycle.hpp"
 #include "../../Concurrency/PThread/recursive_mutex.hpp"
 #include "../Basic/basic.hpp"
 
