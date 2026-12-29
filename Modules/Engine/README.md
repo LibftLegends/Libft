@@ -9,6 +9,13 @@ Run `make Engine/Core` to build the feature with its Libft dependencies.
 `make Engine` builds the parent module archive. `make test-Engine` selects
 the engine tests in the shared runner.
 
+## Action input
+
+[Input](Input/README.md) maps keyboard, mouse, controller and touch buttons
+to actions. Feed events or sample held controls, then submit to Simulation
+before advancing time. Build with `make Engine/Input` and check with
+`make test-Engine-Input`. See the [menu example](../../Examples/engine_input/main.cpp).
+
 ## 2D hierarchies
 
 [Transform](Transform/README.md) stores local position, rotation and scale.

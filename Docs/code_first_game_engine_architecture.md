@@ -613,8 +613,16 @@ hierarchy for the first 2D game. Game code owns stable IDs. Live handles survive
 tree moves and expire on removal or destruction. Parent changes preserve local
 values and reject cycles. The [lantern example](../Examples/engine_transform/main.cpp)
 and [point reference](../Test/Reference/test_engine_transform_points.cpp) use only
-the public feature archive. Phase 5 continues with Input. Entity registration
-and 3D transforms remain separate work.
+the public feature archive. Entity registration and 3D transforms remain separate work.
+
+### Digital input
+
+[Engine/Input](../Modules/Engine/Input/README.md) maps device events and
+polled button lists to the existing Simulation action masks. The
+[menu example](../Examples/engine_input/main.cpp) exercises click and key
+bindings without a display. Real device polling belongs to optional backend
+adapters. Analog axes, pointer coordinates and gestures are separate from
+the digital action contract. Resource is the next shared feature in phase 5.
 
 ### Release checks
 

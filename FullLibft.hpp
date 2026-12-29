@@ -101,6 +101,7 @@
 #include "Modules/Diagnostics/Observability/observability_networking_metrics.hpp"
 #include "Modules/Diagnostics/Observability/observability_task_scheduler_bridge.hpp"
 #include "Modules/Engine/Core/engine.hpp"
+#include "Modules/Engine/Input/input.hpp"
 #include "Modules/Engine/Simulation/simulation.hpp"
 #include "Modules/Engine/Transform/transform.hpp"
 #include "Modules/Formats/CSV/csv.hpp"

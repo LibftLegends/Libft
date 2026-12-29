@@ -5,6 +5,10 @@ Each module below has a short purpose statement to clarify its role in the tree.
 
 ## Engine
 
+[Engine/Input](Modules/Engine/Input/README.md) maps events and polled controls
+to fixed-tick actions. Try the [menu example](Examples/engine_input/main.cpp)
+with `make Engine/Input` and run `make test-Engine-Input`.
+
 [Engine/Transform](Modules/Engine/Transform/README.md) provides 2D local and
 world transforms, stable IDs and cycle-safe parenting. See the
 [lantern example](Examples/engine_transform/main.cpp). Build with
