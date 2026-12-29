@@ -2,6 +2,7 @@
 
 Fixtures that link the full test archive also need its platform libraries, including OpenSSL when enabled. The native CI workflow shows the complete link commands.
 
+- `check_engine_frames.cpp` exercises both playable games with fixed inputs, checkpoint images and an optional paced endurance run. See the [build, verification and reporting commands](../../../Docs/code_first_game_engine_pilots.md).
 - `check_dumb_render_win32_lifecycle.cpp` measures 1,000 frame presentations at 640 by 480 and checks native window moves, per-window close requests, shutdown, and reopening on a private Windows desktop. Link it with the Windows Libft build and GDI32, and run it from a session that can create a desktop.
 - `check_dumb_sound_linux_alsa.cpp` exercises native Linux playback through the public audio device API. Link it with Libft and ALSA, then pass the executable to `Test/tools/verify_dumb_sound_linux_alsa.py`. The verifier configures an ALSA file device that captures and compares two plays of mono and stereo PCM clips with partial final periods.
 - `check_linux_x11_backends.cpp` verifies a presented pixel, keyboard and mouse input, and close events in `software` mode. Run that mode with the X11 double-buffer extension enabled and disabled. The `glx` mode checks resize, swap, and context teardown on a private 24-bit Xvfb display. CI runs GLX with Mesa Softpipe.

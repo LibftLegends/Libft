@@ -1,9 +1,12 @@
 # A code-first game engine for Libft
 
-**Status — proposed architecture.** Baseline reviewed at `c1da7b26` on
-`agent/compression-analytics-cardgame-scripting`. This document describes the
-direction of travel. Paths, types, commands and schemas labelled as proposals
-are design examples. They do not imply that a feature ships today.
+**Implementation review on main at `33d88eb2`.** Start with
+[Lanterns](../Examples/lanterns/README.md) for a working 2D game,
+[Beacon Vault](../Examples/beacon_vault/README.md) for 3D or the
+[collision scenario](../Modules/Development/Scenario/README.md) for a
+reproducible failure. Sections 2–4 describe the target architecture.
+[Section 9](#9-migration-and-acceptance) separates implemented features
+from outstanding acceptance work.
 
 **Decision.** Keep Libft useful as a standalone C++ library. Build a game
 runtime from independently selectable parts and expose the same public APIs to
@@ -14,8 +17,9 @@ that same game without controlling a graphical editor.
 **Foundation migration.** The [source family index](../Modules/README.md)
 records the implemented layout. The [Make map](../mk/module_families.mk)
 places 48 reusable modules in 13 families and DUMB and GPGR in Backends.
-Game, CardGame and Voxel retain their own roots. The remaining gameplay and
-engine sections are proposals. Keep the compatibility paths through migration.
+Nine independent parents provide 52 selectable features. These bring the
+total to 59 modules. Run `python3 -B tools/module_families.py` to audit the
+current checkout. Keep compatibility paths through migration.
 
 [Engine map](#3-target-module-map) · [Writing a game](#5-writing-a-game-by-hand) ·
 [Build and tests](#6-build-and-test-selection) · [Development workflow](#7-development-workflow) ·
@@ -51,23 +55,25 @@ A parent module groups related capabilities. A **submodule** here means a source
 directory and selectable build unit within Libft. It has no separate Git history.
 Minecraft continues to pin Libft as a Git submodule.
 
-Arrows below point from a consumer to what it uses. These are sample target
-edges, not a transcription of the current include graph.
+The following edges connect selectable features in the
+[Make manifests](../mk/modules). Arrows point from the consumer to its
+direct dependencies. Foundation libraries and game callbacks are omitted.
 
 ```text
-Game executable
-  -> Engine/Core runner -> Engine/Simulation + Engine/Event
-  -> Physics/Character -> Physics/Collision -> Geometry + Math
-  -> Game/Crafting -> Game/Inventory -> foundation modules
-  -> CardGame/Turn -> CardGame/Board
-  -> UI/Menu -> UI/Widget -> UI/Layout
-  -> Graphics/Render2D -> Graphics/Renderer
-  -> Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
-  -> selected backend adapter -> DUMB or GPGR
-
-Development/Scenario -> Development/Inspector + Engine/Simulation + game-provided actions and queries
-Development/Inspector -> game-provided queries + Observability
+Engine/Input, Engine/Scene -> Engine/Simulation
+Game/Crafting -> Game/Inventory
+Physics/Character -> Physics/Collision
+UI/Layout -> Graphics/Renderer
+UI/Font -> Graphics/Render2D -> Graphics/Renderer
+Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
+Development/Scenario -> Development/Inspector + Engine/Simulation
+Development/Inspector -> Engine/Simulation
 ```
+
+Engine/Core can run on its own. A game supplies callbacks to coordinate
+Simulation, gameplay and rendering. The collision example links Character
+itself. Adding Physics to Scenario would force unrelated scenarios to pay
+for a dependency their games may never use.
 
 The executable chooses services and connects them. The generic runner knows
 how to advance a tick and call registered functions. It has no hard dependency
@@ -95,11 +101,11 @@ not a request to create empty directories.
 
 | Parent under `Modules/` | Proposed submodules | Responsibility |
 | --- | --- | --- |
-| Engine | Core, Scene, Entity, Transform, Event, Resource, Prefab, Simulation | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
+| Engine | Core, Scene, Entity, Transform, Input, Event, Resource, Prefab, Simulation | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
 | Graphics | Renderer, Render2D, Render3D, Camera, Shader, Texture, Material, Mesh, Lighting, Shadow, Particle, Animation, PostProcessing | Drawing, views, geometry, animation and effects across supported backends |
 | UI | Layout, Widget, Font, Theme, Menu, Accessibility | Responsive sizing, controls, text measurement, styling, focus and navigation |
 | Audio | Device, Mixer, Sound, Music, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
-| Input | Keyboard, Mouse, Controller, Touch, Binding, Simulation | Convert devices and recorded events into named actions |
+| Input (possible future parent) | Keyboard, Mouse, Controller, Touch | Feed device events into Engine/Input. Preserve the existing action API if device handling grows into a separate parent. |
 | Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition | Broad phase, collision queries, movement and resolution |
 | Game | Character, Inventory, Equipment, Crafting, Economy, Combat, Skill, Effect, Quest, Dialogue, Achievement, Progression, World, Save | Reusable game rules, including optional RPG systems |
 | AI | BehaviourTree, StateMachine, Pathfinding, Navigation, Perception, Decision, Steering | In-game actors and movement |
@@ -167,13 +173,12 @@ Encoding, JSon, YAML, XML, CSV, Parser, Regex, Logger, Networking, Crypto,
 Encryption, API, CrossProcess and other general utilities. No general rewrite
 is needed for the engine.
 
-### Group the foundations before engine work
+### Foundation grouping on main
 
-**First milestone.** Give the current library a stable directory map
-before adding engine modules. Start with the index and build metadata, then move
-one family at a time. The table assigns all 53 current directories exactly one
-home. The first 13 families cover 48 reusable modules. The last two rows
-account for the five existing backend and game modules.
+The initial 53 modules comprised 48 reusable libraries, two backends and
+three independent domain roots. AI, Engine, Development, Graphics, Physics
+and UI have since joined those roots. Use the family index for navigation
+and the individual feature manifests for dependencies.
 
 | Family | Existing modules | What belongs here |
 | --- | --- | --- |
@@ -191,7 +196,7 @@ account for the five existing backend and game modules.
 | Diagnostics | Debug, Logger, Sink, Observability, Analytics | Debugging, log destinations, metrics and analysis |
 | Services | Application, CLI, Command, Scripting | Application workflows, command-line parsing, undo/redo and script execution |
 | Backends | DUMB, GPGR | Existing presentation backends, kept usable outside the engine |
-| Independent domain roots | Game, CardGame, Voxel | Keep their own top-level names and use the second level for gameplay features |
+| Independent parents | Game, CardGame, Voxel, AI, Engine, Development, Graphics, Physics, UI | Use the second level for independently selectable features |
 
 A family describes where to find code. It does not impose a dependency, a
 link order or a single archive. For example, putting Basic and Advanced under
@@ -297,25 +302,36 @@ MyGame/
   Scenarios/
 ```
 
-A proposed gameplay function shows the intended amount of ceremony. The caller
-has already initialised both objects and checked the results. Here the input
-method returns an operation status and writes the action state to an output
-argument. A successful query with no press is distinct from a failed query.
+For an existing game, start with the [Lanterns entry point](../Examples/lanterns/main.cpp).
+The following helper uses its actual [public declarations](../Examples/lanterns/game.hpp).
+The caller has already checked renderer initialisation and `lantern_start`.
+The pilot or a device adapter supplies a held-action mask. The helper
+propagates the first failure without repeating lifecycle checks.
 
 ```cpp
-int32_t player_update(ft_player &player, ft_input &input) noexcept
-{
-    int32_t error_code;
-    ft_bool jump_pressed;
+#include "Examples/lanterns/game.hpp"
 
-    error_code = input.was_pressed(GAME_ACTION_JUMP, jump_pressed);
-    if (error_code != FT_ERR_SUCCESS)
-        return (error_code);
-    if (jump_pressed == FT_TRUE)
-        return (player.jump());
-    return (FT_ERR_SUCCESS);
+int32_t play_one_tick(ft_input &input, ft_simulation &simulation,
+    ft_scene_manager &scenes, uint64_t held) noexcept
+{
+    int32_t status = lantern_sample(input, held);
+
+    if (status == FT_ERR_SUCCESS)
+        status = input.submit(simulation);
+    if (status == FT_ERR_SUCCESS)
+        status = simulation.step();
+    if (status == FT_ERR_SUCCESS)
+        status = scenes.present();
+    return (status);
 }
 ```
+
+A short click can start and finish between samples. Forward the ordered
+press and release through `feed` as [lantern_click](../Examples/lanterns/game.cpp)
+does. On a render failure the simulation has already committed. Retry
+presentation of the committed state without applying the action again.
+A simulation callback failure has different recovery rules. Restore the
+game and clock together before resuming after a partial update.
 
 ### Ownership and the loop
 
@@ -360,39 +376,17 @@ int32_t player_update(ft_player &player, ft_input &input) noexcept
 
 ### Source layout and naming
 
-```text
-Modules/Game/
-  README.md
-  game.hpp
-  Inventory/
-    README.md
-    inventory.hpp
-    item.hpp
-    game_inventory_internal.hpp
-    game_inventory_initialize.cpp
-    game_inventory_destroy.cpp
-    game_inventory_add_item.cpp
-    game_inventory_remove_item.cpp
-    game_inventory_move_item.cpp
-    game_inventory_sort.cpp
-    game_inventory_serialize.cpp
-  Crafting/
-    README.md
-    recipe.hpp
-    recipe_book.hpp
-    game_crafting_execute.cpp
-  Equipment/
-    README.md
-    equipment.hpp
-    game_equipment_equip.cpp
-```
+Use [Inventory](../Modules/Game/Inventory/README.md) as a small example.
+Its public headers are `inventory.hpp` and `item.hpp`. The implementations
+live in `game_inventory.cpp` and `game_inventory_item.cpp`. A feature can
+split operations into more files as it grows. Each source belongs to one
+feature in the parent manifest.
 
-Follow the existing parent and nested prefix rule for implementation files.
 Use class names for public class headers, prefix internal headers and keep
 umbrella headers optional. Keep public includes narrow. Preserve legacy paths
 with forwarding headers during transitions.
 
-### Proposed Make interface
+### Available Make targets
 
 ```sh
 make Game
@@ -428,7 +422,23 @@ objects and their dependencies for each standalone archive.
 
 Make the terminal interface useful to a developer first. Every command should
 offer concise human output, stable exit codes and a versioned `--json` format.
-The following commands are **proposed**. The project generator writes editable
+Today the [scenario example](../Modules/Development/Scenario/README.md)
+builds a local executable named `build/bin/libft`. After the linked build
+steps, try these two calls from the Libft root.
+
+```sh
+./build/bin/libft scenario run player_cannot_walk_through_wall --seed 42 --json
+./build/bin/libft scenario run player_cannot_walk_through_wall --seed 42 --no-wall --json
+```
+
+The first should complete 121 ticks and two checks with exit code 0. The
+second deliberately removes the wall. Expect exit code 1 and a replay
+command for the failed check. Bad arguments return 2. This binary knows
+one compiled fixture. Lanterns has its own `run --headless` entry point.
+
+### Proposed project commands
+
+The following list describes the longer-term interface. The project generator writes editable
 sources and never needs to run again for a hand-written change.
 
 ```sh
@@ -459,8 +469,9 @@ distribution outside the source tree.
 
 ### Reproduce a gameplay failure
 
-Use a versioned scenario format. This example fixture places a wall at a known
-position. The character's collision shape limits its centre to Z = 4.5.
+This **proposed file representation** mirrors the [compiled fixture](../Examples/development_scenario/main.cpp).
+The current CLI accepts the fixture name. It has no YAML loader.
+The character's collision shape limits its centre to Z = 4.5.
 Verify that it moved as well as that it stopped, so a broken input binding
 cannot pass the test.
 
@@ -470,16 +481,38 @@ name: player_cannot_walk_through_wall
 seed: 42
 scene: collision_test
 tick_rate: 60
-setup:
-  player_position: [0, 0, 0]
+content_version: 1
+ticks: 121
 actions:
   - { tick: 0, action: move_forward, state: pressed }
   - { tick: 120, action: move_forward, state: released }
 expect:
+  - { tick: 19, entity: player, property: position.z, minimum: 1.0, maximum: 1.0 }
   - { tick: 120, entity: player, property: position.z, minimum: 4.49, maximum: 4.5 }
 ```
 
-Record changes in tick order, the initial snapshot, seed and stream states,
+Resolve `move_forward` to action ID 0 in content version 1. Apply actions
+before their zero-based tick and evaluate checks after commit. The scene
+sets the starting position. The Inspector reports metres. With `--no-motion`
+the first check catches a stationary player after 20 ticks. With `--no-wall`
+the second catches a player at 6 m after 121 ticks.
+
+### Replay and recovery
+
+A **game save** holds durable progress. A **replay checkpoint** also
+preserves the next tick, pending input, time accumulator and game-owned
+random streams. A **performance trace** measures work and samples output.
+It cannot reconstruct missing simulation state.
+
+The [Vault restore reference](../Test/Reference/test_beacon_vault_replay.cpp)
+loads a BV1 save into a fresh room. Its clock still has zero completed
+ticks. Restoring the matching `ft_simulation_snapshot` recovers the held
+action, pending press and fractional tick. The reference then replays
+`ft_simulation_record` values and compares each tick with uninterrupted
+play. Both routes cover startup, wall contact, each key, the locked exit,
+victory and the final idle state. [Run the check](code_first_game_engine_pilots.md#checkpoint-replay).
+
+For a persistent bundle, record changes in tick order, the initial snapshot, seed and stream states,
 engine and game revisions, asset versions and simulation settings. Persist
 stable action IDs and payloads. Rebind callbacks by ID when loading. Reject
 incompatible snapshots explicitly. Never serialize host pointers.
@@ -491,6 +524,28 @@ and actual values plus a replay command. Define which builds guarantee exact
 replay. Test cross-platform numerical tolerances separately before promising
 bit-identical behaviour across targets.
 
+### First file-based scenario increment
+
+Keep the first importer small. Accept a scenario like the wall example,
+resolve its scene and action names against a game-owned table and produce
+the same arrays that [Development/Scenario](../Modules/Development/Scenario/README.md)
+already borrows. Let the host own that storage until the result and any
+failing check have been formatted. The runner must remain usable from C++
+without a file loader or a command-line process.
+
+| Boundary | Required behaviour | Regression to add before shipping the importer |
+| --- | --- | --- |
+| Decode | Apply explicit file, string, tick and record limits before allocation. Preserve integer seeds exactly. | Reject truncated data, duplicate keys, overflow, unknown versions and non-finite bounds before setup. Accept seeds 0 and `UINT64_MAX`. |
+| Bind | Resolve stable names locally. Reject missing scenes, actions or properties. | Verify an unknown binding causes zero gameplay callbacks and leaves the active scene unchanged. |
+| Schedule | Keep same-tick order, starting with released controls. Reject descending or out-of-range ticks. | Press and release on tick 0. Check both edges once, a released hold and no new edge on tick 1. |
+| Run | Create a fresh game context. Reuse the compiled runner and its typed inclusive checks. | Compare success, `--no-motion` and `--no-wall` against the compiled fixture, including the first failed tick and exit code. |
+| Report | Preserve the first failure. Add source location for file input and a reproducible command with the actual fault settings. | Run the command from a clean process and match its structured result. Exercise paths with spaces, missing files and write failures. |
+| Teardown | Release game state before borrowed fixture storage. Keep the primary error when cleanup fails. | Inject failed setup, denied allocations and callback failures. Retry successfully and repeat in one process under memory checks. |
+
+Keep this increment independent of persistent game snapshots. A scenario
+starts from a known scene. Resuming an arbitrary session additionally needs
+a game-specific state codec and a compatible clock snapshot.
+
 ### Inspect a running game
 
 Expose a read-only local query interface in development builds. A query can
@@ -499,20 +554,19 @@ scene, tick and recent events. Sample committed state at a tick boundary.
 Keep mutation opt-in and route it through validated, recorded gameplay actions.
 An optional MCP adapter can wrap these commands later.
 
-Example diagnostic for a deliberately failing scenario result:
+The current compiled scenario reports this result with `--no-wall --json`.
+The reproduction command omits `--json` so it can also be run by hand.
 
 ```json
 {
     "schema_version": 1,
     "code": "SCENARIO_RANGE_FAILED",
-    "file": "Scenarios/player_cannot_walk_through_wall.yaml",
-    "line": 12,
     "tick": 120,
     "entity": "player",
     "property": "position.z",
     "expected": { "minimum": 4.49, "maximum": 4.5 },
-    "actual": 5.2,
-    "reproduce": "libft scenario run player_cannot_walk_through_wall --seed 42"
+    "actual": 6.00,
+    "reproduce": "./build/bin/libft scenario run player_cannot_walk_through_wall --seed 42 --no-wall"
 }
 ```
 
@@ -565,16 +619,18 @@ Land small, reversible changes. Keep mechanical moves separate from behaviour
 changes. Reuse Minecraft functionality only once an independent example
 demonstrates the same need. Minecraft retains its own game rules and content.
 
-| Phase | Work | Evidence required to move on |
+The phases record dependency order. A later prototype can answer a design
+question while earlier acceptance work remains open. Link the run that
+closes each check and name its platform and revision.
+
+| Phase | Present on main | Evidence still needed for acceptance |
 | --- | --- | --- |
-| 0. Baseline | Record public includes, dependencies, archive contents, test identities and build configurations. Inventory existing Game, CardGame and Voxel consumers. | Reproducible baseline for standalone Libft, the DUMB demo and Minecraft normal and analytics builds. Record existing failures separately. |
-| 1. Index the library | Assign each current module to the map in section 4. Teach build and audit tools to resolve both old and planned paths before moving files. | All 53 baseline modules appear exactly once. Dry-run build plans and test registration lists match the baseline. |
-| 2. Pilot Formats | Move BMP first, then CSV. Check each move separately. Exercise nested naming, old include paths, new selectors and standalone Makefiles. | Old and new clients compile and link. Selecting BMP leaves CSV out. Clean and incremental builds produce no duplicate objects. |
-| 3. Complete foundation grouping | Finish Formats, then migrate the other families in small batches. Move shared Core, Memory and System code last, after testing consumers. Group Backends separately. | All 48 reusable modules and both backends have canonical homes. Verify the full tester, archives, dependency graph, demo and Minecraft builds before starting the game rework. |
-| 4. Split gameplay features | Start with Game/Inventory and Game/Crafting. Then group CardGame and Voxel in small slices. Retain domain-specific replay data. | A crafting-only consumer excludes unrelated gameplay. A seeded card match replays successfully. A voxel chunk survives saving, loading and meshing. |
-| 5. First playable game | Build Engine/Core, Transform, Input, Resource, Renderer, Render2D, Font, Layout, Scene, Simulation, Inspector and Scenario. Add minimal CLI support alongside them. | A developer writes a small 2D game by hand using public headers. It runs with and without a window and passes the menu and input checks. |
-| 6. Generalise from examples | Add optional Entity, Event, Prefab, 3D rendering, physics, audio, animation, asset import, save migration and profiling as needed. | A small 3D exploration game supports movement, collision, inventory, menus and save/load. Reproduce a seeded failure and verify the fix. |
-| 7. Distribution and extensions | Package selected targets. Add advanced navigation, particles, multiplayer and optional development adapters as demand warrants. | A packaged game runs outside the checkout with development tooling disabled. Optional features have isolated examples and tests. |
+| 0. Baseline | Original inventory of 53 modules, including Game, CardGame and Voxel | Keep the exact revision and configuration for standalone Libft, DUMB and both Minecraft builds with each release comparison. |
+| 1–3. Index and group | The [family index](../Modules/README.md) covers 48 foundation modules and two backends. BMP and CSV have independent selectors. | On each move, compare registrations, old and new includes, archive members and clean and incremental build plans. |
+| 4. Split gameplay | Game, AI, CardGame and Voxel expose independent features. | Verify a crafting consumer excludes unrelated systems, a seeded card match replays and a voxel chunk survives saving, loading and meshing on supported targets. |
+| 5. First playable game | Lanterns shares rules between the headless pilot and a Linux window. Inspector and Scenario have separate examples. | Check physical display transitions, measure sustained play and reproduce a game failure from a saved input trace. |
+| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Extend the in-memory checkpoint comparison to a persisted replay bundle and measure supported devices. Introduce systems such as Event or Prefab only for demonstrated needs. |
+| 7. Distribution | A release aggregate can exclude Development. | Package and launch a selected game outside the checkout with no development dependencies. Verify a clean build and a standalone install. |
 
 ### Phase 4 implementation
 
@@ -605,8 +661,8 @@ one frame. The simulation owns the tick index and advances by integer elapsed
 nanoseconds. The [example](../Examples/engine_simulation/main.cpp) demonstrates
 input edges, bounded catch-up, checkpoint restoration and replay verification.
 The simulation stores scheduler state and tick records. The game supplies its
-own state, random streams and canonical hash. Persistent files, field-level
-diagnostics and device input adapters remain future work.
+own state, random streams and canonical hash. Persistent replay files and
+field-level divergence reports remain open.
 
 ### Shared transforms and entity identity
 
@@ -700,6 +756,8 @@ checks forward movement and the collision boundary, with reproducible
 faults and versioned JSON. File import, persistent replay bundles and
 the remaining CLI commands are still open.
 
+### Playable games and workloads
+
 [Lanterns](../Examples/lanterns/README.md) is a hand-written 2D game using
 public headers. The headless pilot and Linux window share the game rules,
 bindings, menu, level and sprite renderer. The virtual Linux display test
@@ -729,13 +787,26 @@ fixed-step movement, collision, inventory, menus and versioned save/load.
 Its headless pilot solves both routes. A virtual Linux window check
 compares the gameplay frame before saving and after loading.
 
-### Performance review after the 2D game
+### Next acceptance work
 
-Run the [engine performance review](code_first_game_engine_performance.md)
-before expanding the example into 3D. Cover frame pacing, input latency,
-loading, simulation recovery, long-session memory and CPU and GPU costs.
-Keep repeatable fixtures, per-platform budgets and before/after traces.
-Repeat the review for new backends and the 3D milestone.
+1. **Measure on target devices.** Start from the [headless workloads](code_first_game_engine_pilots.md)
+   and follow the [performance review](code_first_game_engine_performance.md).
+   Collect actual presentation, input latency and long-session memory data
+   separately from CPU work.
+2. **Turn a failure into a regression.** Extend the compiled scenario path
+   with a versioned action trace. Reuse the game's input and query callbacks.
+   Reproduce a missing collision and a short menu tap, then verify the fixed
+   game with the same trace. Keep file parsing and diagnostics in Development.
+3. **Prove the package boundary.** Build a game from the selected archives
+   and installed public headers. Remove the need for the internal header flag
+   in the [Beacon Vault build](../Examples/beacon_vault/README.md) before
+   using it as the public-only installation example. The path is `inventory.hpp`
+   through `map.hpp` to `errno_internal.hpp` and `pthread_internal.hpp`.
+   Keep private-header guards intact. Require `g++ -std=c++17 -fsyntax-only Examples/beacon_vault/main.cpp` to succeed without the flag. Test from a clean
+   directory without the source tree.
+
+Keep hardware checks open when only headless or virtual display runs are
+available. Rerun affected checks after changing a backend or target device.
 
 ### Release checks
 
@@ -755,13 +826,14 @@ Repeat the review for new backends and the 3D milestone.
   removal is explicitly scheduled. If a split fails its acceptance checks,
   retain the prior interface and revert the isolated move before expanding it.
 
-### Decisions left open for the pilot
+### Decisions to revisit with measurements
 
-Measure build time and archive duplication before choosing separate archives
-per group versus assembling selected objects into parent archives. Choose
-the first rendering adapter from the minimal example's requirements. Document
-the replay portability guarantee after comparing supported platforms. These
-choices can evolve without changing how a person writes gameplay code.
+The feature build already assembles dependency closures. Measure final link
+size, duplicate members across archives and incremental rebuild time before
+changing that policy. Software rendering with an optional presenter is the
+first adapter. Require the same viewport, capture and input checks of each
+new adapter. Limit replay guarantees to verified configurations until
+matching traces have been compared across compilers and platforms.
 
 ## 10. Design references
 

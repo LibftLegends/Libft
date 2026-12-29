@@ -1,8 +1,9 @@
 # Code-first engine performance review
 
-**Planned after the playable 2D game.** This is a measurement protocol.
-Release budgets and hardware acceptance results are still open. Apply it
-again when adding 3D, shipping a backend or changing the target hardware.
+**Review in progress.** Run the [two playable workloads](code_first_game_engine_pilots.md)
+for repeatable headless 2D and 3D checks. Release budgets and hardware
+acceptance results are still open. Repeat the review when shipping a new
+backend or changing the target hardware.
 Track coverage alongside the [architecture milestones](code_first_game_engine_architecture.md#9-migration-and-acceptance).
 
 Early [CPU raster measurements](code_first_game_engine_raster_review.md) cover
