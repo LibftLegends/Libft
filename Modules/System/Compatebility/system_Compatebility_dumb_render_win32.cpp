@@ -302,7 +302,8 @@ ft_render_platform_result ft_render_platform_poll_events(
     state = static_cast<ft_render_win32_state *>(platform_state);
     *out_should_close = FT_FALSE;
 
-    while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE) != 0)
+    // Leave sibling windows' presses queued until their own poll.
+    while (PeekMessage(&message, state->window_handle, 0, 0, PM_REMOVE) != 0)
     {
         if (message.message == WM_QUIT)
         {

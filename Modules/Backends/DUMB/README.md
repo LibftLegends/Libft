@@ -39,7 +39,9 @@
   already be up when polling returns. On X11 a size change discards presses
   from the previous geometry. Success with no press clears the result.
   Failure leaves the previous output unchanged. Disable mouse capture for
-  pointer menus. Poll once per frame on the window thread.
+  pointer menus. Poll each window once per frame on its owning thread.
+  On Windows, polling one window leaves its siblings’ clicks and close
+  requests queued until their own polls.
 - `present()` - Presents the software framebuffer to the platform window.
 - `present_pixels(const ft_render_pixel_view &source)` borrows a contiguous
   row-major array through the synchronous presentation call. Supply a
