@@ -29,6 +29,9 @@ can observe the change. Windows uses native address waits when they are availabl
 ## Lock Tracking and Error Guards
 
 - `pt_lock_tracking` - Static lock tracking interface for owned mutexes, waits, acquisitions, releases, thread exits, waiter snapshots, and per-thread state.
+  After `notify_thread_enter`, even an uncontended acquisition publishes the owner.
+  Its release must remove that owner before another thread checks for a wait cycle.
+  The `test_pt_registered_owner_` cases distinguish released, retained and reacquired locks.
 - `s_pt_thread_lock_info`, `s_pt_lock_wait_snapshot`, and `s_pt_lock_tracking_thread_state` - Public tracking records.
 
 ## Reader/Writer Locks

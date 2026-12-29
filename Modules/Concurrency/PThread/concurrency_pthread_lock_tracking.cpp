@@ -831,6 +831,8 @@ int pt_lock_tracking::notify_acquired(pt_thread_id_type thread_identifier,
     {
         local_state->waiting_mutex = ft_nullptr;
         local_state->wait_started_ms = 0;
+        // Registered threads can publish an owner without a prior wait.
+        local_state->registry_published = FT_TRUE;
     }
 cleanup_acquired:
     if (lock_acquired)

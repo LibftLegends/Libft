@@ -1453,3 +1453,89 @@ cleanup:
     #undef RECORD_ASSERT
     return (1);
 }
+
+struct s_registered_owner_probe
+{
+    std::atomic<int> stage;
+    int first_marker;
+    int second_marker;
+    int worker_error;
+    ft_bool release_first;
+    ft_bool reacquire_first;
+};
+
+static void *registered_owner_worker(void *argument)
+{
+    s_registered_owner_probe *probe = static_cast<s_registered_owner_probe *>(argument);
+    int result;
+
+    result = pt_lock_tracking::notify_thread_enter(THREAD_ID);
+    if (result == FT_ERR_SUCCESS)
+        result = pt_lock_tracking::notify_acquired(THREAD_ID, &probe->first_marker);
+    if (result == FT_ERR_SUCCESS && probe->release_first)
+        result = pt_lock_tracking::notify_released(THREAD_ID, &probe->first_marker);
+    if (result == FT_ERR_SUCCESS && probe->reacquire_first)
+        result = pt_lock_tracking::notify_acquired(THREAD_ID, &probe->first_marker);
+    if (result == FT_ERR_SUCCESS)
+        result = pt_lock_tracking::notify_wait(THREAD_ID, &probe->second_marker);
+    probe->stage.store(1);
+    if (!wait_for_stage(&probe->stage, 2))
+        result = FT_ERR_INVALID_STATE;
+    probe->worker_error = result;
+    (void)pt_lock_tracking::notify_thread_exit(THREAD_ID);
+    return (ft_nullptr);
+}
+
+static int check_registered_owner_cycle(ft_bool release_first,
+    ft_bool reacquire_first, int expected_result)
+{
+    s_registered_owner_probe probe = {};
+    pthread_t worker;
+    int wait_result;
+    int release_wait;
+    int release_owner;
+    int join_result;
+    bool ready;
+
+    probe.stage.store(0);
+    probe.release_first = release_first;
+    probe.reacquire_first = reacquire_first;
+    // Publish the second owner before the worker announces its wait.
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_wait(
+        THREAD_ID, &probe.second_marker));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, pt_lock_tracking::notify_acquired(
+        THREAD_ID, &probe.second_marker));
+    if (pt_thread_create(&worker, ft_nullptr, registered_owner_worker, &probe) != 0)
+    {
+        (void)pt_lock_tracking::notify_released(THREAD_ID, &probe.second_marker);
+        return (0);
+    }
+    ready = wait_for_stage(&probe.stage, 1);
+    wait_result = pt_lock_tracking::notify_wait(THREAD_ID, &probe.first_marker);
+    release_wait = pt_lock_tracking::notify_released(THREAD_ID, &probe.first_marker);
+    release_owner = pt_lock_tracking::notify_released(THREAD_ID, &probe.second_marker);
+    probe.stage.store(2);
+    join_result = pt_thread_join(worker, ft_nullptr);
+    FT_ASSERT_EQ(0, join_result);
+    FT_ASSERT(ready);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, probe.worker_error);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, release_wait);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, release_owner);
+    FT_ASSERT_EQ(expected_result, wait_result);
+    return (1);
+}
+
+FT_TEST(test_pt_registered_owner_uncontended_release_breaks_cycle)
+{
+    return (check_registered_owner_cycle(FT_TRUE, FT_FALSE, FT_ERR_SUCCESS));
+}
+
+FT_TEST(test_pt_registered_owner_retained_lock_detects_cycle)
+{
+    return (check_registered_owner_cycle(FT_FALSE, FT_FALSE, FT_ERR_MUTEX_ALREADY_LOCKED));
+}
+
+FT_TEST(test_pt_registered_owner_reacquired_lock_detects_cycle)
+{
+    return (check_registered_owner_cycle(FT_TRUE, FT_TRUE, FT_ERR_MUTEX_ALREADY_LOCKED));
+}
