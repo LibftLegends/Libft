@@ -559,13 +559,14 @@ FT_TEST(test_application_session_issuance_message)
 {
     auth_database db;
     FT_ASSERT_EQ(1, db.prepare("{\"kv_store\":{}}"));
+    // The failure backend must outlive any store entries allocated during the transaction.
+    transaction_probe probe;
     application_auth_service owner;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(db.root.c_str(), db.name.c_str()));
     const std::string user(160, 'u');
     const std::string key = "application/auth/login_signal/" + user;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.register_user(user.c_str(), "fixture-password"));
     auto &store = owner._credential_store;
-    transaction_probe probe;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.set_login_signal_output_file_descriptor(17));
     FT_ASSERT_EQ(1, probe.arm(16));
     const auto status = owner.request_login_signal_one_time_password(user.c_str());
@@ -577,6 +578,8 @@ FT_TEST(test_application_session_issuance_message)
     FT_ASSERT_EQ(probe.detail, probe.heap.control.denied_size);
     FT_ASSERT_EQ(0, probe.writes);
     FT_ASSERT(!store.kv_contains(key.c_str()));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(0U, probe.heap.control.allocation_slots);
     return (1);
 }
 
@@ -630,11 +633,12 @@ FT_TEST(test_application_session_consumption_notice)
 {
     auth_database db;
     FT_ASSERT_EQ(1, db.prepare("{\"kv_store\":{}}"));
+    // The failure backend must outlive any store entries allocated during the transaction.
+    transaction_probe probe;
     application_auth_service owner;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.initialize(db.root.c_str(), db.name.c_str()));
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.register_user("local", "fixture-password"));
     auto &store = owner._credential_store;
-    transaction_probe probe;
     int32_t channel[2];
     FT_ASSERT_EQ(0, pipe(channel));
     const auto configured = owner.set_login_signal_output_file_descriptor(channel[1]);
@@ -664,6 +668,8 @@ FT_TEST(test_application_session_consumption_notice)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.authenticate_login_signal_one_time_password("local", code, accepted));
     FT_ASSERT(accepted && !store.kv_contains(signal_key));
     FT_ASSERT_EQ(1, probe.delivered);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(0U, probe.heap.control.allocation_slots);
     return (1);
 }
 
