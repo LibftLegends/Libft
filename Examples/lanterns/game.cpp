@@ -147,18 +147,25 @@ static int32_t commit(void *context, const ft_simulation_tick &) noexcept
     return (static_cast<ft_scene_manager *>(context)->commit());
 }
 
-int32_t lantern_start(lantern_game &game, ft_scene_manager &scenes,
-    ft_input &input, ft_simulation &simulation, uint64_t seed) noexcept
+int32_t lantern_open_menu(lantern_game &game, ft_scene_manager &scenes) noexcept
 {
-    ft_simulation_callbacks callbacks = {};
     int32_t status = scenes.initialize({create, release, update_scene, present}, &game);
 
-    callbacks.update = update;
-    callbacks.commit = commit;
     if (status == FT_ERR_SUCCESS)
         status = scenes.request(MENU_SCENE);
     if (status == FT_ERR_SUCCESS)
         status = scenes.commit();
+    return (status);
+}
+
+int32_t lantern_start(lantern_game &game, ft_scene_manager &scenes,
+    ft_input &input, ft_simulation &simulation, uint64_t seed) noexcept
+{
+    ft_simulation_callbacks callbacks = {};
+    int32_t status = lantern_open_menu(game, scenes);
+
+    callbacks.update = update;
+    callbacks.commit = commit;
     if (status == FT_ERR_SUCCESS)
         status = input.initialize();
     uint32_t action = 0U;

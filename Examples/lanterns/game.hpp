@@ -25,6 +25,7 @@ struct lantern_game
     ft_bool exit_selected;
 };
 
+int32_t lantern_open_menu(lantern_game &game, ft_scene_manager &scenes) noexcept;
 int32_t lantern_start(lantern_game &game, ft_scene_manager &scenes,
     ft_input &input, ft_simulation &simulation, uint64_t seed) noexcept;
 int32_t lantern_sample(ft_input &input, uint64_t held) noexcept;

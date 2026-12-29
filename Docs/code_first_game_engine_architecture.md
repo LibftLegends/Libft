@@ -499,6 +499,13 @@ sets the starting position. The Inspector reports metres. With `--no-motion`
 the first check catches a stationary player after 20 ticks. With `--no-wall`
 the second catches a player at 6 m after 121 ticks.
 
+The [Lanterns tap trace](../Examples/lanterns/README.md#replay-a-short-menu-tap)
+uses the same importer with a second game-owned schema. Its live comparison
+passes mouse hits and keyboard changes through Engine/Input. Verify that
+a press and release between steps reaches the next tick once, then compare
+the committed scene and pixels. A deliberate dropped press must leave the
+game on the menu and fail the first scene check at tick zero.
+
 ### Replay and recovery
 
 A **game save** holds durable progress. A **replay checkpoint** also
@@ -793,16 +800,16 @@ compares the gameplay frame before saving and after loading.
    and follow the [performance review](code_first_game_engine_performance.md).
    Collect actual presentation, input latency and long-session memory data
    separately from CPU work.
-2. **Turn a failure into a regression.** Extend the compiled scenario path
-   with a versioned action trace. Reuse the game's input and query callbacks.
-   Reproduce a missing collision and a short menu tap, then verify the fixed
-   game with the same trace. Keep file parsing and diagnostics in Development.
+2. **Turn a failure into a regression.** Use the file-based wall and
+   Lanterns traces as examples. Reproduce the reported issue, then verify
+   the corrected game against the same trace and game-owned bindings. Keep file parsing and diagnostics in Development.
 3. **Prove the package boundary.** Build a game from the selected archives
    and installed public headers. The [Beacon Vault build](../Examples/beacon_vault/README.md)
    now compiles with narrow public lifecycle and mutex headers. The
    [header tests](../Test/Reference/test_engine_public_headers.py) check
-   the private guards and public includes. Also test from a clean
-   directory without the source tree.
+   the private guards and public includes. The [package check](../Test/Reference/test_engine_package.py)
+   stages a public kit in a temporary directory, builds the headless game
+   and plays both routes. A general installer is still open.
 
 Keep hardware checks open when only headless or virtual display runs are
 available. Rerun affected checks after changing a backend or target device.

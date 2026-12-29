@@ -1,0 +1,33 @@
+version: 1
+name: menu_tap
+seed: 42
+scene: menu
+tick_rate: 60
+content_version: 1
+ticks: 6
+actions:
+  - { tick: 0, action: play, state: pressed }
+  - { tick: 0, action: play, state: released }
+  - { tick: 1, action: right, state: pressed }
+  - { tick: 3, action: right, state: released }
+  - { tick: 3, action: back, state: pressed }
+  - { tick: 3, action: back, state: released }
+  - { tick: 5, action: exit, state: pressed }
+  - { tick: 5, action: exit, state: released }
+expect:
+  - { tick: 0, entity: game, property: scene, minimum: 2, maximum: 2 }
+  - { tick: 0, entity: game, property: held, minimum: 0, maximum: 0 }
+  - { tick: 0, entity: game, property: pressed, minimum: 64, maximum: 64 }
+  - { tick: 0, entity: game, property: released, minimum: 64, maximum: 64 }
+  - { tick: 1, entity: game, property: player.x, minimum: 81, maximum: 81 }
+  - { tick: 1, entity: game, property: pressed, minimum: 8, maximum: 8 }
+  - { tick: 1, entity: game, property: released, minimum: 0, maximum: 0 }
+  - { tick: 2, entity: game, property: player.x, minimum: 82, maximum: 82 }
+  - { tick: 2, entity: game, property: pressed, minimum: 0, maximum: 0 }
+  - { tick: 3, entity: game, property: scene, minimum: 1, maximum: 1 }
+  - { tick: 3, entity: game, property: held, minimum: 0, maximum: 0 }
+  - { tick: 3, entity: game, property: released, minimum: 40, maximum: 40 }
+  - { tick: 4, entity: game, property: exiting, minimum: false, maximum: false }
+  - { tick: 4, entity: game, property: pressed, minimum: 0, maximum: 0 }
+  - { tick: 4, entity: game, property: released, minimum: 0, maximum: 0 }
+  - { tick: 5, entity: game, property: exiting, minimum: true, maximum: true }

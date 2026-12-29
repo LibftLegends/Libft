@@ -9,6 +9,31 @@ Click PLAY or EXIT, or use Up and Down to select PLAY or EXIT and Enter to confi
 the arrow keys or WASD. Escape returns to the menu or quits from the
 menu. Space toggles fullscreen on a supported window manager.
 
+## Replay a short menu tap
+
+The [six-tick trace](menu_tap.yaml) presses and releases PLAY before tick
+zero, holds Right for two ticks, taps Back, waits one tick and taps EXIT.
+The [reference](../../Test/Reference/test_lanterns_scenario.cpp) compares
+all three input masks with the game's hit tests and keyboard bindings.
+It also compares the active scene and rendered pixels after each tick.
+The fixture has 16 checks. A deliberate loss of short presses must fail
+the first one. A new playthrough then reuses the same parsed fixture.
+
+Build this check separately from the game. It requires Development/Scenario
+and the four selected archives in the Linux build below.
+
+```sh
+make -j1 Engine/Input Engine/Scene UI/Layout UI/Font Development/Scenario
+g++ -std=c++17 -O2 Test/Reference/test_lanterns_scenario.cpp Examples/lanterns/game.cpp Examples/ui_layout/menu.cpp build/features/UI/Font.a build/features/UI/Layout.a build/features/Engine/Input.a build/features/Engine/Scene.a build/features/Development/Scenario.a -pthread -o build/lanterns-scenario
+./build/lanterns-scenario Examples/lanterns/menu_tap.yaml
+python3 -B Test/Reference/test_lanterns_scenario.py build/lanterns-scenario
+```
+
+The check expects this particular six-tick sequence. Exit 1 indicates a
+gameplay difference. Exit 2 indicates bad arguments, file input or fixture
+shape. This trace exercises software input and scene transitions without a
+window or system clock.
+
 ## Build and play on Linux
 
 Run from the checkout root. The game uses public Engine, UI, Graphics
