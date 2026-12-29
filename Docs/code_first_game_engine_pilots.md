@@ -225,3 +225,83 @@ small-canvas results to a window.
   allocator-level retention and the two-hour mixed workload remain
   unmeasured. Keep the [release review](code_first_game_engine_performance.md)
   open.
+
+## Extended validation on 29 December 2026
+
+These later runs use the Windows and WSL host described above. They
+extend the shorter run with two paced workloads. Each ran once under
+Windows with MinGW at `-O3`. Both ran alongside other builds and part
+of the other workload. Treat these as endurance checks. They do not
+establish release performance on a dedicated machine.
+
+| Windows software workload | Cycles | Frames | Last process sample | Handles after warm-up |
+| --- | ---: | ---: | ---: | ---: |
+| Two games at `fbc95056` | 21 | 433,776 | 7,308 s | 85 |
+| Mixed Vault sessions at `ac436993` | 300 | 432,000 | 7,200 s | 94 |
+
+The mixed run verified 399,600 fixed gameplay ticks. Five frames took
+more than 16.67 ms of work. The following percentiles use one observation
+per session. The last row measures each session's slowest frame, so its
+p99 describes session maxima.
+
+| Work in ms | Median | p99 | Maximum |
+| --- | ---: | ---: | ---: |
+| Save | 2.8761 | 11.6207 | 21.1069 |
+| Load | 0.2566 | 0.8639 | 1.7869 |
+| Slowest frame | 3.5540 | 14.1765 | 27.5046 |
+
+Sample process counters every five seconds, discard the first minute
+and compare the median of the first and last 120 remaining samples.
+For the two-game run both private-byte medians were 11,300,864. For
+the mixed run they were 12,259,328 and 10,883,072. Neither series
+showed sustained growth. Process samples cannot rule out individual
+leaks or identify retained allocator capacity.
+
+The [Win32 lifecycle check](../Test/Efficiency/Standalone/check_dumb_render_win32_lifecycle.cpp)
+also exercised 1,000 presentations on a private desktop, resizing,
+fullscreen transitions and queued clicks for two windows. Polling one
+window used to consume clicks for the other. The regression now checks
+that each window receives its own events. Real display timing, physical
+input, thermals and overnight stability remain open in the
+[release review](code_first_game_engine_performance.md#long-sessions-and-failure-recovery).
+
+### Follow-up after the lock tracking fix
+
+The full Linux suite exposed an intermittent thread-pool submission
+failure. A registered worker could acquire a mutex without waiting,
+release it and still appear as its owner in the shared registry. The
+allocator then reported a lock cycle during an unrelated allocation.
+The [lock regressions](../Test/Test/test_pthread_lock_tracking.cpp)
+cover a released lock and two genuine cycles involving retained and
+reacquired locks. Only the released case failed before the fix.
+
+The thread-pool case failed 10 times in 260 iterations before the
+repair and passed 50,000 consecutive iterations afterwards. The full
+Windows tester passed 26,006 tests on each of three runs. The full
+Linux tester passed 26,597 tests on each of four runs using a native
+Linux temporary directory for filesystem fixtures under WSL.
+
+Rebuilding the mixed driver with the repair and running it for another
+hour on Windows verified 150 sessions, 216,000 frames and 199,800 ticks.
+Four frames exceeded the 60 Hz budget. The maximum was 31.1144 ms.
+After warm-up, all 707 samples recorded 94 handles. Median private bytes
+went from 11,601,920 to 10,878,976 across the two ten-minute windows.
+
+On WSL, an instrumented build completed 60 mixed sessions and 86,400
+frames with address and undefined-behavior sanitizers and leak detection
+enabled. No sanitizer reported an error. There were 1,893 over-budget
+frames, including a 2.228 s frame in session 58 with 1.602 s spent saving.
+The instrumented build used `-O1` and wrote to the mounted project directory.
+
+Two overlapping runs of the same WSL `-O3` executable varied the save
+slot location. Both wrote the JSON trace to the mounted project folder.
+
+| Slot location | Sessions | Frames over budget / total | Median save | Median load | Longest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows mount | 24 | 30 / 34,560 | 20.707 ms | 9.059 ms | 95.727 ms |
+| Native Linux temporary directory | 20 | 0 / 28,800 | 0.112 ms | 0.057 ms | 4.229 ms |
+
+The slot location materially affected this comparison. The multi-second
+stall did not recur in either optimized run. Repeat with isolated workloads
+and separate timing of filesystem calls before attributing that outlier
+to a specific cause. Record the save location with future results.
