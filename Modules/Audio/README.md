@@ -4,7 +4,8 @@
 Build with `make Audio/Spatial` and run `make test-Audio-Spatial`.
 
 [Audio/Sound](Sound/README.md) owns WAV or copied PCM samples and keeps
-active effects alive during reloads. Build with `make Audio/Sound` and run
+active effects alive during reloads. It can convert sample rates on load.
+Build with `make Audio/Sound` and run
 `make test-Audio-Sound`.
 
 [Audio/Device](Device/README.md) queues mixer output for the platform audio

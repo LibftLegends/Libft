@@ -782,7 +782,8 @@ player has no dependency on physics or the engine clock.
 ### Sound assets
 
 [Audio/Sound](../Modules/Audio/Sound/README.md) loads 16-bit PCM WAV files or
-copies stereo samples. A voice retains its original buffer through reloads
+copies stereo samples. Opt-in [rate conversion](../Examples/audio_resample/main.cpp)
+accepts a caller-supplied output frame limit. A voice retains its original buffer through reloads
 and asset destruction. The last owner releases the buffer on the control
 thread. Direct mixer callers can still use borrowed data.
 
@@ -793,7 +794,7 @@ effects on one owning thread. The caller chooses stable voice IDs and supplies
 output buffers. The mixer advances in audio frames independently of rendering
 and never opens a device. Independent volume and stereo fades use audio
 frames so the [crossfade](../Examples/audio_fades/main.cpp) is independent
-of buffer sizes. Resampling remains separate work.
+of buffer sizes. Sound assets handle rate conversion before playback.
 Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
 before attaching a backend.
 

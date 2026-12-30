@@ -65,6 +65,7 @@ with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 attenuation and listener-relative stereo balance.
 
 [Audio/Sound](Modules/Audio/Sound/README.md) loads mono or stereo WAV effects.
+[Convert sample rates](Examples/audio_resample/main.cpp) when loading a clip.
 The [example](Examples/audio_sound/main.cpp) shows how playback survives asset destruction.
 
 [Audio/Device](Modules/Audio/Device/README.md) streams queued stereo frames to

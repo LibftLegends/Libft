@@ -35,13 +35,12 @@ for speaker output. The example below runs entirely in memory.
 - Initialize with the intended output rate in Hz. `load_wav` accepts
   nonempty, 16-bit PCM WAV files at that rate with one or two channels.
   Mono samples are duplicated into left and right. The loader decodes
-  little-endian samples and preserves stereo channel order. There is no
-  resampling. The mixer itself has no sample-rate setting.
+  little-endian samples and preserves stereo channel order. The mixer itself has no sample-rate setting.
 - `assign({samples, count})` copies native signed 16-bit interleaved stereo
   samples at the configured rate. Count individual samples. A frame is a
   left and right pair, so `frame_count()` returns half the input count.
 - Failed assignments and file loads preserve the previous sound. A rate
-  mismatch, empty payload, invalid path argument or unsupported channel
+  mismatch in the strict loader, empty payload, invalid path argument or unsupported channel
   count returns `FT_ERR_INVALID_ARGUMENT`. File errors and unsupported
   encodings propagate from the DUMB WAV loader.
 - An empty sound returns `FT_ERR_INVALID_STATE` on play. Otherwise mixer
@@ -56,6 +55,36 @@ for speaker output. The example below runs entirely in memory.
   Double initialization and operations on fresh or destroyed sounds abort.
   Moving replaces the destination and leaves a distinct source destroyed.
   Destroying twice is safe. Reinitialize after a failed initialization.
+
+## Convert at load time
+
+When your source and playback rates differ, use the
+[conversion example](../../../Examples/audio_resample/main.cpp).
+After `sound.initialize(48000)`, either call
+
+- `sound.load_wav_resampled(path, 240000U)` for a mono or stereo WAV file, or
+- `sound.assign_resampled({data, count}, 44100, 240000U)` for interleaved
+  stereo samples recorded at 44.1 kHz.
+
+The last argument limits **output frames**, here five seconds of audio.
+It limits the converted buffer only. The WAV decoder still reads the source
+payload first. Both operations keep the previous asset on failure. A zero
+limit or nonpositive input rate returns `FT_ERR_INVALID_ARGUMENT`. Exceeding
+the limit or addressable storage returns `FT_ERR_OUT_OF_RANGE`. An allocation
+failure returns `FT_ERR_NO_MEMORY`.
+
+The frame count is the input frame count times output rate divided by input
+rate, rounded up. Equal rates preserve every sample. Increasing the rate uses
+linear interpolation and holds the last sample through the end. Decreasing
+the rate averages the samples covered by each output interval in proportion
+to overlap, including a partial last interval. Results round to the nearest
+integer with ties away from zero. Channels are independent. This simple
+averaging filter can leave audible aliasing at high frequencies. For effects
+where that matters, prepare the assets at the playback rate beforehand.
+
+Run conversion on the control thread before playback. The
+[reference check](../../../Test/Reference/test_audio_resample.cpp) uses
+integrals at absolute frame boundaries to verify timing and sample values.
 
 ## Verification
 

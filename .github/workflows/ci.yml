@@ -598,6 +598,10 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_sound.cpp build/features/Audio/Sound.a -pthread -lasound -o build/sound-reference
           ./build/sound-example
           ./build/sound-reference
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Examples/audio_resample/main.cpp build/features/Audio/Sound.a -pthread -lasound -o build/resample-example
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_resample.cpp build/features/Audio/Sound.a -pthread -lasound -o build/resample-reference
+          ./build/resample-example
+          ./build/resample-reference
 
       - name: Verify queued audio output with an isolated ALSA null sink
         if: runner.os == 'Linux'

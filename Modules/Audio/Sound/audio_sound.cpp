@@ -102,10 +102,174 @@ static int16_t decode_sample(const uint8_t *bytes) noexcept
     return (static_cast<int16_t>(value));
 }
 
+namespace
+{
+struct sample_source
+{
+    const int16_t *stereo;
+    const uint8_t *wav;
+    ft_size_t stride;
+    ft_size_t frames;
+    uint32_t rate;
+};
+
+static int16_t read_sample(const sample_source &source, ft_size_t frame, uint32_t channel) noexcept
+{
+    if (source.stereo)
+        return (source.stereo[2U * frame + channel]);
+    return (decode_sample(source.wav + frame * source.stride + channel * (source.stride - 2U)));
+}
+
+// Ceiling of frames * rate / source.rate without forming the potentially huge product.
+static ft_size_t output_length(const sample_source &source, uint32_t rate,
+    ft_size_t limit) noexcept
+{
+    const ft_size_t seconds = source.frames / source.rate;
+    const uint64_t remainder = source.frames % source.rate;
+    const uint32_t tail = static_cast<uint32_t>((remainder * rate + source.rate - 1U)
+        / source.rate);
+
+    if (limit > PTRDIFF_MAX / 4U)
+        limit = PTRDIFF_MAX / 4U;
+    if (tail > limit || seconds > (limit - tail) / rate)
+        return (0U);
+    return (seconds * rate + tail);
+}
+
+static int16_t nearest_sample(int64_t sum, uint32_t weight) noexcept
+{
+    if (sum < 0)
+        return (static_cast<int16_t>((sum - weight / 2U) / weight));
+    return (static_cast<int16_t>((sum + weight / 2U) / weight));
+}
+
+static void interpolate(const sample_source &source, uint32_t rate,
+    ft_audio_storage &output) noexcept
+{
+    ft_size_t index = 0U;
+    ft_size_t frame = 0U;
+    uint32_t phase = 0U;
+
+    while (index < output.count)
+    {
+        ft_size_t next = frame;
+        if (frame + 1U < source.frames)
+            ++next;
+        uint32_t channel = 0U;
+        while (channel < 2U)
+        {
+            const int64_t first = read_sample(source, frame, channel);
+            const int64_t second = read_sample(source, next, channel);
+            output.samples[index++] = nearest_sample(first * (rate - phase) + second * phase, rate);
+            ++channel;
+        }
+        phase += source.rate;
+        if (phase >= rate)
+        {
+            phase -= rate;
+            ++frame;
+        }
+    }
+}
+
+// One input frame spans rate ticks. Average only the covered part of each
+// output interval, including the final partial interval.
+static void average_frames(const sample_source &source, uint32_t rate,
+    ft_audio_storage &output) noexcept
+{
+    ft_size_t index = 0U;
+    ft_size_t frame = 0U;
+    uint32_t available = rate;
+
+    while (index < output.count)
+    {
+        int64_t left = 0;
+        int64_t right = 0;
+        uint32_t covered = 0U;
+
+        while (covered < source.rate && frame < source.frames)
+        {
+            uint32_t weight = source.rate - covered;
+            if (weight > available)
+                weight = available;
+            left += static_cast<int64_t>(read_sample(source, frame, 0U)) * weight;
+            right += static_cast<int64_t>(read_sample(source, frame, 1U)) * weight;
+            covered += weight;
+            available -= weight;
+            if (!available)
+            {
+                ++frame;
+                available = rate;
+            }
+        }
+        output.samples[index++] = nearest_sample(left, covered);
+        output.samples[index++] = nearest_sample(right, covered);
+    }
+}
+
+static int32_t convert_samples(const sample_source &source, uint32_t rate,
+    ft_size_t limit, ft_audio_storage *&result) noexcept
+{
+    const ft_size_t frames = output_length(source, rate, limit);
+    if (!frames)
+        return (FT_ERR_OUT_OF_RANGE);
+    ft_audio_storage *storage = allocate_samples(frames * 2U);
+    if (!storage)
+        return (FT_ERR_NO_MEMORY);
+    if (source.rate < rate)
+        interpolate(source, rate, *storage);
+    else if (source.rate > rate)
+        average_frames(source, rate, *storage);
+    else
+    {
+        ft_size_t frame = 0U;
+        while (frame < frames)
+        {
+            storage->samples[frame * 2U] = read_sample(source, frame, 0U);
+            storage->samples[frame * 2U + 1U] = read_sample(source, frame, 1U);
+            ++frame;
+        }
+    }
+    result = storage;
+    return (FT_ERR_SUCCESS);
+}
+}
+
+int32_t ft_sound::assign_resampled(ft_pcm_view stereo, int32_t source_rate,
+    ft_size_t max_frames) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_sound::assign_resampled");
+    if (source_rate <= 0 || !max_frames || !stereo.samples || !stereo.count || stereo.count % 2U)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (stereo.count > PTRDIFF_MAX / sizeof(int16_t))
+        return (FT_ERR_OUT_OF_RANGE);
+    const sample_source source = {stereo.samples, nullptr, 0U, stereo.count / 2U,
+        static_cast<uint32_t>(source_rate)};
+    ft_audio_storage *storage = nullptr;
+    const int32_t status = convert_samples(source, static_cast<uint32_t>(this->_rate),
+        max_frames, storage);
+
+    if (status == FT_ERR_SUCCESS)
+        this->replace(storage);
+    return (status);
+}
+
 int32_t ft_sound::load_wav(const char *path) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_sound::load_wav");
-    if (!path || !*path)
+    return (this->load_file(path, PTRDIFF_MAX / 4U, FT_FALSE));
+}
+
+int32_t ft_sound::load_wav_resampled(const char *path, ft_size_t max_frames) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_sound::load_wav_resampled");
+    return (this->load_file(path, max_frames, FT_TRUE));
+}
+
+int32_t ft_sound::load_file(const char *path, ft_size_t max_frames, ft_bool resample) noexcept
+{
+    if (!path || !*path || !max_frames)
         return (FT_ERR_INVALID_ARGUMENT);
     ft_sound_clip clip;
     int32_t status = clip.initialize();
@@ -115,27 +279,17 @@ int32_t ft_sound::load_wav(const char *path) noexcept
     if (status != FT_ERR_SUCCESS)
         return (status);
     const ft_sound_spec &spec = *clip.get_spec();
-    if (spec.freq != this->_rate || (spec.channels != 1 && spec.channels != 2)
+    if ((!resample && spec.freq != this->_rate) || (spec.channels != 1 && spec.channels != 2)
         || !clip.get_size())
         return (FT_ERR_INVALID_ARGUMENT);
     const ft_size_t stride = static_cast<ft_size_t>(spec.channels) * 2U;
-    const ft_size_t frames = clip.get_size() / stride;
-    if (frames > PTRDIFF_MAX / 4U)
-        return (FT_ERR_OUT_OF_RANGE);
-    ft_audio_storage *storage = allocate_samples(frames * 2U);
-    if (!storage)
-        return (FT_ERR_NO_MEMORY);
-    const uint8_t *source = clip.get_data();
-    ft_size_t index = 0U;
-
-    while (index < storage->count)
-    {
-        storage->samples[index++] = decode_sample(source);
-        storage->samples[index++] = decode_sample(source + stride - 2U);
-        source += stride;
-    }
-    this->replace(storage);
-    return (FT_ERR_SUCCESS);
+    const sample_source source = {nullptr, clip.get_data(), stride, clip.get_size() / stride,
+        static_cast<uint32_t>(spec.freq)};
+    ft_audio_storage *storage = nullptr;
+    status = convert_samples(source, static_cast<uint32_t>(this->_rate), max_frames, storage);
+    if (status == FT_ERR_SUCCESS)
+        this->replace(storage);
+    return (status);
 }
 
 int32_t ft_sound::unload() noexcept
