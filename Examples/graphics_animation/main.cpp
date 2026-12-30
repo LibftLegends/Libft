@@ -36,6 +36,8 @@ static int32_t render_loop(std::FILE *output)
         const ft_animation_state state = player.state();
         if (state.clip_id != expected || state.tick != static_cast<uint64_t>(phase))
             return (1);
+        // Start clean so a gap cannot inherit pixels from the previous frame.
+        box(scene, 0, 0, WIDTH, HEIGHT, 0U);
         backdrop(scene);
         foreground(scene, tick);
         box(scene, 103 + lift / 5, 150, 42 - lift * 2 / 5, 2, 0xFF51243FU);
@@ -48,6 +50,13 @@ static int32_t render_loop(std::FILE *output)
             return (1);
         if (frame.pixels[(132 - lift) * WIDTH + 124] != COAT[3])
             return (1);
+        int32_t pixel = 0;
+        while (pixel < WIDTH * HEIGHT)
+        {
+            if ((frame.pixels[pixel] >> 24) != 255U)
+                return (1);
+            ++pixel;
+        }
         if (output && std::fwrite(frame.pixels, sizeof(uint32_t), WIDTH * HEIGHT,
                 output) != WIDTH * HEIGHT)
             return (1);

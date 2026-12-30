@@ -88,7 +88,8 @@ static void backdrop(landscape &pixels) noexcept
         box(pixels, column, top, 1, 146 - top, 0xFF884074U);
         if (ridge < 15)
             box(pixels, column, top, 1, 1 + (15 - ridge) % 6, 0xFFF3938DU);
-        box(pixels, column, 89 + slope / 2, 1, 60, 0xFF503264U);
+        const int32_t hill_top = 89 + slope / 2;
+        box(pixels, column, hill_top, 1, 150 - hill_top, 0xFF503264U);
         ++column;
     }
     return ;
