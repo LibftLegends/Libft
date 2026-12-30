@@ -16,6 +16,7 @@ PUBLIC = [
     "Modules/Core/Template/map.hpp",
     "Modules/Core/Template/shared_ptr.hpp",
     "Modules/Core/Template/vector.hpp",
+    "Modules/Engine/Prefab/prefab.hpp",
     "Modules/Game/Inventory/inventory.hpp",
     "Modules/IO/File/file_utils.hpp",
 ]

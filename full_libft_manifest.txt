@@ -101,6 +101,7 @@ Modules/Engine/Core/engine.hpp
 Modules/Engine/Entity/entity_registry.hpp
 Modules/Engine/Event/event.hpp
 Modules/Engine/Input/input.hpp
+Modules/Engine/Prefab/prefab.hpp
 Modules/Engine/Resource/resource.hpp
 Modules/Engine/Scene/scene.hpp
 Modules/Engine/Simulation/simulation.hpp

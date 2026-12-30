@@ -61,6 +61,7 @@ direct dependencies. Foundation libraries and game callbacks are omitted.
 
 ```text
 Engine/Input, Engine/Scene -> Engine/Simulation
+Engine/Prefab -> Engine/Entity + Engine/Resource
 Game/Crafting -> Game/Inventory
 Physics/Character -> Physics/Collision
 UI/Layout -> Graphics/Renderer
@@ -644,7 +645,7 @@ closes each check and name its platform and revision.
 | 1–3. Index and group | The [family index](../Modules/README.md) covers 48 foundation modules and two backends. BMP and CSV have independent selectors. | On each move, compare registrations, old and new includes, archive members and clean and incremental build plans. |
 | 4. Split gameplay | Game, AI, CardGame and Voxel expose independent features. | Verify a crafting consumer excludes unrelated systems, a seeded card match replays and a voxel chunk survives saving, loading and meshing on supported targets. |
 | 5. First playable game | Lanterns shares rules between the headless pilot and a Linux window. Inspector and Scenario have separate examples. | Check physical display transitions, measure sustained play and reproduce a game failure from a saved input trace. |
-| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Run the persisted Vault replay checks and measure supported devices. Introduce Prefab only for demonstrated needs. |
+| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Run the persisted Vault replay checks and measure supported devices. Verify prefab overrides and slot reuse with the patrol example. |
 | 7. Distribution | A release aggregate can exclude Development. | Package and launch a selected game outside the checkout with no development dependencies. Verify a clean build and a standalone install. |
 
 ### Phase 4 implementation
@@ -726,6 +727,16 @@ expire when their asset is replaced. A failed reload preserves the current
 version. The [menu example](../Examples/engine_resource/main.cpp) keeps the
 atlas alive until its icon is released. The first implementation supports
 one parent per asset and synchronous loading.
+
+### Spawning from a prefab
+
+[Engine/Prefab](../Modules/Engine/Prefab/README.md) checks versioned
+defaults, per-instance overrides and an optional preloaded asset before
+creating an entity. The [patrol example](../Examples/engine_prefab/main.cpp)
+shows how the game copies resolved values into its own storage, then
+reuses a slot without inheriting the defeated actor's overrides.
+The first implementation supports up to 32 signed integer fields and one
+optional asset. The game chooses its own identifiers and owns migrations.
 
 ### Rendering and pointer coordinates
 

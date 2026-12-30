@@ -104,6 +104,7 @@
 #include "Modules/Engine/Entity/entity_registry.hpp"
 #include "Modules/Engine/Event/event.hpp"
 #include "Modules/Engine/Input/input.hpp"
+#include "Modules/Engine/Prefab/prefab.hpp"
 #include "Modules/Engine/Resource/resource.hpp"
 #include "Modules/Engine/Scene/scene.hpp"
 #include "Modules/Engine/Simulation/simulation.hpp"

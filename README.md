@@ -68,6 +68,9 @@ and check with `make test-Graphics-Renderer`.
 
 ## Engine
 
+[Engine/Prefab](Modules/Engine/Prefab/README.md) spawns entities from
+versioned defaults and field overrides. See the [patrol example](Examples/engine_prefab/main.cpp).
+
 [Engine/Event](Modules/Engine/Event/README.md) sends queued gameplay events
 to subscribers. The [door example](Examples/engine_event/main.cpp) connects
 two systems to the same pickup. Run `make test-Engine-Event`.

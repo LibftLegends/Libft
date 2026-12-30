@@ -557,6 +557,23 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify prefab spawning and the selected archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Engine/Prefab
+          ar t build/features/Engine/Prefab.a > build/prefab-members.txt
+          grep -Fxq engine_prefab.o build/prefab-members.txt
+          grep -Fxq engine_entity.o build/prefab-members.txt
+          grep -Fxq engine_resource.o build/prefab-members.txt
+          if grep -E '^(game_|ai_|card_game_|voxel_|development_)' build/prefab-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror Examples/engine_prefab/main.cpp \
+              build/features/Engine/Prefab.a -pthread -o build/prefab-example
+          ./build/prefab-example
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 Test/Reference/test_engine_prefab_spawn.cpp \
+              build/features/Engine/Prefab.a -pthread -o build/prefab-reference
+          ./build/prefab-reference
+
       - name: Verify independent gameplay events and simulation delivery
         if: runner.os == 'Linux'
         shell: bash

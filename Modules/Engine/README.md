@@ -16,6 +16,13 @@ checked handle while retaining ownership of stats and spatial data.
 The [example](../../Examples/engine_entity/main.cpp) reuses an actor slot
 at the end of an update. Run `make test-Engine-Entity` to check the registry.
 
+## Spawning from defaults
+
+[Prefab](Prefab/README.md) combines versioned fields and explicit overrides
+with an entity handle and an optional cached asset. Run the
+[patrol example](../../Examples/engine_prefab/main.cpp) with `make Engine/Prefab`
+and check the feature with `make test-Engine-Prefab`.
+
 ## Gameplay events
 
 [Event](Event/README.md) delivers queued gameplay events in subscription

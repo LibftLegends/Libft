@@ -1,6 +1,6 @@
 Engine_TARGET := Engine.a
 Engine_DEBUG_TARGET := Engine_debug.a
-Engine_FEATURES := Engine/Core Engine/Entity Engine/Event Engine/Simulation Engine/Transform Engine/Input Engine/Resource Engine/Scene
+Engine_FEATURES := Engine/Core Engine/Entity Engine/Event Engine/Simulation Engine/Transform Engine/Input Engine/Prefab Engine/Resource Engine/Scene
 
 Engine/Core_TESTS := test_engine_core_
 Engine/Core_SOURCES := engine_core.cpp
@@ -26,6 +26,11 @@ Engine/Input_TESTS := test_engine_input_
 Engine/Input_DEPENDS := Engine/Simulation
 Engine/Input_SOURCES := engine_input.cpp
 Engine/Input_HEADERS := input.hpp
+
+Engine/Prefab_TESTS := test_engine_prefab_
+Engine/Prefab_DEPENDS := Engine/Entity Engine/Resource
+Engine/Prefab_SOURCES := engine_prefab.cpp
+Engine/Prefab_HEADERS := prefab.hpp
 
 Engine/Resource_TESTS := test_engine_resource_
 Engine/Resource_SOURCES := engine_resource.cpp
