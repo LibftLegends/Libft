@@ -61,6 +61,9 @@ and run `make -j1 test-Graphics-Render3D`. Try the
 clipped sprites with alpha blending. Try the [icon example](Examples/graphics_render2d/main.cpp)
 with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
+[Audio/Mixer](Modules/Audio/Mixer/README.md) mixes overlapping stereo effects
+with per-voice looping, volume and pause. Build it with `make Audio/Mixer`.
+
 [Graphics/Animation](Modules/Graphics/Animation/README.md) plays fixed-tick
 sprite clips. The [fox example](Examples/graphics_animation/main.cpp) renders
 a run, jump and landing without opening a window.

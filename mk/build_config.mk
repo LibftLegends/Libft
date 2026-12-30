@@ -113,6 +113,7 @@ LIB_BASES := \
   Modules/Parser/parser \
   Modules/Engine/Engine \
   Modules/Physics/Physics \
+  Modules/Audio/Audio \
   Modules/Graphics/Graphics \
   Modules/UI/UI \
   Modules/Game/Game \

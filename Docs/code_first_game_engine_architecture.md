@@ -398,10 +398,12 @@ make Game/Inventory
 make Game/Crafting
 make Graphics/Render2D
 make Graphics/Animation
+make Audio/Mixer
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
 make test-Graphics-Animation
+make test-Audio-Mixer
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -767,6 +769,15 @@ Use `queue` for one cut at the next cycle boundary or `play` for an immediate
 restart. The [fox example](../Examples/graphics_animation/main.cpp) queues
 a jump and returns to a run. Its movement arc belongs to the game, so the
 player has no dependency on physics or the engine clock.
+
+### Offline audio mixing
+
+[Audio/Mixer](../Modules/Audio/Mixer/README.md) combines borrowed stereo PCM
+effects on one owning thread. The caller chooses stable voice IDs and supplies
+output buffers. The mixer advances in audio frames independently of rendering
+and never opens a device. Device integration, decoding and resampling remain
+separate work. Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
+before attaching a backend.
 
 ### Bitmap labels
 

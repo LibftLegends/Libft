@@ -557,6 +557,17 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify offline audio mixing and the selected archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/Mixer
+          ar t build/features/Audio/Mixer.a > build/mixer-members.txt
+          grep -Fxq audio_mixer.o build/mixer-members.txt
+          if grep -E '^(game_|engine_|graphics_|backends_dumb_)' build/mixer-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_mixer.cpp build/features/Audio/Mixer.a -pthread -o build/mixer-reference
+          ./build/mixer-reference
+
       - name: Verify sprite animation and the selected archive
         if: runner.os == 'Linux'
         shell: bash

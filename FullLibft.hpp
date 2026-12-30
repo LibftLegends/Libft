@@ -7,6 +7,7 @@
 #include "Modules/AI/BehaviourTree/behavior_tree.hpp"
 #include "Modules/AI/Pathfinding/map3d.hpp"
 #include "Modules/AI/Pathfinding/pathfinding.hpp"
+#include "Modules/Audio/Mixer/mixer.hpp"
 #include "Modules/Backends/DUMB/controls.hpp"
 #include "Modules/Backends/DUMB/dumb_console.hpp"
 #include "Modules/Backends/DUMB/dumb_controls_internal.hpp"

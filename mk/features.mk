@@ -46,6 +46,7 @@ AI_TESTS := test_ai_
 Engine_TESTS := test_engine_
 Development_TESTS := test_development_
 Physics_TESTS := test_physics_
+Audio_TESTS := test_audio_
 Graphics_TESTS := test_graphics_
 UI_TESTS := test_ui_
 define LIBFT_FEATURE_TEST

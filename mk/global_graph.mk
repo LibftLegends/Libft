@@ -46,7 +46,7 @@ LIBFT_GLOBAL_MODULE_NAMES := Basic BMP Advanced Compatebility Debug Errno CMA SC
     Threading CPP_class Template Buffer CLI Command Config CrossProcess \
     Compression CSV Encryption Crypto Encoding RNG JSon YAML File HTML Time \
     Filesystem XML Storage Networking URI API Application Observability Analytics CardGame Sink \
-    Logger Parser Scripting AI Engine Development Physics Graphics UI Game Voxel GPGR
+    Logger Parser Scripting AI Engine Development Physics Graphics Audio UI Game Voxel GPGR
 
 include $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
 LIBFT_GLOBAL_ARCHIVE_CONFIG_INPUTS += $(LIBFT_GLOBAL_GRAPH_PREFIX)mk/module_families.mk
