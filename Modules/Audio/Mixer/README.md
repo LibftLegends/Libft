@@ -51,6 +51,9 @@ sample rate as the output. Decode and resample before submitting a clip.
   Both gains range from 0 to 1000 (unity). Each channel sums the weighted
   samples in 64 bits, applies master gain, truncates toward zero once and
   saturates to the signed 16-bit range. No intermediate clipping occurs.
+- `set_channel_gain(id, {left, right})` scales each channel independently
+  from 0 to 1000 in the same calculation. New voices start with both at
+  1000. [Audio/Spatial](../Spatial/README.md) computes these from positions.
 - `stop(id)` releases one voice. `stop_all()` preserves master gain.
   IDs can be reused after completion or stop. The caller must retire stale IDs.
 - `mix` overwrites the requested output and fills unused frames with silence.

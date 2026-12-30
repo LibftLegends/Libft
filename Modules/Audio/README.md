@@ -1,5 +1,8 @@
 # Audio
 
+[Audio/Spatial](Spatial/README.md) positions voices relative to a listener.
+Build with `make Audio/Spatial` and run `make test-Audio-Spatial`.
+
 [Audio/Sound](Sound/README.md) owns WAV or copied PCM samples and keeps
 active effects alive during reloads. Build with `make Audio/Sound` and run
 `make test-Audio-Sound`.

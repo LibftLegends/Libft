@@ -107,7 +107,7 @@ int32_t ft_audio_mixer::play(uint64_t id, ft_pcm_view clip, uint32_t gain, ft_bo
     voice *slot = this->find(0U);
     if (!slot)
         return (FT_ERR_FULL);
-    *slot = {id, clip, 0U, gain, loop, FT_FALSE, nullptr};
+    *slot = {id, clip, 0U, gain, loop, FT_FALSE, nullptr, {}};
     return (FT_ERR_SUCCESS);
 }
 
@@ -132,6 +132,19 @@ int32_t ft_audio_mixer::set_gain(uint64_t id, uint32_t gain) noexcept
     if (!slot)
         return (FT_ERR_NOT_FOUND);
     slot->gain = gain;
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t ft_audio_mixer::set_channel_gain(uint64_t id, ft_stereo_gain channels) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_audio_mixer::set_channel_gain");
+    if (!id || channels.left > FT_MIXER_UNITY || channels.right > FT_MIXER_UNITY)
+        return (FT_ERR_INVALID_ARGUMENT);
+    voice *slot = this->find(id);
+    if (!slot)
+        return (FT_ERR_NOT_FOUND);
+    slot->channels = channels;
     return (FT_ERR_SUCCESS);
 }
 
@@ -180,7 +193,9 @@ uint32_t ft_audio_mixer::active_count() const noexcept
 
 static int16_t scale_sample(int64_t sum, uint32_t master) noexcept
 {
-    const int64_t value = sum * master / (FT_MIXER_UNITY * FT_MIXER_UNITY);
+    // Even 32 full-scale voices with all three gains at unity fit in int64_t.
+    constexpr int64_t SCALE = FT_MIXER_UNITY * FT_MIXER_UNITY * FT_MIXER_UNITY;
+    const int64_t value = sum * master / SCALE;
 
     if (value > INT16_MAX)
         return (INT16_MAX);
@@ -225,8 +240,8 @@ int32_t ft_audio_mixer::mix(int16_t *output, ft_size_t count) noexcept
             if (!slot.id || slot.paused)
                 continue;
             const int16_t *frame = slot.clip.samples + slot.cursor;
-            left += static_cast<int64_t>(frame[0]) * slot.gain;
-            right += static_cast<int64_t>(frame[1]) * slot.gain;
+            left += static_cast<int64_t>(frame[0]) * slot.gain * slot.channels.left;
+            right += static_cast<int64_t>(frame[1]) * slot.gain * slot.channels.right;
             slot.cursor += 2U;
             if (slot.cursor == slot.clip.count)
             {

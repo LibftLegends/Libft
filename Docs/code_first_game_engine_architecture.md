@@ -69,6 +69,7 @@ UI/Font -> Graphics/Render2D -> Graphics/Renderer
 Graphics/Animation -> Graphics/Render2D
 Audio/Device -> Audio/Mixer, Backends/DUMB
 Audio/Sound -> Audio/Mixer, Backends/DUMB
+Audio/Spatial -> Audio/Mixer
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
@@ -403,6 +404,7 @@ make Graphics/Animation
 make Audio/Mixer
 make Audio/Device
 make Audio/Sound
+make Audio/Spatial
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
@@ -410,6 +412,7 @@ make test-Graphics-Animation
 make test-Audio-Mixer
 make test-Audio-Device
 make test-Audio-Sound
+make test-Audio-Spatial
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -791,6 +794,15 @@ output buffers. The mixer advances in audio frames independently of rendering
 and never opens a device. Resampling remains separate work.
 Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
 before attaching a backend.
+
+### Spatial audio
+
+[Audio/Spatial](../Modules/Audio/Spatial/README.md) takes world positions
+and a listener right axis as values. It applies distance attenuation and
+stereo balance to a mixer voice before rendering the next buffer. A game
+can copy the camera's right axis or use its own listener. The
+[example](../Examples/audio_spatial/main.cpp) moves a source across the
+listener without any graphics or sound device dependency.
 
 ### Audio output
 

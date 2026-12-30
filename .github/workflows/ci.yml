@@ -557,6 +557,20 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify listener-relative audio and mixer-only dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/Spatial
+          ar t build/features/Audio/Spatial.a > build/spatial-members.txt
+          grep -Fxq audio_spatial.o build/spatial-members.txt
+          grep -Fxq audio_mixer.o build/spatial-members.txt
+          if grep -E '^(audio_device|audio_sound|graphics_|engine_|backends_dumb_)' build/spatial-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Examples/audio_spatial/main.cpp build/features/Audio/Spatial.a -pthread -o build/spatial-example
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_spatial.cpp build/features/Audio/Spatial.a -pthread -o build/spatial-reference
+          ./build/spatial-example
+          ./build/spatial-reference
+
       - name: Verify sound asset lifetime and selected archive
         if: runner.os == 'Linux'
         shell: bash

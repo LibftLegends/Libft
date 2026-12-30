@@ -1,6 +1,11 @@
 Audio_TARGET := Audio.a
 Audio_DEBUG_TARGET := Audio_debug.a
-Audio_FEATURES := Audio/Mixer Audio/Device Audio/Sound
+Audio_FEATURES := Audio/Mixer Audio/Device Audio/Sound Audio/Spatial
+
+Audio/Spatial_TESTS := test_audio_spatial_
+Audio/Spatial_DEPENDS := Audio/Mixer
+Audio/Spatial_SOURCES := audio_spatial.cpp
+Audio/Spatial_HEADERS := spatial.hpp
 
 Audio/Sound_TESTS := test_audio_sound_
 Audio/Sound_DEPENDS := Audio/Mixer

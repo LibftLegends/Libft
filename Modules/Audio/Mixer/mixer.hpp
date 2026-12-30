@@ -13,6 +13,12 @@ struct ft_pcm_view
     ft_size_t count;
 };
 
+struct ft_stereo_gain
+{
+    uint32_t left = FT_MIXER_UNITY;
+    uint32_t right = FT_MIXER_UNITY;
+};
+
 struct ft_audio_storage;
 
 // Single owner. Keep each sample buffer immutable until completion or stop.
@@ -33,6 +39,7 @@ class ft_audio_mixer
             ft_bool loop;
             ft_bool paused;
             ft_audio_storage *storage;
+            ft_stereo_gain channels;
         };
 
         uint8_t _initialised_state;
@@ -58,6 +65,7 @@ class ft_audio_mixer
         int32_t stop(uint64_t id) noexcept;
         int32_t stop_all() noexcept;
         int32_t set_gain(uint64_t id, uint32_t gain) noexcept;
+        int32_t set_channel_gain(uint64_t id, ft_stereo_gain channels) noexcept;
         int32_t set_paused(uint64_t id, ft_bool paused) noexcept;
         int32_t set_master_gain(uint32_t gain) noexcept;
         uint32_t active_count() const noexcept;
