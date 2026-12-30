@@ -521,17 +521,17 @@ action, pending press and fractional tick. The reference then replays
 play. Both routes cover startup, wall contact, each key, the locked exit,
 victory and the final idle state. [Run the check](code_first_game_engine_pilots.md#checkpoint-replay).
 
-For a persistent bundle, record changes in tick order, the initial snapshot, seed and stream states,
-engine and game revisions, asset versions and simulation settings. Persist
-stable action IDs and payloads. Rebind callbacks by ID when loading. Reject
-incompatible snapshots explicitly. Never serialize host pointers.
+[Beacon Vault bundles](../Examples/beacon_vault/README.md#persistent-replay)
+now carry a simulation snapshot, game state and ordered tick inputs across
+processes. The [first-key fixture](../Test/Fixtures/beacon_vault/first_key.bvr)
+locks in movement after a pickup. Replay reports the first differing tick,
+entity, field, expected value, actual value and a repeat command. The demo
+uses one versioned movement binding and no random streams. Games using
+random streams must also persist their state. Never serialize host pointers.
 
 Hash canonical gameplay state in stable order, excluding addresses, padding,
-wall-clock values and presentation. Compare a continuous run with one restored
-midway. On divergence report the first differing tick, entity, field, expected
-and actual values plus a replay command. Define which builds guarantee exact
-replay. Test cross-platform numerical tolerances separately before promising
-bit-identical behaviour across targets.
+wall-clock values and presentation. Check each game and target separately
+before promising bit-identical replay across platforms.
 
 ### First file-based scenario increment
 
@@ -636,7 +636,7 @@ closes each check and name its platform and revision.
 | 1–3. Index and group | The [family index](../Modules/README.md) covers 48 foundation modules and two backends. BMP and CSV have independent selectors. | On each move, compare registrations, old and new includes, archive members and clean and incremental build plans. |
 | 4. Split gameplay | Game, AI, CardGame and Voxel expose independent features. | Verify a crafting consumer excludes unrelated systems, a seeded card match replays and a voxel chunk survives saving, loading and meshing on supported targets. |
 | 5. First playable game | Lanterns shares rules between the headless pilot and a Linux window. Inspector and Scenario have separate examples. | Check physical display transitions, measure sustained play and reproduce a game failure from a saved input trace. |
-| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Extend the in-memory checkpoint comparison to a persisted replay bundle and measure supported devices. Introduce systems such as Event or Prefab only for demonstrated needs. |
+| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Run the persisted Vault replay checks and measure supported devices. Introduce systems such as Event or Prefab only for demonstrated needs. |
 | 7. Distribution | A release aggregate can exclude Development. | Package and launch a selected game outside the checkout with no development dependencies. Verify a clean build and a standalone install. |
 
 ### Phase 4 implementation

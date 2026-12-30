@@ -16,7 +16,7 @@ for release measurements. The two examples represent different workloads.
 
 The [driver](../Test/Efficiency/Standalone/check_engine_frames.cpp)
 uses the same [steering](../Examples/lanterns/pilot.hpp) as the Lanterns CLI.
-Vault follows a [scripted route](../Test/Reference/beacon_vault_route.hpp)
+Vault follows a [scripted route](../Examples/beacon_vault/route.hpp)
 that includes conflicting directions, sliding, a blocked exit and movement
 after victory. Keep the independent [route assertions](../Examples/beacon_vault/main.cpp),
 [view tests](../Test/Reference/test_beacon_vault_view.cpp) and
@@ -54,6 +54,9 @@ mixed-session tests below. The frame driver and game executables have no Develop
 dependency. The compiler and feature list belong in the run manifest.
 
 ## Checkpoint replay
+
+For cross-process verification use the [persistent replay driver](../Examples/beacon_vault/README.md#persistent-replay).
+The in-memory reference below additionally compares rendered pixels.
 
 ```bash
 g++ $flags Test/Reference/test_beacon_vault_replay.cpp \

@@ -557,6 +557,21 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify Beacon Vault replay across processes and allocation failure
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Engine/Input Game/Inventory Physics/Character
+          vault=(Examples/beacon_vault/{replay,vault}.cpp)
+          archives=(build/features/{Physics/Character,Game/Inventory,Engine/Input}.a)
+          flags=(-std=c++17 -Wall -Wextra -Werror -O2)
+          g++ "${flags[@]}" Examples/beacon_vault/replay_main.cpp "${vault[@]}" \
+              "${archives[@]}" -pthread -lz -ldl -o build/vault-replay
+          g++ "${flags[@]}" Test/Reference/test_beacon_vault_bundle.cpp "${vault[@]}" \
+              "${archives[@]}" -pthread -lz -ldl -o build/vault-recovery
+          build/vault-recovery build/vault-recovery.bvr
+          python3 -B Test/Reference/test_beacon_vault_bundle.py build/vault-replay
+
       - name: Verify the standalone 2D Transform archive and world coordinates
         if: runner.os == 'Linux'
         shell: bash

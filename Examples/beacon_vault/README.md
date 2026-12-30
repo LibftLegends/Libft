@@ -86,3 +86,90 @@ coordinates, wall intersections and pickups before replacing the
 inventory and position. The check digit detects single-digit changes.
 It provides no protection against deliberate edits. The simulation clock,
 held inputs and menu selection belong to the running session.
+
+## Persistent replay
+
+Build the headless driver and run its tests from the Libft root in Bash
+on Linux. The recovery test requires an unused scratch filename.
+
+```bash
+make -j4 Engine/Input Game/Inventory Physics/Character
+vault=(Examples/beacon_vault/{replay,vault}.cpp)
+archives=(build/features/{Physics/Character,Game/Inventory,Engine/Input}.a)
+flags=(-std=c++17 -Wall -Wextra -Werror -O2)
+g++ "${flags[@]}" Examples/beacon_vault/replay_main.cpp "${vault[@]}" \
+    "${archives[@]}" -pthread -lz -ldl -o build/vault-replay
+g++ "${flags[@]}" Test/Reference/test_beacon_vault_bundle.cpp "${vault[@]}" \
+    "${archives[@]}" -pthread -lz -ldl -o build/vault-recovery
+build/vault-recovery build/vault-recovery.bvr
+python3 -B Test/Reference/test_beacon_vault_bundle.py build/vault-replay
+```
+
+For MinGW, use the [Windows build settings](../../Docs/code_first_game_engine_pilots.md#build-a-selected-consumer).
+Append the platform suffix to each archive basename and replace `-ldl` with
+the listed Windows link flags. Use an `.exe` extension for both programs.
+
+```bash
+build/vault-replay record room.bvr west 432
+build/vault-replay replay room.bvr
+build/vault-replay replay Test/Fixtures/beacon_vault/first_key.bvr
+printf 'I 4\nI 4\nI 8\nI 0\n' | build/vault-replay record custom.bvr stdin 2 4
+build/vault-replay replay custom.bvr
+```
+
+The west and east routes run 1,332 ticks. The checkpoint argument is
+the number completed before recording the remaining ticks. It can be
+zero or the final tick. The route driver queues a press and 5 ms of
+fractional time there to exercise snapshot restoration. For `stdin`,
+supply the total tick count last and send exactly one decimal held mask
+per tick. Combine north (1), south (2), west (4) and east (8) by addition.
+The custom example starts replay after two westward ticks. It finishes
+at horizontal -5 and depth 350.
+
+Use a new filename. Recording refuses replacement and removes partial
+output on handled errors. Playback uses only the file and a fresh room.
+Exit 0 means success, 1 means recording or verification failed, and 2
+means bad arguments or an open failure. Tick numbers start at zero.
+To keep a regression, copy the failing file to the fixture directory
+and verify the original expected behavior after fixing the game. Keep
+the fixture unchanged. The [first-key test](../../Test/Reference/test_beacon_vault_bundle.py)
+expects a five-unit eastward step at tick 432. A six-unit step reports
+`tick=432 entity=player field=horizontal expected=-620 actual=-619`.
+
+### Recording your own ticks
+
+Include [replay.hpp](replay.hpp) and link `vault.cpp` and `replay.cpp`.
+Call `vault_replay_begin` on an initialised room and a newly opened binary
+stream. Call `vault_replay_step` once per fixed tick with the held mask.
+It submits edges and advances the game itself. Finish with
+`vault_replay_finish` and check the close result. Discard a failed recording.
+A stream error can happen after the game has already advanced. Open the
+bundle in binary read mode for `vault_replay_verify`. The caller owns both
+streams. The verifier publishes its result only after validating the footer.
+
+Version 1 records fixed simulation steps. Keep external clock changes,
+loads, teleports and menu transitions outside a recording. Begin another
+bundle after any such change. A BV1 progress save remains independent.
+
+### Bundle version 1
+
+Rows use unsigned decimal integers, one space between columns and LF
+terminators. The maximum completed tick is 1,000,000. The file contains
+one V row, one S row, zero or more T rows and one E row.
+
+| Row | Fields in order |
+| --- | --- |
+| V | Format version, engine simulation version, Vault rules revision, content version, movement binding ID, tick rate, seed, random stream count |
+| S | Next tick, held, pressed, released, pending ticks, fractional numerator, paused, horizontal + 775, depth + 475, key mask, fingerprint |
+| T | Tick, held, pressed, released, resulting horizontal + 775, depth + 475, key mask, fingerprint |
+| E | Completed ticks, final fingerprint |
+
+The game uses no mutable random streams. A nonzero count is incompatible.
+The room initializer binds movement ID 1 to the local walk callback.
+Bump the rules revision for incompatible gameplay changes and the content
+version when replacing the room. The fingerprint folds ordered numerical
+fields, including actions and timing state. It detects accidental changes
+and does not authenticate a file. Never store pointers or raw structs.
+Reproduce with matching versions and build settings. The two tested
+Windows and Linux builds exchanged fixtures successfully. This does
+not guarantee identical floating-point behavior on all targets.
