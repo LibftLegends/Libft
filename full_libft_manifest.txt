@@ -247,6 +247,8 @@ Modules/Numerics/RNG/rng_internal.hpp
 Modules/Numerics/RNG/rng_stream.hpp
 Modules/Physics/Character/character.hpp
 Modules/Physics/Collision/collision.hpp
+Modules/Physics/Raycast/raycast.hpp
+Modules/Physics/RigidBody/rigid_body.hpp
 Modules/Security/Encryption/encryption.hpp
 Modules/Security/Encryption/encryption_aead_context.hpp
 Modules/Security/Encryption/encryption_internal.hpp
@@ -269,8 +271,12 @@ Modules/System/Time/time_timer.hpp
 Modules/Text/Encoding/encoding.hpp
 Modules/Text/Parser/document_backend.hpp
 Modules/Text/Parser/dom.hpp
+Modules/UI/Accessibility/accessibility.hpp
 Modules/UI/Font/font.hpp
 Modules/UI/Layout/layout.hpp
+Modules/UI/Menu/menu.hpp
+Modules/UI/Theme/theme.hpp
+Modules/UI/Widget/widget.hpp
 Modules/Voxel/Block/config.hpp
 Modules/Voxel/Block/types.hpp
 Modules/Voxel/Generation/api.hpp

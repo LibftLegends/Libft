@@ -5,15 +5,19 @@
 #include <chrono>
 #include <thread>
 
-static ft_bool select_option(vault &room, vault_menu &menu, const char *path) noexcept
+static uint64_t menu_actions() noexcept
 {
+    uint64_t pressed = 0U;
+
     if (ft_dumb_control_was_pressed(FT_DUMB_CONTROL_UP))
-        menu.selection = (menu.selection + 4U) % 5U;
+        pressed |= FT_UI_PREVIOUS;
     if (ft_dumb_control_was_pressed(FT_DUMB_CONTROL_DOWN))
-        menu.selection = (menu.selection + 1U) % 5U;
-    if (!ft_dumb_control_was_pressed(FT_DUMB_CONTROL_CONFIRM))
-        return (FT_FALSE);
-    return (vault_confirm(room, menu, path));
+        pressed |= FT_UI_NEXT;
+    if (ft_dumb_control_was_pressed(FT_DUMB_CONTROL_CONFIRM))
+        pressed |= FT_UI_ACCEPT;
+    if (ft_dumb_control_was_pressed(FT_DUMB_CONTROL_BACK))
+        pressed |= FT_UI_BACK;
+    return (pressed);
 }
 
 static uint64_t movement() noexcept
@@ -59,18 +63,17 @@ int main(int argument_count, char **arguments)
         ft_dumb_controls_poll();
         if (window.should_close())
             break ;
-        if (ft_dumb_control_was_pressed(FT_DUMB_CONTROL_BACK))
+        if (menu.open)
         {
-            if (menu.open)
-                menu.open = FT_FALSE;
-            else
-                menu = {};
-        }
-        else if (menu.open)
-        {
-            if (select_option(room, menu, path))
+            ft_bool quit = FT_FALSE;
+
+            if (vault_navigate(room, menu, path, {}, menu_actions(), quit) != FT_ERR_SUCCESS)
+                return (1);
+            if (quit)
                 break ;
         }
+        else if (ft_dumb_control_was_pressed(FT_DUMB_CONTROL_BACK))
+            menu = {};
         else if (room.clock.submit({movement(), 0, 0}) != FT_ERR_SUCCESS
             || room.clock.advance(static_cast<uint64_t>(std::min(elapsed,
                     std::chrono::nanoseconds(100000000)).count()), 6U) != FT_ERR_SUCCESS)

@@ -64,6 +64,11 @@ Engine/Input, Engine/Scene -> Engine/Simulation
 Engine/Prefab -> Engine/Entity + Engine/Resource
 Game/Crafting -> Game/Inventory
 Physics/Character -> Physics/Collision
+Physics/Raycast -> Physics/Collision
+Physics/RigidBody -> Physics/Collision
+UI/Accessibility -> UI/Menu + UI/Theme
+UI/Menu -> UI/Widget -> UI/Layout
+UI/Theme -> UI/Widget + UI/Font
 UI/Layout -> Graphics/Renderer
 UI/Font -> Graphics/Render2D -> Graphics/Renderer
 Graphics/Animation -> Graphics/Render2D
@@ -867,6 +872,13 @@ and [software comparison](../Test/Reference/test_ui_layout_menu.cpp)
 exercise resize, letterboxing and DPI changes. Real display transitions
 still require a windowed run.
 
+[UI/Widget](../Modules/UI/Widget/README.md) keeps button, checkbox, slider
+and text field state in caller-owned values. [UI/Theme](../Modules/UI/Theme/README.md)
+paints controls with bitmap text. [UI/Menu](../Modules/UI/Menu/README.md)
+routes pointer events and keyboard or controller actions. [UI/Accessibility](../Modules/UI/Accessibility/README.md)
+maps alternate bindings and adjusts scale and contrast. The
+[Beacon Vault menu](../Examples/beacon_vault/menu.hpp) uses this action path.
+
 ### Scene transitions
 
 [Engine/Scene](../Modules/Engine/Scene/README.md) owns a scene and queues
@@ -918,6 +930,13 @@ fixed-step movement, collision, inventory, menus and versioned save/load.
 Its headless pilot solves both routes. A virtual Linux window check
 compares the gameplay frame before saving and after loading.
 
+[Physics/Raycast](../Modules/Physics/Raycast/README.md) selects the nearest
+box and checks sight lines. [Physics/RigidBody](../Modules/Physics/RigidBody/README.md)
+adds forces, impulses, gravity and swept collision response for linear motion.
+The game supplies static obstacles and any contacts between moving bodies.
+The [reference check](../Test/Reference/test_physics_queries.cpp) compares
+box queries with discrete samples and repeated bounces with exact positions.
+
 ### Next acceptance work
 
 1. **Measure on target devices.** Start from the [headless workloads](code_first_game_engine_pilots.md)
@@ -934,8 +953,8 @@ compares the gameplay frame before saving and after loading.
    the private guards and public includes. The [kit installer](../tools/install_engine_kit.py)
    discovers public dependencies with the consumer compiler and records
    relative paths in `kit.json`. The [package check](../Test/Reference/test_engine_package.py)
-   moves two independent kits before compiling their consumers, runs both
-   Vault routes and verifies every frame of the fox animation. Repeat this
+   moves three independent kits before compiling their consumers, checks
+   Vault navigation and both routes and verifies every frame of the fox animation. Repeat this
    check on each target toolchain before distributing its archives.
 
 Keep hardware checks open when only headless or virtual display runs are

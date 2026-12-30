@@ -23,5 +23,8 @@ int32_t ui_font_measure(const ft_bitmap_font &font, const char *text,
     ft_size_t length, int32_t scale, ft_render_size &output) noexcept;
 int32_t ui_font_draw(ft_renderer &renderer, const ft_bitmap_font &font,
     const char *text, ft_size_t length, int32_t scale, ft_render_point origin) noexcept;
+int32_t ui_font_draw_mask(ft_renderer &renderer, const ft_bitmap_font &font,
+    const char *text, ft_size_t length, int32_t scale, ft_render_point origin,
+    uint32_t ink) noexcept;
 
 #endif

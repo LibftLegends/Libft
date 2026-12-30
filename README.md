@@ -42,11 +42,19 @@ with `make UI/Layout UI/Font` and run `make test-UI-Layout`.
 labels. Build the [centered label](Examples/ui_font/main.cpp) with
 `make UI/Font` and run `make test-UI-Font`.
 
+[UI controls](Modules/UI/README.md) cover buttons, checkboxes, sliders,
+UTF-8 editing, focus, styling and alternate bindings. Build all four
+control features together with `make UI/Accessibility`.
+
 ## Physics
 
 [Physics](Modules/Physics/README.md) sweeps a moving box against static
 geometry and resolves sliding along walls, floors and ceilings. Build with
 `make -j1 Physics/Character` and check with `make -j1 test-Physics`.
+
+[Raycast](Modules/Physics/Raycast/README.md) selects objects and tests
+visibility. [RigidBody](Modules/Physics/RigidBody/README.md) integrates
+forces, gravity and impulses with swept collision response.
 
 ## Graphics
 

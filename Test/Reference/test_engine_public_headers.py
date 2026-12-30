@@ -27,6 +27,12 @@ PUBLIC = [
     "Modules/Game/Inventory/inventory.hpp",
     "Modules/Graphics/Animation/animation.hpp",
     "Modules/IO/File/file_utils.hpp",
+    "Modules/Physics/Raycast/raycast.hpp",
+    "Modules/Physics/RigidBody/rigid_body.hpp",
+    "Modules/UI/Accessibility/accessibility.hpp",
+    "Modules/UI/Menu/menu.hpp",
+    "Modules/UI/Theme/theme.hpp",
+    "Modules/UI/Widget/widget.hpp",
 ]
 PRIVATE = [
     "Modules/Audio/Mixer/audio_storage_internal.hpp",

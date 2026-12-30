@@ -700,9 +700,18 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font File RNG Observability
+          make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font UI/Accessibility File RNG Observability
           python3 -B Test/Reference/test_install_engine_kit.py
           python3 -B Test/Reference/test_engine_package.py
+
+      - name: Check ray selection and repeated rigid-body collisions
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Physics/Raycast Physics/RigidBody UI/Widget UI/Theme UI/Menu
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_physics_queries.cpp \
+              build/features/Physics/{Raycast,RigidBody}.a -pthread -lz -ldl -o build/physics-queries
+          build/physics-queries
 
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'

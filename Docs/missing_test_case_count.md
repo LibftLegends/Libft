@@ -1,5 +1,31 @@
 # Libft individual test case count
 
+## UI and physics regression run, 2026-12-30
+
+Windows passed **26,708/26,708** and Ubuntu under WSL passed
+**27,295/27,295**. Both unfiltered runs exited successfully.
+
+The six features add **211** unique `FT_TEST` registrations over `c84a28dd`.
+Each group passed a focused Linux AddressSanitizer and UndefinedBehaviorSanitizer
+run. The full runs include the existing tests on each platform.
+
+| Feature | Prefix | Added |
+| --- | --- | ---: |
+| [Widget](../Modules/UI/Widget/README.md) | `test_ui_widget_` | 49 |
+| [Theme](../Modules/UI/Theme/README.md) | `test_ui_theme_` | 19 |
+| [Menu](../Modules/UI/Menu/README.md) | `test_ui_menu_` | 29 |
+| [Accessibility](../Modules/UI/Accessibility/README.md) | `test_ui_accessibility_` | 27 |
+| [Raycast](../Modules/Physics/Raycast/README.md) | `test_physics_raycast_` | 40 |
+| [RigidBody](../Modules/Physics/RigidBody/README.md) | `test_physics_rigid_body_` | 47 |
+
+The separate [Vault menu test](../Test/Reference/test_beacon_vault_menu.cpp)
+checks navigation, saved state, restart, load, quit, alternate controls,
+focus pixels and text scaling in a relocated kit. The
+[physics reference](../Test/Reference/test_physics_queries.cpp) compares 124
+directions with integer samples, 10,000 steps with an analytic bounce path,
+and checks obstacle reuse after destruction and reinitialization. Both
+passed on Windows and Ubuntu. These checks are outside the registered count.
+
 ## Audio engine regression run, 2026-12-30
 
 At `b1c657dd` the unfiltered Windows suite passed **26,497/26,497** and

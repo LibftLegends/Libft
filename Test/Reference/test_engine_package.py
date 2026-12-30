@@ -1,4 +1,4 @@
-"""Install, relocate and run two independent public engine kits."""
+"""Install, relocate and run independent public engine kits."""
 
 import argparse
 import json
@@ -54,7 +54,7 @@ def install(work, suffix, arguments, expected_headers, expected_archives):
     subprocess.run([sys.executable, "-B", ROOT / "tools/install_engine_kit.py",
                     directory, *arguments, "--suffix", suffix],
                    cwd=work, check=True, timeout=240)
-    directory = directory.rename(work / "relocated kit")
+    directory = directory.rename(work / "new kit")
     manifest = json.loads((directory / "kit.json").read_text(encoding="utf-8"))
     archives = [f"{name}{suffix}.a" for name in expected_archives]
     if manifest != {"compile_flags": [], "headers": sorted(expected_headers), "archives": archives}:
@@ -100,6 +100,23 @@ def verify_vault(work, suffix):
     run_example(directory, sources, archives, "Both routes passed.")
 
 
+def verify_menu(work, suffix):
+    groups = {**HEADERS, "UI/Accessibility": "accessibility", "UI/Layout": "layout",
+              "UI/Menu": "menu", "UI/Widget": "widget", "UI/Theme": "theme"}
+    headers = [f"Modules/{group}/{name}.hpp" for group, names in groups.items()
+               for name in names.split()]
+    arguments = ["Graphics/Render3D", "Physics/Character", "Game/Inventory",
+                 "Engine/Input", "UI/Accessibility", "--library", "File", "--library", "RNG",
+                 "--library", "Observability", "--header", "Modules/IO/File/file_utils.hpp"]
+    directory, archives = install(work, suffix, arguments, headers,
+                                  ARCHIVES[:-1] + ["build/features/UI/Accessibility"])
+    for header in ("vault", "view", "menu"):
+        stage(directory, f"Examples/beacon_vault/{header}.hpp")
+    sources = [stage(directory, f"Examples/beacon_vault/{name}.cpp") for name in ("vault", "save", "view")]
+    sources.append(stage(directory, "Test/Reference/test_beacon_vault_menu.cpp"))
+    run_example(directory, sources, archives, "Vault menu passed.")
+
+
 def verify_fox(work, suffix):
     headers = ["Modules/Core/Errno/errno.hpp", "Modules/Graphics/Animation/animation.hpp",
                "Modules/Graphics/Render2D/render2d.hpp", "Modules/Graphics/Renderer/renderer.hpp"]
@@ -117,6 +134,7 @@ if __name__ == "__main__":
     suffix = parser.parse_args().suffix
     if any(not (char.isalnum() or char in "_-") for char in suffix):
         parser.error("invalid archive suffix")
-    with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix="engine kits ") as work:
+    with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix="ek ") as work:
         verify_vault(Path(work) / "vault", suffix)
+        verify_menu(Path(work) / "menu", suffix)
         verify_fox(Path(work) / "fox", suffix)

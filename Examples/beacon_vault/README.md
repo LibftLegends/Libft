@@ -9,6 +9,11 @@ Down and Enter to play, save, load, restart or quit. Saving replaces the
 selected file. Pass a path as the first argument to choose a slot.
 The default is `beacon-vault.sav` in the working directory.
 
+[Menu navigation](menu.hpp) sends pressed actions through UI/Accessibility
+and UI/Menu. The window uses the default keyboard mapping. The
+[headless check](../../Test/Reference/test_beacon_vault_menu.cpp) also
+feeds controller events through Engine/Input and checks the highlighted row.
+
 ## Build from the repository root on Linux
 
 Run these commands in Bash with X11 and Xext development headers installed.
@@ -37,7 +42,7 @@ The save source includes the file utilities directly, so request that
 header along with the additional foundation archives.
 
 ```sh
-make -j1 Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font File RNG Observability
+make -j1 Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font UI/Accessibility File RNG Observability
 python3 -B tools/install_engine_kit.py build/vault-kit \
     Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font \
     --library File --library RNG --library Observability --header Modules/IO/File/file_utils.hpp
@@ -49,8 +54,8 @@ match a nondefault `LIBFT_ARCHIVE_SUFFIX` for both installation and testing.
 
 The independent package test creates fresh kits, relocates them and adds
 the example sources under `Examples` so their relative includes still work.
-It compiles the Vault save and view sources, plays both headless routes and
-checks the fox animation with its own smaller kit.
+It compiles the Vault save and view sources, plays both headless routes,
+checks all five menu highlights and verifies the fox animation in a third kit.
 
 ```sh
 make Graphics/Animation

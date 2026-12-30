@@ -56,3 +56,7 @@ make -j1 test-UI-Font
 The [pixel reference](../../../Test/Reference/test_ui_font_pixels.cpp)
 compares a multiline label with a hand-written grid at four scales for
 1,024 framebuffer sizes, including clipped labels and letterboxing.
+
+`ui_font_draw_mask` uses each atlas pixel's alpha as a mask for the supplied
+ARGB ink. The [theme renderer](../Theme/README.md) uses it to recolor labels
+without duplicating the atlas. Measurements match `ui_font_draw`.

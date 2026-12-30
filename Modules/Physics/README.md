@@ -71,3 +71,16 @@ limits. The [replay check](../../Test/Test/test_physics_character_replay.cpp)
 compares all 121 ticks with the wall present. With the wall removed the
 first mismatch occurs at tick 90, when the center reaches 455 cm instead
 of 450 cm.
+
+## Selection and dynamics
+
+[Raycast](Raycast/README.md) queries the closest box or checks a sight line.
+[RigidBody](RigidBody/README.md) integrates gravity, forces and impulses,
+then sweeps against static geometry. Its pair response accepts a contact
+normal from the caller.
+
+```sh
+make Physics/Raycast Physics/RigidBody
+g++ -std=c++17 Test/Reference/test_physics_queries.cpp build/features/Physics/Raycast.a build/features/Physics/RigidBody.a -pthread -lz -ldl -o build/physics-queries
+./build/physics-queries
+```
