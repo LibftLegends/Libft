@@ -71,6 +71,7 @@ Audio/Device -> Audio/Mixer, Backends/DUMB
 Audio/Sound -> Audio/Mixer, Backends/DUMB
 Audio/Spatial -> Audio/Mixer
 Audio/Effects -> Audio/Mixer
+Audio/Music -> Audio/Mixer
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
@@ -407,6 +408,7 @@ make Audio/Device
 make Audio/Sound
 make Audio/Spatial
 make Audio/Effects
+make Audio/Music
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
@@ -416,6 +418,7 @@ make test-Audio-Device
 make test-Audio-Sound
 make test-Audio-Spatial
 make test-Audio-Effects
+make test-Audio-Music
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -809,6 +812,13 @@ stereo balance to a mixer voice before rendering the next buffer. A game
 can copy the camera's right axis or use its own listener. The
 [example](../Examples/audio_spatial/main.cpp) moves a source across the
 listener without any graphics or sound device dependency.
+
+### Streaming tracks
+
+[Audio/Music](../Modules/Audio/Music/README.md) reads fixed-capacity blocks
+from a game-owned source on the control thread. A failed read leaves the
+current mix and playback position unchanged. The [example](../Examples/audio_music/main.cpp)
+plays an intro, repeats a range and continues into an outro.
 
 ### Audio effects
 

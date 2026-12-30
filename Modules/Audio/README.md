@@ -1,5 +1,8 @@
 # Audio
 
+[Audio/Music](Music/README.md) streams a seekable track from a reader.
+Build with `make Audio/Music` and run `make test-Audio-Music`.
+
 [Audio/Effects](Effects/README.md) processes stereo buffers with a feedback
 delay. Build with `make Audio/Effects` and run `make test-Audio-Effects`.
 

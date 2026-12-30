@@ -7,6 +7,7 @@ Modules/AI/Pathfinding/pathfinding.hpp
 Modules/Audio/Device/device.hpp
 Modules/Audio/Effects/effects.hpp
 Modules/Audio/Mixer/mixer.hpp
+Modules/Audio/Music/music.hpp
 Modules/Audio/Sound/sound.hpp
 Modules/Audio/Spatial/spatial.hpp
 Modules/Backends/DUMB/controls.hpp

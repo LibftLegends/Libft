@@ -10,6 +10,7 @@
 #include "Modules/Audio/Device/device.hpp"
 #include "Modules/Audio/Effects/effects.hpp"
 #include "Modules/Audio/Mixer/mixer.hpp"
+#include "Modules/Audio/Music/music.hpp"
 #include "Modules/Audio/Sound/sound.hpp"
 #include "Modules/Audio/Spatial/spatial.hpp"
 #include "Modules/Backends/DUMB/controls.hpp"
