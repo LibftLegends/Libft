@@ -788,6 +788,16 @@ restart. The [fox example](../Examples/graphics_animation/main.cpp) queues
 a jump and returns to a run. Its movement arc belongs to the game, so the
 player has no dependency on physics or the engine clock.
 
+### Audio integration
+
+The [headless audio scene](../Examples/audio_scene/README.md) exercises the
+seven audio features at 60 game updates per second. A relocated kit builds
+the scene and a 32-voice [stress check](../Test/Reference/test_audio_scene_stress.cpp)
+without internal headers. The [package test](../Test/Reference/test_audio_scene.py)
+compares the captured device queue with an independent sample calculation.
+The simulated sink provides deterministic output. Verify scheduling,
+latency and driver behavior separately on target devices.
+
 ### Sound assets
 
 [Audio/Sound](../Modules/Audio/Sound/README.md) loads 16-bit PCM WAV files or

@@ -61,6 +61,9 @@ and run `make -j1 test-Graphics-Render3D`. Try the
 clipped sprites with alpha blending. Try the [icon example](Examples/graphics_render2d/main.cpp)
 with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
+The [headless audio scene](Examples/audio_scene/README.md) combines streaming,
+spatial effects, fades and device output in a testable game loop.
+
 [Audio/Music](Modules/Audio/Music/README.md) plays long tracks in blocks.
 See the [intro, loop and outro example](Examples/audio_music/main.cpp).
 [Audio/WavStream](Modules/Audio/WavStream/README.md) supplies a seekable WAV reader.

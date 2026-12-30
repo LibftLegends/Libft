@@ -12,6 +12,8 @@ For example, after starting a voice on an initialized mixer, prime the
 device and start playback.
 
 ```cpp
+#include "Modules/Audio/Device/device.hpp"
+
 int32_t start_output(ft_audio_device &device, ft_audio_mixer &mixer)
 {
     int32_t status = device.initialize(48000, 256);
@@ -45,6 +47,8 @@ buffer with [Audio/Effects](../Effects/README.md) before playback. For example, 
 by checking the queue on the single control thread before advancing the mixer.
 
 ```cpp
+#include "Modules/Audio/Device/device.hpp"
+
 int32_t refill_processed(ft_audio_device &device, ft_audio_mixer &mixer)
 {
     if (device.queued_frames() > FT_AUDIO_QUEUE_FRAMES - 256U)

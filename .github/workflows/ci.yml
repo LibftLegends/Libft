@@ -674,6 +674,13 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_mixer.cpp build/features/Audio/Mixer.a -pthread -o build/mixer-reference
           ./build/mixer-reference
 
+      - name: Verify the audio scene from a relocated public kit
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python3 -B Test/Reference/test_engine_public_headers.py
+          python3 -B Test/Reference/test_audio_scene.py
+
       - name: Verify sprite animation and the selected archive
         if: runner.os == 'Linux'
         shell: bash
