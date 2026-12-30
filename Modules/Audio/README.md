@@ -1,5 +1,8 @@
 # Audio
 
+[Audio/Effects](Effects/README.md) processes stereo buffers with a feedback
+delay. Build with `make Audio/Effects` and run `make test-Audio-Effects`.
+
 [Audio/Spatial](Spatial/README.md) positions voices relative to a listener.
 Build with `make Audio/Spatial` and run `make test-Audio-Spatial`.
 

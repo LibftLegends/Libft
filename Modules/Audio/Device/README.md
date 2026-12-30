@@ -41,7 +41,7 @@ callback sizes can differ. Use PCM at the output rate. There is no resampling.
 ## Submit a processed buffer
 
 Use `device.submit_pcm({samples, count})` when you need to process a mixer
-buffer before playback. For example, reserve space for a 256-frame block
+buffer with [Audio/Effects](../Effects/README.md) before playback. For example, reserve space for a 256-frame block
 by checking the queue on the single control thread before advancing the mixer.
 
 ```cpp

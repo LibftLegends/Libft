@@ -584,6 +584,20 @@ jobs:
           ./build/fades-example
           ./build/fades-reference
 
+      - name: Verify stereo delay and offline effects archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/Effects
+          ar t build/features/Audio/Effects.a > build/effects-members.txt
+          grep -Fxq audio_mixer.o build/effects-members.txt
+          grep -Fxq audio_delay.o build/effects-members.txt
+          if grep -E '^(audio_(device|sound|spatial)|backends_dumb_)' build/effects-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Examples/audio_effects/main.cpp build/features/Audio/Effects.a -pthread -o build/effects-example
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_effects.cpp build/features/Audio/Effects.a -pthread -o build/effects-reference
+          ./build/effects-example
+          ./build/effects-reference
+
       - name: Verify sound asset lifetime and selected archive
         if: runner.os == 'Linux'
         shell: bash

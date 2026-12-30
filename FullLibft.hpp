@@ -8,6 +8,7 @@
 #include "Modules/AI/Pathfinding/map3d.hpp"
 #include "Modules/AI/Pathfinding/pathfinding.hpp"
 #include "Modules/Audio/Device/device.hpp"
+#include "Modules/Audio/Effects/effects.hpp"
 #include "Modules/Audio/Mixer/mixer.hpp"
 #include "Modules/Audio/Sound/sound.hpp"
 #include "Modules/Audio/Spatial/spatial.hpp"
