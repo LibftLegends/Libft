@@ -4,6 +4,10 @@
 color buffer and a shared viewport for drawing and hit testing. It can
 run without a display. The application chooses how to present each frame.
 
+[Animation](Animation/README.md) adds `ft_sprite_animation` for variable frame
+durations, pause, seek and a queued transition. Build with
+`make Graphics/Animation` and run `make test-Graphics-Animation`.
+
 [Render2D](Render2D/README.md) adds `ft_sprite_view` and `render2d_sprite`
 for drawing a borrowed atlas region into an open frame. Build with
 `make Graphics/Render2D` and run `make test-Graphics-Render2D`.

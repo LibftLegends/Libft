@@ -61,6 +61,10 @@ and run `make -j1 test-Graphics-Render3D`. Try the
 clipped sprites with alpha blending. Try the [icon example](Examples/graphics_render2d/main.cpp)
 with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
+[Graphics/Animation](Modules/Graphics/Animation/README.md) plays fixed-tick
+sprite clips. The [fox example](Examples/graphics_animation/main.cpp) renders
+a run, jump and landing without opening a window.
+
 [Graphics/Renderer](Modules/Graphics/Renderer/README.md) draws software frames
 with matching pointer coordinates and optional presentation. Try the
 [menu](Examples/graphics_renderer/main.cpp). Build with `make Graphics/Renderer`

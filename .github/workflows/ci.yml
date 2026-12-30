@@ -557,6 +557,21 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify sprite animation and the selected archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/Animation
+          ar t build/features/Graphics/Animation.a > build/animation-members.txt
+          grep -Fxq graphics_animation.o build/animation-members.txt
+          grep -Fxq graphics_render2d.o build/animation-members.txt
+          grep -Fxq graphics_renderer.o build/animation-members.txt
+          if grep -E '^(engine_|game_|ai_|card_game_|voxel_|development_|graphics_render3d)' build/animation-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 Examples/graphics_animation/main.cpp build/features/Graphics/Animation.a -pthread -o build/animation-example
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 Test/Reference/test_graphics_animation.cpp build/features/Graphics/Animation.a -pthread -o build/animation-reference
+          ./build/animation-example
+          ./build/animation-reference
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

@@ -66,6 +66,7 @@ Game/Crafting -> Game/Inventory
 Physics/Character -> Physics/Collision
 UI/Layout -> Graphics/Renderer
 UI/Font -> Graphics/Render2D -> Graphics/Renderer
+Graphics/Animation -> Graphics/Render2D
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
@@ -396,9 +397,11 @@ make Game
 make Game/Inventory
 make Game/Crafting
 make Graphics/Render2D
+make Graphics/Animation
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
+make test-Graphics-Animation
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -754,6 +757,16 @@ atlas regions into the software renderer. Clipping and scaling use the
 same canvas cells as hit testing. The [icon example](../Examples/graphics_render2d/main.cpp)
 draws two button states without a window. The [pixel reference](../Test/Reference/test_graphics_render2d_pixels.cpp)
 checks the result against pointer positions.
+
+### Sprite animation
+
+[Graphics/Animation](../Modules/Graphics/Animation/README.md) selects an atlas
+region from integer simulation ticks. The caller owns the frame tables and
+decides when to advance time. Drawing twice leaves the pose unchanged.
+Use `queue` for one cut at the next cycle boundary or `play` for an immediate
+restart. The [fox example](../Examples/graphics_animation/main.cpp) queues
+a jump and returns to a run. Its movement arc belongs to the game, so the
+player has no dependency on physics or the engine clock.
 
 ### Bitmap labels
 

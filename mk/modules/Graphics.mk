@@ -1,6 +1,11 @@
 Graphics_TARGET := Graphics.a
 Graphics_DEBUG_TARGET := Graphics_debug.a
-Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Camera Graphics/Render3D
+Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Animation Graphics/Camera Graphics/Render3D
+
+Graphics/Animation_TESTS := test_graphics_animation_
+Graphics/Animation_DEPENDS := Graphics/Render2D
+Graphics/Animation_SOURCES := graphics_animation.cpp
+Graphics/Animation_HEADERS := animation.hpp
 
 Graphics/Camera_TESTS := test_graphics_camera_
 Graphics/Camera_DEPENDS := Graphics/Renderer Engine/Transform
