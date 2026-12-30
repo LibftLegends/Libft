@@ -63,6 +63,7 @@ with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
 [Audio/Music](Modules/Audio/Music/README.md) plays long tracks in blocks.
 See the [intro, loop and outro example](Examples/audio_music/main.cpp).
+[Audio/WavStream](Modules/Audio/WavStream/README.md) supplies a seekable WAV reader.
 
 [Audio/Effects](Modules/Audio/Effects/README.md) adds stereo echoes to a
 mixed buffer. Try the [delay example](Examples/audio_effects/main.cpp).

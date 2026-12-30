@@ -1,5 +1,8 @@
 # Audio
 
+[Audio/WavStream](WavStream/README.md) reads WAV files in blocks for Music.
+Build with `make Audio/WavStream` and run `make test-Audio-WavStream`.
+
 [Audio/Music](Music/README.md) streams a seekable track from a reader.
 Build with `make Audio/Music` and run `make test-Audio-Music`.
 

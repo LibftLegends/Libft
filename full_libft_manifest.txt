@@ -10,6 +10,7 @@ Modules/Audio/Mixer/mixer.hpp
 Modules/Audio/Music/music.hpp
 Modules/Audio/Sound/sound.hpp
 Modules/Audio/Spatial/spatial.hpp
+Modules/Audio/WavStream/wav_stream.hpp
 Modules/Backends/DUMB/controls.hpp
 Modules/Backends/DUMB/dumb_console.hpp
 Modules/Backends/DUMB/dumb_controls_internal.hpp

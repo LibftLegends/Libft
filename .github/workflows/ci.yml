@@ -612,6 +612,23 @@ jobs:
           ./build/music-example
           ./build/music-reference
 
+      - name: Verify seekable WAV playback and selected file reader archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/WavStream
+          ar t build/features/Audio/WavStream.a > build/wavstream-members.txt
+          grep -Fxq audio_mixer.o build/wavstream-members.txt
+          grep -Fxq audio_music.o build/wavstream-members.txt
+          grep -Fxq audio_wav_stream.o build/wavstream-members.txt
+          grep -Fxq backends_dumb_sound_clip.o build/wavstream-members.txt
+          if grep -E '^(audio_(device|sound|spatial|delay))' build/wavstream-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Examples/audio_wavstream/main.cpp build/features/Audio/WavStream.a -pthread -lasound -o build/wavstream-example
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_wavstream.cpp build/features/Audio/WavStream.a -pthread -lasound -o build/wavstream-reference
+          python3 -c "import wave; f=wave.open('build/wavstream-silence.wav','wb'); f.setparams((2,2,48000,0,'NONE','NONE')); f.writeframes(bytes(8204)); f.close()"
+          ./build/wavstream-example build/wavstream-silence.wav
+          ./build/wavstream-reference
+
       - name: Verify sound asset lifetime and selected archive
         if: runner.os == 'Linux'
         shell: bash

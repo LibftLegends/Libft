@@ -1,6 +1,12 @@
 Audio_TARGET := Audio.a
 Audio_DEBUG_TARGET := Audio_debug.a
-Audio_FEATURES := Audio/Mixer Audio/Device Audio/Sound Audio/Spatial Audio/Effects Audio/Music
+Audio_FEATURES := Audio/Mixer Audio/Device Audio/Sound Audio/Spatial Audio/Effects Audio/Music Audio/WavStream
+
+Audio/WavStream_TESTS := test_audio_wav_stream_
+Audio/WavStream_DEPENDS := Audio/Music
+Audio/WavStream_LIBS := DUMB
+Audio/WavStream_SOURCES := audio_wav_stream.cpp
+Audio/WavStream_HEADERS := wav_stream.hpp
 
 Audio/Music_TESTS := test_audio_music_
 Audio/Music_DEPENDS := Audio/Mixer

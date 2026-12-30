@@ -13,6 +13,7 @@
 #include "Modules/Audio/Music/music.hpp"
 #include "Modules/Audio/Sound/sound.hpp"
 #include "Modules/Audio/Spatial/spatial.hpp"
+#include "Modules/Audio/WavStream/wav_stream.hpp"
 #include "Modules/Backends/DUMB/controls.hpp"
 #include "Modules/Backends/DUMB/dumb_console.hpp"
 #include "Modules/Backends/DUMB/dumb_controls_internal.hpp"

@@ -8,7 +8,8 @@ stream stores one block, regardless of track length. Build with
 ## Start a track
 
 The [example](../../../Examples/audio_music/main.cpp) uses a small memory
-fixture to demonstrate an intro, loop and outro. For a file or decoder,
+fixture to demonstrate an intro, loop and outro. For WAV files use
+[Audio/WavStream](../WavStream/README.md). For other formats,
 supply a reader that returns samples at the device rate. For example, if
 the intro lasts one second and the loop ends at five seconds at 48 kHz,
 use the following setup with a track at least five seconds long.

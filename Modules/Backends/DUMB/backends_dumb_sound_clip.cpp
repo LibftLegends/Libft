@@ -1,5 +1,6 @@
 #include "sound_clip.hpp"
 #include "wav_test_hooks.hpp"
+#include "wav_internal.hpp"
 #include "../../Memory/CMA/CMA.hpp"
 #include "../../System/Compatebility/compatebility_internal.hpp"
 #include "sound_device.hpp"
@@ -36,9 +37,9 @@ static int32_t create_recursive_mutex(pt_recursive_mutex **mutex_pointer)
     return (FT_ERR_SUCCESS);
 }
 
-static uint32_t destroy_recursive_mutex(pt_recursive_mutex **mutex_pointer)
+static int32_t destroy_recursive_mutex(pt_recursive_mutex **mutex_pointer)
 {
-    uint32_t destroy_error;
+    int32_t destroy_error;
 
     if (mutex_pointer == ft_nullptr || *mutex_pointer == ft_nullptr)
         return (FT_ERR_SUCCESS);
@@ -123,7 +124,7 @@ int32_t ft_sound_clip::initialize(void)
 int32_t ft_sound_clip::initialize(const ft_sound_clip &other)
 {
     int32_t lock_error;
-    uint32_t destroy_error;
+    int32_t destroy_error;
     pt_recursive_mutex *first_mutex;
     pt_recursive_mutex *second_mutex;
 
@@ -209,7 +210,7 @@ int32_t ft_sound_clip::destroy(void)
     if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED
         || this->_initialised_state == FT_CLASS_STATE_DESTROYED)
         return (FT_ERR_SUCCESS);
-    const uint32_t disable_error = this->disable_thread_safety();
+    const int32_t disable_error = this->disable_thread_safety();
     this->release_samples();
     delete this->_spec;
     this->_spec = ft_nullptr;
@@ -243,7 +244,7 @@ int32_t ft_sound_clip::move(ft_sound_clip &other)
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        const uint32_t disable_error = this->disable_thread_safety();
+        const int32_t disable_error = this->disable_thread_safety();
         if (disable_error != FT_ERR_SUCCESS)
         {
             (void)this->destroy();
@@ -299,14 +300,6 @@ int32_t ft_sound_clip::teardown_thread_safety(void) noexcept
     return (destroy_recursive_mutex(&this->_mutex));
 }
 
-struct dumb_wav_payload
-{
-    int32_t sample_rate;
-    int32_t channels;
-    ft_size_t sample_offset;
-    ft_size_t sample_size;
-};
-
 static uint32_t dumb_wav_read_u16(const uint8_t *bytes)
 {
     return (static_cast<uint32_t>(bytes[0])
@@ -318,8 +311,8 @@ static uint32_t dumb_wav_read_u32(const uint8_t *bytes)
     return (dumb_wav_read_u16(bytes) | (dumb_wav_read_u16(bytes + 2) << 16U));
 }
 
-static ft_bool dumb_wav_read_at(FILE *file, ft_size_t &position,
-    ft_size_t offset, uint8_t *bytes, ft_size_t count)
+ft_bool dumb_wav_read_at(FILE *file, ft_size_t &position,
+    ft_size_t offset, uint8_t *bytes, ft_size_t count) noexcept
 {
 #ifdef LIBFT_TEST_BUILD
     auto *trace = wav_trace::active;
@@ -410,6 +403,49 @@ static int32_t dumb_wav_find_payload(FILE *file, ft_size_t size,
     return (FT_ERR_SUCCESS);
 }
 
+int32_t dumb_wav_open(const char *path, FILE *&file, ft_size_t &position,
+    dumb_wav_payload &payload) noexcept
+{
+    file = nullptr;
+    position = 0U;
+    payload = {};
+    if (!path)
+        return (FT_ERR_IO);
+#ifdef LIBFT_TEST_BUILD
+    if (wav_trace::active)
+        ++wav_trace::active->opens;
+#endif
+    file = std::fopen(path, "rb");
+    if (!file)
+        return (FT_ERR_IO);
+#ifdef LIBFT_TEST_BUILD
+    if (wav_trace::active && wav_trace::active->size_error != FT_ERR_SUCCESS)
+        return (wav_trace::active->size_error);
+#endif
+    ft_size_t size = 0U;
+    const int32_t status = cmp_file_stream_size(file, &size);
+
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    return (dumb_wav_find_payload(file, size, position, payload));
+}
+
+int32_t dumb_wav_close(FILE *file) noexcept
+{
+    int32_t status = std::fclose(file);
+#ifdef LIBFT_TEST_BUILD
+    if (wav_trace::active)
+    {
+        ++wav_trace::active->closes;
+        if (wav_trace::active->reject_close)
+            status = -1;
+    }
+#endif
+    if (status != 0)
+        return (FT_ERR_IO);
+    return (FT_ERR_SUCCESS);
+}
+
 int32_t ft_sound_clip::load_wav(const char *file_path)
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_sound_clip::load_wav");
@@ -417,34 +453,12 @@ int32_t ft_sound_clip::load_wav(const char *file_path)
     if (lock_error != FT_ERR_SUCCESS)
         return (lock_error);
 
-    FILE *file = ft_nullptr;
-    if (file_path != ft_nullptr)
-    {
-#ifdef LIBFT_TEST_BUILD
-        if (wav_trace::active)
-            ++wav_trace::active->opens;
-#endif
-        file = std::fopen(file_path, "rb");
-    }
-    if (file == ft_nullptr)
-    {
-        (void)pt_recursive_mutex_unlock_if_not_null(this->_mutex);
-        return (FT_ERR_IO);
-    }
-
-    ft_size_t size = 0;
-    ft_size_t position = 0;
+    FILE *file = nullptr;
+    ft_size_t position = 0U;
     dumb_wav_payload payload{};
     uint8_t *samples = ft_nullptr;
-    int32_t result;
-#ifdef LIBFT_TEST_BUILD
-    if (wav_trace::active && wav_trace::active->size_error != FT_ERR_SUCCESS)
-        result = wav_trace::active->size_error;
-    else
-#endif
-        result = cmp_file_stream_size(file, &size);
-    if (result == FT_ERR_SUCCESS)
-        result = dumb_wav_find_payload(file, size, position, payload);
+    int32_t result = dumb_wav_open(file_path, file, position, payload);
+
     if (result == FT_ERR_SUCCESS && payload.sample_size != 0U)
     {
         if (payload.sample_size > static_cast<ft_size_t>(std::numeric_limits<std::ptrdiff_t>::max()))
@@ -459,16 +473,7 @@ int32_t ft_sound_clip::load_wav(const char *file_path)
                 result = FT_ERR_IO;
         }
     }
-    int32_t close_result = std::fclose(file);
-#ifdef LIBFT_TEST_BUILD
-    if (wav_trace::active)
-    {
-        ++wav_trace::active->closes;
-        if (wav_trace::active->reject_close)
-            close_result = -1;
-    }
-#endif
-    if (close_result != 0 && result == FT_ERR_SUCCESS)
+    if (file && dumb_wav_close(file) != FT_ERR_SUCCESS && result == FT_ERR_SUCCESS)
         result = FT_ERR_IO;
     if (result == FT_ERR_SUCCESS)
     {

@@ -10,6 +10,13 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Audio/Device/device.hpp",
+    "Modules/Audio/Effects/effects.hpp",
+    "Modules/Audio/Mixer/mixer.hpp",
+    "Modules/Audio/Music/music.hpp",
+    "Modules/Audio/Sound/sound.hpp",
+    "Modules/Audio/Spatial/spatial.hpp",
+    "Modules/Audio/WavStream/wav_stream.hpp",
     "Modules/Core/Errno/errno_lifecycle.hpp",
     "Modules/Concurrency/PThread/recursive_mutex_helpers.hpp",
     "Modules/Core/CPP_class/class_string.hpp",
@@ -22,6 +29,8 @@ PUBLIC = [
     "Modules/IO/File/file_utils.hpp",
 ]
 PRIVATE = [
+    "Modules/Audio/Mixer/audio_storage_internal.hpp",
+    "Modules/Backends/DUMB/wav_internal.hpp",
     "Modules/Core/Errno/errno_internal.hpp",
     "Modules/Concurrency/PThread/pthread_internal.hpp",
 ]

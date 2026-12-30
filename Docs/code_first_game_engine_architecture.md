@@ -72,6 +72,7 @@ Audio/Sound -> Audio/Mixer, Backends/DUMB
 Audio/Spatial -> Audio/Mixer
 Audio/Effects -> Audio/Mixer
 Audio/Music -> Audio/Mixer
+Audio/WavStream -> Audio/Music, Backends/DUMB
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
@@ -112,7 +113,7 @@ not a request to create empty directories.
 | Engine | Core, Scene, Entity, Transform, Input, Event, Resource, Prefab, Simulation | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
 | Graphics | Renderer, Render2D, Render3D, Camera, Shader, Texture, Material, Mesh, Lighting, Shadow, Particle, Animation, PostProcessing | Drawing, views, geometry, animation and effects across supported backends |
 | UI | Layout, Widget, Font, Theme, Menu, Accessibility | Responsive sizing, controls, text measurement, styling, focus and navigation |
-| Audio | Device, Mixer, Sound, Music, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
+| Audio | Device, Mixer, Sound, Music, WavStream, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
 | Input (possible future parent) | Keyboard, Mouse, Controller, Touch | Feed device events into Engine/Input. Preserve the existing action API if device handling grows into a separate parent. |
 | Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition | Broad phase, collision queries, movement and resolution |
 | Game | Character, Inventory, Equipment, Crafting, Economy, Combat, Skill, Effect, Quest, Dialogue, Achievement, Progression, World, Save | Reusable game rules, including optional RPG systems |
@@ -409,6 +410,7 @@ make Audio/Sound
 make Audio/Spatial
 make Audio/Effects
 make Audio/Music
+make Audio/WavStream
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
@@ -419,6 +421,7 @@ make test-Audio-Sound
 make test-Audio-Spatial
 make test-Audio-Effects
 make test-Audio-Music
+make test-Audio-WavStream
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -819,6 +822,9 @@ listener without any graphics or sound device dependency.
 from a game-owned source on the control thread. A failed read leaves the
 current mix and playback position unchanged. The [example](../Examples/audio_music/main.cpp)
 plays an intro, repeats a range and continues into an outro.
+[Audio/WavStream](../Modules/Audio/WavStream/README.md) supplies the optional
+file reader. It shares WAV validation with short effects and reads only
+the requested sample ranges.
 
 ### Audio effects
 
