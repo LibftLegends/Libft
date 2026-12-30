@@ -572,6 +572,14 @@ jobs:
           ./build/animation-example
           ./build/animation-reference
 
+      - name: Install and relocate the animation and Beacon Vault kits
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font File RNG Observability
+          python3 -B Test/Reference/test_install_engine_kit.py
+          python3 -B Test/Reference/test_engine_package.py
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

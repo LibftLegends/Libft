@@ -847,9 +847,12 @@ compares the gameplay frame before saving and after loading.
    and installed public headers. The [Beacon Vault build](../Examples/beacon_vault/README.md)
    now compiles with narrow public lifecycle and mutex headers. The
    [header tests](../Test/Reference/test_engine_public_headers.py) check
-   the private guards and public includes. The [package check](../Test/Reference/test_engine_package.py)
-   stages a public kit in a temporary directory, builds the headless game
-   and plays both routes. A general installer is still open.
+   the private guards and public includes. The [kit installer](../tools/install_engine_kit.py)
+   discovers public dependencies with the consumer compiler and records
+   relative paths in `kit.json`. The [package check](../Test/Reference/test_engine_package.py)
+   moves two independent kits before compiling their consumers, runs both
+   Vault routes and verifies every frame of the fox animation. Repeat this
+   check on each target toolchain before distributing its archives.
 
 Keep hardware checks open when only headless or virtual display runs are
 available. Rerun affected checks after changing a backend or target device.

@@ -7,7 +7,7 @@
 #include "../../Core/Errno/errno.hpp"
 #include "../../Core/Basic/basic.hpp"
 #include "../../Concurrency/PThread/recursive_mutex.hpp"
-#include "../../Concurrency/PThread/pthread_internal.hpp"
+#include "../../Concurrency/PThread/pthread.hpp"
 #include "../../Concurrency/PThread/mutex.hpp"
 #include <stdint.h>
 

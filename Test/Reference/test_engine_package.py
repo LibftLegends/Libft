@@ -1,11 +1,13 @@
-"""Build the headless Vault in a fresh directory with an explicit public kit."""
+"""Install, relocate and run two independent public engine kits."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -16,6 +18,7 @@ HEADERS = {
     "Core/CPP_class": "class_string",
     "Core/Errno": "errno errno_lifecycle",
     "Core/Template": "constructor map move pair pointer_allocation shared_ptr vector",
+    "Engine/Input": "input",
     "Engine/Simulation": "simulation",
     "Engine/Transform": "transform",
     "Game/Inventory": "inventory item",
@@ -45,22 +48,31 @@ def stage(directory, relative):
     return relative
 
 
-def verify(directory, suffix):
-    for group, names in HEADERS.items():
-        for name in names.split():
-            stage(directory, f"Modules/{group}/{name}.hpp")
-    for header in ("vault", "view"):
-        stage(directory, f"Examples/beacon_vault/{header}.hpp")
-    sources = [stage(directory, f"Examples/beacon_vault/{name}.cpp")
-               for name in ("main", "vault", "save", "view")]
-    archives = [stage(directory, f"{name}{suffix}.a") for name in ARCHIVES]
+def install(work, suffix, arguments, expected_headers, expected_archives):
+    work.mkdir()
+    directory = work / "initial kit"
+    subprocess.run([sys.executable, "-B", ROOT / "tools/install_engine_kit.py",
+                    directory, *arguments, "--suffix", suffix],
+                   cwd=work, check=True, timeout=240)
+    directory = directory.rename(work / "relocated kit")
+    manifest = json.loads((directory / "kit.json").read_text(encoding="utf-8"))
+    archives = [f"{name}{suffix}.a" for name in expected_archives]
+    if manifest != {"compile_flags": [], "headers": sorted(expected_headers), "archives": archives}:
+        raise AssertionError(manifest)
+    actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file()}
+    if actual != set(expected_headers) | set(archives) | {"kit.json"}:
+        raise AssertionError(actual)
+    return directory, manifest["archives"]
+
+
+def run_example(directory, sources, archives, expected):
     compiler = shlex.split(os.environ.get("CXX", "g++"))
     libraries = ["-pthread", "-lz"]
     if os.name == "nt":
         libraries.extend(["-lws2_32", "-lgdi32", "-lwinmm", "-ldbghelp", "-lopengl32"])
     else:
         libraries.append("-ldl")
-    program = directory / ("vault.exe" if os.name == "nt" else "vault")
+    program = directory / ("demo.exe" if os.name == "nt" else "demo")
     env = os.environ.copy()
     for name in ("CPATH", "CPLUS_INCLUDE_PATH", "C_INCLUDE_PATH"):
         env.pop(name, None)
@@ -69,9 +81,34 @@ def verify(directory, suffix):
                    cwd=directory, env=env, check=True, timeout=300)
     result = subprocess.run([program], cwd=directory, check=True, timeout=120,
                             stdout=subprocess.PIPE, text=True)
-    if result.stdout.strip() != "Both routes passed.":
+    if result.stdout.strip() != expected:
         raise AssertionError(result.stdout)
     print(result.stdout.strip())
+
+
+def verify_vault(work, suffix):
+    arguments = ["Graphics/Render3D", "Physics/Character", "Game/Inventory",
+                 "Engine/Input", "UI/Font", "--library", "File", "--library", "RNG",
+                 "--library", "Observability", "--header", "Modules/IO/File/file_utils.hpp"]
+    headers = [f"Modules/{group}/{name}.hpp" for group, names in HEADERS.items()
+               for name in names.split()]
+    directory, archives = install(work, suffix, arguments, headers, ARCHIVES)
+    for header in ("vault", "view"):
+        stage(directory, f"Examples/beacon_vault/{header}.hpp")
+    sources = [stage(directory, f"Examples/beacon_vault/{name}.cpp")
+               for name in ("main", "vault", "save", "view")]
+    run_example(directory, sources, archives, "Both routes passed.")
+
+
+def verify_fox(work, suffix):
+    headers = ["Modules/Core/Errno/errno.hpp", "Modules/Graphics/Animation/animation.hpp",
+               "Modules/Graphics/Render2D/render2d.hpp", "Modules/Graphics/Renderer/renderer.hpp"]
+    directory, archives = install(work, suffix, ["Graphics/Animation", "Graphics/Animation"],
+                                  headers, ["build/features/Graphics/Animation"])
+    for header in ("fox", "valley"):
+        stage(directory, f"Examples/graphics_animation/{header}.hpp")
+    sources = [stage(directory, "Examples/graphics_animation/main.cpp")]
+    run_example(directory, sources, archives, "Verified 120 frames of run, jump and return to run.")
 
 
 if __name__ == "__main__":
@@ -80,5 +117,6 @@ if __name__ == "__main__":
     suffix = parser.parse_args().suffix
     if any(not (char.isalnum() or char in "_-") for char in suffix):
         parser.error("invalid archive suffix")
-    with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix="vault kit ") as work:
-        verify(Path(work), suffix)
+    with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix="engine kits ") as work:
+        verify_vault(Path(work) / "vault", suffix)
+        verify_fox(Path(work) / "fox", suffix)

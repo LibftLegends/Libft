@@ -141,6 +141,30 @@ g++ -std=c++17 -DLIBFT_INTERNAL_HEADERS Examples/crafting/main.cpp build/feature
 `serialize_inventory`, `serialize_equipment`, `serialize_quest` and their
 corresponding `deserialize_*` functions.
 
+## Standalone engine kits
+
+Build a selected feature and copy its archive and public headers into a new
+directory. For example, from the Libft root on Linux run
+
+```sh
+make Graphics/Animation
+python3 -B tools/install_engine_kit.py build/fox-kit Graphics/Animation
+```
+
+Add the kit root to the compiler include path and include
+`<Modules/Graphics/Animation/animation.hpp>`. Apply the `compile_flags`
+from the manifest when compiling (Voxel requires
+`-DGAME_USE_VOXEL_REGION_BACKEND=1`). Link the archives listed in
+`kit.json` in order, followed by platform libraries. All paths in the manifest
+are relative to the kit root. The kit can move as a unit. The installer refuses
+existing destinations.
+
+Use a GCC-compatible C++17 compiler (`CXX`) matching the target build. The
+installer uses its dependency output to follow active includes. Rebuild and
+reinstall for a different platform or ABI. The kit does not bundle system
+libraries, example sources or assets. See the [Beacon Vault instructions](Examples/beacon_vault/README.md#public-package-check)
+for multiple features and additional foundation libraries.
+
 ## Source families
 
 Browse the [family index](Modules/README.md) or start with the

@@ -32,18 +32,31 @@ nice -n 15 g++ -std=c++17 -Wall -Wextra -Werror -O2 \
 
 ## Public package check
 
-Stage a temporary kit containing only the listed public headers, the game
-sources and selected archives. The test compiles the save and view sources
-and plays both headless routes without a display. It intentionally retains
-the relative `Modules` and `Examples` layout. This checks one consumer and
-does not install a system-wide SDK.
+Build the headless Vault dependencies and install them in a new directory.
+The save source includes the file utilities directly, so request that
+header along with the additional foundation archives.
 
 ```sh
 make -j1 Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font File RNG Observability
-python3 -B Test/Reference/test_engine_package.py
+python3 -B tools/install_engine_kit.py build/vault-kit \
+    Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font \
+    --library File --library RNG --library Observability --header Modules/IO/File/file_utils.hpp
 ```
 
-Pass `--suffix` to match a nondefault `LIBFT_ARCHIVE_SUFFIX`.
+The installer puts foundation archives first, then feature archives in request
+order. It preserves the first occurrence of each target. Pass `--suffix` to
+match a nondefault `LIBFT_ARCHIVE_SUFFIX` for both installation and testing.
+
+The independent package test creates fresh kits, relocates them and adds
+the example sources under `Examples` so their relative includes still work.
+It compiles the Vault save and view sources, plays both headless routes and
+checks the fox animation with its own smaller kit.
+
+```sh
+make Graphics/Animation
+python3 -B Test/Reference/test_install_engine_kit.py
+python3 -B Test/Reference/test_engine_package.py
+```
 
 ## Verification
 

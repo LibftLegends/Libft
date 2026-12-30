@@ -1,7 +1,7 @@
 #ifndef VOXEL_LIFECYCLE_GUARD_HPP
 # define VOXEL_LIFECYCLE_GUARD_HPP
 
-#include "../../Core/Errno/errno_internal.hpp"
+#include "../../Core/Errno/errno_lifecycle.hpp"
 
 class voxel_lifecycle_guard
 {

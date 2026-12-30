@@ -2,7 +2,7 @@
 #define FT_BIG_NUMBER_HPP
 
 #include "../Basic/basic.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Errno/errno_lifecycle.hpp"
 #include "../../Concurrency/PThread/recursive_mutex.hpp"
 
 class ft_big_number_proxy;

@@ -4,12 +4,12 @@
 #include "constructor.hpp"
 #include "../../Memory/CMA/CMA.hpp"
 #include "../Errno/errno.hpp"
-#include "../Errno/errno_internal.hpp"
+#include "../Errno/errno_lifecycle.hpp"
 #include "../Basic/class_nullptr.hpp"
 #include "../Basic/limits.hpp"
 #include "../../Concurrency/PThread/mutex.hpp"
 #include "../../Concurrency/PThread/recursive_mutex.hpp"
-#include "../../Concurrency/PThread/pthread_internal.hpp"
+#include "../../Concurrency/PThread/recursive_mutex_helpers.hpp"
 #include <cstddef>
 #include <functional>
 #include <memory>
