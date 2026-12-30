@@ -2,6 +2,7 @@
 #include "../../Modules/Backends/DUMB/sound_device.hpp"
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <cstdio>
 #include <thread>
 
@@ -91,7 +92,20 @@ struct threaded_backend : ft_sound_device
 };
 }
 
-int main()
+static int32_t submit_block(ft_audio_device &device, ft_audio_mixer &mixer,
+    uint32_t count, ft_bool processed)
+{
+    if (!processed)
+        return (device.submit(mixer, count));
+    int16_t block[2048] = {};
+    if (count > 1024U || mixer.mix(block, count * 2U) != FT_ERR_SUCCESS)
+        return (FT_ERR_INVALID_ARGUMENT);
+    const int32_t status = device.submit_pcm({block, count * 2U});
+    std::memset(block, 0, sizeof(block));
+    return (status);
+}
+
+static int32_t run_stream(ft_bool processed)
 {
     int16_t samples[PERIOD * 2U] = {};
     threaded_backend backend;
@@ -109,7 +123,7 @@ int main()
     }
     if (backend.initialize() || mixer.initialize()
         || mixer.play(1U, {samples, PERIOD * 2U}, 1000U, FT_TRUE)
-        || first.initialize(backend, 48000, 256) || first.submit(mixer, 1024U)
+        || first.initialize(backend, 48000, 256) || submit_block(first, mixer, 1024U, processed)
         || first.start() || device.move(first))
         return (1);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -121,7 +135,7 @@ int main()
             count = TOTAL - sent;
         if (count && device.queued_frames() <= FT_AUDIO_QUEUE_FRAMES - count)
         {
-            if (device.submit(mixer, count) != FT_ERR_SUCCESS)
+            if (submit_block(device, mixer, count, processed) != FT_ERR_SUCCESS)
                 return (2);
             sent += count;
         }
@@ -130,6 +144,13 @@ int main()
     }
     if (device.stop() || sent != TOTAL || backend.received != TOTAL)
         return (3);
-    std::puts("1048576 stereo frames verified across concurrent refills.");
+    return (0);
+}
+
+int main()
+{
+    if (run_stream(FT_FALSE) || run_stream(FT_TRUE))
+        return (1);
+    std::puts("1048576 stereo frames verified per submission path across concurrent refills.");
     return (0);
 }

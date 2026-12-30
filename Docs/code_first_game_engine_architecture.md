@@ -811,7 +811,8 @@ listener without any graphics or sound device dependency.
 
 [Audio/Device](../Modules/Audio/Device/README.md) connects Audio/Mixer to
 the DUMB streaming callback. One control thread produces complete stereo
-frames. The callback drains a bounded queue and fills shortages with silence.
+frames from the mixer or copies already processed PCM blocks. The callback
+drains a bounded queue and fills shortages with silence.
 The [silent example](../Examples/audio_device/main.cpp) checks startup,
 refill and restart. Audible quality and latency require target hardware.
 

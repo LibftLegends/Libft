@@ -1,8 +1,9 @@
 # Audio/Device
 
 Use [ft_audio_device](device.hpp) to play [Audio/Mixer](../Mixer/README.md)
-output through the default DUMB sound backend. All counts here are stereo
-frames. One frame contains two signed 16-bit samples (four bytes).
+output or already processed samples through the default DUMB sound backend.
+Queue sizes are stereo frames. One frame contains two signed 16-bit samples
+(four bytes). A PCM view counts individual samples.
 
 ## Feed the output
 
@@ -36,6 +37,34 @@ Call `refill_output` regularly from the control thread. At 48 kHz, 2048 frames
 hold about 43 ms of audio. A larger fill target tolerates slower updates but
 delays the effect of new controls. The period is a backend request. Actual
 callback sizes can differ. Use PCM at the output rate. There is no resampling.
+
+## Submit a processed buffer
+
+Use `device.submit_pcm({samples, count})` when you need to process a mixer
+buffer before playback. For example, reserve space for a 256-frame block
+by checking the queue on the single control thread before advancing the mixer.
+
+```cpp
+int32_t refill_processed(ft_audio_device &device, ft_audio_mixer &mixer)
+{
+    if (device.queued_frames() > FT_AUDIO_QUEUE_FRAMES - 256U)
+        return (FT_ERR_FULL);
+    int16_t block[512] = {};
+    const int32_t status = mixer.mix(block, 512U);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    // Apply game effects to block here.
+    return (device.submit_pcm({block, 512U}));
+}
+```
+
+With a single producer, the callback can only increase the available space.
+Both submission methods append in order. A successful PCM submission copies
+the complete block. Reuse it immediately. On `FT_ERR_FULL`, retry the same
+block after space is available. The device never accepts part of a block.
+An odd sample count or a null pointer with nonzero count returns
+`FT_ERR_INVALID_ARGUMENT`. Zero samples is a no-op. A block larger than the
+queue returns `FT_ERR_OUT_OF_RANGE`.
 
 ## Queue and lifecycle
 
@@ -78,5 +107,6 @@ The [silent example](../../../Examples/audio_device/main.cpp) opens the default
 output once, then starts, stops and restarts the stream.
 The Linux CI check selects an ALSA null sink for this process only. The
 [concurrent test](../../../Test/Reference/test_audio_device.cpp) verifies
-1,048,576 stereo frames against an independent sequence without hardware.
+1,048,576 stereo frames per submission path against an independent sequence
+without hardware.
 Windows tests also exercise WinMM completion events and submission failures.

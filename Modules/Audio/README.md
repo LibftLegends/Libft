@@ -8,8 +8,8 @@ active effects alive during reloads. It can convert sample rates on load.
 Build with `make Audio/Sound` and run
 `make test-Audio-Sound`.
 
-[Audio/Device](Device/README.md) queues mixer output for the platform audio
-callback. Build with `make Audio/Device` and run `make test-Audio-Device`.
+[Audio/Device](Device/README.md) queues mixer output or processed PCM for the
+platform audio callback. Build with `make Audio/Device` and run `make test-Audio-Device`.
 
 [Audio/Mixer](Mixer/README.md) combines short stereo effects into signed
 16-bit PCM with independent volume and stereo fades. Build it with `make Audio/Mixer` and run `make test-Audio-Mixer`.

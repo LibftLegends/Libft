@@ -20,8 +20,15 @@ int main()
     uint32_t pass = 0U;
     while (pass < 2U)
     {
-        if (device.submit(mixer, FT_AUDIO_QUEUE_FRAMES) != FT_ERR_SUCCESS
-            || device.start() != FT_ERR_SUCCESS)
+        int32_t queued;
+        if (!pass)
+            queued = device.submit(mixer, FT_AUDIO_QUEUE_FRAMES);
+        else
+        {
+            static constexpr int16_t silence[FT_AUDIO_QUEUE_FRAMES * 2U] = {};
+            queued = device.submit_pcm({silence, FT_AUDIO_QUEUE_FRAMES * 2U});
+        }
+        if (queued != FT_ERR_SUCCESS || device.start() != FT_ERR_SUCCESS)
             return (3);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
         while (device.queued_frames() != 0U)

@@ -137,26 +137,56 @@ uint32_t ft_audio_device::queued_frames() const noexcept
     return (written - this->_stream->read.load(std::memory_order_acquire));
 }
 
-int32_t ft_audio_device::submit(ft_audio_mixer &mixer, uint32_t frames) noexcept
+// The producer publishes both pieces of a wrapped write together.
+template <typename Writer>
+static int32_t queue_frames(ft_audio_stream &stream, uint32_t queued, uint32_t frames,
+    Writer write_samples) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_audio_device::submit");
     if (frames > FT_AUDIO_QUEUE_FRAMES)
         return (FT_ERR_OUT_OF_RANGE);
-    if (frames > FT_AUDIO_QUEUE_FRAMES - this->queued_frames())
+    if (frames > FT_AUDIO_QUEUE_FRAMES - queued)
         return (FT_ERR_FULL);
-    ft_audio_stream &stream = *this->_stream;
     const uint32_t written = stream.written.load(std::memory_order_relaxed);
     const uint32_t offset = written % FT_AUDIO_QUEUE_FRAMES;
     uint32_t first = FT_AUDIO_QUEUE_FRAMES - offset;
 
     if (first > frames)
         first = frames;
-    int32_t status = mixer.mix(stream.samples + offset * 2U, first * 2U);
+    int32_t status = write_samples(stream.samples + offset * 2U, first * 2U);
     if (status == FT_ERR_SUCCESS && frames > first)
-        status = mixer.mix(stream.samples, (frames - first) * 2U);
+        status = write_samples(stream.samples, (frames - first) * 2U);
     if (status == FT_ERR_SUCCESS)
         stream.written.store(written + frames, std::memory_order_release);
     return (status);
+}
+
+int32_t ft_audio_device::submit(ft_audio_mixer &mixer, uint32_t frames) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_audio_device::submit");
+    return (queue_frames(*this->_stream, this->queued_frames(), frames,
+        [&mixer](int16_t *output, uint32_t count) noexcept
+        {
+            return (mixer.mix(output, count));
+        }));
+}
+
+int32_t ft_audio_device::submit_pcm(ft_pcm_view stereo) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_audio_device::submit_pcm");
+    if (!stereo.count)
+        return (FT_ERR_SUCCESS);
+    if (!stereo.samples || stereo.count % 2U)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (stereo.count > FT_AUDIO_QUEUE_FRAMES * 2U)
+        return (FT_ERR_OUT_OF_RANGE);
+    const uint32_t frames = static_cast<uint32_t>(stereo.count / 2U);
+    return (queue_frames(*this->_stream, this->queued_frames(), frames,
+        [&stereo](int16_t *output, uint32_t count) noexcept
+        {
+            std::memcpy(output, stereo.samples, count * sizeof(int16_t));
+            stereo.samples += count;
+            return (FT_ERR_SUCCESS);
+        }));
 }
 
 int32_t ft_audio_device::start() noexcept

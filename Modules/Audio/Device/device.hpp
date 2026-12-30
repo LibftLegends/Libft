@@ -34,6 +34,7 @@ class ft_audio_device
         int32_t destroy() noexcept;
         int32_t move(ft_audio_device &other) noexcept;
         int32_t submit(ft_audio_mixer &mixer, uint32_t frames) noexcept;
+        int32_t submit_pcm(ft_pcm_view stereo) noexcept;
         int32_t start() noexcept;
         int32_t stop() noexcept;
         uint32_t queued_frames() const noexcept;
