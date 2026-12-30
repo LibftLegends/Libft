@@ -247,8 +247,12 @@ Modules/Numerics/RNG/rng_internal.hpp
 Modules/Numerics/RNG/rng_stream.hpp
 Modules/Physics/Character/character.hpp
 Modules/Physics/Collision/collision.hpp
+Modules/Physics/Constraint/constraint.hpp
 Modules/Physics/Raycast/raycast.hpp
 Modules/Physics/RigidBody/rigid_body.hpp
+Modules/Physics/SpatialPartition/spatial_partition.hpp
+Modules/Physics/Trigger/trigger.hpp
+Modules/Physics/World/world.hpp
 Modules/Security/Encryption/encryption.hpp
 Modules/Security/Encryption/encryption_aead_context.hpp
 Modules/Security/Encryption/encryption_internal.hpp

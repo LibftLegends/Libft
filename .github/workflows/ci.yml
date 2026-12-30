@@ -713,6 +713,23 @@ jobs:
               build/features/Physics/{Raycast,RigidBody}.a -pthread -lz -ldl -o build/physics-queries
           build/physics-queries
 
+      - name: Compare physics simulation and trigger events with independent references
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Physics/SpatialPartition Physics/Constraint Physics/World Physics/Trigger
+          check_physics() {
+              local name="$1"
+              shift
+              g++ -std=c++17 -Wall -Wextra -Werror "Test/Reference/test_physics_${name}.cpp" \
+                  "$@" -pthread -lz -ldl -o "build/physics-${name}"
+              "build/physics-${name}"
+          }
+          check_physics partition build/features/Physics/SpatialPartition.a
+          check_physics constraints build/features/Physics/Constraint.a
+          check_physics world build/features/Physics/World.a
+          check_physics triggers build/features/Physics/{World,Trigger}.a
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

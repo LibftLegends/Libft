@@ -66,6 +66,8 @@ Game/Crafting -> Game/Inventory
 Physics/Character -> Physics/Collision
 Physics/Raycast -> Physics/Collision
 Physics/RigidBody -> Physics/Collision
+Physics/World -> Physics/Constraint -> Physics/RigidBody
+Physics/Trigger -> Physics/SpatialPartition -> Physics/Collision
 UI/Accessibility -> UI/Menu + UI/Theme
 UI/Menu -> UI/Widget -> UI/Layout
 UI/Theme -> UI/Widget + UI/Font
@@ -120,7 +122,7 @@ not a request to create empty directories.
 | UI | Layout, Widget, Font, Theme, Menu, Accessibility | Responsive sizing, controls, text measurement, styling, focus and navigation |
 | Audio | Device, Mixer, Sound, Music, WavStream, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
 | Input (possible future parent) | Keyboard, Mouse, Controller, Touch | Feed device events into Engine/Input. Preserve the existing action API if device handling grows into a separate parent. |
-| Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition | Broad phase, collision queries, movement and resolution |
+| Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition, World, Trigger | Broad phase, collision queries, movement and resolution |
 | Game | Character, Inventory, Equipment, Crafting, Economy, Combat, Skill, Effect, Quest, Dialogue, Achievement, Progression, World, Save | Reusable game rules, including optional RPG systems |
 | AI | BehaviourTree, StateMachine, Pathfinding, Navigation, Perception, Decision, Steering | In-game actors and movement |
 | CardGame | Card, Deck, Board, Effect, Trigger, Turn, Replay | Card definitions, zones, choices, resolution, resource limits and match history |
@@ -936,6 +938,18 @@ adds forces, impulses, gravity and swept collision response for linear motion.
 The game supplies static obstacles and any contacts between moving bodies.
 The [reference check](../Test/Reference/test_physics_queries.cpp) compares
 box queries with discrete samples and repeated bounces with exact positions.
+
+### World simulation and overlap events
+
+[Physics/World](../Modules/Physics/World/README.md) stages moving bodies in
+caller-owned scratch storage. It applies [constraints](../Modules/Physics/Constraint/README.md),
+sweeps static walls and moving pairs, and commits one tick on success.
+The exact moving-pair search checks every pair. Use small active sets.
+[SpatialPartition](../Modules/Physics/SpatialPartition/README.md) provides
+a separate snapshot for proximity, box and pair queries. After each tick,
+rebuild it in stable ID order to drive [Trigger](../Modules/Physics/Trigger/README.md).
+The [integrated reference](../Test/Reference/test_physics_triggers.cpp)
+compares events with direct membership checks on every tick.
 
 ### Next acceptance work
 

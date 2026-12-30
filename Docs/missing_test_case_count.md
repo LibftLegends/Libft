@@ -1,5 +1,28 @@
 # Libft individual test case count
 
+## Physics simulation regression run, 2026-12-30
+
+Windows passed **26,864/26,864** and Ubuntu under WSL passed
+**27,451/27,451**. Both unfiltered runs included all legacy tests.
+
+The four features add **156** unique registrations over `e20798f1`,
+bringing the physics group to **252**. Each new group passed a focused
+Linux AddressSanitizer and UndefinedBehaviorSanitizer run. The records use
+caller-owned storage. Tests cover reuse, capacity failures, rollback,
+invalid input, and operation under a nonzero CMA allocation limit.
+
+| Feature | Prefix | Added | Independent comparison |
+| --- | --- | ---: | --- |
+| [SpatialPartition](../Modules/Physics/SpatialPartition/README.md) | `test_physics_spatial_partition_` | 44 | [128 rebuilds, box, sphere and pair queries](../Test/Reference/test_physics_partition.cpp) |
+| [Constraint](../Modules/Physics/Constraint/README.md) | `test_physics_constraint_` | 38 | [4,096 distance and momentum checks](../Test/Reference/test_physics_constraints.cpp) |
+| [World](../Modules/Physics/World/README.md) | `test_physics_world_` | 41 | [4,096 moving-pair impacts](../Test/Reference/test_physics_world.cpp) |
+| [Trigger](../Modules/Physics/Trigger/README.md) | `test_physics_trigger_` | 33 | [4,096 ticks and 1,105 transitions](../Test/Reference/test_physics_triggers.cpp) |
+
+The independent programs passed against selected Windows and Ubuntu archives.
+They are outside the registered count. Two distinct bounce cases initially
+shared a name in the Windows full build. The separate Windows physics run
+passed **252/252** with distinct names after the wall case was renamed.
+
 ## UI and physics regression run, 2026-12-30
 
 Windows passed **26,708/26,708** and Ubuntu under WSL passed

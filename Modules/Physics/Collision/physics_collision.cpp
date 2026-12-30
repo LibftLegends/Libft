@@ -90,15 +90,9 @@ static void merge_face(double sign, double face, double &normal, double &center)
     return ;
 }
 
-static int32_t sweep_obstacle(const ft_physics_body &body, ft_physics_vector delta,
-    const geometry_aabb3 &obstacle, ft_physics_contact &best) noexcept
+static int32_t sweep_bounds(const ft_physics_body &body, ft_physics_vector delta,
+    ft_physics_vector lower, ft_physics_vector upper, ft_physics_contact &best) noexcept
 {
-    ft_physics_vector lower;
-    ft_physics_vector upper;
-    const int32_t status = expanded_box(obstacle, body.half_extent, lower, upper);
-
-    if (status != FT_ERR_SUCCESS)
-        return (status);
     const ft_physics_vector origin = body.center;
     sweep_interval interval = {-1.0, 2.0, {}, {}};
 
@@ -142,11 +136,38 @@ int32_t physics_sweep_box(const ft_physics_body &body, ft_physics_vector displac
 
     while (index < count)
     {
-        const int32_t status = sweep_obstacle(body, displacement, obstacles[index++], best);
+        ft_physics_vector lower;
+        ft_physics_vector upper;
+        int32_t status = expanded_box(obstacles[index++], body.half_extent, lower, upper);
+        if (status == FT_ERR_SUCCESS)
+            status = sweep_bounds(body, displacement, lower, upper, best);
 
         if (status != FT_ERR_SUCCESS)
             return (status);
     }
     output = best;
     return (FT_ERR_SUCCESS);
+}
+
+int32_t physics_sweep_pair(const ft_physics_body &first, ft_physics_vector relative_motion,
+    const ft_physics_body &second, ft_physics_contact &output) noexcept
+{
+    ft_physics_contact hit;
+    int32_t status = physics_sweep_box(second, {}, nullptr, 0U, hit);
+    if (status == FT_ERR_SUCCESS)
+        status = physics_sweep_box(first, relative_motion, nullptr, 0U, hit);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    const ft_physics_vector extent = {first.half_extent.x + second.half_extent.x,
+        first.half_extent.y + second.half_extent.y, first.half_extent.z + second.half_extent.z};
+    const ft_physics_vector center = second.center;
+    const ft_physics_vector low = {center.x - extent.x, center.y - extent.y, center.z - extent.z};
+    const ft_physics_vector high = {center.x + extent.x, center.y + extent.y, center.z + extent.z};
+
+    if (!finite_vector(low) || !finite_vector(high))
+        return (FT_ERR_OUT_OF_RANGE);
+    status = sweep_bounds(first, relative_motion, low, high, hit);
+    if (status == FT_ERR_SUCCESS)
+        output = hit;
+    return (status);
 }

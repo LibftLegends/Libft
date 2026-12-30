@@ -56,6 +56,12 @@ geometry and resolves sliding along walls, floors and ceilings. Build with
 visibility. [RigidBody](Modules/Physics/RigidBody/README.md) integrates
 forces, gravity and impulses with swept collision response.
 
+[World](Modules/Physics/World/README.md) coordinates moving bodies and
+[constraints](Modules/Physics/Constraint/README.md). [SpatialPartition](Modules/Physics/SpatialPartition/README.md)
+supports proximity searches and [Trigger](Modules/Physics/Trigger/README.md)
+emits zone transitions. Build both dependency chains with
+`make Physics/World Physics/Trigger`.
+
 ## Graphics
 
 [Graphics/Camera](Modules/Graphics/Camera/README.md) projects world points

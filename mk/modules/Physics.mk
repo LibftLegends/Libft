@@ -1,6 +1,6 @@
 Physics_TARGET := Physics.a
 Physics_DEBUG_TARGET := Physics_debug.a
-Physics_FEATURES := Physics/Collision Physics/Character Physics/Raycast Physics/RigidBody
+Physics_FEATURES := Physics/Collision Physics/Character Physics/Raycast Physics/RigidBody Physics/SpatialPartition Physics/Constraint Physics/World Physics/Trigger
 
 Physics/Collision_TESTS := test_physics_collision_
 Physics/Collision_SOURCES := physics_collision.cpp
@@ -21,6 +21,26 @@ Physics/RigidBody_TESTS := test_physics_rigid_body_
 Physics/RigidBody_DEPENDS := Physics/Collision
 Physics/RigidBody_SOURCES := physics_rigid_body.cpp
 Physics/RigidBody_HEADERS := rigid_body.hpp
+
+Physics/SpatialPartition_TESTS := test_physics_spatial_partition_
+Physics/SpatialPartition_DEPENDS := Physics/Collision
+Physics/SpatialPartition_SOURCES := physics_spatial_partition.cpp
+Physics/SpatialPartition_HEADERS := spatial_partition.hpp
+
+Physics/Constraint_TESTS := test_physics_constraint_
+Physics/Constraint_DEPENDS := Physics/RigidBody
+Physics/Constraint_SOURCES := physics_constraint.cpp
+Physics/Constraint_HEADERS := constraint.hpp
+
+Physics/World_TESTS := test_physics_world_
+Physics/World_DEPENDS := Physics/Constraint
+Physics/World_SOURCES := physics_world.cpp
+Physics/World_HEADERS := world.hpp
+
+Physics/Trigger_TESTS := test_physics_trigger_
+Physics/Trigger_DEPENDS := Physics/SpatialPartition
+Physics/Trigger_SOURCES := physics_trigger.cpp
+Physics/Trigger_HEADERS := trigger.hpp
 
 Physics_SOURCES := $(foreach group,$(Physics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Physics_HEADERS := $(foreach group,$(Physics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

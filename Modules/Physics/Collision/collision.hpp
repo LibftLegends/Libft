@@ -27,5 +27,7 @@ struct ft_physics_contact
 
 int32_t physics_sweep_box(const ft_physics_body &body, ft_physics_vector displacement,
     const geometry_aabb3 *obstacles, ft_size_t count, ft_physics_contact &output) noexcept;
+int32_t physics_sweep_pair(const ft_physics_body &first, ft_physics_vector relative_motion,
+    const ft_physics_body &second, ft_physics_contact &output) noexcept;
 
 #endif

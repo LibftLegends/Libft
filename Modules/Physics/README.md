@@ -84,3 +84,27 @@ make Physics/Raycast Physics/RigidBody
 g++ -std=c++17 Test/Reference/test_physics_queries.cpp build/features/Physics/Raycast.a build/features/Physics/RigidBody.a -pthread -lz -ldl -o build/physics-queries
 ./build/physics-queries
 ```
+
+## Simulating a scene
+
+[World](World/README.md) applies [Constraint](Constraint/README.md) springs,
+joints and ropes while advancing moving bodies against other bodies and
+static geometry. Use [SpatialPartition](SpatialPartition/README.md) to
+search a snapshot or enumerate overlapping pairs. [Trigger](Trigger/README.md)
+compares snapshot membership with the previous sample.
+
+The [scene reference](../../Test/Reference/test_physics_triggers.cpp)
+combines all four features. Run from the repository root on Linux.
+
+```sh
+make Physics/World Physics/Trigger
+g++ -std=c++17 Test/Reference/test_physics_triggers.cpp build/features/Physics/World.a build/features/Physics/Trigger.a -pthread -lz -ldl -o build/physics-triggers
+./build/physics-triggers
+```
+
+For custom loops, `physics_body_valid` checks a rigid body without changing
+it. `physics_integrate_velocity` updates velocity and consumes pending force
+without moving the center. `physics_sweep_pair` takes the first body's
+displacement minus the second's. Its hit center is in the reference frame
+where the second body stays at its starting point. The normal points
+outward from the second body. Use the fraction to advance both bodies.

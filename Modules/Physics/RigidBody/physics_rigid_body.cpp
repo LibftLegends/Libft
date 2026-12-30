@@ -7,7 +7,7 @@ static ft_bool finite_vector(ft_physics_vector value) noexcept
     return (std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z));
 }
 
-static ft_bool valid_body(const ft_rigid_body &body) noexcept
+ft_bool physics_body_valid(const ft_rigid_body &body) noexcept
 {
     const ft_physics_vector size = body.shape.half_extent;
 
@@ -20,7 +20,7 @@ static ft_bool valid_body(const ft_rigid_body &body) noexcept
 
 int32_t physics_apply_force(ft_rigid_body &body, ft_physics_vector force) noexcept
 {
-    if (!valid_body(body) || !finite_vector(force))
+    if (!physics_body_valid(body) || !finite_vector(force))
         return (FT_ERR_INVALID_ARGUMENT);
     const ft_physics_vector sum = {body.force.x + force.x, body.force.y + force.y,
         body.force.z + force.z};
@@ -33,7 +33,7 @@ int32_t physics_apply_force(ft_rigid_body &body, ft_physics_vector force) noexce
 
 int32_t physics_apply_impulse(ft_rigid_body &body, ft_physics_vector impulse) noexcept
 {
-    if (!valid_body(body) || !finite_vector(impulse))
+    if (!physics_body_valid(body) || !finite_vector(impulse))
         return (FT_ERR_INVALID_ARGUMENT);
     const ft_physics_vector velocity = {body.velocity.x + impulse.x / body.mass,
         body.velocity.y + impulse.y / body.mass, body.velocity.z + impulse.z / body.mass};
@@ -51,12 +51,11 @@ static void reflect(double normal, double restitution, double &speed) noexcept
     return ;
 }
 
-int32_t physics_step_body(ft_rigid_body &body, double seconds, ft_physics_vector gravity,
-    const geometry_aabb3 *obstacles, ft_size_t count) noexcept
+int32_t physics_integrate_velocity(ft_rigid_body &body, double seconds,
+    ft_physics_vector gravity) noexcept
 {
-    if (!valid_body(body) || !std::isfinite(seconds) || seconds <= 0.0 || !finite_vector(gravity))
+    if (!physics_body_valid(body) || !std::isfinite(seconds) || seconds <= 0.0 || !finite_vector(gravity))
         return (FT_ERR_INVALID_ARGUMENT);
-    ft_physics_body shape = body.shape;
     ft_physics_vector velocity = {
         std::fma(gravity.x + body.force.x / body.mass, seconds, body.velocity.x),
         std::fma(gravity.y + body.force.y / body.mass, seconds, body.velocity.y),
@@ -64,6 +63,20 @@ int32_t physics_step_body(ft_rigid_body &body, double seconds, ft_physics_vector
 
     if (!finite_vector(velocity))
         return (FT_ERR_OUT_OF_RANGE);
+    body.velocity = velocity;
+    body.force = {};
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t physics_step_body(ft_rigid_body &body, double seconds, ft_physics_vector gravity,
+    const geometry_aabb3 *obstacles, ft_size_t count) noexcept
+{
+    ft_rigid_body next = body;
+    const int32_t result = physics_integrate_velocity(next, seconds, gravity);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    ft_physics_body shape = body.shape;
+    ft_physics_vector velocity = next.velocity;
     uint32_t sweeps = 0U;
     while (seconds > 0.0)
     {
@@ -94,7 +107,7 @@ int32_t physics_step_body(ft_rigid_body &body, double seconds, ft_physics_vector
 int32_t physics_resolve_contact(ft_rigid_body &first, ft_rigid_body &second,
     ft_physics_vector normal) noexcept
 {
-    if (&first == &second || !valid_body(first) || !valid_body(second) || !finite_vector(normal))
+    if (&first == &second || !physics_body_valid(first) || !physics_body_valid(second) || !finite_vector(normal))
         return (FT_ERR_INVALID_ARGUMENT);
     const double length = std::hypot(normal.x, normal.y, normal.z);
     if (length <= 0.0 || !std::isfinite(length))

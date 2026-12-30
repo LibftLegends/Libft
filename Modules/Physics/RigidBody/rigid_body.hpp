@@ -12,8 +12,11 @@ struct ft_rigid_body
     double restitution = 0.0;
 };
 
+ft_bool physics_body_valid(const ft_rigid_body &body) noexcept;
 int32_t physics_apply_force(ft_rigid_body &body, ft_physics_vector force) noexcept;
 int32_t physics_apply_impulse(ft_rigid_body &body, ft_physics_vector impulse) noexcept;
+int32_t physics_integrate_velocity(ft_rigid_body &body, double seconds,
+    ft_physics_vector gravity) noexcept;
 int32_t physics_step_body(ft_rigid_body &body, double seconds, ft_physics_vector gravity,
     const geometry_aabb3 *obstacles, ft_size_t count) noexcept;
 int32_t physics_resolve_contact(ft_rigid_body &first, ft_rigid_body &second,
