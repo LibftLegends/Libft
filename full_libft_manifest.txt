@@ -99,6 +99,7 @@ Modules/Diagnostics/Observability/observability_networking_metrics.hpp
 Modules/Diagnostics/Observability/observability_task_scheduler_bridge.hpp
 Modules/Engine/Core/engine.hpp
 Modules/Engine/Entity/entity_registry.hpp
+Modules/Engine/Event/event.hpp
 Modules/Engine/Input/input.hpp
 Modules/Engine/Resource/resource.hpp
 Modules/Engine/Scene/scene.hpp

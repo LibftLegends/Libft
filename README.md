@@ -68,6 +68,10 @@ and check with `make test-Graphics-Renderer`.
 
 ## Engine
 
+[Engine/Event](Modules/Engine/Event/README.md) sends queued gameplay events
+to subscribers. The [door example](Examples/engine_event/main.cpp) connects
+two systems to the same pickup. Run `make test-Engine-Event`.
+
 [Engine/Scene](Modules/Engine/Scene/README.md) commits scene changes at a game-defined
 boundary. Try the [menu to level example](Examples/engine_scene/main.cpp)
 with `make Engine/Scene` and run `make test-Engine-Scene`.

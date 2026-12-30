@@ -102,6 +102,7 @@
 #include "Modules/Diagnostics/Observability/observability_task_scheduler_bridge.hpp"
 #include "Modules/Engine/Core/engine.hpp"
 #include "Modules/Engine/Entity/entity_registry.hpp"
+#include "Modules/Engine/Event/event.hpp"
 #include "Modules/Engine/Input/input.hpp"
 #include "Modules/Engine/Resource/resource.hpp"
 #include "Modules/Engine/Scene/scene.hpp"

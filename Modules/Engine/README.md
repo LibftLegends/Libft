@@ -16,6 +16,12 @@ checked handle while retaining ownership of stats and spatial data.
 The [example](../../Examples/engine_entity/main.cpp) reuses an actor slot
 at the end of an update. Run `make test-Engine-Entity` to check the registry.
 
+## Gameplay events
+
+[Event](Event/README.md) delivers queued gameplay events in subscription
+order. Try the [door and HUD example](../../Examples/engine_event/main.cpp)
+and run `make test-Engine-Event`.
+
 ## Scene transitions
 
 [Engine/Scene](Scene/README.md) commits scene changes at a game-defined

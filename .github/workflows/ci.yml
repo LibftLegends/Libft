@@ -557,6 +557,21 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify independent gameplay events and simulation delivery
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Engine/Event Engine/Simulation
+          ar t build/features/Engine/Event.a > build/event-members.txt
+          grep -Fxq engine_event.o build/event-members.txt
+          if grep -E '^(game_|ai_|card_game_|voxel_|engine_simulation)' build/event-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror Examples/engine_event/main.cpp \
+              build/features/Engine/Event.a build/features/Engine/Simulation.a -pthread -o build/event-example
+          ./build/event-example
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror Test/Reference/test_engine_event_queue.cpp \
+              build/features/Engine/Event.a -pthread -o build/event-model
+          ./build/event-model
+
       - name: Verify Beacon Vault replay across processes and allocation failure
         if: runner.os == 'Linux'
         shell: bash

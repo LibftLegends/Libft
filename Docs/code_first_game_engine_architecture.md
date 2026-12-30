@@ -644,7 +644,7 @@ closes each check and name its platform and revision.
 | 1–3. Index and group | The [family index](../Modules/README.md) covers 48 foundation modules and two backends. BMP and CSV have independent selectors. | On each move, compare registrations, old and new includes, archive members and clean and incremental build plans. |
 | 4. Split gameplay | Game, AI, CardGame and Voxel expose independent features. | Verify a crafting consumer excludes unrelated systems, a seeded card match replays and a voxel chunk survives saving, loading and meshing on supported targets. |
 | 5. First playable game | Lanterns shares rules between the headless pilot and a Linux window. Inspector and Scenario have separate examples. | Check physical display transitions, measure sustained play and reproduce a game failure from a saved input trace. |
-| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Run the persisted Vault replay checks and measure supported devices. Introduce systems such as Event or Prefab only for demonstrated needs. |
+| 6. Generalise from examples | Entity, Camera, Render3D, Collision and Character exist. Beacon Vault combines motion, inventory, menus and persistence. | Run the persisted Vault replay checks and measure supported devices. Introduce Prefab only for demonstrated needs. |
 | 7. Distribution | A release aggregate can exclude Development. | Package and launch a selected game outside the checkout with no development dependencies. Verify a clean build and a standalone install. |
 
 ### Phase 4 implementation
@@ -700,6 +700,14 @@ defer removals until the simulation commit phase. The
 [actor example](../Examples/engine_entity/main.cpp) keeps stats in game storage.
 Tests cover 10,000 live entities, stale references, visit rollback and event
 visibility. An independent flat table checks 100,000 seeded operations.
+
+### Gameplay events
+
+[Engine/Event](../Modules/Engine/Event/README.md) has no dependency on
+a game or the simulation controller. The [example](../Examples/engine_event/main.cpp)
+dispatches key pickups after physics and before commit. Follow-up events
+wait for the next dispatch. The game owns type IDs, subscriber lifetimes
+and any deferred state that needs to survive a checkpoint.
 
 ### Digital input
 

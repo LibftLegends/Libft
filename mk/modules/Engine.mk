@@ -1,6 +1,6 @@
 Engine_TARGET := Engine.a
 Engine_DEBUG_TARGET := Engine_debug.a
-Engine_FEATURES := Engine/Core Engine/Entity Engine/Simulation Engine/Transform Engine/Input Engine/Resource Engine/Scene
+Engine_FEATURES := Engine/Core Engine/Entity Engine/Event Engine/Simulation Engine/Transform Engine/Input Engine/Resource Engine/Scene
 
 Engine/Core_TESTS := test_engine_core_
 Engine/Core_SOURCES := engine_core.cpp
@@ -9,6 +9,10 @@ Engine/Core_HEADERS := engine.hpp
 Engine/Entity_TESTS := test_engine_entity_
 Engine/Entity_SOURCES := engine_entity.cpp
 Engine/Entity_HEADERS := entity_registry.hpp
+
+Engine/Event_TESTS := test_engine_event_
+Engine/Event_SOURCES := engine_event.cpp
+Engine/Event_HEADERS := event.hpp
 
 Engine/Simulation_TESTS := test_engine_simulation_
 Engine/Simulation_SOURCES := engine_simulation.cpp
