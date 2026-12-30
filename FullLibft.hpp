@@ -9,6 +9,7 @@
 #include "Modules/AI/Pathfinding/pathfinding.hpp"
 #include "Modules/Audio/Device/device.hpp"
 #include "Modules/Audio/Mixer/mixer.hpp"
+#include "Modules/Audio/Sound/sound.hpp"
 #include "Modules/Backends/DUMB/controls.hpp"
 #include "Modules/Backends/DUMB/dumb_console.hpp"
 #include "Modules/Backends/DUMB/dumb_controls_internal.hpp"

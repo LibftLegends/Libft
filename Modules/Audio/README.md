@@ -1,5 +1,9 @@
 # Audio
 
+[Audio/Sound](Sound/README.md) owns WAV or copied PCM samples and keeps
+active effects alive during reloads. Build with `make Audio/Sound` and run
+`make test-Audio-Sound`.
+
 [Audio/Device](Device/README.md) queues mixer output for the platform audio
 callback. Build with `make Audio/Device` and run `make test-Audio-Device`.
 

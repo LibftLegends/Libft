@@ -40,7 +40,9 @@ sample rate as the output. Decode and resample before submitting a clip.
 - Use one thread for all calls, including playback controls. For a device
   callback, submit control changes to the owning thread between buffers.
   Never mutate a mixer concurrently. The mixer does not open a sound device.
-- Choose a nonzero voice ID. Keep the samples readable and immutable while
+- Choose a nonzero voice ID. With [Audio/Sound](../Sound/README.md), the
+  mixer retains the samples automatically and may free them when a voice
+  ends. With direct `mixer.play`, keep samples readable and immutable while
   playing or paused, including after moving the mixer. A one-shot releases
   the buffer as it consumes the last frame. A looping voice keeps it until
   stopped or destroyed. Multiple voices may borrow the same samples.

@@ -557,6 +557,21 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify sound asset lifetime and selected archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/Sound
+          ar t build/features/Audio/Sound.a > build/sound-members.txt
+          grep -Fxq audio_sound.o build/sound-members.txt
+          grep -Fxq audio_mixer.o build/sound-members.txt
+          grep -Fxq backends_dumb_sound_clip.o build/sound-members.txt
+          if grep -Fxq audio_device.o build/sound-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Examples/audio_sound/main.cpp build/features/Audio/Sound.a -pthread -lasound -o build/sound-example
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_sound.cpp build/features/Audio/Sound.a -pthread -lasound -o build/sound-reference
+          ./build/sound-example
+          ./build/sound-reference
+
       - name: Verify queued audio output with an isolated ALSA null sink
         if: runner.os == 'Linux'
         shell: bash

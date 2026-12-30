@@ -1,0 +1,116 @@
+#include "test_dumb_wave_fixture.hpp"
+#include "../../Modules/Audio/Sound/sound.hpp"
+
+namespace
+{
+struct sound_allocations
+{
+    test_cma_failure_controller control{};
+
+    ~sound_allocations()
+    {
+        if (control.active)
+            (void)test_cma_failure_controller_end(control);
+        return ;
+    }
+};
+
+static constexpr int16_t DATA[] = {51, -51, 52, -52};
+
+static int32_t check_sound_failure(ft_size_t depth, ft_bool load)
+{
+    wave_file file;
+    sound_allocations scope;
+    ft_sound sound;
+    ft_audio_mixer mixer;
+    int16_t output[2] = {};
+
+    file.build(8U, 48000U);
+    FT_ASSERT_EQ(1, file.save());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(scope.control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(scope.control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.initialize(48000));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.assign({DATA, 4U}));
+    const ft_size_t before = scope.control.allocation_slots;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_fail_after(scope.control,
+        TEST_CMA_FAILURE_ALLOCATE, depth));
+    int32_t status;
+    if (load)
+        status = sound.load_wav(file.path);
+    else
+        status = sound.assign({DATA + 2, 2U});
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
+    FT_ASSERT_EQ(before, scope.control.allocation_slots);
+    FT_ASSERT_EQ(2U, sound.frame_count());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.play(mixer, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.mix(output, 2U));
+    FT_ASSERT_EQ(51, output[0]);
+    FT_ASSERT_EQ(-51, output[1]);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.load_wav(file.path));
+    FT_ASSERT_EQ(4U, sound.frame_count());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.destroy());
+    FT_ASSERT_EQ(0U, scope.control.allocation_slots);
+    return (1);
+}
+}
+
+FT_TEST(test_audio_sound_assign_owner_allocation_failure)
+{
+    return (check_sound_failure(0U, FT_FALSE));
+}
+
+FT_TEST(test_audio_sound_assign_buffer_allocation_failure)
+{
+    return (check_sound_failure(1U, FT_FALSE));
+}
+
+FT_TEST(test_audio_sound_wav_spec_allocation_failure)
+{
+    return (check_sound_failure(0U, FT_TRUE));
+}
+
+FT_TEST(test_audio_sound_wav_input_allocation_failure)
+{
+    return (check_sound_failure(1U, FT_TRUE));
+}
+
+FT_TEST(test_audio_sound_wav_owner_allocation_failure)
+{
+    return (check_sound_failure(2U, FT_TRUE));
+}
+
+FT_TEST(test_audio_sound_wav_buffer_allocation_failure)
+{
+    return (check_sound_failure(3U, FT_TRUE));
+}
+
+FT_TEST(test_audio_sound_last_voice_releases_storage_without_playback_allocations)
+{
+    sound_allocations scope;
+    ft_audio_mixer first;
+    ft_audio_mixer second;
+    ft_sound sound;
+    int16_t output[4] = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(scope.control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(scope.control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.initialize(48000));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.assign({DATA, 4U}));
+    const ft_size_t attempts = scope.control.allocation_attempts;
+    FT_ASSERT(scope.control.allocation_slots > 0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.play(first, 1U));
+    FT_ASSERT_EQ(FT_ERR_ALREADY_EXISTS, sound.play(first, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.play(second, 2U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.unload());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, first.stop(1U));
+    FT_ASSERT(scope.control.allocation_slots > 0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, second.mix(output, 4U));
+    FT_ASSERT_EQ(52, output[2]);
+    FT_ASSERT_EQ(0U, scope.control.allocation_slots);
+    FT_ASSERT_EQ(attempts, scope.control.allocation_attempts);
+    return (1);
+}

@@ -13,6 +13,8 @@ struct ft_pcm_view
     ft_size_t count;
 };
 
+struct ft_audio_storage;
+
 // Single owner. Keep each sample buffer immutable until completion or stop.
 class ft_audio_mixer
 {
@@ -21,6 +23,7 @@ class ft_audio_mixer
 #else
     private:
 #endif
+        friend class ft_sound;
         struct voice
         {
             uint64_t id;
@@ -29,6 +32,7 @@ class ft_audio_mixer
             uint32_t gain;
             ft_bool loop;
             ft_bool paused;
+            ft_audio_storage *storage;
         };
 
         uint8_t _initialised_state;
@@ -36,6 +40,7 @@ class ft_audio_mixer
         voice _voices[FT_MIXER_VOICES];
 
         voice *find(uint64_t id) noexcept;
+        static void release(voice &slot) noexcept;
         void clear() noexcept;
 
     public:

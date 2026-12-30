@@ -61,6 +61,9 @@ and run `make -j1 test-Graphics-Render3D`. Try the
 clipped sprites with alpha blending. Try the [icon example](Examples/graphics_render2d/main.cpp)
 with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
+[Audio/Sound](Modules/Audio/Sound/README.md) loads mono or stereo WAV effects.
+The [example](Examples/audio_sound/main.cpp) shows how playback survives asset destruction.
+
 [Audio/Device](Modules/Audio/Device/README.md) streams queued stereo frames to
 the sound backend. Try the [silent playback example](Examples/audio_device/main.cpp).
 

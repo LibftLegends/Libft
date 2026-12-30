@@ -68,6 +68,7 @@ UI/Layout -> Graphics/Renderer
 UI/Font -> Graphics/Render2D -> Graphics/Renderer
 Graphics/Animation -> Graphics/Render2D
 Audio/Device -> Audio/Mixer, Backends/DUMB
+Audio/Sound -> Audio/Mixer, Backends/DUMB
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
@@ -401,12 +402,14 @@ make Graphics/Render2D
 make Graphics/Animation
 make Audio/Mixer
 make Audio/Device
+make Audio/Sound
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
 make test-Graphics-Animation
 make test-Audio-Mixer
 make test-Audio-Device
+make test-Audio-Sound
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -773,12 +776,20 @@ restart. The [fox example](../Examples/graphics_animation/main.cpp) queues
 a jump and returns to a run. Its movement arc belongs to the game, so the
 player has no dependency on physics or the engine clock.
 
+### Sound assets
+
+[Audio/Sound](../Modules/Audio/Sound/README.md) loads 16-bit PCM WAV files or
+copies stereo samples. A voice retains its original buffer through reloads
+and asset destruction. The last owner releases the buffer on the control
+thread. Direct mixer callers can still use borrowed data.
+
 ### Offline audio mixing
 
 [Audio/Mixer](../Modules/Audio/Mixer/README.md) combines borrowed stereo PCM
 effects on one owning thread. The caller chooses stable voice IDs and supplies
 output buffers. The mixer advances in audio frames independently of rendering
-and never opens a device. Decoding and resampling remain separate work. Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
+and never opens a device. Resampling remains separate work.
+Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
 before attaching a backend.
 
 ### Audio output

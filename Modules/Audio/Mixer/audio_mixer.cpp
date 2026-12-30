@@ -1,4 +1,5 @@
 #include "mixer.hpp"
+#include "audio_storage_internal.hpp"
 #include "../../Core/Errno/errno_lifecycle.hpp"
 
 ft_audio_mixer::ft_audio_mixer() noexcept
@@ -13,12 +14,29 @@ ft_audio_mixer::~ft_audio_mixer() noexcept
     return ;
 }
 
+void audio_release_storage(ft_audio_storage *storage) noexcept
+{
+    if (storage && storage->references.fetch_sub(1U, std::memory_order_acq_rel) == 1U)
+    {
+        delete[] storage->samples;
+        delete storage;
+    }
+    return ;
+}
+
+void ft_audio_mixer::release(voice &slot) noexcept
+{
+    audio_release_storage(slot.storage);
+    slot = {};
+    return ;
+}
+
 void ft_audio_mixer::clear() noexcept
 {
     uint32_t index = 0U;
 
     while (index < FT_MIXER_VOICES)
-        this->_voices[index++] = {};
+        release(this->_voices[index++]);
     return ;
 }
 
@@ -49,6 +67,7 @@ int32_t ft_audio_mixer::move(ft_audio_mixer &other) noexcept
             "uninitialised source");
     if (this == &other)
         return (FT_ERR_SUCCESS);
+    this->clear();
     this->_initialised_state = other._initialised_state;
     this->_master_gain = other._master_gain;
     uint32_t index = 0U;
@@ -56,6 +75,7 @@ int32_t ft_audio_mixer::move(ft_audio_mixer &other) noexcept
     while (index < FT_MIXER_VOICES)
     {
         this->_voices[index] = other._voices[index];
+        other._voices[index] = {};
         ++index;
     }
     return (other.destroy());
@@ -87,7 +107,7 @@ int32_t ft_audio_mixer::play(uint64_t id, ft_pcm_view clip, uint32_t gain, ft_bo
     voice *slot = this->find(0U);
     if (!slot)
         return (FT_ERR_FULL);
-    *slot = {id, clip, 0U, gain, loop, FT_FALSE};
+    *slot = {id, clip, 0U, gain, loop, FT_FALSE, nullptr};
     return (FT_ERR_SUCCESS);
 }
 
@@ -99,7 +119,7 @@ int32_t ft_audio_mixer::stop(uint64_t id) noexcept
     voice *slot = this->find(id);
     if (!slot)
         return (FT_ERR_NOT_FOUND);
-    *slot = {};
+    release(*slot);
     return (FT_ERR_SUCCESS);
 }
 
@@ -213,7 +233,7 @@ int32_t ft_audio_mixer::mix(int16_t *output, ft_size_t count) noexcept
                 if (slot.loop)
                     slot.cursor = 0U;
                 else
-                    slot = {};
+                    release(slot);
             }
         }
         output[offset++] = scale_sample(left, this->_master_gain);

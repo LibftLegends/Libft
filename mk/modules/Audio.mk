@@ -1,6 +1,12 @@
 Audio_TARGET := Audio.a
 Audio_DEBUG_TARGET := Audio_debug.a
-Audio_FEATURES := Audio/Mixer Audio/Device
+Audio_FEATURES := Audio/Mixer Audio/Device Audio/Sound
+
+Audio/Sound_TESTS := test_audio_sound_
+Audio/Sound_DEPENDS := Audio/Mixer
+Audio/Sound_LIBS := DUMB
+Audio/Sound_SOURCES := audio_sound.cpp
+Audio/Sound_HEADERS := sound.hpp
 
 Audio/Device_TESTS := test_audio_device_
 Audio/Device_DEPENDS := Audio/Mixer
@@ -10,7 +16,7 @@ Audio/Device_HEADERS := device.hpp
 
 Audio/Mixer_TESTS := test_audio_mixer_
 Audio/Mixer_SOURCES := audio_mixer.cpp
-Audio/Mixer_HEADERS := mixer.hpp
+Audio/Mixer_HEADERS := mixer.hpp audio_storage_internal.hpp
 
 Audio_SOURCES := $(foreach group,$(Audio_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Audio_HEADERS := $(foreach group,$(Audio_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))
