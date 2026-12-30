@@ -89,13 +89,14 @@ held inputs and menu selection belong to the running session.
 
 ## Persistent replay
 
-Build the headless driver and run its tests from the Libft root in Bash
+Build the headless driver with [Development/Replay](../../Modules/Development/Replay/README.md)
+and run its tests from the Libft root in Bash
 on Linux. The recovery test requires an unused scratch filename.
 
 ```bash
-make -j4 Engine/Input Game/Inventory Physics/Character
+make -j4 Development/Replay Game/Inventory Physics/Character
 vault=(Examples/beacon_vault/{replay,vault}.cpp)
-archives=(build/features/{Physics/Character,Game/Inventory,Engine/Input}.a)
+archives=(build/features/{Physics/Character,Game/Inventory,Development/Replay}.a)
 flags=(-std=c++17 -Wall -Wextra -Werror -O2)
 g++ "${flags[@]}" Examples/beacon_vault/replay_main.cpp "${vault[@]}" \
     "${archives[@]}" -pthread -lz -ldl -o build/vault-replay

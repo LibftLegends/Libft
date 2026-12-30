@@ -68,6 +68,7 @@ UI/Font -> Graphics/Render2D -> Graphics/Renderer
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
+Development/Replay -> Engine/Simulation
 ```
 
 Engine/Core can run on its own. A game supplies callbacks to coordinate
@@ -112,7 +113,7 @@ not a request to create empty directories.
 | CardGame | Card, Deck, Board, Effect, Trigger, Turn, Replay | Card definitions, zones, choices, resolution, resource limits and match history |
 | Voxel | Block, Chunk, Generation, Lighting, Mesh, Storage, Streaming | Block registry, terrain, chunk lifecycle, mesh generation and persistence |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking | Game-specific state exchange, reconciliation and session management |
-| Development | Inspector, Profiler, Scenario, Capture, Validation, Documentation | Optional diagnostics and verification for people and coding agents |
+| Development | Inspector, Profiler, Scenario, Replay, Capture, Validation, Documentation | Optional diagnostics and verification for people and coding agents |
 
 ### Responsibilities that cross boundaries
 
@@ -136,7 +137,8 @@ not a request to create empty directories.
   Failed loading must leave the active game usable.
 - **Engine/Simulation** owns tick order and replay mechanics. Game, CardGame and
   Voxel supply their own state and rules. **Input/Simulation** supplies recorded
-  actions. **Development/Scenario** drives the public simulation API and checks
+  actions. **Development/Replay** persists ordered ticks and compares named
+  fields after a restart. **Development/Scenario** drives the public simulation API and checks
   expectations. A game can ship replay support without the test runner.
 - **AI** is gameplay logic. Coding assistants use the same Development and CLI
   facilities as human developers. No model or remote service is required.
@@ -520,6 +522,12 @@ action, pending press and fractional tick. The reference then replays
 `ft_simulation_record` values and compares each tick with uninterrupted
 play. Both routes cover startup, wall contact, each key, the locked exit,
 victory and the final idle state. [Run the check](code_first_game_engine_pilots.md#checkpoint-replay).
+
+[Development/Replay](../Modules/Development/Replay/README.md) owns the bounded
+file format, snapshot restoration and first-difference reporting. Games own
+action mappings, state fields, invariants and callback binding. The
+[Lanterns reference](../Test/Reference/test_lanterns_replay.cpp) verifies a
+second binding across gameplay and menu scenes.
 
 [Beacon Vault bundles](../Examples/beacon_vault/README.md#persistent-replay)
 now carry a simulation snapshot, game state and ordered tick inputs across

@@ -561,9 +561,9 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          make -j4 Engine/Input Game/Inventory Physics/Character
+          make -j4 Development/Replay Game/Inventory Physics/Character
           vault=(Examples/beacon_vault/{replay,vault}.cpp)
-          archives=(build/features/{Physics/Character,Game/Inventory,Engine/Input}.a)
+          archives=(build/features/{Physics/Character,Game/Inventory,Development/Replay}.a)
           flags=(-std=c++17 -Wall -Wextra -Werror -O2)
           g++ "${flags[@]}" Examples/beacon_vault/replay_main.cpp "${vault[@]}" \
               "${archives[@]}" -pthread -lz -ldl -o build/vault-replay
@@ -571,6 +571,12 @@ jobs:
               "${archives[@]}" -pthread -lz -ldl -o build/vault-recovery
           build/vault-recovery build/vault-recovery.bvr
           python3 -B Test/Reference/test_beacon_vault_bundle.py build/vault-replay
+          make -j4 UI/Font UI/Layout Engine/Input Engine/Scene
+          g++ "${flags[@]}" Test/Reference/test_lanterns_replay.cpp \
+              Examples/lanterns/game.cpp Examples/ui_layout/menu.cpp \
+              build/features/{UI/Font,UI/Layout,Engine/Input,Engine/Scene,Development/Replay}.a \
+              -pthread -lz -ldl -o build/lanterns-replay
+          build/lanterns-replay
 
       - name: Verify the standalone 2D Transform archive and world coordinates
         if: runner.os == 'Linux'

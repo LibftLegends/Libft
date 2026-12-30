@@ -22,6 +22,9 @@ window timings](Docs/code_first_game_engine_crowd.md).
 
 ## Development
 
+[Development/Replay](Modules/Development/Replay/README.md) records fixed ticks
+and reports the first field that differs after a restart.
+
 [Development/Scenario](Modules/Development/Scenario/README.md) runs scripted
 inputs and checks game properties. Try the [wall collision CLI](Examples/development_scenario/main.cpp).
 
