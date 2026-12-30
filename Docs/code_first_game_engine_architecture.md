@@ -67,6 +67,7 @@ Physics/Character -> Physics/Collision
 UI/Layout -> Graphics/Renderer
 UI/Font -> Graphics/Render2D -> Graphics/Renderer
 Graphics/Animation -> Graphics/Render2D
+Audio/Device -> Audio/Mixer, Backends/DUMB
 Graphics/Render3D -> Graphics/Camera -> Graphics/Renderer + Engine/Transform
 Development/Scenario -> Development/Inspector + Engine/Simulation
 Development/Inspector -> Engine/Simulation
@@ -399,11 +400,13 @@ make Game/Crafting
 make Graphics/Render2D
 make Graphics/Animation
 make Audio/Mixer
+make Audio/Device
 make test-Game
 make test-Game-Inventory
 make test-Graphics-Render2D
 make test-Graphics-Animation
 make test-Audio-Mixer
+make test-Audio-Device
 ```
 
 [Game.mk](../mk/modules/Game.mk) declares each feature's sources, headers,
@@ -775,9 +778,16 @@ player has no dependency on physics or the engine clock.
 [Audio/Mixer](../Modules/Audio/Mixer/README.md) combines borrowed stereo PCM
 effects on one owning thread. The caller chooses stable voice IDs and supplies
 output buffers. The mixer advances in audio frames independently of rendering
-and never opens a device. Device integration, decoding and resampling remain
-separate work. Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
+and never opens a device. Decoding and resampling remain separate work. Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
 before attaching a backend.
+
+### Audio output
+
+[Audio/Device](../Modules/Audio/Device/README.md) connects Audio/Mixer to
+the DUMB streaming callback. One control thread produces complete stereo
+frames. The callback drains a bounded queue and fills shortages with silence.
+The [silent example](../Examples/audio_device/main.cpp) checks startup,
+refill and restart. Audible quality and latency require target hardware.
 
 ### Bitmap labels
 

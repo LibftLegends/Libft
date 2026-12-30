@@ -5,6 +5,7 @@
 #include "../../Modules/System_utils/test_system_utils_runner.hpp"
 
 #if defined(_WIN32)
+# include "../../Modules/Audio/Device/device.hpp"
 # include "test_lifecycle_guard_fixture.hpp"
 # include "test_isolated_case.hpp"
 # include <atomic>
@@ -160,7 +161,7 @@ static MMRESULT test_wave_prepare(HWAVEOUT, WAVEHDR *header, UINT)
 static MMRESULT test_wave_write(HWAVEOUT, WAVEHDR *header, UINT)
 {
     ++wave.attempts;
-    if (wave.failure == 10)
+    if (wave.failure == 10 || (wave.failure == 14 && wave.attempts == 2))
         return (MMSYSERR_ERROR);
     const uint32_t index = g_test_wave_writes.load(std::memory_order_relaxed);
     if (index >= 8 || header->dwBufferLength == 0)
@@ -279,6 +280,111 @@ static ft_bool test_wave_wait_for_buffer_release(
         Sleep(1);
     }
     return (FT_FALSE);
+}
+
+static void test_wave_stream(void *context, uint8_t *bytes, int32_t length)
+{
+    uint8_t *value = static_cast<uint8_t *>(context);
+    int32_t index = 0;
+
+    ++(*value);
+    while (index < length)
+        bytes[index++] = *value;
+    return ;
+}
+
+FT_TEST(test_audio_device_winmm_requires_open_and_callback)
+{
+    test_wave_reset_fixture();
+    test_dumb_sound_device_win32 backend;
+    const ft_sound_spec spec = {48000, 2, 8, nullptr, nullptr};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.initialize());
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, backend.start_stream());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.open(&spec));
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, backend.start_stream());
+    backend.close();
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, backend.start_stream());
+    return (1);
+}
+
+FT_TEST(test_audio_device_winmm_callback_refill_stop_restart)
+{
+    test_wave_reset_fixture();
+    uint8_t value = 0U;
+    test_dumb_sound_device_win32 backend;
+    const ft_sound_spec spec = {48000, 2, 7, test_wave_stream, &value};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.open(&spec));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.start_stream());
+    FT_ASSERT_EQ(1U, g_test_wave_first_byte[0]);
+    FT_ASSERT_EQ(2U, g_test_wave_first_byte[1]);
+    FT_ASSERT_EQ(16U, g_test_wave_lengths[0]);
+    test_wave_complete_buffer(backend, 0U);
+    FT_ASSERT(test_wave_wait_for_writes(3U));
+    FT_ASSERT_EQ(3U, g_test_wave_first_byte[2]);
+    backend.stop();
+    FT_ASSERT_EQ(FT_FALSE, backend._streaming);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.start_stream());
+    FT_ASSERT_EQ(4U, g_test_wave_first_byte[3]);
+    backend.close();
+    FT_ASSERT(backend._stream_callback == nullptr && backend._stream_user_data == nullptr);
+    FT_ASSERT_EQ(5U, value);
+    return (1);
+}
+
+FT_TEST(test_audio_device_winmm_partial_prime_failure_releases_buffers)
+{
+    test_wave_reset_fixture();
+    uint8_t value = 0U;
+    test_dumb_sound_device_win32 backend;
+    const ft_sound_spec spec = {44100, 2, 8, test_wave_stream, &value};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.open(&spec));
+    wave.failure = 10;
+    FT_ASSERT_EQ(FT_ERR_IO, backend.start_stream());
+    FT_ASSERT_EQ(FT_FALSE, backend._streaming);
+    wave.attempts = 0;
+    wave.failure = 14;
+    FT_ASSERT_EQ(FT_ERR_IO, backend.start_stream());
+    FT_ASSERT_EQ(FT_FALSE, backend._streaming);
+    FT_ASSERT(!backend._queued[0] && !backend._queued[1]);
+    FT_ASSERT_EQ(1U, g_test_wave_resets);
+    wave.failure = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.start_stream());
+    backend.close();
+    return (1);
+}
+
+FT_TEST(test_audio_device_winmm_mixer_drains_then_silence)
+{
+    test_wave_reset_fixture();
+    test_dumb_sound_device_win32 backend;
+    ft_audio_mixer mixer;
+    ft_audio_device device;
+    const int16_t samples[] = {17, -17, 18, -18, 19, -19};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, backend.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, device.initialize(backend, 48000, 2));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.play(1U, {samples, 6U}, 1000U, FT_FALSE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, device.submit(mixer, 3U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, device.start());
+    FT_ASSERT_EQ(17U, g_test_wave_first_byte[0]);
+    FT_ASSERT_EQ(18U, g_test_wave_first_byte[1]);
+    FT_ASSERT_EQ(1U, device.queued_frames());
+    test_wave_complete_buffer(backend, 0U);
+    FT_ASSERT(test_wave_wait_for_writes(3U));
+    FT_ASSERT_EQ(19U, g_test_wave_first_byte[2]);
+    test_wave_complete_buffer(backend, 1U);
+    FT_ASSERT(test_wave_wait_for_writes(4U));
+    FT_ASSERT_EQ(0U, g_test_wave_first_byte[3]);
+    FT_ASSERT_EQ(0U, device.queued_frames());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, device.destroy());
+    FT_ASSERT_EQ(1U, g_test_wave_closes);
+    return (1);
 }
 
 FT_TEST(test_dumb_win32_audio_refills_from_completion_event_and_reuses_capacity)

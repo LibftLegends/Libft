@@ -4,6 +4,7 @@ Modules/AI/BehaviourTree/behavior_table.hpp
 Modules/AI/BehaviourTree/behavior_tree.hpp
 Modules/AI/Pathfinding/map3d.hpp
 Modules/AI/Pathfinding/pathfinding.hpp
+Modules/Audio/Device/device.hpp
 Modules/Audio/Mixer/mixer.hpp
 Modules/Backends/DUMB/controls.hpp
 Modules/Backends/DUMB/dumb_console.hpp

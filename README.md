@@ -61,6 +61,9 @@ and run `make -j1 test-Graphics-Render3D`. Try the
 clipped sprites with alpha blending. Try the [icon example](Examples/graphics_render2d/main.cpp)
 with `make Graphics/Render2D` and run `make test-Graphics-Render2D`.
 
+[Audio/Device](Modules/Audio/Device/README.md) streams queued stereo frames to
+the sound backend. Try the [silent playback example](Examples/audio_device/main.cpp).
+
 [Audio/Mixer](Modules/Audio/Mixer/README.md) mixes overlapping stereo effects
 with per-voice looping, volume and pause. Build it with `make Audio/Mixer`.
 

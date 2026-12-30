@@ -31,6 +31,9 @@ class ft_sound_device_win32 : public ft_sound_device
         HANDLE                  _worker;
         SRWLOCK                 _playback_lock;
         ft_bool                 _closing;
+        ft_bool                 _streaming;
+        void                    (*_stream_callback)(void *, uint8_t *, int32_t);
+        void                    *_stream_user_data;
         const uint8_t           *_samples;
         ft_size_t               _sample_size;
         ft_size_t               _playback_pos;
@@ -39,6 +42,7 @@ class ft_sound_device_win32 : public ft_sound_device
         int32_t open_device(const ft_sound_spec &spec, DWORD buffer_capacity);
         void refill_completed_buffers(void);
         void submit_buffer(uint32_t index);
+        ft_bool submit_stream(uint32_t index);
         ft_bool reset_playback(void);
         void release_device(void);
 
@@ -55,6 +59,7 @@ class ft_sound_device_win32 : public ft_sound_device
         void pause(int32_t pause_on);
         void play(const ft_sound_clip *clip);
         void stop(void);
+        int32_t start_stream(void) override;
 };
 
 #endif

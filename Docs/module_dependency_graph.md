@@ -18,7 +18,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Advanced` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils`, `Template` |
 | `Analytics` | `Basic`, `CMA`, `CPP_class`, `Errno`, `Template` |
 | `Application` | `Basic`, `CMA`, `CPP_class`, `Encoding`, `Encryption`, `Errno`, `File`, `Filesystem`, `PThread`, `Printf`, `Storage`, `System_utils`, `Template`, `Time` |
-| `Audio` | `Errno` |
+| `Audio` | `DUMB`, `Errno` |
 | `BMP` | `Basic`, `Errno`, `PThread`, `System_utils` |
 | `Basic` | `Errno` |
 | `Buffer` | `Basic`, `CMA`, `Errno`, `PThread` |
@@ -130,6 +130,7 @@ graph TD
     Application --> System_utils
     Application --> Template
     Application --> Time
+    Audio --> DUMB
     Audio --> Errno
     BMP --> Basic
     BMP --> Errno
@@ -513,4 +514,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 715 source file(s) and 421 header file(s).
+Generated from 716 source file(s) and 422 header file(s).

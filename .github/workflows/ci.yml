@@ -557,6 +557,21 @@ jobs:
             build/features/Engine/Simulation.a -pthread -o build/simulation-clock
           python3 Test/Reference/test_engine_simulation_clock.py | ./build/simulation-clock
 
+      - name: Verify queued audio output with an isolated ALSA null sink
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/Device
+          ar t build/features/Audio/Device.a > build/device-members.txt
+          grep -Fxq audio_device.o build/device-members.txt
+          grep -Fxq audio_mixer.o build/device-members.txt
+          grep -Fxq backends_dumb_sound.o build/device-members.txt
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_device.cpp build/features/Audio/Device.a -pthread -lasound -o build/device-reference
+          ./build/device-reference
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 Examples/audio_device/main.cpp build/features/Audio/Device.a -pthread -lasound -o build/linux-device-demo
+          printf 'pcm.!default { type null }\n' >build/alsa-null.conf
+          ALSA_CONFIG_PATH="$PWD/build/alsa-null.conf" timeout 10 build/linux-device-demo
+
       - name: Verify offline audio mixing and the selected archive
         if: runner.os == 'Linux'
         shell: bash
