@@ -107,7 +107,7 @@ int32_t ft_audio_mixer::play(uint64_t id, ft_pcm_view clip, uint32_t gain, ft_bo
     voice *slot = this->find(0U);
     if (!slot)
         return (FT_ERR_FULL);
-    *slot = {id, clip, 0U, gain, loop, FT_FALSE, nullptr, {}};
+    *slot = {id, clip, 0U, gain, loop, FT_FALSE, nullptr, {}, {}, {}};
     return (FT_ERR_SUCCESS);
 }
 
@@ -126,25 +126,64 @@ int32_t ft_audio_mixer::stop(uint64_t id) noexcept
 int32_t ft_audio_mixer::set_gain(uint64_t id, uint32_t gain) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_audio_mixer::set_gain");
-    if (!id || gain > FT_MIXER_UNITY)
-        return (FT_ERR_INVALID_ARGUMENT);
-    voice *slot = this->find(id);
-    if (!slot)
-        return (FT_ERR_NOT_FOUND);
-    slot->gain = gain;
-    return (FT_ERR_SUCCESS);
+    return (this->fade_gain(id, gain, 0U));
 }
 
 int32_t ft_audio_mixer::set_channel_gain(uint64_t id, ft_stereo_gain channels) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_audio_mixer::set_channel_gain");
-    if (!id || channels.left > FT_MIXER_UNITY || channels.right > FT_MIXER_UNITY)
+    return (this->fade_channels(id, channels, 0U));
+}
+
+int32_t ft_audio_mixer::fade_gain(uint64_t id, uint32_t target, uint32_t frames) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_audio_mixer::fade_gain");
+    if (!id || target > FT_MIXER_UNITY)
         return (FT_ERR_INVALID_ARGUMENT);
     voice *slot = this->find(id);
     if (!slot)
         return (FT_ERR_NOT_FOUND);
-    slot->channels = channels;
+    if (!frames)
+    {
+        slot->gain = target;
+        slot->volume = {};
+        return (FT_ERR_SUCCESS);
+    }
+    slot->volume = {slot->gain, target, frames, 0U, FT_FALSE};
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t ft_audio_mixer::fade_out(uint64_t id, uint32_t frames) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_audio_mixer::fade_out");
+    if (!frames)
+        return (this->stop(id));
+    if (!id)
+        return (FT_ERR_INVALID_ARGUMENT);
+    voice *slot = this->find(id);
+    if (!slot)
+        return (FT_ERR_NOT_FOUND);
+    slot->volume = {slot->gain, 0U, frames, 0U, FT_TRUE};
+    return (FT_ERR_SUCCESS);
+}
+
+int32_t ft_audio_mixer::fade_channels(uint64_t id, ft_stereo_gain target, uint32_t frames) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_audio_mixer::fade_channels");
+    if (!id || target.left > FT_MIXER_UNITY || target.right > FT_MIXER_UNITY)
+        return (FT_ERR_INVALID_ARGUMENT);
+    voice *slot = this->find(id);
+    if (!slot)
+        return (FT_ERR_NOT_FOUND);
+    if (!frames)
+    {
+        slot->channels = target;
+        slot->balance = {};
+        return (FT_ERR_SUCCESS);
+    }
+    slot->balance = {slot->channels, target, frames, 0U};
     return (FT_ERR_SUCCESS);
 }
 
@@ -189,6 +228,48 @@ uint32_t ft_audio_mixer::active_count() const noexcept
         ++index;
     }
     return (count);
+}
+
+// Interpolate from the original endpoints so rounding never accumulates.
+static uint32_t fade_value(uint32_t start, uint32_t target, uint32_t elapsed,
+    uint32_t frames) noexcept
+{
+    const uint64_t weighted = static_cast<uint64_t>(start) * (frames - elapsed)
+        + static_cast<uint64_t>(target) * elapsed;
+
+    return (static_cast<uint32_t>((weighted + frames / 2U) / frames));
+}
+
+void ft_audio_mixer::advance_fades(voice &slot) noexcept
+{
+    gain_fade &volume = slot.volume;
+    channel_fade &balance = slot.balance;
+
+    if (volume.frames)
+    {
+        ++volume.elapsed;
+        slot.gain = fade_value(volume.start, volume.target, volume.elapsed, volume.frames);
+        if (volume.elapsed == volume.frames)
+        {
+            if (volume.stop)
+            {
+                release(slot);
+                return ;
+            }
+            volume = {};
+        }
+    }
+    if (balance.frames)
+    {
+        ++balance.elapsed;
+        slot.channels.left = fade_value(balance.start.left, balance.target.left,
+            balance.elapsed, balance.frames);
+        slot.channels.right = fade_value(balance.start.right, balance.target.right,
+            balance.elapsed, balance.frames);
+        if (balance.elapsed == balance.frames)
+            balance = {};
+    }
+    return ;
 }
 
 static int16_t scale_sample(int64_t sum, uint32_t master) noexcept
@@ -239,6 +320,12 @@ int32_t ft_audio_mixer::mix(int16_t *output, ft_size_t count) noexcept
             voice &slot = this->_voices[index++];
             if (!slot.id || slot.paused)
                 continue;
+            if (slot.volume.frames || slot.balance.frames)
+            {
+                advance_fades(slot);
+                if (!slot.id)
+                    continue;
+            }
             const int16_t *frame = slot.clip.samples + slot.cursor;
             left += static_cast<int64_t>(frame[0]) * slot.gain * slot.channels.left;
             right += static_cast<int64_t>(frame[1]) * slot.gain * slot.channels.right;

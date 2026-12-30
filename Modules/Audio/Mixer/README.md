@@ -67,6 +67,31 @@ overlapping output return `FT_ERR_INVALID_ARGUMENT`. Unrepresentable
 buffer sizes return `FT_ERR_OUT_OF_RANGE`. Supply the actual accessible
 sample count for each buffer.
 
+## Fades and crossfades
+
+Use `fade_gain(id, target, frames)` to change volume, or
+`fade_channels(id, {left, right}, frames)` to change balance. For example,
+at 48 kHz a 10 ms transition lasts 480 stereo frames. The mixer counts
+frames here, even though `mix` takes a count of individual samples.
+
+- The next frame takes the first step. Frame N uses the exact target.
+  Intermediate gains use linear interpolation rounded to the nearest
+  thousandth, with ties going up. Each step uses the original endpoints.
+  Zero frames applies the request immediately, including while paused.
+- `fade_gain(id, 0U, frames)` keeps playing silently. `fade_out(id, frames)`
+  releases the voice on its last, silent frame. A one-shot may finish sooner.
+  To crossfade, start a second voice at zero gain and raise it over the
+  same interval. See the [example](../../../Examples/audio_fades/main.cpp).
+- Replacing a fade starts from the current gain. A volume command cancels a
+  pending automatic stop. Channel changes leave volume and stop timing alone.
+  Immediate setters cancel the corresponding fade. Master gain is independent.
+- Pausing freezes both fades. Muting the master still advances them. Fades
+  continue across loop boundaries, mixer moves and calls to `mix`. Rejected
+  commands leave them intact. Already queued audio cannot be changed.
+
+The [fade comparison](../../../Test/Reference/test_audio_fades.cpp) checks
+524,288 samples against absolute frame positions with 1 to 32 voices.
+
 ## Verification
 
 Run the registered lifecycle and playback tests with `make test-Audio-Mixer`.

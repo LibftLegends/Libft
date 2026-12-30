@@ -791,7 +791,9 @@ thread. Direct mixer callers can still use borrowed data.
 [Audio/Mixer](../Modules/Audio/Mixer/README.md) combines borrowed stereo PCM
 effects on one owning thread. The caller chooses stable voice IDs and supplies
 output buffers. The mixer advances in audio frames independently of rendering
-and never opens a device. Resampling remains separate work.
+and never opens a device. Independent volume and stereo fades use audio
+frames so the [crossfade](../Examples/audio_fades/main.cpp) is independent
+of buffer sizes. Resampling remains separate work.
 Compare output with the [reference check](../Test/Reference/test_audio_mixer.cpp)
 before attaching a backend.
 

@@ -114,3 +114,32 @@ FT_TEST(test_audio_sound_last_voice_releases_storage_without_playback_allocation
     FT_ASSERT_EQ(attempts, scope.control.allocation_attempts);
     return (1);
 }
+
+FT_TEST(test_audio_sound_fade_release_at_last_frame_without_allocations)
+{
+    sound_allocations scope;
+    ft_audio_mixer mixer;
+    ft_sound sound;
+    int16_t output[4] = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_initialize(scope.control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, test_cma_failure_controller_begin(scope.control));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.initialize());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.initialize(48000));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.assign({DATA, 4U}));
+    const ft_size_t attempts = scope.control.allocation_attempts;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.play(mixer, 1U, 1000U, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.play(mixer, 2U, 1000U, FT_TRUE));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, sound.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.fade_out(1U, 1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.fade_out(2U, 3U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.fade_channels(2U, {0U, 0U}, 6U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.mix(output, 4U));
+    FT_ASSERT_EQ(1U, mixer.active_count());
+    FT_ASSERT(scope.control.allocation_slots > 0U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, mixer.mix(output, 2U));
+    FT_ASSERT_EQ(0U, mixer.active_count());
+    FT_ASSERT_EQ(0U, scope.control.allocation_slots);
+    FT_ASSERT_EQ(attempts, scope.control.allocation_attempts);
+    return (1);
+}

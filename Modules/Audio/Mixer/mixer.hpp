@@ -30,6 +30,23 @@ class ft_audio_mixer
     private:
 #endif
         friend class ft_sound;
+        struct gain_fade
+        {
+            uint32_t start;
+            uint32_t target;
+            uint32_t frames;
+            uint32_t elapsed;
+            ft_bool stop;
+        };
+
+        struct channel_fade
+        {
+            ft_stereo_gain start;
+            ft_stereo_gain target;
+            uint32_t frames;
+            uint32_t elapsed;
+        };
+
         struct voice
         {
             uint64_t id;
@@ -40,6 +57,8 @@ class ft_audio_mixer
             ft_bool paused;
             ft_audio_storage *storage;
             ft_stereo_gain channels;
+            gain_fade volume;
+            channel_fade balance;
         };
 
         uint8_t _initialised_state;
@@ -48,6 +67,7 @@ class ft_audio_mixer
 
         voice *find(uint64_t id) noexcept;
         static void release(voice &slot) noexcept;
+        static void advance_fades(voice &slot) noexcept;
         void clear() noexcept;
 
     public:
@@ -66,6 +86,9 @@ class ft_audio_mixer
         int32_t stop_all() noexcept;
         int32_t set_gain(uint64_t id, uint32_t gain) noexcept;
         int32_t set_channel_gain(uint64_t id, ft_stereo_gain channels) noexcept;
+        int32_t fade_gain(uint64_t id, uint32_t target, uint32_t frames) noexcept;
+        int32_t fade_out(uint64_t id, uint32_t frames) noexcept;
+        int32_t fade_channels(uint64_t id, ft_stereo_gain target, uint32_t frames) noexcept;
         int32_t set_paused(uint64_t id, ft_bool paused) noexcept;
         int32_t set_master_gain(uint32_t gain) noexcept;
         uint32_t active_count() const noexcept;

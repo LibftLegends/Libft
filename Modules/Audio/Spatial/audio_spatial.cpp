@@ -69,12 +69,13 @@ int32_t audio_spatial_gains(const ft_audio_listener &listener, const ft_audio_so
 }
 
 int32_t audio_position_voice(ft_audio_mixer &mixer, uint64_t id,
-    const ft_audio_listener &listener, const ft_audio_source &source) noexcept
+    const ft_audio_listener &listener, const ft_audio_source &source,
+    uint32_t transition_frames) noexcept
 {
     ft_stereo_gain channels;
     const int32_t status = audio_spatial_gains(listener, source, channels);
 
     if (status != FT_ERR_SUCCESS)
         return (status);
-    return (mixer.set_channel_gain(id, channels));
+    return (mixer.fade_channels(id, channels, transition_frames));
 }

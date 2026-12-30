@@ -52,6 +52,13 @@ or distance updates.
   Errors preserve the previous gains. Unknown voice IDs return
   `FT_ERR_NOT_FOUND`, and ID zero is invalid.
 
+For a moving source, pass a transition length in stereo frames, for example
+`audio_position_voice(mixer, id, listener, source, 480U)` for 10 ms at
+48 kHz. The [mixer](../Mixer/README.md) interpolates the two channel gains
+from their current values. Positions and radii are evaluated once per call.
+Omitting the length applies the new balance immediately. Both forms preserve
+any volume fade and automatic stop.
+
 ## Verification
 
 Run the [left-to-right example](../../../Examples/audio_spatial/main.cpp)

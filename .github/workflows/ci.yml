@@ -571,6 +571,19 @@ jobs:
           ./build/spatial-example
           ./build/spatial-reference
 
+      - name: Verify frame-accurate fades and mixer buffer independence
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Audio/Mixer
+          ar t build/features/Audio/Mixer.a > build/fades-members.txt
+          grep -Fxq audio_mixer.o build/fades-members.txt
+          if grep -E '^(audio_(device|sound|spatial)|dumb_)' build/fades-members.txt; then exit 1; fi
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Examples/audio_fades/main.cpp build/features/Audio/Mixer.a -pthread -o build/fades-example
+          g++ -std=c++17 -Wall -Wextra -Werror -Wconversion -Wshadow -O2 Test/Reference/test_audio_fades.cpp build/features/Audio/Mixer.a -pthread -o build/fades-reference
+          ./build/fades-example
+          ./build/fades-reference
+
       - name: Verify sound asset lifetime and selected archive
         if: runner.os == 'Linux'
         shell: bash

@@ -27,6 +27,7 @@ struct ft_audio_source
 int32_t audio_spatial_gains(const ft_audio_listener &listener, const ft_audio_source &source,
     ft_stereo_gain &output) noexcept;
 int32_t audio_position_voice(ft_audio_mixer &mixer, uint64_t id,
-    const ft_audio_listener &listener, const ft_audio_source &source) noexcept;
+    const ft_audio_listener &listener, const ft_audio_source &source,
+    uint32_t transition_frames = 0U) noexcept;
 
 #endif
