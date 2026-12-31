@@ -739,6 +739,14 @@ jobs:
               build/features/AI/Navigation.a -pthread -lz -ldl -o build/navigate
           build/navigate
 
+      - name: Verify AI/Steering public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 AI/Steering
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_steering.cpp build/features/AI/Steering.a -pthread -lz -ldl -o build/ai_steering
+          build/ai_steering
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

@@ -9,7 +9,7 @@ selectors remain subject to the acceptance work below.
 
 | Parent | Pending |
 | --- | --- |
-| AI | Steering, Perception, Decision, StateMachine |
+| AI | Perception, Decision, StateMachine |
 | Graphics | Texture, Material, Mesh, Shader, Lighting, Shadow, Particle, PostProcessing |
 | Voxel | Streaming |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking |
@@ -28,6 +28,7 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 | Feature | Registered tests | Local verification |
 | --- | ---: | --- |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 35 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
+| [AI/Steering](../Modules/AI/Steering/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
 
 ## Acceptance work
 

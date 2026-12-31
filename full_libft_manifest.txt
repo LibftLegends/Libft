@@ -5,6 +5,7 @@ Modules/AI/BehaviourTree/behavior_tree.hpp
 Modules/AI/Navigation/navigation.hpp
 Modules/AI/Pathfinding/map3d.hpp
 Modules/AI/Pathfinding/pathfinding.hpp
+Modules/AI/Steering/steering.hpp
 Modules/Audio/Device/device.hpp
 Modules/Audio/Effects/effects.hpp
 Modules/Audio/Mixer/mixer.hpp
