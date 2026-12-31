@@ -908,6 +908,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_development_capture.cpp build/features/Development/Capture.a -pthread -lz -ldl -o build/development_capture
           build/development_capture
 
+      - name: Verify Development/Validation public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Development/Validation
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_development_validation.cpp build/features/Development/Validation.a -pthread -lz -ldl -o build/development_validation
+          build/development_validation
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash
