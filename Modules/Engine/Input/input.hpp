@@ -21,6 +21,12 @@ struct ft_input_control
     uint32_t code;
 };
 
+struct ft_input_source
+{
+    ft_input_device device;
+    uint32_t instance;
+};
+
 struct ft_input_event
 {
     ft_input_control control;
@@ -46,6 +52,7 @@ class ft_input
         binding _bindings[FT_INPUT_BINDINGS];
         uint32_t _count;
         ft_simulation_actions _actions;
+        ft_input_source _active;
 
         uint32_t find(ft_input_control control, uint32_t action) const noexcept;
         void refresh() noexcept;
@@ -72,6 +79,10 @@ class ft_input
         int32_t was_pressed(uint32_t action, ft_bool &value) const noexcept;
         int32_t was_released(uint32_t action, ft_bool &value) const noexcept;
         ft_simulation_actions pending() const noexcept;
+        ft_simulation_actions consume() noexcept;
+        ft_input_source active_source() const noexcept;
+        int32_t pointer_motion(uint32_t instance, int32_t delta_x,
+            int32_t delta_y, int32_t threshold) noexcept;
         int32_t submit(ft_simulation &simulation) noexcept;
 };
 

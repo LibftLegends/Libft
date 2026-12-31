@@ -9,7 +9,7 @@ static ft_bool same_control(ft_input_control left, ft_input_control right) noexc
 
 ft_input::ft_input() noexcept
     : _initialised_state(FT_CLASS_STATE_UNINITIALISED), _bindings{}, _count(0U),
-      _actions{}
+      _actions{}, _active{}
 {
     return ;
 }
@@ -35,6 +35,7 @@ int32_t ft_input::destroy() noexcept
         return (FT_ERR_SUCCESS);
     this->_count = 0U;
     this->_actions = {};
+    this->_active = {};
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     return (FT_ERR_SUCCESS);
 }
@@ -56,6 +57,7 @@ int32_t ft_input::move(ft_input &other) noexcept
         ++this->_count;
     }
     this->_actions = other._actions;
+    this->_active = other._active;
     this->_initialised_state = other._initialised_state;
     return (other.destroy());
 }
@@ -146,7 +148,11 @@ int32_t ft_input::feed(ft_input_event event) noexcept
     while (index < this->_count)
     {
         if (same_control(this->_bindings[index].control, event.control))
+        {
+            if (event.down && !this->_bindings[index].down)
+                this->_active = {event.control.device, event.control.instance};
             this->_bindings[index].down = event.down;
+        }
         ++index;
     }
     this->refresh();
@@ -172,6 +178,8 @@ int32_t ft_input::sample(ft_input_device device, uint32_t instance,
 
             while (position < count && down_codes[position] != control.code)
                 ++position;
+            if (position < count && !this->_bindings[index].down)
+                this->_active = {device, instance};
             this->_bindings[index].down = position < count;
         }
         ++index;
@@ -184,7 +192,27 @@ int32_t ft_input::disconnect(ft_input_device device, uint32_t instance) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_input::disconnect");
-    return (this->sample(device, instance, nullptr, 0U));
+    const int32_t status = this->sample(device, instance, nullptr, 0U);
+
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    if (this->_active.device == device && this->_active.instance == instance)
+    {
+        this->_active = {};
+        uint32_t index = 0U;
+        while (index < this->_count)
+        {
+            const binding &entry = this->_bindings[index];
+
+            if (entry.down)
+            {
+                this->_active = {entry.control.device, entry.control.instance};
+                break ;
+            }
+            ++index;
+        }
+    }
+    return (FT_ERR_SUCCESS);
 }
 
 void ft_input::release_all() noexcept
@@ -237,6 +265,37 @@ ft_simulation_actions ft_input::pending() const noexcept
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_input::pending");
     return (this->_actions);
+}
+
+ft_input_source ft_input::active_source() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_input::active_source");
+    return (this->_active);
+}
+
+int32_t ft_input::pointer_motion(uint32_t instance, int32_t delta_x,
+    int32_t delta_y, int32_t threshold) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_input::pointer_motion");
+    if (threshold < 1)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (delta_x >= threshold || delta_x <= -threshold
+        || delta_y >= threshold || delta_y <= -threshold)
+        this->_active = {FT_INPUT_MOUSE, instance};
+    return (FT_ERR_SUCCESS);
+}
+
+ft_simulation_actions ft_input::consume() noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_input::consume");
+    const ft_simulation_actions snapshot = this->_actions;
+
+    this->_actions.pressed = 0U;
+    this->_actions.released = 0U;
+    return (snapshot);
 }
 
 int32_t ft_input::submit(ft_simulation &simulation) noexcept

@@ -110,3 +110,23 @@ g++ -std=c++17 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
     -lX11 -pthread -o build/input-dumb
 ./build/input-dumb
 ```
+
+## Live device changes
+
+Use `active_source()` for prompts. It starts as keyboard instance 0.
+A newly pressed bound control selects its device and instance, including
+when another binding already holds the same action. Repeats, releases,
+unchanged samples, unbound buttons and idle sticks leave the choice alone.
+Use `pointer_motion(instance, dx, dy, threshold)` for real relative mouse
+movement. Positive thresholds are inclusive on either axis. Filter cursor
+warps in the host. For analog input, use the Controller adapter dead zone
+and bind the relevant axis directions.
+
+Disconnecting the active device selects the first remaining held binding
+in binding order or keyboard 0 when idle. Focus loss can use `release_all()`
+to release actions while retaining prompt style. A move transfers the
+selection. Destruction resets it. All three new methods require a live input.
+
+For a host with its own fixed tick, `consume()` returns pending actions and
+clears both edge masks while keeping held actions. Call once per tick.
+Hosts using `submit()` should continue using that method alone.
