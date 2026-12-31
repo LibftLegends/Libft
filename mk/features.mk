@@ -49,6 +49,7 @@ Physics_TESTS := test_physics_
 Audio_TESTS := test_audio_
 Graphics_TESTS := test_graphics_
 UI_TESTS := test_ui_
+Input_TESTS := test_input_
 Multiplayer_TESTS := test_multiplayer_
 define LIBFT_FEATURE_TEST
 .PHONY: test-$(subst /,-,$(1))

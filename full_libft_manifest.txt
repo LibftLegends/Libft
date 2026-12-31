@@ -199,6 +199,7 @@ Modules/IO/Printf/printf_engine.hpp
 Modules/IO/Printf/printf_internal.hpp
 Modules/IO/ReadLine/readline.hpp
 Modules/IO/ReadLine/readline_internal.hpp
+Modules/Input/Keyboard/keyboard.hpp
 Modules/Memory/Buffer/buffer.hpp
 Modules/Memory/Buffer/byte_buffer.hpp
 Modules/Memory/CMA/CMA.hpp

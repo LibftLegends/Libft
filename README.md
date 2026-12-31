@@ -16,6 +16,7 @@ make Engine/Entity
 make test-Engine-Entity
 ```
 
+[Input](Modules/Input/README.md) translates device snapshots into Engine/Input actions.
 [Multiplayer](Modules/Multiplayer/README.md) provides host session management,
 replication, timing, prediction and matchmaking. The game supplies its transport.
 [Development](Modules/Development/README.md) adds optional profiling, capture,

@@ -15,7 +15,7 @@ LIBFT_FAMILY_Security := Crypto Encryption
 LIBFT_FAMILY_Diagnostics := Debug Logger Sink Observability Analytics
 LIBFT_FAMILY_Services := Application CLI Command Scripting
 LIBFT_FAMILY_Backends := DUMB GPGR
-LIBFT_DOMAIN_ROOTS := AI Engine Development Physics Graphics Audio UI Game CardGame Voxel Multiplayer
+LIBFT_DOMAIN_ROOTS := AI Engine Development Physics Graphics Audio UI Game CardGame Voxel Input Multiplayer
 
 LIBFT_FAMILIES := Core Memory System Concurrency Numerics IO Text Formats Data Network Security Diagnostics Services Backends
 LIBFT_GROUPED_MODULES := $(foreach family,$(LIBFT_FAMILIES),$(LIBFT_FAMILY_$(family)))

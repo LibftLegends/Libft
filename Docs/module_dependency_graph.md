@@ -48,6 +48,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
 | `Graphics` | `Basic`, `CMA`, `Engine`, `Errno` |
 | `HTML` | `Advanced`, `Basic`, `CMA`, `Errno`, `PThread`, `System_utils`, `Template` |
+| `Input` | `Engine` |
 | `JSon` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Parser`, `System_utils`, `Template` |
 | `Logger` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `Printf`, `Sink`, `System_utils`, `Template`, `Time` |
 | `Math` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `Printf`, `RNG`, `Template` |
@@ -312,6 +313,7 @@ graph TD
     HTML --> PThread
     HTML --> System_utils
     HTML --> Template
+    Input --> Engine
     JSon --> Advanced
     JSon --> Basic
     JSon --> CMA
@@ -520,4 +522,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 754 source file(s) and 462 header file(s).
+Generated from 755 source file(s) and 463 header file(s).

@@ -118,6 +118,7 @@ LIB_BASES := \
   Modules/UI/UI \
   Modules/Game/Game \
   Modules/Voxel/Voxel \
+  Modules/Input/Input \
   Modules/Multiplayer/Multiplayer \
   Modules/GPGR/GPGR
 
