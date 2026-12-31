@@ -76,6 +76,12 @@ and successful retries. All passed on Windows and Ubuntu.
 
 ## Integration evidence
 
+The unfiltered suites through `d1d6c011` passed **28,226/28,226** on Windows
+and **28,813/28,813** on Ubuntu under WSL. Both include legacy regressions.
+The 542 additions since `9bed0707` comprise 254 Graphics, 28 Voxel, 165
+Multiplayer, 79 Development, 9 Steering and 7 Perception cases. Separate
+consumer, catalogue and scaffold checks are excluded.
+
 | Design phase | Local evidence |
 | --- | --- |
 | 1 to 3, layout and selection | The family map covers 61 modules in 14 families. The catalogue checks public paths, dependency lists and test selectors. |

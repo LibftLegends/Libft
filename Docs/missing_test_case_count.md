@@ -1,5 +1,15 @@
 # Libft individual test case count
 
+## Engine design map checkpoint, 2026-12-31
+
+The unfiltered suites through `d1d6c011` passed **28,226/28,226** on Windows
+and **28,813/28,813** on Ubuntu under WSL. Both include legacy regressions.
+The 542 additions since `9bed0707` comprise 254 Graphics, 28 Voxel, 165
+Multiplayer, 79 Development, 9 Steering and 7 Perception cases. Separate
+consumer, catalogue and scaffold checks are excluded.
+
+See the [engine tracker](engine_implementation_progress.md) for focused results.
+
 ## AI completion checkpoint, 2026-12-31
 
 The unfiltered runs through `9bed0707` passed **27,684/27,684** on Windows
