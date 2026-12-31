@@ -58,7 +58,7 @@ alone does not close any column.
 | Engine/Input | move pairs, all guarded methods, simulation lifetime | all actions, full bindings, disconnect and replay | invalid input, busy and failed simulation, retry | 66/66 Windows and Ubuntu, 149/150 lines, 81/82 branches |
 | Engine/Prefab | snapshot reuse, borrowed registry and cache lifecycle | field order, signed limits, override aliasing | definition errors, missing assets, atomic spawn | 28/28 Windows and Ubuntu, 81/81 lines, 72/72 branches |
 | Engine/Resource | 36 state pairs, provider ownership and guards | load, borrow, reload, dependency release order | exhaustion, partial provider failure, reentry, retry | 96/96 Windows and Ubuntu, 191/191 lines, 133/134 branches |
-| Engine/Scene | Pending | Pending | Pending | Pending |
+| Engine/Scene | 49 move pairs, invalid state guards, destructor | scene transitions, pending requests, replay | reentry, callback failures, allocation, rollback | 62/62 Windows and Ubuntu, 126/126 lines, 64/64 branches |
 | Game/Inventory | Pending | Pending | Pending | Pending |
 | Game/Crafting | Pending | Pending | Pending | Pending |
 | Game/Equipment | Pending | Pending | Pending | Pending |
@@ -187,3 +187,11 @@ cross-provider ownership, and a busy destination rejecting an incoming
 cache without losing either asset. The sole unobserved Windows GCC branch
 is compiler-generated array placement after checked allocation. Ubuntu
 used ASan and UBSan.
+
+### Engine/Scene
+
+[Move tests](../Test/Test/test_engine_scene_move_states.cpp)
+cross fresh, destroyed, failed, empty, pending, active and transitioning
+managers. Cleanup cannot restart a destroyed source during transfer.
+Failed setup and moved-from guards exercise all seven public operations.
+Ubuntu used ASan and UBSan.

@@ -140,3 +140,26 @@ FT_TEST(test_engine_scene_update_and_present_failures_preserve_requests)
     FT_ASSERT(!probe.violation);
     return (1);
 }
+
+FT_TEST(test_engine_scene_invalid_and_moved_guards_allow_clean_restart)
+{
+    scene_probe probe = {};
+    ft_scene_manager manager;
+    ft_scene_manager owner;
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, manager.initialize({}, nullptr));
+    FT_ASSERT_EQ(1, check_scene_guards(manager));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, manager.initialize(SCENE_CALLBACKS, &probe));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, manager.request(UINT64_MAX));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.move(manager));
+    FT_ASSERT_EQ(1, check_scene_guards(manager));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, manager.initialize(SCENE_CALLBACKS, &probe));
+    FT_ASSERT_EQ(0U, manager.active_id());
+    FT_ASSERT_EQ(0U, manager.pending_id());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.commit());
+    FT_ASSERT_EQ(UINT64_MAX, owner.active_id());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.destroy());
+    FT_ASSERT_EQ(1U, probe.released);
+    FT_ASSERT_EQ(UINT64_MAX, probe.releases[0]);
+    return (1);
+}

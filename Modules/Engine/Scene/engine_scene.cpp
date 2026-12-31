@@ -64,7 +64,7 @@ int32_t ft_scene_manager::move(ft_scene_manager &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "ft_scene_manager::move",
             "uninitialised source");
-    if (this->_dispatching || other._dispatching)
+    if (other._dispatching)
         return (FT_ERR_INVALID_STATE);
     if (this == &other)
         return (FT_ERR_SUCCESS);

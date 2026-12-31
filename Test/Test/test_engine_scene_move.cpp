@@ -72,3 +72,36 @@ FT_TEST(test_engine_scene_move_source_and_destination_states)
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
     return (1);
 }
+
+static void restart_in_release(void *context, void *scene) noexcept
+{
+    scene_probe &probe = *static_cast<scene_probe *>(context);
+
+    probe.creation_status = probe.incoming->initialize(SCENE_CALLBACKS, context);
+    release_scene(context, scene);
+    return ;
+}
+
+FT_TEST(test_engine_scene_cleanup_cannot_restart_destroyed_source)
+{
+    scene_probe probe = {};
+    ft_scene_manager source;
+    ft_scene_manager destination;
+    ft_scene_callbacks callbacks = SCENE_CALLBACKS;
+
+    callbacks.release = restart_in_release;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(SCENE_CALLBACKS, &probe));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.initialize(callbacks, &probe));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.request(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.commit());
+    probe.incoming = &source;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, probe.creation_status);
+    FT_ASSERT_EQ(1U, probe.released);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, destination._initialised_state);
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(SCENE_CALLBACKS, &probe));
+    FT_ASSERT_EQ(0U, source.active_id());
+    return (1);
+}
