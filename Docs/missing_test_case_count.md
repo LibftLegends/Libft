@@ -1,5 +1,33 @@
 # Libft individual test case count
 
+## Engine and AI integration run, 2026-12-31
+
+At `ca576b86`, Windows passed **27,284/27,284** and Ubuntu under WSL
+passed **27,871/27,871**. Both runs included the full legacy suite.
+The increase of 420 over `be244ab2` comprises 129 AI tests and 291
+additional Engine tests. Independent reference programs are excluded.
+
+The [regression audit](engine_regression_audit.md) records the focused
+runs, including 769 tests per platform across the nine Engine selectors.
+Coverage gaps and the remaining 67 existing selectors are tracked there.
+The [implementation tracker](engine_implementation_progress.md) lists
+the new architecture work separately.
+
+| Feature | Added | Focused total per platform |
+| --- | ---: | ---: |
+| Engine/Core | 12 | 105 |
+| Engine/Entity | 39 | 47 |
+| Engine/Event | 42 | 68 |
+| Engine/Simulation | 15 | 172 |
+| Engine/Transform | 62 | 125 |
+| Engine/Input | 16 | 66 |
+| Engine/Prefab | 8 | 28 |
+| Engine/Resource | 46 | 96 |
+| Engine/Scene | 51 | 62 |
+| AI/Navigation | 43 | 43 |
+| AI/Steering | 45 | 45 |
+| AI/Perception | 41 | 41 |
+
 ## Physics simulation regression run, 2026-12-30
 
 Windows passed **26,864/26,864** and Ubuntu under WSL passed
