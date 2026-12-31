@@ -8,3 +8,4 @@ when it returns. None of the adapters polls hardware or retains pointers.
 
 - [Keyboard](Keyboard/README.md) maps physical keys and modifier chords.
 - [Mouse](Mouse/README.md) maps buttons, wheel directions and canvas positions.
+- [Controller](Controller/README.md) applies dead zones and maps buttons and analog axes.

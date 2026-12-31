@@ -202,6 +202,7 @@
 #include "Modules/IO/Printf/printf_internal.hpp"
 #include "Modules/IO/ReadLine/readline.hpp"
 #include "Modules/IO/ReadLine/readline_internal.hpp"
+#include "Modules/Input/Controller/controller.hpp"
 #include "Modules/Input/Keyboard/keyboard.hpp"
 #include "Modules/Input/Mouse/mouse.hpp"
 #include "Modules/Memory/Buffer/buffer.hpp"

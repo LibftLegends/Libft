@@ -199,6 +199,7 @@ Modules/IO/Printf/printf_engine.hpp
 Modules/IO/Printf/printf_internal.hpp
 Modules/IO/ReadLine/readline.hpp
 Modules/IO/ReadLine/readline_internal.hpp
+Modules/Input/Controller/controller.hpp
 Modules/Input/Keyboard/keyboard.hpp
 Modules/Input/Mouse/mouse.hpp
 Modules/Memory/Buffer/buffer.hpp
