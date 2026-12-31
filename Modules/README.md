@@ -23,7 +23,7 @@ own public API, dependencies, tests, manifest and archive. Use the
 | [Backends](Backends/README.md) | DUMB, GPGR |
 
 [Engine](Engine/README.md), [Development](Development/README.md), [Audio](Audio/README.md), [Graphics](Graphics/README.md), [Physics](Physics/README.md), [UI](UI/README.md),
-[AI](AI/README.md), [Game](Game/README.md), [CardGame](CardGame/README.md) and [Voxel](Voxel/README.md)
+[AI](AI/README.md), [Game](Game/README.md), [Multiplayer](Multiplayer/README.md), [CardGame](CardGame/README.md) and [Voxel](Voxel/README.md)
 are independent parent modules. Their indexes list selectable features and test targets.
 
 ## Build and compatibility

@@ -1,7 +1,8 @@
 # Multiplayer
 
 Host-owned session and state updates. The host chooses the transport
-and authenticates peers before submitting gameplay commands.
+and authenticates peers before submitting gameplay commands. See the
+[headless race](../../Examples/multiplayer_race/README.md) for a complete example.
 
 | Feature | Responsibility |
 | --- | --- |

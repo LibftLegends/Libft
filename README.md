@@ -3,6 +3,24 @@
 FullLibft collects the project's reusable C and C++ helper modules under a single build.
 Each module below has a short purpose statement to clarify its role in the tree.
 
+## Find an engine feature
+
+Start with the [Engine guide](Modules/Engine/README.md) for the application loop
+and the [feature index](Modules/README.md) for related modules. Search a
+name or header to find build commands, contracts and examples.
+
+```sh
+python3 -B tools/build_signature_catalog.py --engine Engine/Entity
+python3 -B tools/build_signature_catalog.py --engine Texture --json
+make Engine/Entity
+make test-Engine-Entity
+```
+
+[Multiplayer](Modules/Multiplayer/README.md) provides host session management,
+replication, timing, prediction and matchmaking. The game supplies its transport.
+[Development](Modules/Development/README.md) adds optional profiling, capture,
+asset validation, inspection, replay, scenarios and documentation.
+
 ## Play Lanterns
 
 [Build the 2D game](Examples/lanterns/README.md) to collect lanterns in

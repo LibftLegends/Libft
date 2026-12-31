@@ -703,6 +703,7 @@ jobs:
         run: |
           make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font UI/Accessibility File RNG Observability
           python3 -B Test/Reference/test_install_engine_kit.py
+          make -j4 Multiplayer/Session Multiplayer/Matchmaking Multiplayer/Prediction Multiplayer/Synchronisation
           python3 -B Test/Reference/test_engine_package.py
 
       - name: Check ray selection and repeated rigid-body collisions
@@ -765,163 +766,53 @@ jobs:
               build/features/AI/{Navigation,Steering,Perception}.a -pthread -lz -ldl -o build/ai-borrow
           python3 -B Test/Reference/test_ai_borrow_lifecycle.py build/ai-borrow
 
-      - name: Verify AI/Decision public archive
+      - name: Verify engine feature consumers against individual archives
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          make -j4 AI/Decision
+          make -j4 AI/Decision AI/StateMachine Graphics/Texture Graphics/Material \
+            Graphics/Mesh Graphics/Shader Graphics/Lighting Graphics/Shadow \
+            Graphics/Particle Graphics/PostProcessing Voxel/Streaming Multiplayer/Session \
+            Multiplayer/Replication Multiplayer/Synchronisation Multiplayer/Prediction Multiplayer/Matchmaking \
+            Development/Profiler Development/Capture Development/Validation Development/Documentation
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_decision.cpp build/features/AI/Decision.a -pthread -lz -ldl -o build/ai_decision
           build/ai_decision
-
-      - name: Verify AI/StateMachine public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 AI/StateMachine
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_state_machine.cpp build/features/AI/StateMachine.a -pthread -lz -ldl -o build/ai_state_machine
           build/ai_state_machine
-
-      - name: Verify Graphics/Texture public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Texture
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_texture.cpp build/features/Graphics/Texture.a -pthread -lz -ldl -o build/graphics_texture
           build/graphics_texture
-
-      - name: Verify Graphics/Material public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Material
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_material.cpp build/features/Graphics/Material.a -pthread -lz -ldl -o build/graphics_material
           build/graphics_material
-
-      - name: Verify Graphics/Mesh public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Mesh
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_mesh.cpp build/features/Graphics/Mesh.a -pthread -lz -ldl -o build/graphics_mesh
           build/graphics_mesh
-
-      - name: Verify Graphics/Shader public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Shader
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_shader.cpp build/features/Graphics/Shader.a -pthread -lz -ldl -o build/graphics_shader
           build/graphics_shader
-
-      - name: Verify Graphics/Lighting public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Lighting
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_lighting.cpp build/features/Graphics/Lighting.a -pthread -lz -ldl -o build/graphics_lighting
           build/graphics_lighting
-
-      - name: Verify Graphics/Shadow public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Shadow
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_shadow.cpp build/features/Graphics/Shadow.a -pthread -lz -ldl -o build/graphics_shadow
           build/graphics_shadow
-
-      - name: Verify Graphics/Particle public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/Particle
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_particle.cpp build/features/Graphics/Particle.a -pthread -lz -ldl -o build/graphics_particle
           build/graphics_particle
-
-      - name: Verify Graphics/PostProcessing public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Graphics/PostProcessing
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_post_processing.cpp build/features/Graphics/PostProcessing.a -pthread -lz -ldl -o build/graphics_post_processing
           build/graphics_post_processing
-
-      - name: Verify Voxel/Streaming public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Voxel/Streaming
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_voxel_streaming.cpp build/features/Voxel/Streaming.a -pthread -lz -ldl -o build/voxel_streaming
           build/voxel_streaming
-
-      - name: Verify Multiplayer/Session public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Multiplayer/Session
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_session.cpp build/features/Multiplayer/Session.a -pthread -lz -ldl -o build/multiplayer_session
           build/multiplayer_session
-
-      - name: Verify Multiplayer/Replication public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Multiplayer/Replication
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_replication.cpp build/features/Multiplayer/Replication.a -pthread -lz -ldl -o build/multiplayer_replication
           build/multiplayer_replication
-
-      - name: Verify Multiplayer/Synchronisation public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Multiplayer/Synchronisation
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_synchronisation.cpp build/features/Multiplayer/Synchronisation.a -pthread -lz -ldl -o build/multiplayer_synchronisation
           build/multiplayer_synchronisation
-
-      - name: Verify Multiplayer/Prediction public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Multiplayer/Prediction
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_prediction.cpp build/features/Multiplayer/Prediction.a -pthread -lz -ldl -o build/multiplayer_prediction
           build/multiplayer_prediction
-
-      - name: Verify Multiplayer/Matchmaking public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Multiplayer/Matchmaking
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_matchmaking.cpp build/features/Multiplayer/Matchmaking.a -pthread -lz -ldl -o build/multiplayer_matchmaking
           build/multiplayer_matchmaking
-
-      - name: Verify Development/Profiler public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Development/Profiler
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_development_profiler.cpp build/features/Development/Profiler.a -pthread -lz -ldl -o build/development_profiler
           build/development_profiler
-
-      - name: Verify Development/Capture public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Development/Capture
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_development_capture.cpp build/features/Development/Capture.a -pthread -lz -ldl -o build/development_capture
           build/development_capture
-
-      - name: Verify Development/Validation public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Development/Validation
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_development_validation.cpp build/features/Development/Validation.a -pthread -lz -ldl -o build/development_validation
           build/development_validation
-
-      - name: Verify Development/Documentation public archive
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          make -j4 Development/Documentation
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_development_documentation.cpp build/features/Development/Documentation.a -pthread -lz -ldl -o build/development_documentation
           build/development_documentation
 

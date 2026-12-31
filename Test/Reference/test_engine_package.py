@@ -117,6 +117,18 @@ def verify_menu(work, suffix):
     run_example(directory, sources, archives, "Vault menu passed.")
 
 
+def verify_race(work, suffix):
+    features = ["Multiplayer/Session", "Multiplayer/Matchmaking", "Multiplayer/Prediction",
+                "Multiplayer/Synchronisation"]
+    headers = ["Modules/Core/Errno/errno.hpp", "Modules/Engine/Entity/entity_registry.hpp"]
+    headers.extend(f"Modules/{feature}/{feature.split('/')[1].lower()}.hpp"
+                   for feature in features + ["Multiplayer/Replication"])
+    directory, archives = install(work, suffix, features, headers,
+                                  ["build/features/" + name for name in features])
+    source = stage(directory, "Examples/multiplayer_race/main.cpp")
+    run_example(directory, [source], archives, "Runners 12 and 36 drew 3-3 after correction.")
+
+
 def verify_fox(work, suffix):
     headers = ["Modules/Core/Errno/errno.hpp", "Modules/Graphics/Animation/animation.hpp",
                "Modules/Graphics/Render2D/render2d.hpp", "Modules/Graphics/Renderer/renderer.hpp"]
@@ -138,3 +150,4 @@ if __name__ == "__main__":
         verify_vault(Path(work) / "vault", suffix)
         verify_menu(Path(work) / "menu", suffix)
         verify_fox(Path(work) / "fox", suffix)
+        verify_race(Path(work) / "race", suffix)
