@@ -820,6 +820,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_lighting.cpp build/features/Graphics/Lighting.a -pthread -lz -ldl -o build/graphics_lighting
           build/graphics_lighting
 
+      - name: Verify Graphics/Shadow public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/Shadow
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_shadow.cpp build/features/Graphics/Shadow.a -pthread -lz -ldl -o build/graphics_shadow
+          build/graphics_shadow
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

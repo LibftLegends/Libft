@@ -38,3 +38,5 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 [Shader](Shader/README.md) evaluates materials and ordered C++ fragment callbacks.
 
 [Lighting](Lighting/README.md) applies ambient RGB and directional diffuse light to surface colors.
+
+[Shadow](Shadow/README.md) computes filtered visibility from a Render3D depth map.

@@ -10,7 +10,7 @@ selectors remain subject to the acceptance work below.
 | Parent | Pending |
 | --- | --- |
 | AI | Focused tests complete |
-| Graphics | Shadow, Particle, PostProcessing |
+| Graphics | Particle, PostProcessing |
 | Voxel | Streaming |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking |
 | Development | Profiler, Capture, Validation, Documentation |
@@ -38,6 +38,7 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 | [Graphics/Mesh](../Modules/Graphics/Mesh/README.md) | 36 | Windows GCC and Ubuntu ASan/UBSan. 4,096 index lists, full affine transforms and unchanged output on errors. |
 | [Graphics/Shader](../Modules/Graphics/Shader/README.md) | 22 | Windows GCC and Ubuntu ASan/UBSan. 65,536 checker pixels, callback failure and retry. |
 | [Graphics/Lighting](../Modules/Graphics/Lighting/README.md) | 29 | Windows GCC and Ubuntu ASan/UBSan. 35,937 normal vectors, extreme magnitudes and error recovery. |
+| [Graphics/Shadow](../Modules/Graphics/Shadow/README.md) | 31 | Windows GCC and Ubuntu ASan/UBSan. 13,824 visibility comparisons, invalid depths and recovery. |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 46 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
 | [AI/Steering](../Modules/AI/Steering/README.md) | 45 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
 | [AI/Perception](../Modules/AI/Perception/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |

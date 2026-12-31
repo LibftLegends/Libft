@@ -187,6 +187,7 @@
 #include "Modules/Graphics/Render3D/render3d.hpp"
 #include "Modules/Graphics/Renderer/renderer.hpp"
 #include "Modules/Graphics/Shader/shader.hpp"
+#include "Modules/Graphics/Shadow/shadow.hpp"
 #include "Modules/Graphics/Texture/texture.hpp"
 #include "Modules/IO/File/file_utils.hpp"
 #include "Modules/IO/File/file_watch.hpp"
