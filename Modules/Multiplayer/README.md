@@ -7,3 +7,4 @@ and authenticates peers before submitting gameplay commands.
 | --- | --- |
 | [Session](Session/README.md) | Track player handles, readiness, round starts, departures and rematches. |
 | [Replication](Replication/README.md) | Encode and apply full snapshots and acknowledged state deltas. |
+| [Synchronisation](Synchronisation/README.md) | Estimate server ticks and interpolate delayed snapshots. |

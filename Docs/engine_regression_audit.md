@@ -44,6 +44,7 @@ outside these selectors.
 | Voxel/Streaming | start, resume, completion and unload | overlap, ordering and per-tick budgets | coordinate bounds, cursor overflow and callback retry | 28 Windows and Ubuntu, 48/48 lines, 46/46 branches |
 | Multiplayer/Session | all 49 move pairs, guards, restart and release | capacity, stale handles, readiness and phases | allocator denial, registry errors and retry | 67 Windows and Ubuntu, 113/113 lines, 54/54 branches |
 | Multiplayer/Replication | reset, reuse, replay and resynchronization | byte order, high bits and field masks | stale ticks, missing baseline, length and capacity | 26 Windows and Ubuntu, 72/72 lines, 66/66 branches |
+| Multiplayer/Synchronisation | first sample, subsequent replies and reset | latency, delay, bracketing and hold | reordered input, clock overflow and retry | 25 Windows and Ubuntu, 42/42 lines, 42/42 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -274,3 +275,9 @@ no registry mutation outside the session methods.
 A [public consumer](../Test/Reference/test_multiplayer_replication.cpp)
 checked all 64 fields and packet sizes after 4,096 updates on both platforms.
 The tests also check prior output after errors and recovery by full snapshot.
+
+### Multiplayer/Synchronisation
+
+A [consumer](../Test/Reference/test_multiplayer_synchronisation.cpp) compared
+65,536 reconstructed playback times with clamped signed arithmetic on both
+platforms. These are deterministic clock inputs without live network traffic.

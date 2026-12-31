@@ -868,6 +868,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_replication.cpp build/features/Multiplayer/Replication.a -pthread -lz -ldl -o build/multiplayer_replication
           build/multiplayer_replication
 
+      - name: Verify Multiplayer/Synchronisation public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Multiplayer/Synchronisation
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_synchronisation.cpp build/features/Multiplayer/Synchronisation.a -pthread -lz -ldl -o build/multiplayer_synchronisation
+          build/multiplayer_synchronisation
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

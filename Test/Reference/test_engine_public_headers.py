@@ -10,6 +10,7 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Multiplayer/Synchronisation/synchronisation.hpp",
     "Modules/Multiplayer/Replication/replication.hpp",
     "Modules/Multiplayer/Session/session.hpp",
     "Modules/Voxel/Streaming/streaming.hpp",
