@@ -30,3 +30,5 @@ for the parent archive. Run `make test-Graphics` for registered tests.
 Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 
 [Texture](Texture/README.md) supports nearest and linear sampling, clamp and repeat, and backend uploads.
+
+[Material](Material/README.md) combines texture sampling and tint with opaque, masked or blended output.

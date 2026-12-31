@@ -177,6 +177,7 @@ Modules/Game/World/world_registry.hpp
 Modules/Game/World/world_replay.hpp
 Modules/Graphics/Animation/animation.hpp
 Modules/Graphics/Camera/camera.hpp
+Modules/Graphics/Material/material.hpp
 Modules/Graphics/Render2D/render2d.hpp
 Modules/Graphics/Render3D/render3d.hpp
 Modules/Graphics/Renderer/renderer.hpp

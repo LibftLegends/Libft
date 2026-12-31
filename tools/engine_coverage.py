@@ -35,7 +35,7 @@ def select(feature):
     return implementations, tests, prefixes
 
 
-def measure(feature, archive, sanitize=False):
+def measure(feature, archive, sanitize=False, dependencies=()):
     sources, tests, prefixes = select(feature)
     destination = ROOT / "build/coverage" / feature
     destination.mkdir(parents=True, exist_ok=True)
@@ -64,7 +64,7 @@ def measure(feature, archive, sanitize=False):
             libraries.append("-lgcov")
         program = work / "suite.exe"
         subprocess.run([*flags, "Modules/Memory/CMA/memory_cma_global_overloads.cpp",
-                        main, *tests, *objects, archive, "-Wl,--allow-multiple-definition",
+                        main, *tests, *objects, *dependencies, archive, "-Wl,--allow-multiple-definition",
                         *libraries, "-o", program], cwd=ROOT, check=True)
         env = dict(os.environ, FT_TEST_HIDE_SUCCESSFUL="1",
                    FT_TEST_TRACE_CURRENT_TEST="1", FT_TEST_PRESERVE_TEST_TRACE="1",
@@ -111,5 +111,8 @@ if __name__ == "__main__":
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--sanitize", action="store_true",
                         help="Run with ASan and UBSan instead of generating gcov data")
+    parser.add_argument("--dependency", action="append", type=Path, default=[],
+                        help="Compile a new dependency absent from the last full test archive")
     arguments = parser.parse_args()
-    measure(arguments.feature, arguments.archive.resolve(strict=True), arguments.sanitize)
+    measure(arguments.feature, arguments.archive.resolve(strict=True), arguments.sanitize,
+            arguments.dependency)
