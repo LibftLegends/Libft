@@ -747,6 +747,23 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_steering.cpp build/features/AI/Steering.a -pthread -lz -ldl -o build/ai_steering
           build/ai_steering
 
+      - name: Verify AI/Perception public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 AI/Perception
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_perception.cpp build/features/AI/Perception.a -pthread -lz -ldl -o build/ai_perception
+          build/ai_perception
+
+      - name: Verify borrowed geometry lifecycle guards
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 AI/Navigation AI/Steering AI/Perception
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_borrow_lifecycle.cpp \
+              build/features/AI/{Navigation,Steering,Perception}.a -pthread -lz -ldl -o build/ai-borrow
+          python3 -B Test/Reference/test_ai_borrow_lifecycle.py build/ai-borrow
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

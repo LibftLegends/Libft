@@ -9,7 +9,7 @@ selectors remain subject to the acceptance work below.
 
 | Parent | Pending |
 | --- | --- |
-| AI | Perception, Decision, StateMachine |
+| AI | Decision, StateMachine |
 | Graphics | Texture, Material, Mesh, Shader, Lighting, Shadow, Particle, PostProcessing |
 | Voxel | Streaming |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking |
@@ -27,8 +27,16 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 
 | Feature | Registered tests | Local verification |
 | --- | ---: | --- |
-| [AI/Navigation](../Modules/AI/Navigation/README.md) | 35 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
-| [AI/Steering](../Modules/AI/Steering/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
+| [AI/Navigation](../Modules/AI/Navigation/README.md) | 43 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
+| [AI/Steering](../Modules/AI/Steering/README.md) | 45 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
+| [AI/Perception](../Modules/AI/Perception/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |
+
+[Borrowed vector lifecycle checks](../Test/Reference/test_ai_borrow_lifecycle.py)
+run 16 separate processes per platform. Navigation step, shortcut, steering
+avoidance and perception must abort in vector3::get_components with each
+wall endpoint fresh or destroyed. The 129 registered tests also exercise
+both endpoint lock failures, output preservation, caller reinitialization
+and successful retries. All passed on Windows and Ubuntu.
 
 ## Acceptance work
 
