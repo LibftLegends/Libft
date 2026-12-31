@@ -35,6 +35,7 @@ class game_map3d
 
         int32_t allocate(ft_size_t width, ft_size_t height, ft_size_t depth, int32_t value);
         void    deallocate();
+        int32_t toggle_cell(ft_size_t x, ft_size_t y, ft_size_t z, int32_t &value) noexcept;
         int32_t read_route_version(uint64_t &identity, uint64_t &revision) const noexcept;
 
         friend class game_pathfinding;

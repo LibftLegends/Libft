@@ -20,8 +20,8 @@ outgrowing Engine/Input. Review keyboard, mouse, controller and touch support
 against that condition. Preserve the existing action API.
 
 The [regression audit](engine_regression_audit.md) tracks lifecycle,
-input/output and failure checks for all existing features, including the
-ones that shipped before this work.
+input/output and failure checks for the 41 submodules added for the engine and each new engine feature.
+Earlier Libft modules keep their existing regression suites.
 
 ## Focused evidence
 

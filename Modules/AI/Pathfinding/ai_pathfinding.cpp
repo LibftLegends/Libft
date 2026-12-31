@@ -109,9 +109,10 @@ game_path_step::game_path_step() noexcept
 
 game_path_step::~game_path_step() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return ;
+    const int32_t previous_error = _last_error;
+
     (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -123,90 +124,72 @@ int32_t game_path_step::initialize() noexcept
         return (FT_ERR_INVALID_STATE);
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    return (FT_ERR_SUCCESS);
+    return (this->set_error(FT_ERR_SUCCESS));
 }
 
 int32_t game_path_step::initialize(const game_path_step &other) noexcept
 {
-    int32_t destroy_error;
-    int32_t lock_error;
-    ft_bool lock_acquired;
-
+    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+        errno_abort_lifecycle(other._initialised_state, "game_path_step::initialize(copy)",
+            "source object is uninitialised");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    lock_error = other.lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-        return (lock_error);
-    if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
+    const int32_t source_error = other.get_error();
+    const int32_t destroy_error = this->destroy();
+
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (destroy_error != FT_ERR_SUCCESS)
+        return (destroy_error);
+    if (other._initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        (void)other.unlock_internal(lock_acquired);
-        errno_abort_lifecycle(other._initialised_state, "game_path_step::initialize(copy)", "source object is uninitialised");
-        return (FT_ERR_INVALID_STATE);
+        ft_bool acquired = FT_FALSE;
+        const int32_t status = other.lock_internal(&acquired);
+
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+        this->_x = other._x;
+        this->_y = other._y;
+        this->_z = other._z;
+        this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+        (void)other.unlock_internal(acquired);
     }
-    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
-    {
-        destroy_error = this->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-        {
-            (void)other.unlock_internal(lock_acquired);
-            return (destroy_error);
-        }
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        this->set_error(static_cast<uint32_t>(other.get_error()));
-        (void)other.unlock_internal(lock_acquired);
-        return (FT_ERR_SUCCESS);
-    }
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        destroy_error = this->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-        {
-            (void)other.unlock_internal(lock_acquired);
-            return (destroy_error);
-        }
-    }
-    this->_x = other._x;
-    this->_y = other._y;
-    this->_z = other._z;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    (void)other.unlock_internal(lock_acquired);
+    this->set_error(source_error);
     return (FT_ERR_SUCCESS);
 }
 
 int32_t game_path_step::initialize(game_path_step &&other) noexcept
 {
-    int32_t destroy_error;
-
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
-    {
-        errno_abort_lifecycle(other._initialised_state, "game_path_step::initialize(move)", "source object is uninitialised");
-        return (FT_ERR_INVALID_STATE);
-    }
+        errno_abort_lifecycle(other._initialised_state, "game_path_step::initialize(move)",
+            "source object is uninitialised");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
+    const int32_t source_error = other.get_error();
+    const int32_t destroy_error = this->destroy();
+
+    this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+    if (destroy_error != FT_ERR_SUCCESS)
+        return (destroy_error);
+    if (other._initialised_state == FT_CLASS_STATE_INITIALISED)
     {
-        destroy_error = this->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
-        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        this->set_error(static_cast<uint32_t>(other.get_error()));
-        return (FT_ERR_SUCCESS);
+        ft_bool acquired = FT_FALSE;
+        const int32_t status = other.lock_internal(&acquired);
+
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+        this->_x = other._x;
+        this->_y = other._y;
+        this->_z = other._z;
+        this->_mutex = other._mutex;
+        this->_initialised_state = FT_CLASS_STATE_INITIALISED;
+        other._x = 0U;
+        other._y = 0U;
+        other._z = 0U;
+        other._mutex = ft_nullptr;
+        other._initialised_state = FT_CLASS_STATE_DESTROYED;
+        (void)this->unlock_internal(acquired);
     }
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-    {
-        destroy_error = this->destroy();
-        if (destroy_error != FT_ERR_SUCCESS)
-            return (destroy_error);
-    }
-    this->_x = other._x;
-    this->_y = other._y;
-    this->_z = other._z;
-    this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    other._x = 0;
-    other._y = 0;
-    other._z = 0;
-    other._initialised_state = FT_CLASS_STATE_DESTROYED;
+    this->set_error(source_error);
     return (FT_ERR_SUCCESS);
 }
 
@@ -450,9 +433,10 @@ game_pathfinding::game_pathfinding() noexcept
 
 game_pathfinding::~game_pathfinding() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-        return ;
+    const int32_t previous_error = _last_error;
+
     (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -506,14 +490,14 @@ int32_t game_pathfinding::move(game_pathfinding &other) noexcept
 {
     int32_t destroy_error;
 
-    if (&other == this)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "game_pathfinding::move", "source object is uninitialised");
         this->set_error(FT_ERR_INVALID_STATE);
         return (FT_ERR_INVALID_STATE);
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
     const int32_t source_error = other.get_error();
     destroy_error = this->destroy();
     if (destroy_error != FT_ERR_SUCCESS)
@@ -527,9 +511,18 @@ int32_t game_pathfinding::move(game_pathfinding &other) noexcept
         this->set_error(source_error);
         return (FT_ERR_SUCCESS);
     }
+    ft_bool acquired = FT_FALSE;
+    const int32_t lock_error = other.lock_internal(&acquired);
+
+    if (lock_error != FT_ERR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (this->set_error(lock_error));
+    }
     const int32_t move_error = this->_current_path.move(other._current_path);
     if (move_error != FT_ERR_SUCCESS)
     {
+        (void)other.unlock_internal(acquired);
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (this->set_error(move_error));
     }
@@ -542,6 +535,7 @@ int32_t game_pathfinding::move(game_pathfinding &other) noexcept
     other._needs_replan = FT_FALSE;
     other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
+    (void)this->unlock_internal(acquired);
     this->set_error(source_error);
     return (FT_ERR_SUCCESS);
 }
@@ -685,10 +679,6 @@ int32_t game_pathfinding::recalculate_path(const game_map3d &grid,
     ft_vector<game_path_step> &out_path) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_pathfinding::recalculate_path");
-    errno_abort_if_uninitialised_or_destroyed(grid._initialised_state,
-        "game_pathfinding::recalculate_path");
-    errno_abort_if_uninitialised_or_destroyed(out_path.is_initialised(),
-        "game_pathfinding::recalculate_path");
     ft_bool lock_acquired = FT_FALSE;
     int32_t result = this->lock_internal(&lock_acquired);
     if (result != FT_ERR_SUCCESS)
@@ -727,17 +717,11 @@ int32_t game_pathfinding::recalculate_path(const game_map3d &grid,
     return (this->set_error(result));
 }
 
-int32_t game_pathfinding::astar_grid(const game_map3d &grid,
+static int32_t search_astar_grid(const game_map3d &grid,
     ft_size_t start_x, ft_size_t start_y, ft_size_t start_z,
     ft_size_t goal_x, ft_size_t goal_y, ft_size_t goal_z,
-    ft_vector<game_path_step> &out_path) const noexcept
+    ft_vector<game_path_step> &out_path) noexcept
 {
-    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_pathfinding::astar_grid");
-    errno_abort_if_uninitialised_or_destroyed(grid._initialised_state,
-        "game_pathfinding::astar_grid");
-    errno_abort_if_uninitialised_or_destroyed(out_path.is_initialised(),
-        "game_pathfinding::astar_grid");
     struct node
     {
         ft_size_t x;
@@ -762,14 +746,25 @@ int32_t game_pathfinding::astar_grid(const game_map3d &grid,
     };
 
     const ft_size_t width = grid.get_width();
+    if (grid.get_error() != FT_ERR_SUCCESS)
+        return (grid.get_error());
     const ft_size_t height = grid.get_height();
+    if (grid.get_error() != FT_ERR_SUCCESS)
+        return (grid.get_error());
     const ft_size_t depth = grid.get_depth();
+    if (grid.get_error() != FT_ERR_SUCCESS)
+        return (grid.get_error());
     if (start_x >= width || start_y >= height || start_z >= depth
         || goal_x >= width || goal_y >= height || goal_z >= depth)
         return (FT_ERR_GAME_INVALID_MOVE);
-    if (grid.get(start_x, start_y, start_z) != 0 || grid.get_error() != FT_ERR_SUCCESS
-        || grid.get(goal_x, goal_y, goal_z) != 0 || grid.get_error() != FT_ERR_SUCCESS)
+    if (grid.get(start_x, start_y, start_z) != 0)
         return (FT_ERR_GAME_INVALID_MOVE);
+    if (grid.get_error() != FT_ERR_SUCCESS)
+        return (grid.get_error());
+    if (grid.get(goal_x, goal_y, goal_z) != 0)
+        return (FT_ERR_GAME_INVALID_MOVE);
+    if (grid.get_error() != FT_ERR_SUCCESS)
+        return (grid.get_error());
 
     out_path.clear();
     if (out_path.get_error() != FT_ERR_SUCCESS)
@@ -874,9 +869,10 @@ int32_t game_pathfinding::astar_grid(const game_map3d &grid,
             const ft_size_t neighbor_z = current_node.z + static_cast<ft_size_t>(direction[2]);
             ++neighbor_index;
             if (neighbor_x >= width || neighbor_y >= height || neighbor_z >= depth
-                || grid.get(neighbor_x, neighbor_y, neighbor_z) != 0
-                || grid.get_error() != FT_ERR_SUCCESS)
+                || grid.get(neighbor_x, neighbor_y, neighbor_z) != 0)
                 continue ;
+            if (grid.get_error() != FT_ERR_SUCCESS)
+                return (grid.get_error());
 
             const ft_size_t key = neighbor_z * layer_stride + neighbor_y * width + neighbor_x;
             ft_size_t search_index = 0U;
@@ -939,14 +935,21 @@ int32_t game_pathfinding::astar_grid(const game_map3d &grid,
     return (FT_ERR_GAME_INVALID_MOVE);
 }
 
-int32_t game_pathfinding::dijkstra_graph(const ft_graph<int32_t> &graph,
-    ft_size_t start_vertex, ft_size_t goal_vertex,
-    ft_vector<ft_size_t> &out_path) const noexcept
+int32_t game_pathfinding::astar_grid(const game_map3d &grid,
+    ft_size_t start_x, ft_size_t start_y, ft_size_t start_z,
+    ft_size_t goal_x, ft_size_t goal_y, ft_size_t goal_z,
+    ft_vector<game_path_step> &out_path) const noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
-        "game_pathfinding::dijkstra_graph");
-    errno_abort_if_uninitialised_or_destroyed(out_path.is_initialised(),
-        "game_pathfinding::dijkstra_graph");
+        "game_pathfinding::astar_grid");
+    return (this->set_error(search_astar_grid(grid, start_x, start_y, start_z,
+        goal_x, goal_y, goal_z, out_path)));
+}
+
+static int32_t search_dijkstra_graph(const ft_graph<int32_t> &graph,
+    ft_size_t start_vertex, ft_size_t goal_vertex,
+    ft_vector<ft_size_t> &out_path) noexcept
+{
     const ft_size_t vertex_count = graph.size();
     if (graph.get_error() != FT_ERR_SUCCESS)
         return (graph.get_error());
@@ -1028,6 +1031,15 @@ int32_t game_pathfinding::dijkstra_graph(const ft_graph<int32_t> &graph,
         vertex = previous[vertex];
     }
     return (FT_ERR_SUCCESS);
+}
+
+int32_t game_pathfinding::dijkstra_graph(const ft_graph<int32_t> &graph,
+    ft_size_t start_vertex, ft_size_t goal_vertex,
+    ft_vector<ft_size_t> &out_path) const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_pathfinding::dijkstra_graph");
+    return (this->set_error(search_dijkstra_graph(graph, start_vertex, goal_vertex, out_path)));
 }
 
 int32_t game_pathfinding::get_error() const noexcept

@@ -103,6 +103,8 @@ class game_pathfinding
         int32_t     lock_internal(ft_bool *lock_acquired) const noexcept;
         int32_t     unlock_internal(ft_bool lock_acquired) const noexcept;
 
+        int32_t toggle_and_update(game_map3d &grid, ft_size_t x, ft_size_t y, ft_size_t z) noexcept;
+
     public:
         game_pathfinding() noexcept;
         game_pathfinding(const game_pathfinding &other) = delete;

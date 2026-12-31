@@ -26,10 +26,10 @@ game_map3d::game_map3d()
 
 game_map3d::~game_map3d() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return ;
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    const int32_t previous_error = _last_error;
+
+    (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -92,14 +92,14 @@ int32_t game_map3d::initialize(ft_size_t width, ft_size_t height, ft_size_t dept
 
 int32_t game_map3d::move(game_map3d &other) noexcept
 {
-    if (&other == this)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "game_map3d::move",
             "source object is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
     const int32_t source_error = other.get_error();
     const int32_t destroy_error = this->destroy();
     if (destroy_error != FT_ERR_SUCCESS)
@@ -111,6 +111,14 @@ int32_t game_map3d::move(game_map3d &other) noexcept
         return (FT_ERR_SUCCESS);
     }
 
+    ft_bool acquired = FT_FALSE;
+    const int32_t lock_error = other.lock_internal(&acquired);
+
+    if (lock_error != FT_ERR_SUCCESS)
+    {
+        this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+        return (this->set_error(lock_error));
+    }
     this->_data = other._data;
     this->_width = other._width;
     this->_height = other._height;
@@ -127,6 +135,7 @@ int32_t game_map3d::move(game_map3d &other) noexcept
     other._initial_value = 0;
     other._mutex = ft_nullptr;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
+    (void)this->unlock_internal(acquired);
     this->set_error(source_error);
     return (FT_ERR_SUCCESS);
 }
@@ -348,38 +357,44 @@ ft_bool game_map3d::is_obstacle(ft_size_t x, ft_size_t y, ft_size_t z) const
 void game_map3d::toggle_obstacle(ft_size_t x, ft_size_t y, ft_size_t z,
     game_pathfinding *listener)
 {
-    ft_bool lock_acquired;
-    int32_t lock_error;
-    int32_t new_value;
-
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_map3d::toggle_obstacle");
+    int32_t value = 0;
     if (listener != ft_nullptr)
-        errno_abort_if_uninitialised_or_destroyed(listener->_initialised_state,
-        "game_map3d::toggle_obstacle");
-    lock_acquired = FT_FALSE;
-    lock_error = this->lock_internal(&lock_acquired);
-    if (lock_error != FT_ERR_SUCCESS)
-    {
-        this->set_error(lock_error);
-        return ;
-    }
+        this->set_error(listener->toggle_and_update(*this, x, y, z));
+    else
+        this->set_error(this->toggle_cell(x, y, z, value));
+    return ;
+}
+
+int32_t game_pathfinding::toggle_and_update(game_map3d &grid,
+    ft_size_t x, ft_size_t y, ft_size_t z) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "game_pathfinding::toggle_and_update");
+    int32_t value = 0;
+    const int32_t result = grid.toggle_cell(x, y, z, value);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
+    this->update_obstacle(x, y, z, value);
+    return (this->get_error());
+}
+
+int32_t game_map3d::toggle_cell(ft_size_t x, ft_size_t y, ft_size_t z, int32_t &value) noexcept
+{
+    ft_bool acquired = FT_FALSE;
+    const int32_t result = this->lock_internal(&acquired);
+    if (result != FT_ERR_SUCCESS)
+        return (result);
     if (this->_data == ft_nullptr || x >= this->_width || y >= this->_height
         || z >= this->_depth)
     {
-
-        (void)this->unlock_internal(lock_acquired);
-        this->set_error(FT_ERR_OUT_OF_RANGE);
-        return ;
+        (void)this->unlock_internal(acquired);
+        return (FT_ERR_OUT_OF_RANGE);
     }
     int32_t &cell = this->_data[(z * this->_height + y) * this->_width + x];
-    new_value = cell == 0;
-    cell = new_value;
+    value = cell == 0;
+    cell = value;
     this->_route_revision.fetch_add(1U, std::memory_order_relaxed);
-    (void)this->unlock_internal(lock_acquired);
-        this->set_error(FT_ERR_SUCCESS);
-    if (listener != ft_nullptr)
-        listener->update_obstacle(x, y, z, new_value);
-    return ;
+    return (this->unlock_internal(acquired));
 }
 
 ft_size_t game_map3d::get_width() const

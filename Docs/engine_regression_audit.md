@@ -1,9 +1,10 @@
 # Engine regression audit
 
-Scope covers every independent feature under the architecture's runtime,
-gameplay and development parents. The inventory started at 76 selectors.
-Add new selectors as they land. The [implementation tracker](engine_implementation_progress.md)
-records the architecture backlog separately.
+The review covers the 41 submodules added for the engine since `b158d227`
+and future engine additions. The [implementation tracker](engine_implementation_progress.md)
+records the architecture backlog separately. Existing Libft modules remain
+in the unfiltered suite. Two earlier AI reviews are recorded separately
+and do not count toward the engine total.
 
 Run `python -B tools/engine_coverage.py Engine/Core --archive Test/Full_Libft_test.a`
 from a Windows checkout with a current GCC test archive. Use the matching
@@ -14,9 +15,7 @@ their original build flags. The default run builds with gcov,
 runs registered tests matching its selector and saves line and branch
 details under `build/coverage/<parent>/<feature>/report.json`. Coverage
 measures execution. Review the assertions separately. A passing test count
-alone does not close any column. Selectors can overlap. For example,
-Voxel/Chunk and Voxel/Mesh both select `test_chunk_mesh` cases.
-Use an unfiltered suite for the overall count, including legacy tests
+alone does not close any column. Use an unfiltered suite for the overall count, including legacy tests
 outside these selectors.
 
 - **Lifecycle** includes fresh, failed initialization, repeated destruction,
@@ -32,8 +31,6 @@ outside these selectors.
 
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
-| AI/BehaviourTree | 144 state pairs, guarded receivers and retry | tick order, callback replacement, copied records | ownership, allocation, lock failure, diagnostic propagation | 561 Windows, Ubuntu 558 plus 3, 1020/1095 lines, 317/374 branches |
-| AI/Pathfinding | Pending | Pending | Pending | Pending |
 | AI/Navigation | Pending | Pending | Pending | Pending |
 | AI/Steering | Pending | Pending | Pending | Pending |
 | AI/Perception | Pending | Pending | Pending | Pending |
@@ -44,15 +41,6 @@ outside these selectors.
 | Audio/Sound | Pending | Pending | Pending | Pending |
 | Audio/Device | Pending | Pending | Pending | Pending |
 | Audio/Mixer | Pending | Pending | Pending | Pending |
-| CardGame/Card | Pending | Pending | Pending | Pending |
-| CardGame/Deck | Pending | Pending | Pending | Pending |
-| CardGame/Board | Pending | Pending | Pending | Pending |
-| CardGame/Effect | Pending | Pending | Pending | Pending |
-| CardGame/Choice | Pending | Pending | Pending | Pending |
-| CardGame/Turn | Pending | Pending | Pending | Pending |
-| CardGame/Trigger | Pending | Pending | Pending | Pending |
-| CardGame/Replay | Pending | Pending | Pending | Pending |
-| CardGame/Scripting | Pending | Pending | Pending | Pending |
 | Development/Inspector | Pending | Pending | Pending | Pending |
 | Development/Scenario | Pending | Pending | Pending | Pending |
 | Development/Replay | Pending | Pending | Pending | Pending |
@@ -65,23 +53,6 @@ outside these selectors.
 | Engine/Prefab | snapshot reuse, borrowed registry and cache lifecycle | field order, signed limits, override aliasing | definition errors, missing assets, atomic spawn | 28/28 Windows and Ubuntu, 81/81 lines, 72/72 branches |
 | Engine/Resource | 36 state pairs, provider ownership and guards | load, borrow, reload, dependency release order | exhaustion, partial provider failure, reentry, retry | 96/96 Windows and Ubuntu, 191/191 lines, 133/134 branches |
 | Engine/Scene | 49 move pairs, invalid state guards, destructor | scene transitions, pending requests, replay | reentry, callback failures, allocation, rollback | 62/62 Windows and Ubuntu, 126/126 lines, 64/64 branches |
-| Game/Inventory | Pending | Pending | Pending | Pending |
-| Game/Crafting | Pending | Pending | Pending | Pending |
-| Game/Equipment | Pending | Pending | Pending | Pending |
-| Game/Economy | Pending | Pending | Pending | Pending |
-| Game/Combat | Pending | Pending | Pending | Pending |
-| Game/Skill | Pending | Pending | Pending | Pending |
-| Game/Effect | Pending | Pending | Pending | Pending |
-| Game/Quest | Pending | Pending | Pending | Pending |
-| Game/Dialogue | Pending | Pending | Pending | Pending |
-| Game/Achievement | Pending | Pending | Pending | Pending |
-| Game/Progression | Pending | Pending | Pending | Pending |
-| Game/Character | Pending | Pending | Pending | Pending |
-| Game/Event | Pending | Pending | Pending | Pending |
-| Game/Save | Pending | Pending | Pending | Pending |
-| Game/Terrain | Pending | Pending | Pending | Pending |
-| Game/World | Pending | Pending | Pending | Pending |
-| Game/Session | Pending | Pending | Pending | Pending |
 | Graphics/Animation | Pending | Pending | Pending | Pending |
 | Graphics/Camera | Pending | Pending | Pending | Pending |
 | Graphics/Renderer | Pending | Pending | Pending | Pending |
@@ -101,13 +72,13 @@ outside these selectors.
 | UI/Theme | Pending | Pending | Pending | Pending |
 | UI/Menu | Pending | Pending | Pending | Pending |
 | UI/Accessibility | Pending | Pending | Pending | Pending |
-| Voxel/Block | Pending | Pending | Pending | Pending |
-| Voxel/Chunk | Pending | Pending | Pending | Pending |
-| Voxel/Generation | Pending | Pending | Pending | Pending |
-| Voxel/Lighting | Pending | Pending | Pending | Pending |
-| Voxel/Mesh | Pending | Pending | Pending | Pending |
-| Voxel/Storage | Pending | Pending | Pending | Pending |
-| Voxel/Scripting | Pending | Pending | Pending | Pending |
+
+## Previously reviewed Libft dependencies
+
+| Feature | Lifecycle | Input/output | Failure | Evidence |
+| --- | --- | --- | --- | --- |
+| AI/BehaviourTree | 144 state pairs, guarded receivers and retry | tick order, callback replacement, copied records | ownership, allocation, lock failure, diagnostic propagation | 561 Windows, Ubuntu 558 plus 3, 1020/1095 lines, 317/374 branches |
+| AI/Pathfinding | transfers, guards and ownership | A* and graph reference comparisons, cache invalidation | mutex, allocation, listener and output errors | 657 Windows and Ubuntu, 912/972 lines, 403/498 branches |
 
 ## Review notes
 
@@ -218,3 +189,14 @@ changed files, including the three additions. Do not sum those runs.
 Remaining GCC gaps include post-abort statements, the protected
 validate_child helper, exception handling, and internal initialization
 and teardown errors. This is a review checkpoint with open coverage gaps.
+
+### AI/Pathfinding
+
+The 126 added cases cover [transfers](../Test/Test/test_game_path_transfer.cpp),
+[moved receivers](../Test/Test/test_game_path_moved_guards.cpp) and
+[failures](../Test/Test/test_game_path_failures.cpp). Both platforms passed
+the selector including 14 previously omitted operand tests. A listener error
+leaves the edit committed and invalidates the cached route by revision.
+Unmeasured paths include intermediate allocation and teardown failures,
+changing locks during a search and returns after nonreturning guards.
+This earlier dependency review is outside the engine count.
