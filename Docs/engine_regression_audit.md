@@ -31,7 +31,7 @@ outside these selectors.
 
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
-| AI/Navigation | Pending | Pending | Pending | Pending |
+| AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | AI/Steering | Pending | Pending | Pending | Pending |
 | AI/Perception | Pending | Pending | Pending | Pending |
 | Audio/WavStream | Pending | Pending | Pending | Pending |
@@ -200,3 +200,11 @@ leaves the edit committed and invalidates the cached route by revision.
 Unmeasured paths include intermediate allocation and teardown failures,
 changing locks during a search and returns after nonreturning guards.
 This earlier dependency review is outside the engine count.
+
+### AI/Navigation
+
+The agent is a plain value. The [validation cases](../Test/Test/test_ai_navigation_validation.cpp)
+exercise nonfinite coordinates and a finite endpoint that rounds to infinity
+during collision testing. Both APIs preserve the agent and accept a corrected
+route. The separate borrowed-vector checks cover uninitialized and destroyed
+wall endpoints.
