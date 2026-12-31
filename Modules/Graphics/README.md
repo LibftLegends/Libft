@@ -40,3 +40,5 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 [Lighting](Lighting/README.md) applies ambient RGB and directional diffuse light to surface colors.
 
 [Shadow](Shadow/README.md) computes filtered visibility from a Render3D depth map.
+
+[Particle](Particle/README.md) emits and advances particles in caller storage with stable expiry order.

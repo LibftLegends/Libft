@@ -180,6 +180,7 @@ Modules/Graphics/Camera/camera.hpp
 Modules/Graphics/Lighting/lighting.hpp
 Modules/Graphics/Material/material.hpp
 Modules/Graphics/Mesh/mesh.hpp
+Modules/Graphics/Particle/particle.hpp
 Modules/Graphics/Render2D/render2d.hpp
 Modules/Graphics/Render3D/render3d.hpp
 Modules/Graphics/Renderer/renderer.hpp
