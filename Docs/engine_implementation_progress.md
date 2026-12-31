@@ -8,7 +8,12 @@ selectors remain subject to the acceptance work below.
 ## Section 3 implementation status
 
 All 23 missing selectors now have public APIs, implementations and focused
-tests. The catalogue contains 96 selectors. On Windows, GCC recorded 1,031
+tests. The [catalogue checks](../Test/Reference/test_engine_catalog.py) verify
+that each of the 90 required entries has source files and a test selector.
+Six more entries bring the catalogue to 96. They are Game/Event, Game/Terrain,
+Game/Session, Voxel/Scripting, CardGame/Scripting and CardGame/Choice.
+
+On Windows, GCC recorded 1,031
 of 1,031 executable lines and 936 of 936 branches across the 23 new
 implementations. Each of the 740 registered tests passed on Windows and
 under Ubuntu ASan/UBSan. These totals exclude the nine earlier Engine
@@ -57,7 +62,7 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 | [Development/Profiler](../Modules/Development/Profiler/README.md) | 19 | Windows GCC and Ubuntu ASan/UBSan. 65,536 samples and callback recovery. |
 | [Development/Capture](../Modules/Development/Capture/README.md) | 14 | Windows GCC and Ubuntu ASan/UBSan. Every pixel across 256 frame sizes and renderer lifecycle guards. |
 | [Development/Validation](../Modules/Development/Validation/README.md) | 27 | Windows GCC and Ubuntu ASan/UBSan. 625 dependency graphs, path validation and callback failures. |
-| [Development/Documentation](../Modules/Development/Documentation/README.md) | 19 | Windows GCC and Ubuntu ASan/UBSan. 96 public entries and three command-line catalogue checks. |
+| [Development/Documentation](../Modules/Development/Documentation/README.md) | 19 | Windows GCC and Ubuntu ASan/UBSan. 96 public entries and four command-line and design map checks. |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 46 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
 | [AI/Steering](../Modules/AI/Steering/README.md) | 54 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
 | [AI/Perception](../Modules/AI/Perception/README.md) | 48 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |
@@ -69,14 +74,28 @@ wall endpoint fresh or destroyed. The 148 registered tests also exercise
 both endpoint lock failures, output preservation, caller reinitialization
 and successful retries. All passed on Windows and Ubuntu.
 
-## Acceptance work
+## Integration evidence
 
-- Reconcile the existing selectors with the responsibilities and boundaries
-  in sections 2 through 4. Check compatibility paths and build selection.
-- Review sections 5 through 8 against the public examples, CLI, project
-  generation, scenario importer, replay, inspection and API catalogue.
-- Record evidence for every [phase](code_first_game_engine_architecture.md#9-migration-and-acceptance)
-  including standalone builds, game pilots, fault reproduction, isolated
-  packages, platform jobs and the old regression suites.
-- Track physical display transitions, sustained device measurements and the
-  human and fresh-agent usability trials separately from headless checks.
+| Design phase | Local evidence |
+| --- | --- |
+| 1 to 3, layout and selection | The family map covers 61 modules in 14 families. The catalogue checks public paths, dependency lists and test selectors. |
+| 4, gameplay | The Ubuntu crafting example links Inventory and Crafting. The registered authoritative replay test seeds both card engines with 77891. The [voxel consumer](../Test/Reference/test_voxel_chunk_roundtrip.cpp) restores all eight corners and an interior block in separate chunks, then checks every face and index against the selected Mesh archive on Windows and Ubuntu. |
+| 5, gameplay failures | Ubuntu ran the Lanterns replay and 16 scenario CLI checks, including deliberate movement and missing wall failures. |
+| 6, 3D and prefabs | Ubuntu passed 18 persisted Beacon Vault replay checks, patrol variants and 100,000 prefab failure and retry comparisons. |
+| 7, distribution | Windows and Ubuntu passed 11 installer tests and four relocated kit checks. The examples exercise both Vault routes and menu, 120 animation frames and a multiplayer race corrected to a draw. |
+| Tooling | Six scaffold checks on each platform compile generated code and exercise invalid selectors, collisions, rollback and retry. |
+
+## Remaining acceptance work
+
+- Check real display transitions, input latency, audio hardware, GPU paths
+  and sustained frame times and memory use on target machines. The shader
+  stages here execute CPU callbacks.
+- Exercise multiplayer with a real transport, delay, packet loss and reconnects.
+  The example runs in memory and Session currently supports up to 64 players.
+- Complete the longer-term project CLI, asset import workflow and reviewed
+  per-method documentation. The scaffold creates a feature within Libft.
+  It does not generate a standalone game project.
+- Run hosted platform jobs, including supported macOS checks. Verify the
+  consuming Minecraft builds before changing its pinned revision.
+- Run the independent human and fresh-agent exercises in the
+  [release checks](code_first_game_engine_architecture.md#release-checks).

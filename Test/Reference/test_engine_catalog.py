@@ -21,6 +21,25 @@ def query(*args, expected=0):
 
 
 class EngineCatalog(unittest.TestCase):
+    def test_design_map_has_implementations(self):
+        design = (ROOT / "Docs/code_first_game_engine_architecture.md").read_text(encoding="utf-8")
+        section = design.split("## 3. Target module map", 1)[1].split("### Responsibilities", 1)[0]
+        rows = section.split("| --- | --- | --- |", 1)[1].strip().splitlines()
+        self.assertTrue(rows)
+        for row in rows:
+            _, parent, names, _, _ = (cell.strip() for cell in row.split("|"))
+            if parent == "Input (possible future parent)":
+                continue
+            for name in names.split(", "):
+                feature = parent + "/" + name
+                with self.subTest(feature=feature):
+                    self.assertIn(feature, FEATURES)
+                    self.assertTrue(FEATURES[feature]["TESTS"])
+                    sources = FEATURES[feature]["SOURCES"].split()
+                    self.assertTrue(sources)
+                    for source in sources:
+                        self.assertTrue((ROOT / "Modules" / feature / source).is_file(), source)
+
     def test_feature_index(self):
         query("--check-engine")
         entries = json.loads(query("--engine", "--json"))

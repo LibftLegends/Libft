@@ -663,8 +663,10 @@ then refresh the catalogue and verify the feature build and test targets.
 
 A developer changing Inventory should be able to start with the global rules,
 Game overview, Inventory README and one example. Include a minimal window,
-a small 2D game, a card match, a voxel exploration scene and eventually a
-multiplayer example. Keep each runnable from a clean checkout.
+a small 2D game, a card match, a voxel exploration scene and a multiplayer
+example. The [multiplayer race](../Examples/multiplayer_race/README.md)
+demonstrates prediction and correction in memory. Keep each example runnable
+from a clean checkout.
 
 ## 9. Migration and acceptance
 
@@ -974,8 +976,9 @@ compares events with direct membership checks on every tick.
    the private guards and public includes. The [kit installer](../tools/install_engine_kit.py)
    discovers public dependencies with the consumer compiler and records
    relative paths in `kit.json`. The [package check](../Test/Reference/test_engine_package.py)
-   moves three independent kits before compiling their consumers, checks
-   Vault navigation and both routes and verifies every frame of the fox animation. Repeat this
+   moves four independent kits before compiling their consumers. It checks
+   Vault navigation and both routes, all 120 fox animation frames and the
+   corrected multiplayer race result. Repeat this
    check on each target toolchain before distributing its archives.
 
 Keep hardware checks open when only headless or virtual display runs are

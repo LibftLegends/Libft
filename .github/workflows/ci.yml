@@ -773,7 +773,7 @@ jobs:
         run: |
           make -j4 AI/Decision AI/StateMachine Graphics/Texture Graphics/Material \
             Graphics/Mesh Graphics/Shader Graphics/Lighting Graphics/Shadow \
-            Graphics/Particle Graphics/PostProcessing Voxel/Streaming Multiplayer/Session \
+            Graphics/Particle Graphics/PostProcessing Voxel/Mesh Voxel/Streaming Multiplayer/Session \
             Multiplayer/Replication Multiplayer/Synchronisation Multiplayer/Prediction Multiplayer/Matchmaking \
             Development/Profiler Development/Capture Development/Validation Development/Documentation
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_decision.cpp build/features/AI/Decision.a -pthread -lz -ldl -o build/ai_decision
@@ -798,6 +798,8 @@ jobs:
           build/graphics_post_processing
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_voxel_streaming.cpp build/features/Voxel/Streaming.a -pthread -lz -ldl -o build/voxel_streaming
           build/voxel_streaming
+          g++ -DGAME_USE_VOXEL_REGION_BACKEND=1 -std=c++17 -Wall -Wextra -Werror Test/Reference/test_voxel_chunk_roundtrip.cpp build/features/Voxel/Mesh.a -pthread -lz -ldl -o build/voxel_chunk_roundtrip
+          build/voxel_chunk_roundtrip
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_session.cpp build/features/Multiplayer/Session.a -pthread -lz -ldl -o build/multiplayer_session
           build/multiplayer_session
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_replication.cpp build/features/Multiplayer/Replication.a -pthread -lz -ldl -o build/multiplayer_replication
