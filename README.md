@@ -16,6 +16,9 @@ make Engine/Entity
 make test-Engine-Entity
 ```
 
+Build the [standalone visual tester](Test/Visual/README.md) with `make visual-tester`.
+Launch it explicitly to check windowed and fullscreen presentation.
+
 [Input](Modules/Input/README.md) translates device snapshots into Engine/Input actions.
 [Multiplayer](Modules/Multiplayer/README.md) provides host session management,
 replication, timing, prediction and matchmaking. The game supplies its transport.

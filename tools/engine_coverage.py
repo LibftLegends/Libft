@@ -21,6 +21,9 @@ def select(feature):
     parent, leaf = feature.split("/")
     if not parent.isalnum() or not leaf.isalnum():
         raise ValueError(feature)
+    if feature == "GPGR/Canvas":
+        return ([Path("Modules/Backends/GPGR/backends_gpgr_canvas.cpp")],
+                sorted(Path("Test/Test").glob("test_gpgr_canvas_*.cpp")), ("test_gpgr_canvas_",))
     manifest = (ROOT / "mk/modules" / (parent + ".mk")).read_text()
     fields = dict(re.findall("^" + re.escape(feature) + r"_(\w+)\s*:=\s*(.+)$", manifest, re.M))
     prefixes = tuple(fields["TESTS"].strip().split(","))
@@ -66,6 +69,8 @@ def measure(feature, archive, sanitize=False, dependencies=()):
             libraries.extend(["-lws2_32", "-lgdi32", "-lwinmm", "-ldbghelp", "-lopengl32"])
         else:
             libraries.extend(["-lssl", "-lcrypto", "-ldl", "-lX11", "-lXext", "-lasound"])
+            if feature == "GPGR/Canvas":
+                libraries.append("-lGL")
         if not sanitize:
             libraries.append("-lgcov")
         program = work / "suite.exe"

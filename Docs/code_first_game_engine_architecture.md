@@ -169,7 +169,7 @@ The first column names existing modules. The second describes proposed changes.
 | --- | --- |
 | Game | Group inventory and items, equipment, recipe books, currencies, vendors, characters, buffs, skills, quests, dialogue, achievements and worlds by capability. Move reusable actor logic to AI and general replay mechanics to Engine only after extracting stable interfaces. |
 | DUMB | Keep the lightweight software backend, controls and sound usable directly. Expose adapters for portable rendering, input and audio. |
-| GPGR | Build on existing GPU window and shader support for buffers, textures, framebuffers and resource lifetime management. |
+| GPGR | [GPGR](../Modules/Backends/GPGR/README.md) owns OpenGL windows, shaders and the GPU sprite canvas. Verify texture and framebuffer lifetimes with the [hardware checks](gpu_canvas_validation.md). |
 | Compatebility | Isolate native displays, controllers, GPU contexts, clocks and file watching. Keep the existing directory spelling. |
 | Math | Reuse vectors, matrices and quaternions. Fill demonstrated gaps in projection, transformation and interpolation. |
 | Geometry | Extend existing shapes and intersections with reusable bounds and ray queries. Physics owns simulation and response. |

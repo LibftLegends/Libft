@@ -484,6 +484,9 @@ jobs:
             -s '-screen 0 800x600x24 -extension GLX -extension DOUBLE-BUFFER' build/native-x11/check software || status=1
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
             -s '-screen 0 800x600x24 +extension GLX' build/native-x11/check glx || status=1
+          GALLIUM_DRIVER=llvmpipe sh mk/ci_run_with_timeout.sh 240 xvfb-run -a \
+            -s '-screen 0 1280x720x24 +extension GLX' python3 -B tools/check_gpu_canvas.py \
+            --require-renderer llvmpipe || status=1
           exit "$status"
 
       - name: Verify native macOS graphics and cursor capture

@@ -1,5 +1,15 @@
 # Libft individual test case count
 
+## Device adapters and GPU canvas, 2026-12-31
+
+The full Windows run passed **28,366/28,366** and Ubuntu under WSL
+passed **28,953/28,953** after the GLX resize correction. These runs
+include the older suites. The 140 new registered cases are 23 Keyboard,
+25 Mouse, 28 Controller, 29 Touch and 35 GPGR canvas lifecycle checks.
+The [standalone visual tester](../Test/Visual/README.md) and
+[hidden GPU probe](gpu_canvas_validation.md) run separately and contribute
+zero cases to these totals.
+
 ## Engine design map checkpoint, 2026-12-31
 
 The unfiltered suites through `d1d6c011` passed **28,226/28,226** on Windows

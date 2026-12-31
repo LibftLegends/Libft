@@ -85,6 +85,10 @@ and successful retries. All passed on Windows and Ubuntu.
 
 ## Integration evidence
 
+The complete suite including input and GPU lifecycle tests passed 28,366
+cases on Windows and 28,953 on Ubuntu. The visible program and the hidden
+GPU probe are independent of these totals. See the [run history](missing_test_case_count.md).
+
 The unfiltered suites through `d1d6c011` passed **28,226/28,226** on Windows
 and **28,813/28,813** on Ubuntu under WSL. Both include legacy regressions.
 The 542 additions since `9bed0707` comprise 254 Graphics, 28 Voxel, 165
@@ -102,9 +106,10 @@ consumer, catalogue and scaffold checks are excluded.
 
 ## Remaining acceptance work
 
-- Check real display transitions, input latency, audio hardware, GPU paths
-  and sustained frame times and memory use on target machines. The shader
-  stages here execute CPU callbacks.
+- Verify visible fullscreen transitions after the Windows tester change.
+  Check physical input latency, audio hardware and sustained device
+  performance. [GPGR validation](gpu_canvas_validation.md) covers the new
+  GPU canvas. Graphics/Shader continues to offer CPU callbacks.
 - Exercise multiplayer with a real transport, delay, packet loss and reconnects.
   The example runs in memory and Session currently supports up to 64 players.
 - Complete the longer-term project CLI, asset import workflow and reviewed

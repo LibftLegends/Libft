@@ -83,6 +83,7 @@ $(eval $(call LIBFT_GLOBAL_ARCHIVE_RULE,$(LIBFT_GLOBAL_TEST_TARGET),$(LIBFT_GLOB
 $(eval $(call LIBFT_GLOBAL_ARCHIVE_RULE,$(LIBFT_GLOBAL_TEST_DEBUG_TARGET),$(LIBFT_GLOBAL_TEST_DEBUG_ARCHIVES),TEST_DEBUG))
 include mk/global_test_graph.mk
 include mk/features.mk
+include mk/visual_tester.mk
 include mk/global_efficiency_graph.mk
 
 ssh:

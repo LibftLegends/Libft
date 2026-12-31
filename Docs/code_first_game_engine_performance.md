@@ -6,6 +6,10 @@ acceptance results are still open. Repeat the review when shipping a new
 backend or changing the target hardware.
 Track coverage alongside the [architecture milestones](code_first_game_engine_architecture.md#9-migration-and-acceptance).
 
+The [GPU canvas checks](gpu_canvas_validation.md) exercise Intel, NVIDIA and
+software OpenGL. The optional hidden trace records CPU submission, swaps,
+GPU query durations and sampled private bytes separately.
+
 Early [CPU raster measurements](code_first_game_engine_raster_review.md) cover
 software draws on one Linux host. The [crowd review](code_first_game_engine_crowd.md)
 adds independent stats, scaling, batching and virtual window timing.

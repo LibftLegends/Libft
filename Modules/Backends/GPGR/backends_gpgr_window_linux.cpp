@@ -357,6 +357,8 @@ void ft_gpu_window_linux::poll_events() noexcept
 {
     this->_primary_presses = 0U;
     this->_settings_key  = FT_FALSE;
+    const int32_t width = this->_width;
+    const int32_t height = this->_height;
     int32_t pending = XPending(this->_display);
     while (pending > 0)
     {
@@ -422,6 +424,14 @@ void ft_gpu_window_linux::poll_events() noexcept
         --pending;
         if (pending == 0)
             pending = XPending(this->_display);
+    }
+    if ((width != this->_width || height != this->_height)
+        && glXGetCurrentContext() == this->_ctx && glXGetCurrentDrawable() == this->_window)
+    {
+        // Mesa can retain the old back buffer until the drawable is detached.
+        if (!glXMakeCurrent(this->_display, None, nullptr)
+            || !glXMakeCurrent(this->_display, this->_window, this->_ctx))
+            this->_close_flag = FT_TRUE;
     }
 }
 

@@ -42,7 +42,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Errno` | `Basic`, `Compatebility` |
 | `File` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Encryption`, `Errno`, `Observability`, `PThread`, `RNG`, `Template`, `Threading` |
 | `Filesystem` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `Time` |
-| `GPGR` | `Basic`, `Compatebility`, `Errno`, `Printf` |
+| `GPGR` | `Basic`, `Compatebility`, `Errno`, `Graphics`, `Printf` |
 | `Game` | `AI`, `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
 | `Geometry` | `Errno`, `Math`, `PThread` |
 | `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
@@ -270,6 +270,7 @@ graph TD
     GPGR --> Basic
     GPGR --> Compatebility
     GPGR --> Errno
+    GPGR --> Graphics
     GPGR --> Printf
     Game --> AI
     Game --> Basic
@@ -523,4 +524,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 758 source file(s) and 466 header file(s).
+Generated from 759 source file(s) and 467 header file(s).

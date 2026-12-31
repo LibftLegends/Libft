@@ -1,13 +1,15 @@
 GPGR_TARGET := GPGR.a
 GPGR_DEBUG_TARGET := GPGR_debug.a
 
-GPGR_SOURCES := backends_gpgr_gl_funcs.cpp \
+GPGR_SOURCES := backends_gpgr_canvas.cpp \
+    backends_gpgr_gl_funcs.cpp \
     backends_gpgr_window.cpp \
     backends_gpgr_shader.cpp
 
 GPGR_MM_SOURCES :=
 
-GPGR_HEADERS := gpgr_gl_funcs.hpp \
+GPGR_HEADERS := ft_gpu_canvas.hpp \
+    gpgr_gl_funcs.hpp \
     ft_gpu_window.hpp \
     ft_gpu_shader.hpp
 
