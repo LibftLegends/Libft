@@ -499,3 +499,262 @@ FT_TEST(test_engine_simulation_step_moved_source_aborts)
         step_moved_source));
     return (1);
 }
+
+static void submit_failed_initialization(ft_simulation &simulation)
+{
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.submit({});
+    return ;
+}
+
+FT_TEST(test_engine_simulation_submit_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        submit_failed_initialization));
+    return (1);
+}
+
+static void set_paused_failed_initialization(ft_simulation &simulation)
+{
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.set_paused(FT_FALSE);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_set_paused_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        set_paused_failed_initialization));
+    return (1);
+}
+
+static void advance_failed_initialization(ft_simulation &simulation)
+{
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.advance(0U, 1U);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_advance_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        advance_failed_initialization));
+    return (1);
+}
+
+static void completed_ticks_failed_initialization(ft_simulation &simulation)
+{
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.completed_ticks();
+    return ;
+}
+
+FT_TEST(test_engine_simulation_completed_ticks_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        completed_ticks_failed_initialization));
+    return (1);
+}
+
+static void capture_failed_initialization(ft_simulation &simulation)
+{
+    ft_simulation_snapshot output = {};
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.capture(output);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_capture_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        capture_failed_initialization));
+    return (1);
+}
+
+static void restore_failed_initialization(ft_simulation &simulation)
+{
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.restore({});
+    return ;
+}
+
+FT_TEST(test_engine_simulation_restore_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        restore_failed_initialization));
+    return (1);
+}
+
+static void replay_failed_initialization(ft_simulation &simulation)
+{
+    ft_simulation_difference difference = {};
+    if (simulation.initialize({}, {}, ft_nullptr) == FT_ERR_INVALID_ARGUMENT)
+        (void)simulation.replay({}, difference);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_replay_failed_initialization_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        replay_failed_initialization));
+    return (1);
+}
+
+static void submit_moved_source(ft_simulation &simulation)
+{
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.submit({});
+    return ;
+}
+
+FT_TEST(test_engine_simulation_submit_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        submit_moved_source));
+    return (1);
+}
+
+static void set_paused_moved_source(ft_simulation &simulation)
+{
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.set_paused(FT_FALSE);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_set_paused_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        set_paused_moved_source));
+    return (1);
+}
+
+static void advance_moved_source(ft_simulation &simulation)
+{
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.advance(0U, 1U);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_advance_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        advance_moved_source));
+    return (1);
+}
+
+static void completed_ticks_moved_source(ft_simulation &simulation)
+{
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.completed_ticks();
+    return ;
+}
+
+FT_TEST(test_engine_simulation_completed_ticks_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        completed_ticks_moved_source));
+    return (1);
+}
+
+static void capture_moved_source(ft_simulation &simulation)
+{
+    ft_simulation_snapshot output = {};
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.capture(output);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_capture_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        capture_moved_source));
+    return (1);
+}
+
+static void restore_moved_source(ft_simulation &simulation)
+{
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.restore({});
+    return ;
+}
+
+FT_TEST(test_engine_simulation_restore_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        restore_moved_source));
+    return (1);
+}
+
+static void replay_moved_source(ft_simulation &simulation)
+{
+    ft_simulation_difference difference = {};
+    ft_simulation destination;
+    uint64_t count = 0U;
+
+    if (start_simulation(simulation, count) == FT_ERR_SUCCESS
+        && destination.move(simulation) == FT_ERR_SUCCESS)
+        (void)simulation.replay({}, difference);
+    return ;
+}
+
+FT_TEST(test_engine_simulation_replay_moved_source_aborts)
+{
+    FT_ASSERT_EQ(1, test_expect_sigabrt_signal_uninitialised<ft_simulation>(
+        replay_moved_source));
+    return (1);
+}
+
+FT_TEST(test_engine_simulation_restore_paused_at_last_due_tick)
+{
+    ft_simulation simulation;
+    ft_simulation_snapshot snapshot = {};
+    uint64_t count = 0U;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, start_simulation(simulation, count));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, simulation.capture(snapshot));
+    snapshot.next.index = UINT64_MAX - 1U;
+    snapshot.pending_ticks = 1U;
+    snapshot.fraction = FT_SIMULATION_SECOND - 1U;
+    snapshot.paused = FT_TRUE;
+    snapshot.next.actions = {7U, 6U, 8U};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, simulation.restore(snapshot));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, simulation.move(simulation));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, simulation.advance(UINT64_MAX, 1U));
+    FT_ASSERT_EQ(0U, count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, simulation.step());
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, simulation.step());
+    FT_ASSERT_EQ(1U, count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, simulation.capture(snapshot));
+    FT_ASSERT_EQ(UINT64_MAX, snapshot.next.index);
+    FT_ASSERT_EQ(0U, snapshot.pending_ticks);
+    FT_ASSERT_EQ(FT_SIMULATION_SECOND - 1U, snapshot.fraction);
+    FT_ASSERT_EQ(FT_TRUE, snapshot.paused);
+    FT_ASSERT_EQ(7U, snapshot.next.actions.held);
+    FT_ASSERT_EQ(0U, snapshot.next.actions.pressed);
+    FT_ASSERT_EQ(0U, snapshot.next.actions.released);
+    return (1);
+}

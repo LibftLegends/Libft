@@ -29,7 +29,6 @@ struct simulation_dispatch_probe
 
 static void check_guard(const simulation_dispatch_probe &probe, uint32_t phase) noexcept
 {
-    ft_simulation &active = *probe.active;
     ft_simulation_snapshot snapshot = {};
     ft_simulation_difference difference = {};
     int32_t first = FT_ERR_INTERNAL;
@@ -37,6 +36,8 @@ static void check_guard(const simulation_dispatch_probe &probe, uint32_t phase) 
 
     if (phase != probe.target || *probe.rejected != FT_FALSE)
         return ;
+    ft_simulation &active = *probe.active;
+
     // Disarm nested probes so a missing guard fails without recursing forever.
     *probe.rejected = FT_TRUE;
     if (probe.attempt == TRY_DISPATCH)

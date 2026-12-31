@@ -53,7 +53,7 @@ alone does not close any column.
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
 | Engine/Event | 36 move pairs, guards, reuse | FIFO, wraparound, listener identity | capacity, reentry, first callback error | 68/68 Windows and Ubuntu, 114/114 lines, 64/64 branches |
-| Engine/Simulation | Pending | Pending | Pending | Pending |
+| Engine/Simulation | 36 move pairs, guards, restart | timing, snapshots, replay, phase order | sticky phase errors, reentry, overflow | 172/172 Windows and Ubuntu, 179/179 lines, 138/138 branches |
 | Engine/Transform | Pending | Pending | Pending | Pending |
 | Engine/Input | Pending | Pending | Pending | Pending |
 | Engine/Prefab | Pending | Pending | Pending | Pending |
@@ -141,3 +141,14 @@ propagates the destination destroy error. Moving from a dispatching queue
 rejects the operation before changing either queue. Ubuntu used ASan and
 UBSan. The standalone reference compared one million operations on both
 platforms before the teardown refactor.
+
+### Engine/Simulation
+
+[Lifecycle tests](../Test/Test/test_engine_simulation_lifecycle.cpp)
+exercise each method after failed initialization and move. A paused
+snapshot retains the final pending tick, fractional time and held input
+at the index limit. Destination teardown propagates errors during dispatch.
+The first Ubuntu sanitizer run stopped in the optional callback tests.
+The shared fixture bound a reference through a null pointer before checking
+whether the probe was enabled. Moving that binding after the check fixed
+the fixture. The complete selector passed with ASan and UBSan enabled.

@@ -58,7 +58,7 @@ int32_t ft_simulation::move(ft_simulation &other) noexcept
             "uninitialised source");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (this->_dispatching == FT_TRUE || other._dispatching == FT_TRUE)
+    if (other._dispatching == FT_TRUE)
         return (FT_ERR_INVALID_STATE);
     status = this->destroy();
     if (status != FT_ERR_SUCCESS)
