@@ -5,6 +5,7 @@
 #include "Modules/AI/BehaviourTree/behavior_profile.hpp"
 #include "Modules/AI/BehaviourTree/behavior_table.hpp"
 #include "Modules/AI/BehaviourTree/behavior_tree.hpp"
+#include "Modules/AI/Navigation/navigation.hpp"
 #include "Modules/AI/Pathfinding/map3d.hpp"
 #include "Modules/AI/Pathfinding/pathfinding.hpp"
 #include "Modules/Audio/Device/device.hpp"

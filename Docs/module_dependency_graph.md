@@ -13,7 +13,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 
 | Module | Direct dependencies |
 | --- | --- |
-| `AI` | `Basic`, `CMA`, `Errno`, `PThread`, `Printf`, `System_utils`, `Template` |
+| `AI` | `Basic`, `CMA`, `Errno`, `PThread`, `Physics`, `Printf`, `System_utils`, `Template` |
 | `API` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Encryption`, `Errno`, `JSon`, `Logger`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template`, `Threading`, `Time`, `URI` |
 | `Advanced` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils`, `Template` |
 | `Analytics` | `Basic`, `CMA`, `CPP_class`, `Errno`, `Template` |
@@ -83,6 +83,7 @@ graph TD
     AI --> CMA
     AI --> Errno
     AI --> PThread
+    AI --> Physics
     AI --> Printf
     AI --> System_utils
     AI --> Template
@@ -514,4 +515,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 731 source file(s) and 439 header file(s).
+Generated from 732 source file(s) and 440 header file(s).

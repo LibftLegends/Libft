@@ -1,6 +1,6 @@
 # In-game AI
 
-Behaviour trees and pathfinding are independently selectable. Game.a keeps the legacy AI symbols for existing callers.
+Select individual AI features using the targets listed below. Game.a keeps the legacy AI symbols for existing callers.
 
 ## Calling the API
 
@@ -39,3 +39,4 @@ Run `make AI` for the module archive and `make test-AI` for focused tests.
 | --- | --- |
 | [BehaviourTree](BehaviourTree/README.md) | Evaluate action trees and behaviour profiles. |
 | [Pathfinding](Pathfinding/README.md) | Find routes across a three-dimensional map. |
+| [Navigation](Navigation/README.md) | Follow and shorten a route with body clearance checks. |

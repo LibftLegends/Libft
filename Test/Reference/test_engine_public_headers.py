@@ -10,6 +10,7 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/AI/Navigation/navigation.hpp",
     "Modules/Audio/Device/device.hpp",
     "Modules/Audio/Effects/effects.hpp",
     "Modules/Audio/Mixer/mixer.hpp",

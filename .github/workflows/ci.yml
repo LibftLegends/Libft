@@ -730,6 +730,15 @@ jobs:
           check_physics world build/features/Physics/World.a
           check_physics triggers build/features/Physics/{World,Trigger}.a
 
+      - name: Check standalone navigation around a wall
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 AI/Navigation
+          g++ -std=c++17 -Wall -Wextra -Werror Examples/ai_navigation/main.cpp \
+              build/features/AI/Navigation.a -pthread -lz -ldl -o build/navigate
+          build/navigate
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

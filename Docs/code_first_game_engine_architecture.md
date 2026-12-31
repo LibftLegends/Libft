@@ -17,8 +17,8 @@ that same game without controlling a graphical editor.
 **Foundation migration.** The [source family index](../Modules/README.md)
 records the implemented layout. The [Make map](../mk/module_families.mk)
 places 48 reusable modules in 13 families and DUMB and GPGR in Backends.
-Nine independent parents provide 52 selectable features. These bring the
-total to 59 modules. Run `python3 -B tools/module_families.py` to audit the
+See the [implementation tracker](engine_implementation_progress.md) for
+pending feature work and focused verification. Run `python3 -B tools/module_families.py` to audit the
 current checkout. Keep compatibility paths through migration.
 
 [Engine map](#3-target-module-map) · [Writing a game](#5-writing-a-game-by-hand) ·
@@ -63,6 +63,7 @@ direct dependencies. Foundation libraries and game callbacks are omitted.
 Engine/Input, Engine/Scene -> Engine/Simulation
 Engine/Prefab -> Engine/Entity + Engine/Resource
 Game/Crafting -> Game/Inventory
+AI/Navigation -> Physics/Collision
 Physics/Character -> Physics/Collision
 Physics/Raycast -> Physics/Collision
 Physics/RigidBody -> Physics/Collision
