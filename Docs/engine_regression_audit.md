@@ -33,6 +33,7 @@ outside these selectors.
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
 | AI/StateMachine | reset, reused state and borrowed tables | rule priority, self transitions and event streams | guard and action errors, invalid tables, retry | 35 Windows and Ubuntu, 26/26 lines, 24/24 branches |
+| Graphics/Texture | borrowed views and writer reuse | alpha filtering, stride, wrapping and clamping | invalid spans, nonfinite coordinates and upload retry | 43 Windows and Ubuntu, 68/68 lines, 44/44 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -193,3 +194,10 @@ The caller owns the state ID and table. The [public consumer](../Test/Reference/
 validated all 65,536 sixteen-event sequences against a bit history on both
 platforms. The callback tests verify invocation order, rejected guards and
 unchanged state after errors at each of three positions.
+
+### Graphics/Texture
+
+The [consumer](../Test/Reference/test_graphics_texture.cpp) independently
+checked 16,900 samples on each platform using integer sums. All 16 Render2D
+tests passed on both after sharing the view validator. Measurements cover
+graphics_texture.cpp. The backend callback was tested without GPU hardware.

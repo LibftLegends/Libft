@@ -28,3 +28,5 @@ Use `make -j1 Graphics/Render3D` and `make -j1 test-Graphics-Render3D`.
 Use `make Graphics/Renderer` for the standalone feature and `make Graphics`
 for the parent archive. Run `make test-Graphics` for registered tests.
 Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
+
+[Texture](Texture/README.md) supports nearest and linear sampling, clamp and repeat, and backend uploads.

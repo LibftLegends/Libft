@@ -780,6 +780,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_state_machine.cpp build/features/AI/StateMachine.a -pthread -lz -ldl -o build/ai_state_machine
           build/ai_state_machine
 
+      - name: Verify Graphics/Texture public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/Texture
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_texture.cpp build/features/Graphics/Texture.a -pthread -lz -ldl -o build/graphics_texture
+          build/graphics_texture
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

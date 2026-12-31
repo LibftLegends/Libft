@@ -515,4 +515,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 736 source file(s) and 444 header file(s).
+Generated from 737 source file(s) and 445 header file(s).

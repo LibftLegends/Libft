@@ -12,6 +12,20 @@ struct ft_sprite_view
     ft_size_t stride;
 };
 
+inline int32_t render2d_validate_image(const ft_sprite_view &image) noexcept
+{
+    if (image.pixels == nullptr || image.size.width <= 0 || image.size.height <= 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+    const ft_size_t width = static_cast<ft_size_t>(image.size.width);
+
+    if (image.stride < width)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (image.count > PTRDIFF_MAX / sizeof(uint32_t) || image.count < width
+        || static_cast<ft_size_t>(image.size.height - 1) > (image.count - width) / image.stride)
+        return (FT_ERR_OUT_OF_RANGE);
+    return (FT_ERR_SUCCESS);
+}
+
 struct ft_sprite_instance
 {
     ft_render_rect source;

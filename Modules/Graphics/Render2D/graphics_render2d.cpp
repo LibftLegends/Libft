@@ -2,20 +2,6 @@
 #include <cstring>
 #include "../Renderer/graphics_renderer_internal.hpp"
 
-static int32_t validate_image(const ft_sprite_view &image) noexcept
-{
-    if (image.pixels == nullptr || image.size.width <= 0 || image.size.height <= 0)
-        return (FT_ERR_INVALID_ARGUMENT);
-    const ft_size_t width = static_cast<ft_size_t>(image.size.width);
-
-    if (image.stride < width)
-        return (FT_ERR_INVALID_ARGUMENT);
-    if (image.count > PTRDIFF_MAX / sizeof(uint32_t) || image.count < width
-        || static_cast<ft_size_t>(image.size.height - 1) > (image.count - width) / image.stride)
-        return (FT_ERR_OUT_OF_RANGE);
-    return (FT_ERR_SUCCESS);
-}
-
 static int32_t validate_source(const ft_sprite_view &image, ft_render_rect source) noexcept
 {
     if (source.width <= 0 || source.height <= 0)
@@ -240,7 +226,7 @@ int32_t render2d_sprite(ft_renderer &renderer, const ft_sprite_view &image,
 
     if (status != FT_ERR_SUCCESS)
         return (status);
-    status = validate_image(image);
+    status = render2d_validate_image(image);
     if (status == FT_ERR_SUCCESS)
         status = validate_source(image, source);
     if (status != FT_ERR_SUCCESS || area.width == 0 || area.height == 0)
@@ -392,7 +378,7 @@ int32_t render2d_batch(ft_renderer &renderer, const ft_sprite_view &image,
         return (FT_ERR_INVALID_ARGUMENT);
     if (count > PTRDIFF_MAX / sizeof(ft_sprite_instance))
         return (FT_ERR_OUT_OF_RANGE);
-    status = validate_image(image);
+    status = render2d_validate_image(image);
     if (status != FT_ERR_SUCCESS)
         return (status);
     ft_size_t index = 0U;
