@@ -13,3 +13,5 @@ using a game-owned state schema. Build with `make Development/Replay`.
 
 [Scenario](Scenario/README.md) runs ordered inputs and typed checks on a
 fresh simulation from C++ arrays or a bounded version 1 scenario file. Build with `make -j1 Development/Scenario`.
+
+[Profiler](Profiler/README.md) collects integer durations and missed budgets by phase.

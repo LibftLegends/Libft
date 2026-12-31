@@ -10,6 +10,7 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Development/Profiler/profiler.hpp",
     "Modules/Multiplayer/Matchmaking/matchmaking.hpp",
     "Modules/Multiplayer/Prediction/prediction.hpp",
     "Modules/Multiplayer/Synchronisation/synchronisation.hpp",

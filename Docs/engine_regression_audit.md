@@ -47,6 +47,7 @@ outside these selectors.
 | Multiplayer/Synchronisation | first sample, subsequent replies and reset | latency, delay, bracketing and hold | reordered input, clock overflow and retry | 25 Windows and Ubuntu, 42/42 lines, 42/42 branches |
 | Multiplayer/Prediction | history reset and in-place reconciliation | tick prefixes, idle input and high ticks | bad history, gaps and callback error rollback | 23 Windows and Ubuntu, 30/30 lines, 26/26 branches |
 | Multiplayer/Matchmaking | unmodified queue, retry and reuse | age, mode, rating and tie order | duplicates, bad IDs, missing queue and no match | 24 Windows and Ubuntu, 43/43 lines, 46/46 branches |
+| Development/Profiler | zeroed counters, interval reset and reuse | extrema, totals and budget equality | clock and task failures, reversed time and overflow | 19 Windows and Ubuntu, 32/32 lines, 34/34 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -295,3 +296,9 @@ inputs. The test passes packets in memory without a live transport.
 A [consumer](../Test/Reference/test_multiplayer_matchmaking.cpp) compared
 all permutations of six tickets over 64 mode assignments with a sorted
 reference selection. Both platforms passed.
+
+### Development/Profiler
+
+A [consumer](../Test/Reference/test_development_profiler.cpp) compared
+65,536 durations to closed-form totals over 256 different budgets.
+The focused cases verify call order and untouched counters after errors.
