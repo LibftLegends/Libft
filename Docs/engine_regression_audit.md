@@ -52,7 +52,7 @@ alone does not close any column.
 | Development/Replay | Pending | Pending | Pending | Pending |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
-| Engine/Event | Pending | Pending | Pending | Pending |
+| Engine/Event | 36 move pairs, guards, reuse | FIFO, wraparound, listener identity | capacity, reentry, first callback error | 68/68 Windows and Ubuntu, 114/114 lines, 64/64 branches |
 | Engine/Simulation | Pending | Pending | Pending | Pending |
 | Engine/Transform | Pending | Pending | Pending | Pending |
 | Engine/Input | Pending | Pending | Pending | Pending |
@@ -132,3 +132,12 @@ rejects inputs before the larger PTRDIFF_MAX byte limit can fire. The array
 placement expression also has a compiler-generated edge after the size
 and null checks. Retain the size guard for narrower targets. These counts
 do not establish 32-bit coverage. The Ubuntu run used ASan and UBSan.
+
+### Engine/Event
+
+[Recovery tests](../Test/Test/test_engine_event_recovery.cpp) distinguish
+listeners by type, callback and context. Moving into a dispatching queue
+propagates the destination destroy error. Moving from a dispatching queue
+rejects the operation before changing either queue. Ubuntu used ASan and
+UBSan. The standalone reference compared one million operations on both
+platforms before the teardown refactor.

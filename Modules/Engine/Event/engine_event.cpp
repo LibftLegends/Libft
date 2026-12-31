@@ -45,11 +45,14 @@ int32_t ft_event_queue::move(ft_event_queue &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "ft_event_queue::move",
             "uninitialised source");
-    if (this->_dispatching || other._dispatching)
+    if (other._dispatching)
         return (FT_ERR_INVALID_STATE);
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    (void)this->destroy();
+    const int32_t status = this->destroy();
+
+    if (status != FT_ERR_SUCCESS)
+        return (status);
     this->_initialised_state = other._initialised_state;
     while (this->_count < other._count)
     {
