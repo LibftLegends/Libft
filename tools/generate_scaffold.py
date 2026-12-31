@@ -127,9 +127,109 @@ def handle_test(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_feature(args: argparse.Namespace) -> int:
+    feature = args.selector
+    parent, _, name = feature.partition("/")
+    if (parent not in {key.split("/")[0] for key in FEATURES}
+            or not re.fullmatch(r"[A-Z][a-zA-Z0-9]*", name)
+            or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.upper())):
+        sys.stderr.write("Choose an existing feature parent and a portable PascalCase name.\n")
+        return 1
+    slug = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name).lower()
+    prefix = parent.lower() + "_" + slug
+    guard = "FT_" + prefix.upper() + "_HPP"
+    function = prefix + "_validate"
+    directory = MODULES / feature
+    tests = MODULES.parent / "Test/Test"
+    test = tests / ("test_" + prefix + "_validation.cpp")
+    if (directory.parent.resolve() != directory.parent or tests.resolve() != tests
+            or any(item.name.casefold() == name.casefold() for item in directory.parent.iterdir())
+            or test.exists() or test.is_symlink()):
+        sys.stderr.write("Choose a new feature with unused local paths.\n")
+        return 1
+    header = f"""#ifndef {guard}
+# define {guard}
+
+#include "../../Core/Errno/errno.hpp"
+
+int32_t {function}(uint32_t count) noexcept;
+
+#endif
+"""
+    source = f"""#include "{prefix}.hpp"
+
+int32_t {function}(uint32_t count) noexcept
+{{
+    if (count == 0U)
+        return (FT_ERR_INVALID_ARGUMENT);
+    return (FT_ERR_SUCCESS);
+}}
+"""
+    checks = f"""#include "../test_internal.hpp"
+#include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
+#include "../../Modules/{feature}/{prefix}.hpp"
+
+FT_TEST(test_{prefix}_accepts_one)
+{{
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, {function}(1U));
+    return (1);
+}}
+
+FT_TEST(test_{prefix}_rejects_zero_then_recovers)
+{{
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, {function}(0U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, {function}(UINT32_MAX));
+    return (1);
+}}
+"""
+    guide = f"""# {feature}
+
+Replace this sample validation contract and its tests with the feature's own
+behaviour before registering it. Include a runnable example.
+
+## Contract
+
+`{function}(1U)` returns `FT_ERR_SUCCESS`. Zero returns
+`FT_ERR_INVALID_ARGUMENT`. The call uses only values, owns no resources,
+and can run concurrently. It depends on Core/Errno.
+
+## Verification
+
+Run `make test-{parent}-{name}` after registering the feature.
+Cover valid inputs, boundaries, error propagation, output preservation and
+retry. For owners, also exercise fresh, live, failed, moved and destroyed
+states, repeated teardown and reinitialization.
+"""
+    created = []
+    try:
+        directory.mkdir()
+        for path, content in ((directory / (prefix + ".hpp"), header),
+                              (directory / (prefix + ".cpp"), source),
+                              (directory / "README.md", guide), (test, checks)):
+            with path.open("x", encoding="utf-8", newline="\n") as stream:
+                created.append(path)
+                stream.write(content)
+    except OSError as error:
+        for path in reversed(created):
+            path.unlink()
+        if created:
+            directory.rmdir()
+        sys.stderr.write(f"Failed to create {feature} files: {error}\n")
+        return 1
+    print(f"Review these additions for mk/modules/{parent}.mk before source expansion:")
+    print(f"{parent}_FEATURES += {feature}")
+    print(f"{feature}_TESTS := test_{prefix}_")
+    print(f"{feature}_SOURCES := {prefix}.cpp")
+    print(f"{feature}_HEADERS := {prefix}.hpp")
+    return 0
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate Libft scaffolds.")
     subparsers = parser.add_subparsers(dest="command")
+
+    feature_parser = subparsers.add_parser("feature", help="Create a nested feature and focused tests.")
+    feature_parser.add_argument("selector", help="Existing parent and new feature, e.g. Engine/ClockDemo.")
 
     module_parser = subparsers.add_parser("module", help=MODULE_HELP)
     module_parser.add_argument("name", help="Snake_case class name for the scaffold.")
@@ -147,6 +247,8 @@ def parse_arguments() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_arguments()
+    if args.command == "feature":
+        return handle_feature(args)
     if args.command == "module":
         return handle_module(args)
     if args.command == "test":

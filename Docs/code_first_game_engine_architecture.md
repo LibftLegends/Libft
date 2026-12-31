@@ -1,6 +1,7 @@
 # A code-first game engine for Libft
 
-**Implementation review on main at `33d88eb2`.** Start with
+See the [implementation tracker](engine_implementation_progress.md) for the
+current feature list and verification results. Start with
 [Lanterns](../Examples/lanterns/README.md) for a working 2D game,
 [Beacon Vault](../Examples/beacon_vault/README.md) for 3D or the
 [collision scenario](../Modules/Development/Scenario/README.md) for a
@@ -651,9 +652,14 @@ Extend [the signature catalogue tool](../tools/build_signature_catalog.py)
 with reviewed metadata for preconditions, borrowing, thread safety, side
 effects, errors, invalid usage and examples. Signatures alone cannot establish
 these contracts. Generate CLI help and machine-readable entries from the same
-source. Compile examples in CI and flag stale references. Extend
-[the scaffold generator](../tools/generate_scaffold.py) for nested modules,
-focused tests and README templates.
+source. Compile examples in CI and flag stale references. Use the [scaffold generator](../tools/generate_scaffold.py) in a checkout
+to start a nested feature under an existing parent. For example, run
+`python -B tools/generate_scaffold.py feature Engine/ClockDemo` to create
+a header, implementation, README and two focused tests. The command refuses
+to overwrite a feature or its tests. Replace the sample validation contract,
+add lifecycle tests for any owners and review the printed manifest entries.
+Add them before source expansion in the parent manifest, declare dependencies,
+then refresh the catalogue and verify the feature build and test targets.
 
 A developer changing Inventory should be able to start with the global rules,
 Game overview, Inventory README and one example. Include a minimal window,
