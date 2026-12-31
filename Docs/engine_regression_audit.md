@@ -54,7 +54,7 @@ alone does not close any column.
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
 | Engine/Event | 36 move pairs, guards, reuse | FIFO, wraparound, listener identity | capacity, reentry, first callback error | 68/68 Windows and Ubuntu, 114/114 lines, 64/64 branches |
 | Engine/Simulation | 36 move pairs, guards, restart | timing, snapshots, replay, phase order | sticky phase errors, reentry, overflow | 172/172 Windows and Ubuntu, 179/179 lines, 138/138 branches |
-| Engine/Transform | Pending | Pending | Pending | Pending |
+| Engine/Transform | 36 state pairs, guarded calls, retry | hierarchy, 3D composition, handle reuse | all 12 overflow outputs, allocation, generation exhaustion | 125/125 Windows and Ubuntu, 237/238 lines, 140/142 branches |
 | Engine/Input | Pending | Pending | Pending | Pending |
 | Engine/Prefab | Pending | Pending | Pending | Pending |
 | Engine/Resource | Pending | Pending | Pending | Pending |
@@ -152,3 +152,13 @@ The first Ubuntu sanitizer run stopped in the optional callback tests.
 The shared fixture bound a reference through a null pointer before checking
 whether the probe was enabled. Moving that binding after the check fixed
 the fixture. The complete selector passed with ASan and UBSan enabled.
+
+### Engine/Transform
+
+[Overflow tests](../Test/Test/test_engine_transform_overflow.cpp) isolate
+each nonfinite matrix component, verify all output sentinels and retry
+after repairing the parent. The generation test uses a thread-local
+test counter to force a stale read and exhaustion without affecting
+other trees. Ubuntu used ASan and UBSan. Windows GCC left the array
+placement edge after checked allocation and the defensive destroy error
+return in move uncovered. The current destroy always succeeds.
