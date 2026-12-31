@@ -1,5 +1,14 @@
 # Libft individual test case count
 
+## AI completion checkpoint, 2026-12-31
+
+The unfiltered runs through `9bed0707` passed **27,684/27,684** on Windows
+and **28,271/28,271** on Ubuntu under WSL. Both include legacy regressions.
+The 400 additional tests per platform comprise 205 BehaviourTree, 126
+Pathfinding, 3 Navigation, 31 Decision and 35 StateMachine tests.
+Subsequent graphics additions and separate public consumer programs are
+excluded from these totals.
+
 ## Engine and AI integration run, 2026-12-31
 
 At `ca576b86`, Windows passed **27,284/27,284** and Ubuntu under WSL
@@ -9,7 +18,7 @@ additional Engine tests. Independent reference programs are excluded.
 
 The [regression audit](engine_regression_audit.md) records the focused
 runs, including 769 tests per platform across the nine Engine selectors.
-Coverage gaps and the remaining 67 existing selectors are tracked there.
+It records measured gaps for the nine Engine selectors and new additions.
 The [implementation tracker](engine_implementation_progress.md) lists
 the new architecture work separately.
 

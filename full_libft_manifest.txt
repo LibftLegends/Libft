@@ -182,6 +182,7 @@ Modules/Graphics/Mesh/mesh.hpp
 Modules/Graphics/Render2D/render2d.hpp
 Modules/Graphics/Render3D/render3d.hpp
 Modules/Graphics/Renderer/renderer.hpp
+Modules/Graphics/Shader/shader.hpp
 Modules/Graphics/Texture/texture.hpp
 Modules/IO/File/file_utils.hpp
 Modules/IO/File/file_watch.hpp

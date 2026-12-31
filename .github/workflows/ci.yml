@@ -804,6 +804,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_mesh.cpp build/features/Graphics/Mesh.a -pthread -lz -ldl -o build/graphics_mesh
           build/graphics_mesh
 
+      - name: Verify Graphics/Shader public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/Shader
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_shader.cpp build/features/Graphics/Shader.a -pthread -lz -ldl -o build/graphics_shader
+          build/graphics_shader
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

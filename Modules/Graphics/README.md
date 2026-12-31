@@ -34,3 +34,5 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 [Material](Material/README.md) combines texture sampling and tint with opaque, masked or blended output.
 
 [Mesh](Mesh/README.md) expands indexed vertices into transformed Render3D triangles.
+
+[Shader](Shader/README.md) evaluates materials and ordered C++ fragment callbacks.
