@@ -206,6 +206,7 @@ Modules/Memory/CMA/cma_alloc_limit_guard.hpp
 Modules/Memory/CMA/cma_internal.hpp
 Modules/Memory/SCMA/SCMA.hpp
 Modules/Memory/SCMA/scma_internal.hpp
+Modules/Multiplayer/Session/session.hpp
 Modules/Network/API/api.hpp
 Modules/Network/API/api_http_common.hpp
 Modules/Network/API/api_http_internal.hpp

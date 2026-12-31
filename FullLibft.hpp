@@ -209,6 +209,7 @@
 #include "Modules/Memory/CMA/cma_internal.hpp"
 #include "Modules/Memory/SCMA/SCMA.hpp"
 #include "Modules/Memory/SCMA/scma_internal.hpp"
+#include "Modules/Multiplayer/Session/session.hpp"
 #include "Modules/Network/API/api.hpp"
 #include "Modules/Network/API/api_http_common.hpp"
 #include "Modules/Network/API/api_http_internal.hpp"

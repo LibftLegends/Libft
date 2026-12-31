@@ -51,6 +51,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `JSon` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `PThread`, `Parser`, `System_utils`, `Template` |
 | `Logger` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `Printf`, `Sink`, `System_utils`, `Template`, `Time` |
 | `Math` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `Printf`, `RNG`, `Template` |
+| `Multiplayer` | `Engine`, `Errno` |
 | `Networking` | `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Compression`, `Crypto`, `Encryption`, `Errno`, `Observability`, `PThread`, `Printf`, `RNG`, `System_utils`, `Template`, `Threading`, `Time` |
 | `Observability` | `Basic`, `CMA`, `Errno`, `PThread`, `Template`, `Threading`, `Time` |
 | `PThread` | `Analytics`, `Basic`, `Compatebility`, `Errno`, `System_utils`, `Template`, `Time` |
@@ -339,6 +340,8 @@ graph TD
     Math --> Printf
     Math --> RNG
     Math --> Template
+    Multiplayer --> Engine
+    Multiplayer --> Errno
     Networking --> Basic
     Networking --> Buffer
     Networking --> CMA
@@ -515,4 +518,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 745 source file(s) and 453 header file(s).
+Generated from 746 source file(s) and 454 header file(s).

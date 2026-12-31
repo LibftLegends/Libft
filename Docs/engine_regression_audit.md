@@ -42,6 +42,7 @@ outside these selectors.
 | Graphics/Particle | spawn, expiry, full array and slot reuse | motion, stable order and lifetimes | invalid storage, nonfinite input and overflow rollback | 30 Windows and Ubuntu, 53/53 lines, 52/52 branches |
 | Graphics/PostProcessing | in-place edits and reuse | clamp, rounding, stride and alpha | bad spans, all coefficient positions and retry | 39 Windows and Ubuntu, 39/39 lines, 20/20 branches |
 | Voxel/Streaming | start, resume, completion and unload | overlap, ordering and per-tick budgets | coordinate bounds, cursor overflow and callback retry | 28 Windows and Ubuntu, 48/48 lines, 46/46 branches |
+| Multiplayer/Session | all 49 move pairs, guards, restart and release | capacity, stale handles, readiness and phases | allocator denial, registry errors and retry | 67 Windows and Ubuntu, 113/113 lines, 54/54 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -259,3 +260,10 @@ position has nonfinite and overflow cases with exact buffer checks.
 A [public consumer](../Test/Reference/test_voxel_streaming.cpp) compared
 2,916 moves against a residency grid and rejected redundant operations.
 The host callback owns terrain generation, storage and transfer rollback.
+
+### Multiplayer/Session
+
+The [consumer](../Test/Reference/test_multiplayer_session.cpp) ran 256
+full rounds of 64 players and rejected old handles after reuse. Busy registry
+failures were injected through test-build access. Runtime sessions expose
+no registry mutation outside the session methods.

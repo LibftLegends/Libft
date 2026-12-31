@@ -1,0 +1,8 @@
+# Multiplayer
+
+Host-owned session and state updates. The host chooses the transport
+and authenticates peers before submitting gameplay commands.
+
+| Feature | Responsibility |
+| --- | --- |
+| [Session](Session/README.md) | Track player handles, readiness, round starts, departures and rematches. |

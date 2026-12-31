@@ -118,6 +118,7 @@ LIB_BASES := \
   Modules/UI/UI \
   Modules/Game/Game \
   Modules/Voxel/Voxel \
+  Modules/Multiplayer/Multiplayer \
   Modules/GPGR/GPGR
 
 LIBS       := $(addsuffix $(LIBFT_ARCHIVE_SUFFIX).a, $(LIB_BASES))
