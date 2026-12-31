@@ -5,15 +5,22 @@ At `be244ab2`, 23 named features in section 3 lacked selectors. This inventory
 counts proposed capabilities, not the proof needed for release. Existing
 selectors remain subject to the acceptance work below.
 
-## Remaining feature work
+## Section 3 implementation status
 
-| Parent | Pending |
-| --- | --- |
-| AI | Focused tests complete |
-| Graphics | Focused tests complete |
-| Voxel | Focused tests complete |
-| Multiplayer | Focused tests complete |
-| Development | Focused tests complete |
+All 23 missing selectors now have public APIs, implementations and focused
+tests. The catalogue contains 96 selectors. On Windows, GCC recorded 1,031
+of 1,031 executable lines and 936 of 936 branches across the 23 new
+implementations. Each of the 740 registered tests passed on Windows and
+under Ubuntu ASan/UBSan. These totals exclude the nine earlier Engine
+submodules, dependency code and separate consumer programs.
+
+| Parent | Added features | Focused tests |
+| --- | ---: | ---: |
+| AI | 5 | 214 |
+| Graphics | 8 | 254 |
+| Voxel | 1 | 28 |
+| Multiplayer | 5 | 165 |
+| Development | 4 | 79 |
 
 Section 3 makes a separate Input parent conditional on device handling
 outgrowing Engine/Input. Review keyboard, mouse, controller and touch support
@@ -52,13 +59,13 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 | [Development/Validation](../Modules/Development/Validation/README.md) | 27 | Windows GCC and Ubuntu ASan/UBSan. 625 dependency graphs, path validation and callback failures. |
 | [Development/Documentation](../Modules/Development/Documentation/README.md) | 19 | Windows GCC and Ubuntu ASan/UBSan. 96 public entries and three command-line catalogue checks. |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 46 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
-| [AI/Steering](../Modules/AI/Steering/README.md) | 45 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
-| [AI/Perception](../Modules/AI/Perception/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |
+| [AI/Steering](../Modules/AI/Steering/README.md) | 54 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
+| [AI/Perception](../Modules/AI/Perception/README.md) | 48 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |
 
 [Borrowed vector lifecycle checks](../Test/Reference/test_ai_borrow_lifecycle.py)
 run 16 separate processes per platform. Navigation step, shortcut, steering
 avoidance and perception must abort in vector3::get_components with each
-wall endpoint fresh or destroyed. The 132 registered tests also exercise
+wall endpoint fresh or destroyed. The 148 registered tests also exercise
 both endpoint lock failures, output preservation, caller reinitialization
 and successful retries. All passed on Windows and Ubuntu.
 

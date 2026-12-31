@@ -3,7 +3,7 @@
 The nine submodules under `Modules/Engine/` passed 769 focused tests
 on each platform. GCC measured 1,363 of 1,365 lines and 816 of 822
 branches on Windows. The notes below explain the remaining gaps.
-Review new design features individually as they land. Earlier Libft
+The 23 additional features passed 740 focused tests per platform. Earlier Libft
 dependencies stay in the full tester. The [implementation tracker](engine_implementation_progress.md)
 lists the remaining design work.
 
@@ -51,6 +51,8 @@ outside these selectors.
 | Development/Capture | fresh, failed, moved and destroyed renderer, buffer reuse | completed frame, border pixels and layout | incomplete frame, bad capacity and retry | 14 Windows and Ubuntu, 15/15 lines, 8/8 branches |
 | Development/Validation | record and diagnostic reuse | first failing record, forward references and paths | cycles, duplicate IDs, missing assets and callback errors | 27 Windows and Ubuntu, 60/60 lines, 66/66 branches |
 | Development/Documentation | static string lifetime and output reuse | sorted enumeration, dependencies and search | bad names, invalid indices and stale generation | 19 Windows and Ubuntu, 21/21 lines, 12/12 branches |
+| AI/Steering | value reuse and borrowed wall lifetimes | arrival, acceleration, collision normals on all three planes | nonfinite steps, invalid limits, velocity overflow and lock failures | 54 Windows and Ubuntu, 59/59 lines, 74/74 branches |
+| AI/Perception | value reuse and borrowed wall lifetimes | range, cone, layers, nearest distance and ID tie order | late invalid coordinates, visibility errors and retry | 48 Windows and Ubuntu, 52/52 lines, 68/68 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -324,3 +326,11 @@ host callback.
 A [consumer](../Test/Reference/test_development_documentation.cpp) verified
 all 96 selector entries on both platforms. [CLI checks](../Test/Reference/test_engine_catalog.py)
 compare names and fields to manifests and reject stale generated C++ data.
+
+### AI/Steering
+
+The bounded step tests cover zero and invalid horizons, overflow in velocity differences and impacts normal to each axis. The public consumer samples 4,097 arrival distances. Borrowed wall endpoints retain their own lifecycle guards.
+
+### AI/Perception
+
+A closer target wins even with a larger ID. Equal distance and ID preserve the first position. A nonfinite coordinate in any axis after a valid candidate leaves every output field untouched. Repairing the target allows the same call to succeed. The public consumer checks 1,681 integer cone cases.
