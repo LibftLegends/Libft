@@ -55,7 +55,7 @@ alone does not close any column.
 | Engine/Event | 36 move pairs, guards, reuse | FIFO, wraparound, listener identity | capacity, reentry, first callback error | 68/68 Windows and Ubuntu, 114/114 lines, 64/64 branches |
 | Engine/Simulation | 36 move pairs, guards, restart | timing, snapshots, replay, phase order | sticky phase errors, reentry, overflow | 172/172 Windows and Ubuntu, 179/179 lines, 138/138 branches |
 | Engine/Transform | 36 state pairs, guarded calls, retry | hierarchy, 3D composition, handle reuse | all 12 overflow outputs, allocation, generation exhaustion | 125/125 Windows and Ubuntu, 237/238 lines, 140/142 branches |
-| Engine/Input | Pending | Pending | Pending | Pending |
+| Engine/Input | move pairs, all guarded methods, simulation lifetime | all actions, full bindings, disconnect and replay | invalid input, busy and failed simulation, retry | 66/66 Windows and Ubuntu, 149/150 lines, 81/82 branches |
 | Engine/Prefab | Pending | Pending | Pending | Pending |
 | Engine/Resource | Pending | Pending | Pending | Pending |
 | Engine/Scene | Pending | Pending | Pending | Pending |
@@ -162,3 +162,12 @@ test counter to force a stale read and exhaustion without affecting
 other trees. Ubuntu used ASan and UBSan. Windows GCC left the array
 placement edge after checked allocation and the defensive destroy error
 return in move uncovered. The current destroy always succeeds.
+
+### Engine/Input
+
+[Recovery tests](../Test/Test/test_engine_input_recovery.cpp)
+exercise all 128 bindings and all 64 actions. Failed submission preserves
+all three masks across a move. Successful retry clears only the edges.
+Submitting to an invalid simulation aborts in the simulation method.
+Windows GCC left the defensive teardown error return in move uncovered
+because destroy always succeeds. Ubuntu used ASan and UBSan.

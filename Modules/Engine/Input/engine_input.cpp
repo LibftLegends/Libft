@@ -46,7 +46,10 @@ int32_t ft_input::move(ft_input &other) noexcept
             "uninitialised source");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    (void)this->destroy();
+    const int32_t status = this->destroy();
+
+    if (status != FT_ERR_SUCCESS)
+        return (status);
     while (this->_count < other._count)
     {
         this->_bindings[this->_count] = other._bindings[this->_count];
