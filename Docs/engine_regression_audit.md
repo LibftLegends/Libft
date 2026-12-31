@@ -57,7 +57,7 @@ alone does not close any column.
 | Engine/Transform | 36 state pairs, guarded calls, retry | hierarchy, 3D composition, handle reuse | all 12 overflow outputs, allocation, generation exhaustion | 125/125 Windows and Ubuntu, 237/238 lines, 140/142 branches |
 | Engine/Input | move pairs, all guarded methods, simulation lifetime | all actions, full bindings, disconnect and replay | invalid input, busy and failed simulation, retry | 66/66 Windows and Ubuntu, 149/150 lines, 81/82 branches |
 | Engine/Prefab | snapshot reuse, borrowed registry and cache lifecycle | field order, signed limits, override aliasing | definition errors, missing assets, atomic spawn | 28/28 Windows and Ubuntu, 81/81 lines, 72/72 branches |
-| Engine/Resource | Pending | Pending | Pending | Pending |
+| Engine/Resource | 36 state pairs, provider ownership and guards | load, borrow, reload, dependency release order | exhaustion, partial provider failure, reentry, retry | 96/96 Windows and Ubuntu, 191/191 lines, 133/134 branches |
 | Engine/Scene | Pending | Pending | Pending | Pending |
 | Game/Inventory | Pending | Pending | Pending | Pending |
 | Game/Crafting | Pending | Pending | Pending | Pending |
@@ -178,3 +178,12 @@ Prefab instances are plain values. [Lifecycle tests](../Test/Test/test_engine_pr
 cover both owners after failed initialization, allocation denial and move,
 including retry on a restarted owner. Spawn tests compare exact validation
 errors, previous output and registry size. Ubuntu used ASan and UBSan.
+
+### Engine/Resource
+
+[Recovery tests](../Test/Test/test_engine_resource_recovery.cpp)
+check the final generation and rejected reload before provider entry,
+cross-provider ownership, and a busy destination rejecting an incoming
+cache without losing either asset. The sole unobserved Windows GCC branch
+is compiler-generated array placement after checked allocation. Ubuntu
+used ASan and UBSan.

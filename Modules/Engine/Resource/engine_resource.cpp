@@ -14,17 +14,31 @@ struct ft_resource_slot
 };
 
 // A handle must also expire across caches and reinitialization at the same address.
-static uint64_t next_resource_generation() noexcept
-{
-    static std::atomic<uint64_t> counter{0U};
-    uint64_t previous = counter.load(std::memory_order_relaxed);
+#ifdef LIBFT_TEST_BUILD
+// Exercise exhaustion without rewinding the process-wide handle counter.
+thread_local std::atomic<uint64_t> *ft_resource_generation_for_test = nullptr;
+#endif
 
+static uint64_t reserve_generation(std::atomic<uint64_t> &counter, uint64_t previous) noexcept
+{
     while (previous != UINT64_MAX)
     {
         if (counter.compare_exchange_weak(previous, previous + 1U, std::memory_order_relaxed))
             return (previous + 1U);
     }
     return (0U);
+}
+
+static uint64_t next_resource_generation() noexcept
+{
+    static std::atomic<uint64_t> counter{0U};
+
+#ifdef LIBFT_TEST_BUILD
+    if (ft_resource_generation_for_test != nullptr)
+        // A stale zero snapshot forces compare_exchange to refresh its expected value.
+        return (reserve_generation(*ft_resource_generation_for_test, 0U));
+#endif
+    return (reserve_generation(counter, counter.load(std::memory_order_relaxed)));
 }
 
 ft_resource_cache::ft_resource_cache() noexcept
@@ -84,7 +98,7 @@ int32_t ft_resource_cache::move(ft_resource_cache &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
         errno_abort_lifecycle(other._initialised_state, "ft_resource_cache::move",
             "uninitialised source");
-    if (this->_dispatching || other._dispatching)
+    if (other._dispatching)
         return (FT_ERR_INVALID_STATE);
     if (this == &other)
         return (FT_ERR_SUCCESS);
