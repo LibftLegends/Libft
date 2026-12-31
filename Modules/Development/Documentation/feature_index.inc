@@ -69,6 +69,7 @@
     {"Graphics/Shadow", "Modules/Graphics/Shadow/README.md", "test-Graphics-Shadow", "Graphics/Render3D"},
     {"Graphics/Texture", "Modules/Graphics/Texture/README.md", "test-Graphics-Texture", "Graphics/Render2D"},
     {"Input/Keyboard", "Modules/Input/Keyboard/README.md", "test-Input-Keyboard", "Engine/Input"},
+    {"Input/Mouse", "Modules/Input/Mouse/README.md", "test-Input-Mouse", "Engine/Input Graphics/Renderer"},
     {"Multiplayer/Matchmaking", "Modules/Multiplayer/Matchmaking/README.md", "test-Multiplayer-Matchmaking", ""},
     {"Multiplayer/Prediction", "Modules/Multiplayer/Prediction/README.md", "test-Multiplayer-Prediction", "Multiplayer/Replication"},
     {"Multiplayer/Replication", "Modules/Multiplayer/Replication/README.md", "test-Multiplayer-Replication", ""},

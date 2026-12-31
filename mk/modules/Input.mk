@@ -1,11 +1,16 @@
 Input_TARGET := Input.a
 Input_DEBUG_TARGET := Input_debug.a
-Input_FEATURES := Input/Keyboard
+Input_FEATURES := Input/Keyboard Input/Mouse
 
 Input/Keyboard_TESTS := test_input_keyboard_
 Input/Keyboard_DEPENDS := Engine/Input
 Input/Keyboard_SOURCES := input_keyboard.cpp
 Input/Keyboard_HEADERS := keyboard.hpp
+
+Input/Mouse_TESTS := test_input_mouse_
+Input/Mouse_DEPENDS := Engine/Input Graphics/Renderer
+Input/Mouse_SOURCES := input_mouse.cpp
+Input/Mouse_HEADERS := mouse.hpp
 
 Input_SOURCES := $(foreach group,$(Input_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Input_HEADERS := $(foreach group,$(Input_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

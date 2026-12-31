@@ -7,3 +7,4 @@ and instance. Disconnect that instance on removal or loss of focus and resample
 when it returns. None of the adapters polls hardware or retains pointers.
 
 - [Keyboard](Keyboard/README.md) maps physical keys and modifier chords.
+- [Mouse](Mouse/README.md) maps buttons, wheel directions and canvas positions.
