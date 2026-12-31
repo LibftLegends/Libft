@@ -42,3 +42,5 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 [Shadow](Shadow/README.md) computes filtered visibility from a Render3D depth map.
 
 [Particle](Particle/README.md) emits and advances particles in caller storage with stable expiry order.
+
+[PostProcessing](PostProcessing/README.md) transforms RGB in writable pixel rows and preserves alpha and padding.

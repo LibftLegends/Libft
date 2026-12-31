@@ -40,6 +40,7 @@ outside these selectors.
 | Graphics/Lighting | borrowed light reuse and in-place output | RGB accumulation, scaled normals and opacity | bad direction, intensity and count with retry | 29 Windows and Ubuntu, 45/45 lines, 36/36 branches |
 | Graphics/Shadow | edited and reused depth buffers | clipped neighborhoods, bias and ties | invalid dimensions, late depth failure and retry | 31 Windows and Ubuntu, 34/34 lines, 46/46 branches |
 | Graphics/Particle | spawn, expiry, full array and slot reuse | motion, stable order and lifetimes | invalid storage, nonfinite input and overflow rollback | 30 Windows and Ubuntu, 53/53 lines, 52/52 branches |
+| Graphics/PostProcessing | in-place edits and reuse | clamp, rounding, stride and alpha | bad spans, all coefficient positions and retry | 39 Windows and Ubuntu, 39/39 lines, 20/20 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -245,3 +246,9 @@ A [public consumer](../Test/Reference/test_graphics_particle.cpp) verified
 positions and lifetimes from absolute age for 4,096 ticks on both platforms.
 The emitter owns no storage. The tests separately check late errors before
 compaction and the reuse of newly free slots.
+
+### Graphics/PostProcessing
+
+A [public consumer](../Test/Reference/test_graphics_post_processing.cpp)
+compared 65,536 pixels to integer channel calculations. Each matrix
+position has nonfinite and overflow cases with exact buffer checks.

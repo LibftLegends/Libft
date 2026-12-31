@@ -184,6 +184,7 @@
 #include "Modules/Graphics/Material/material.hpp"
 #include "Modules/Graphics/Mesh/mesh.hpp"
 #include "Modules/Graphics/Particle/particle.hpp"
+#include "Modules/Graphics/PostProcessing/post_processing.hpp"
 #include "Modules/Graphics/Render2D/render2d.hpp"
 #include "Modules/Graphics/Render3D/render3d.hpp"
 #include "Modules/Graphics/Renderer/renderer.hpp"

@@ -1,6 +1,6 @@
 Graphics_TARGET := Graphics.a
 Graphics_DEBUG_TARGET := Graphics_debug.a
-Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Animation Graphics/Camera Graphics/Render3D Graphics/Texture Graphics/Material Graphics/Mesh Graphics/Shader Graphics/Lighting Graphics/Shadow Graphics/Particle
+Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Animation Graphics/Camera Graphics/Render3D Graphics/Texture Graphics/Material Graphics/Mesh Graphics/Shader Graphics/Lighting Graphics/Shadow Graphics/Particle Graphics/PostProcessing
 
 Graphics/Animation_TESTS := test_graphics_animation_
 Graphics/Animation_DEPENDS := Graphics/Render2D
@@ -60,6 +60,11 @@ Graphics/Particle_TESTS := test_graphics_particle_
 Graphics/Particle_DEPENDS := Graphics/Camera
 Graphics/Particle_SOURCES := graphics_particle.cpp
 Graphics/Particle_HEADERS := particle.hpp
+
+Graphics/PostProcessing_TESTS := test_graphics_post_processing_
+Graphics/PostProcessing_DEPENDS := Graphics/Render2D
+Graphics/PostProcessing_SOURCES := graphics_post_processing.cpp
+Graphics/PostProcessing_HEADERS := post_processing.hpp
 
 Graphics_SOURCES := $(foreach group,$(Graphics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Graphics_HEADERS := $(foreach group,$(Graphics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

@@ -836,6 +836,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_particle.cpp build/features/Graphics/Particle.a -pthread -lz -ldl -o build/graphics_particle
           build/graphics_particle
 
+      - name: Verify Graphics/PostProcessing public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/PostProcessing
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_post_processing.cpp build/features/Graphics/PostProcessing.a -pthread -lz -ldl -o build/graphics_post_processing
+          build/graphics_post_processing
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash
