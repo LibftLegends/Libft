@@ -56,7 +56,7 @@ alone does not close any column.
 | Engine/Simulation | 36 move pairs, guards, restart | timing, snapshots, replay, phase order | sticky phase errors, reentry, overflow | 172/172 Windows and Ubuntu, 179/179 lines, 138/138 branches |
 | Engine/Transform | 36 state pairs, guarded calls, retry | hierarchy, 3D composition, handle reuse | all 12 overflow outputs, allocation, generation exhaustion | 125/125 Windows and Ubuntu, 237/238 lines, 140/142 branches |
 | Engine/Input | move pairs, all guarded methods, simulation lifetime | all actions, full bindings, disconnect and replay | invalid input, busy and failed simulation, retry | 66/66 Windows and Ubuntu, 149/150 lines, 81/82 branches |
-| Engine/Prefab | Pending | Pending | Pending | Pending |
+| Engine/Prefab | snapshot reuse, borrowed registry and cache lifecycle | field order, signed limits, override aliasing | definition errors, missing assets, atomic spawn | 28/28 Windows and Ubuntu, 81/81 lines, 72/72 branches |
 | Engine/Resource | Pending | Pending | Pending | Pending |
 | Engine/Scene | Pending | Pending | Pending | Pending |
 | Game/Inventory | Pending | Pending | Pending | Pending |
@@ -171,3 +171,10 @@ all three masks across a move. Successful retry clears only the edges.
 Submitting to an invalid simulation aborts in the simulation method.
 Windows GCC left the defensive teardown error return in move uncovered
 because destroy always succeeds. Ubuntu used ASan and UBSan.
+
+### Engine/Prefab
+
+Prefab instances are plain values. [Lifecycle tests](../Test/Test/test_engine_prefab_lifecycle.cpp)
+cover both owners after failed initialization, allocation denial and move,
+including retry on a restarted owner. Spawn tests compare exact validation
+errors, previous output and registry size. Ubuntu used ASan and UBSan.

@@ -181,3 +181,43 @@ FT_TEST(test_engine_prefab_spawn_allocation_limit_and_empty_definition)
     FT_ASSERT_EQ(0U, output.values[0].id);
     return (1);
 }
+
+FT_TEST(test_engine_prefab_spawn_definition_errors_preserve_existing_instance)
+{
+    ft_prefab_field fields[] = {{1U, 0, INT64_MIN, INT64_MAX}, {1U, 1, 0, 1}};
+    const ft_prefab_definition definition = {9U, 2U, 0U, fields, 2U};
+    const ft_prefab_request request = {1U, 2U, nullptr, 0U};
+
+    FT_ASSERT_EQ(1, reject(definition, request, FT_ERR_ALREADY_EXISTS));
+    fields[1] = {2U, INT64_MAX, INT64_MIN, INT64_MAX - 1};
+    FT_ASSERT_EQ(1, reject(definition, request, FT_ERR_OUT_OF_RANGE));
+    fields[1] = {2U, 1, 1, 0};
+    FT_ASSERT_EQ(1, reject(definition, request, FT_ERR_INVALID_ARGUMENT));
+    return (1);
+}
+
+FT_TEST(test_engine_prefab_spawn_signed_extremes_and_snapshot_reuse)
+{
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+    const ft_prefab_field field = {UINT64_MAX, INT64_MIN, INT64_MIN, INT64_MAX};
+    const ft_prefab_definition definition = {1U, 1U, 0U, &field, 1U};
+    const ft_prefab_value change = {UINT64_MAX, INT64_MAX};
+    int64_t value = 0;
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(3U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, definition,
+        {1U, 1U, nullptr, 0U}, output));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_prefab_value(output, UINT64_MAX, value));
+    FT_ASSERT_EQ(INT64_MIN, value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, definition,
+        {2U, 1U, &change, 1U}, output));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_prefab_value(output, UINT64_MAX, value));
+    FT_ASSERT_EQ(INT64_MAX, value);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities,
+        {2U, 1U, 0U, nullptr, 0U}, {3U, 1U, nullptr, 0U}, output));
+    FT_ASSERT_EQ(0U, output.count);
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, engine_prefab_value(output, UINT64_MAX, value));
+    FT_ASSERT_EQ(INT64_MAX, value);
+    return (1);
+}

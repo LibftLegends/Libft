@@ -1,4 +1,6 @@
 #include "../test_internal.hpp"
+#include "test_lifecycle_guard_fixture.hpp"
+#include "../../Modules/Memory/CMA/CMA.hpp"
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Engine/Prefab/prefab.hpp"
 
@@ -221,4 +223,131 @@ FT_TEST(test_engine_prefab_lifecycle_fresh_cache_aborts)
 FT_TEST(test_engine_prefab_lifecycle_destroyed_cache_aborts)
 {
     return (check_cache_guard(FT_TRUE));
+}
+
+FT_TEST(test_engine_prefab_lifecycle_moved_cache_aborts)
+{
+    provider state = {};
+    ft_resource_cache cache;
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    ft_resource_cache owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.initialize(1U, {load, release, &state}));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.move(cache));
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)engine_spawn_prefab(entities, SKINNED, FIRST, output, &cache);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.initialize(1U, {load, release, &state}));
+    ft_resource_handle asset = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.load(83U, asset));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, SKINNED, FIRST, output, &cache));
+    FT_ASSERT_EQ(1U, entities.size());
+    return (1);
+}
+
+FT_TEST(test_engine_prefab_lifecycle_failed_cache_aborts)
+{
+    provider state = {};
+    ft_resource_cache cache;
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, cache.initialize(0U, {load, release, &state}));
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)engine_spawn_prefab(entities, SKINNED, FIRST, output, &cache);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.initialize(1U, {load, release, &state}));
+    ft_resource_handle asset = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.load(83U, asset));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, SKINNED, FIRST, output, &cache));
+    FT_ASSERT_EQ(1U, entities.size());
+    return (1);
+}
+
+FT_TEST(test_engine_prefab_lifecycle_allocation_failed_cache_aborts)
+{
+    provider state = {};
+    ft_resource_cache cache;
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t status = cache.initialize(1U, {load, release, &state});
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)engine_spawn_prefab(entities, SKINNED, FIRST, output, &cache);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.initialize(1U, {load, release, &state}));
+    ft_resource_handle asset = {};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cache.load(83U, asset));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, SKINNED, FIRST, output, &cache));
+    FT_ASSERT_EQ(1U, entities.size());
+    return (1);
+}
+
+FT_TEST(test_engine_prefab_lifecycle_moved_registry_aborts)
+{
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+
+    ft_entity_registry owner;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, owner.move(entities));
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)engine_spawn_prefab(entities, BARE, FIRST, output);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, BARE, FIRST, output));
+    FT_ASSERT_EQ(1U, entities.size());
+    return (1);
+}
+
+FT_TEST(test_engine_prefab_lifecycle_failed_registry_aborts)
+{
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, entities.initialize(0U));
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)engine_spawn_prefab(entities, BARE, FIRST, output);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, BARE, FIRST, output));
+    FT_ASSERT_EQ(1U, entities.size());
+    return (1);
+}
+
+FT_TEST(test_engine_prefab_lifecycle_allocation_failed_registry_aborts)
+{
+    ft_entity_registry entities;
+    ft_prefab_instance output = {};
+
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t status = entities.initialize(1U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, status);
+    FT_ASSERT_EQ(1, test_guard_abort([&]()
+    {
+        (void)engine_spawn_prefab(entities, BARE, FIRST, output);
+        return ;
+    }));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, entities.initialize(1U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, engine_spawn_prefab(entities, BARE, FIRST, output));
+    FT_ASSERT_EQ(1U, entities.size());
+    return (1);
 }
