@@ -430,6 +430,48 @@ static int32_t check_large_target()
 }
 
 #ifdef _WIN32
+static int32_t black_frames;
+static int32_t frame_attempts;
+
+static int32_t inject_black_frame(const ft_renderer &reference, ft_render_size size)
+{
+    ++frame_attempts;
+    if (frame_attempts <= black_frames)
+    {
+        glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    return (check_back_buffer(reference, size));
+}
+
+static int32_t check_transient_readback()
+{
+    ft_renderer reference;
+    ft_gpu_canvas canvas;
+    const ft_render_size size = {WIDTH, HEIGHT};
+
+    if (reference.initialize({size, size, size}) || reference.begin(0xff17142dU)
+        || reference.finish() || canvas.initialize(size) || canvas.clear(0xff17142dU))
+        return (120);
+    black_frames = 0;
+    while (black_frames <= 4)
+    {
+        frame_attempts = 0;
+        const int32_t result = present_checked(canvas, reference, size, 48, FT_TRUE, inject_black_frame);
+        if (black_frames < 4 && (result || frame_attempts != black_frames + 1))
+            return (121);
+        if (black_frames == 4 && (result != 11 || frame_attempts != 4))
+            return (122);
+        ++black_frames;
+    }
+    frame_attempts = 0;
+    if (present_checked(canvas, reference, size, 48, FT_FALSE, inject_black_frame) != 11
+        || frame_attempts != 1)
+        return (123);
+    std::puts("Injected black frame recovery and retry limits passed");
+    return (0);
+}
+
 static int32_t check_fullscreen(ft_gpu_window &window)
 {
     if (!window.initialize("GPGR fullscreen validation", 320, 180, FT_TRUE))
@@ -523,7 +565,9 @@ int main()
         return (97);
     if (IsWindowVisible(gpgr_window_inspect(*window).window))
         return (98);
-    status = play_stage(*window, 0, 120);
+    status = check_transient_readback();
+    if (!status)
+        status = play_stage(*window, 0, 120);
     if (status)
         return (status);
     if (IsWindowVisible(gpgr_window_inspect(*window).window))

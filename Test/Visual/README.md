@@ -31,3 +31,19 @@ still needs observation.
 
 For unattended GPU testing, use the separate
 [hidden readback program](../../Docs/gpu_canvas_validation.md).
+
+## Intel presentation diagnostics
+
+The default Windows build writes `visual_tester.exe.log` next to the executable
+when that directory is writable. Each run replaces the previous log. Exit
+status 0 means the three stages completed. Status 3 means the user closed
+the window. Status 4 is a canvas or reference failure. Status 5 means the
+presentation check failed. The preceding log entries give the tick, dimensions
+and any mismatched pixel.
+
+On Intel WGL, the tester requests synchronized swaps when available and
+refreshes the back buffer selection at each mode change. A pixel mismatch
+triggers at most three redraws of the same canvas, spaced 16 ms apart.
+Only a verified frame is swapped. A persistent mismatch stops the test.
+These changes are specific to the visual tester. The hidden probe exercises
+the recovery path with deliberate black buffers before checking all 120 frames.

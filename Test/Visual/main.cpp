@@ -1,4 +1,5 @@
 #include "stages.hpp"
+#include <cwchar>
 
 #if defined(_WIN32) && defined(FT_REQUEST_DISCRETE)
 extern "C"
@@ -8,7 +9,7 @@ extern "C"
 }
 #endif
 
-int main()
+static int32_t run_visual_tester()
 {
 #ifdef _WIN32
     SetProcessDPIAware();
@@ -19,6 +20,7 @@ int main()
 #ifdef _WIN32
     if (!window->initialize("Libft visual tester", 960, 540, FT_FALSE))
         return (6);
+    visual_report("Renderer %s, OpenGL %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
     const int32_t result = play_stage(*window, 0, 120);
     if (window->destroy())
         return (7);
@@ -35,11 +37,29 @@ int main()
             return (7);
         if (result)
         {
-            std::printf("Visual stage %d stopped with status %d\n", stage + 1, result);
+            visual_report("Visual stage %d stopped with status %d\n", stage + 1, result);
             return (result);
         }
         ++stage;
     }
     return (0);
 #endif
+}
+
+int main()
+{
+#if defined(_WIN32) && !defined(FT_REQUEST_DISCRETE)
+    wchar_t path[32768];
+    const DWORD length = GetModuleFileNameW(nullptr, path, 32768U);
+    if (length && length < 32768U - 4U)
+    {
+        std::wmemcpy(path + length, L".log", 5U);
+        visual_log = _wfopen(path, L"w");
+    }
+#endif
+    const int32_t result = run_visual_tester();
+    visual_report("Visual tester exit status %d\n", result);
+    if (visual_log)
+        std::fclose(visual_log);
+    return (result);
 }

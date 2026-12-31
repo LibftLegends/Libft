@@ -118,3 +118,14 @@ alive, checks their identity and changes the window style in place. The
 hidden harness runs this same transition code at 960 by 540, 1920 by 1200
 and 960 by 540. Both adapters passed all 120 frames. Repeating the visible
 check is reserved for the user.
+
+### Follow-up on the Intel tester
+
+The user confirmed that the NVIDIA executable ran correctly. The Intel
+version still flickered and closed early. The exact exit status of that
+visible run was unavailable. The default executable now logs diagnostics
+and uses the [Intel retry policy](../Test/Visual/README.md#intel-presentation-diagnostics).
+The hidden Intel probe recovered from one, two and three consecutive
+black buffers. Four consecutive mismatches failed as expected. The
+120-frame hidden transition sequence also passed. Visible confirmation
+of this change remains open.
