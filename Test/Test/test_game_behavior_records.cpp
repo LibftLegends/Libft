@@ -52,9 +52,10 @@ FT_TEST(test_behavior_action_initialize_move_semantics)
     FT_ASSERT_EQ(3, moved.get_action_id());
     FT_ASSERT_DOUBLE_EQ(0.30, moved.get_weight());
     FT_ASSERT_DOUBLE_EQ(6.5, moved.get_cooldown_seconds());
-    FT_ASSERT_EQ(0, source.get_action_id());
-    FT_ASSERT_DOUBLE_EQ(0.0, source.get_weight());
-    FT_ASSERT_DOUBLE_EQ(0.0, source.get_cooldown_seconds());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(0, source._action_id);
+    FT_ASSERT_DOUBLE_EQ(0.0, source._weight);
+    FT_ASSERT_DOUBLE_EQ(0.0, source._cooldown_seconds);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_error());
 
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(9, 1.10, 1.5));
@@ -64,9 +65,10 @@ FT_TEST(test_behavior_action_initialize_move_semantics)
     FT_ASSERT_EQ(9, reassigned.get_action_id());
     FT_ASSERT_DOUBLE_EQ(1.10, reassigned.get_weight());
     FT_ASSERT_DOUBLE_EQ(1.5, reassigned.get_cooldown_seconds());
-    FT_ASSERT_EQ(0, source.get_action_id());
-    FT_ASSERT_DOUBLE_EQ(0.0, source.get_weight());
-    FT_ASSERT_DOUBLE_EQ(0.0, source.get_cooldown_seconds());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(0, source._action_id);
+    FT_ASSERT_DOUBLE_EQ(0.0, source._weight);
+    FT_ASSERT_DOUBLE_EQ(0.0, source._cooldown_seconds);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, source.get_error());
     return (1);
 }

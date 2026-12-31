@@ -52,7 +52,10 @@ int32_t game_behavior_action::initialize(int32_t action_id, double weight,
 
 game_behavior_action::~game_behavior_action() noexcept
 {
+    const int32_t previous_error = _last_error;
+
     (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -81,14 +84,14 @@ void game_behavior_action::unlock_internal(ft_bool lock_acquired) const noexcept
 
 int32_t game_behavior_action::initialize(const game_behavior_action &other) noexcept
 {
-    if (this == &other)
-        return (this->set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
             "game_behavior_action::initialize(copy)", "source object is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (this == &other)
+        return (this->set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         const int32_t source_error = other.get_error();
@@ -100,10 +103,19 @@ int32_t game_behavior_action::initialize(const game_behavior_action &other) noex
         return (FT_ERR_SUCCESS);
     }
 
+    const int32_t source_error = other.get_error();
+
     if (this->_mutex != ft_nullptr || other._mutex != ft_nullptr)
-        return (this->copy_locked(other));
-    this->copy_values_from(other);
-    return (this->set_error(FT_ERR_SUCCESS));
+    {
+        const int32_t result = this->copy_locked(other);
+
+        if (result != FT_ERR_SUCCESS)
+            return (result);
+    }
+    else
+        this->copy_values_from(other);
+    this->set_error(source_error);
+    return (FT_ERR_SUCCESS);
 }
 
 void game_behavior_action::copy_values_from(const game_behavior_action &other) noexcept
@@ -145,14 +157,14 @@ int32_t game_behavior_action::initialize(game_behavior_action &&other) noexcept
 
 int32_t game_behavior_action::move(game_behavior_action &other) noexcept
 {
-    if (this == &other)
-        return (this->set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
             "game_behavior_action::move", "source object is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (this == &other)
+        return (this->set_error(FT_ERR_SUCCESS));
     const int32_t source_error = other.get_error();
     const int32_t destroy_error = this->destroy();
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
@@ -179,7 +191,8 @@ int32_t game_behavior_action::move(game_behavior_action &other) noexcept
     this->_mutex = other._mutex;
     other._mutex = ft_nullptr;
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
-    return (this->set_error(FT_ERR_SUCCESS));
+    this->set_error(source_error);
+    return (FT_ERR_SUCCESS);
 }
 
 int32_t game_behavior_action::destroy() noexcept
@@ -196,6 +209,8 @@ int32_t game_behavior_action::destroy() noexcept
 
 int32_t game_behavior_action::enable_thread_safety() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::enable_thread_safety");
     pt_recursive_mutex *mutex_pointer;
     int32_t initialize_error;
 
@@ -228,11 +243,14 @@ int32_t game_behavior_action::disable_thread_safety() noexcept
 
 ft_bool game_behavior_action::is_thread_safe() const noexcept
 {
+    set_error(FT_ERR_SUCCESS);
     return (this->_mutex != ft_nullptr);
 }
 
 int32_t game_behavior_action::get_action_id() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::get_action_id");
     ft_bool lock_acquired;
     int32_t lock_error;
     int32_t action_id;
@@ -252,6 +270,8 @@ int32_t game_behavior_action::get_action_id() const noexcept
 
 void game_behavior_action::set_action_id(int32_t action_id) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::set_action_id");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -270,6 +290,8 @@ void game_behavior_action::set_action_id(int32_t action_id) noexcept
 
 double game_behavior_action::get_weight() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::get_weight");
     ft_bool lock_acquired;
     int32_t lock_error;
     double weight;
@@ -289,6 +311,8 @@ double game_behavior_action::get_weight() const noexcept
 
 void game_behavior_action::set_weight(double weight) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::set_weight");
     ft_bool lock_acquired;
     int32_t lock_error;
 
@@ -307,6 +331,8 @@ void game_behavior_action::set_weight(double weight) noexcept
 
 double game_behavior_action::get_cooldown_seconds() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::get_cooldown_seconds");
     ft_bool lock_acquired;
     int32_t lock_error;
     double cooldown_seconds;
@@ -326,6 +352,8 @@ double game_behavior_action::get_cooldown_seconds() const noexcept
 
 void game_behavior_action::set_cooldown_seconds(double cooldown_seconds) noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_action::set_cooldown_seconds");
     ft_bool lock_acquired;
     int32_t lock_error;
 

@@ -24,10 +24,10 @@ game_behavior_table::game_behavior_table() noexcept
 
 game_behavior_table::~game_behavior_table() noexcept
 {
-    if (this->_initialised_state == FT_CLASS_STATE_UNINITIALISED)
-        return ;
-    if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        (void)this->destroy();
+    const int32_t previous_error = _last_error;
+
+    (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -97,14 +97,14 @@ int32_t game_behavior_table::initialize(game_behavior_table &&other) noexcept
 
 int32_t game_behavior_table::move(game_behavior_table &other) noexcept
 {
-    if (&other == this)
-        return (FT_ERR_SUCCESS);
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state, "game_behavior_table::move",
             "source object is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (&other == this)
+        return (FT_ERR_SUCCESS);
     const int32_t source_error = other.get_error();
     int32_t result = this->destroy();
     if (result != FT_ERR_SUCCESS)
@@ -195,6 +195,7 @@ int32_t game_behavior_table::disable_thread_safety() noexcept
 
 ft_bool game_behavior_table::is_thread_safe() const noexcept
 {
+    this->set_error(FT_ERR_SUCCESS);
     return (this->_mutex != ft_nullptr);
 }
 

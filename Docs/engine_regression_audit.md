@@ -32,7 +32,7 @@ outside these selectors.
 
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
-| AI/BehaviourTree | Pending | Pending | Pending | Pending |
+| AI/BehaviourTree | 144 state pairs, guarded receivers and retry | tick order, callback replacement, copied records | ownership, allocation, lock failure, diagnostic propagation | 561 Windows, Ubuntu 558 plus 3, 1020/1095 lines, 317/374 branches |
 | AI/Pathfinding | Pending | Pending | Pending | Pending |
 | AI/Navigation | Pending | Pending | Pending | Pending |
 | AI/Steering | Pending | Pending | Pending | Pending |
@@ -201,3 +201,20 @@ cross fresh, destroyed, failed, empty, pending, active and transitioning
 managers. Cleanup cannot restart a destroyed source during transfer.
 Failed setup and moved-from guards exercise all seven public operations.
 Ubuntu used ASan and UBSan.
+
+### AI/BehaviourTree
+
+Added 205 registrations. The [tree transfers](../Test/Test/test_game_behavior_tree_move_states.cpp)
+and [record transfers](../Test/Test/test_game_behavior_record_transfer.cpp)
+include fresh, destroyed and populated owners. Invalid class calls now
+abort in the owning method. Two older tests inspected moved-from action
+fields through public getters. They now check the cleared storage in the
+test build, with separate abort checks for those getters.
+
+Fixed stale diagnostics skipping unrelated children, suppressed lock
+errors in root replacement and lost errors in cleanup and transfers.
+Ubuntu ASan and UBSan passed 558 tests followed by 73 tests in the
+changed files, including the three additions. Do not sum those runs.
+Remaining GCC gaps include post-abort statements, the protected
+validate_child helper, exception handling, and internal initialization
+and teardown errors. This is a review checkpoint with open coverage gaps.

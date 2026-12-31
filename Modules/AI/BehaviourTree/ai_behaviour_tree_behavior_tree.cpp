@@ -230,7 +230,8 @@ int32_t game_behavior_composite::initialize() noexcept
     int32_t error_code;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (this->set_error(FT_ERR_INVALID_STATE));
+        errno_abort_lifecycle(this->_initialised_state, "game_behavior_composite::initialize",
+            "already initialised");
     error_code = this->_children.initialize();
     if (error_code != FT_ERR_SUCCESS)
     {
@@ -271,14 +272,16 @@ int32_t game_behavior_composite::move(game_behavior_composite &other) noexcept
 {
     int32_t error_code;
 
-    if (this == &other)
-        return (this->set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
             "game_behavior_composite::move", "source is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (this == &other)
+        return (this->set_error(FT_ERR_SUCCESS));
+    const int32_t source_error = other.get_error();
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         error_code = this->destroy();
@@ -288,7 +291,8 @@ int32_t game_behavior_composite::move(game_behavior_composite &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (this->set_error(FT_ERR_SUCCESS));
+        this->set_error(source_error);
+        return (FT_ERR_SUCCESS);
     }
     error_code = this->_children.move(other._children);
     if (error_code != FT_ERR_SUCCESS)
@@ -298,12 +302,16 @@ int32_t game_behavior_composite::move(game_behavior_composite &other) noexcept
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (this->set_error(FT_ERR_SUCCESS));
+    this->set_error(source_error);
+    return (FT_ERR_SUCCESS);
 }
 
 game_behavior_composite::~game_behavior_composite() noexcept
 {
+    const int32_t previous_error = _last_error;
+
     (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -328,11 +336,8 @@ ft_bool game_behavior_composite::validate_child(const ft_sharedptr<game_behavior
 
 void game_behavior_composite::add_child(const ft_sharedptr<game_behavior_node> &child) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->set_error(FT_ERR_NOT_INITIALISED);
-        return ;
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_composite::add_child");
     if (!child)
     {
         this->set_error(FT_ERR_INVALID_ARGUMENT);
@@ -344,11 +349,8 @@ void game_behavior_composite::add_child(const ft_sharedptr<game_behavior_node> &
 
 void game_behavior_composite::clear_children() noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->set_error(FT_ERR_NOT_INITIALISED);
-        return ;
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_composite::clear_children");
     this->_children.clear();
     this->set_error(this->_children.get_error());
     return ;
@@ -356,12 +358,16 @@ void game_behavior_composite::clear_children() noexcept
 
 ft_vector<ft_sharedptr<game_behavior_node> > &game_behavior_composite::get_children() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_composite::get_children");
     this->set_error(FT_ERR_SUCCESS);
     return (this->_children);
 }
 
 const ft_vector<ft_sharedptr<game_behavior_node> > &game_behavior_composite::get_children() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_composite::get_children");
     const_cast<game_behavior_composite *>(this)->set_error(FT_ERR_SUCCESS);
     return (this->_children);
 }
@@ -380,11 +386,8 @@ game_behavior_selector::~game_behavior_selector() noexcept
 int32_t game_behavior_composite::tick_children(game_behavior_context &context,
     int32_t stop_status, int32_t completed_status) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->set_error(FT_ERR_NOT_INITIALISED);
-        return (FT_BEHAVIOR_STATUS_FAILURE);
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_composite::tick_children");
 
     const ft_size_t child_count = this->_children.size();
     const int32_t size_error = this->_children.get_error();
@@ -408,12 +411,10 @@ int32_t game_behavior_composite::tick_children(game_behavior_context &context,
         const int32_t visit_error = handle.visit_retained(
             [&context, &status, &child_error](game_behavior_node &child) noexcept
             {
+                // The diagnostic is shared by all nodes on this thread.
+                game_behavior_node::set_error(FT_ERR_SUCCESS);
+                status = child.tick(context);
                 child_error = child.get_error();
-                if (child_error == FT_ERR_SUCCESS)
-                {
-                    status = child.tick(context);
-                    child_error = child.get_error();
-                }
             });
         if (visit_error != FT_ERR_SUCCESS)
         {
@@ -423,10 +424,11 @@ int32_t game_behavior_composite::tick_children(game_behavior_context &context,
                 this->set_error(visit_error);
             return (FT_BEHAVIOR_STATUS_FAILURE);
         }
-        if (this->game_behavior_node::get_error() != child_error)
-            this->set_error(child_error);
         if (child_error != FT_ERR_SUCCESS)
+        {
+            this->set_error(child_error);
             return (FT_BEHAVIOR_STATUS_FAILURE);
+        }
         if (status == stop_status || status == FT_BEHAVIOR_STATUS_RUNNING)
             return (status);
         ++index;
@@ -469,7 +471,8 @@ int32_t game_behavior_tree::initialize() noexcept
     int32_t error_code;
 
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
-        return (this->set_error(FT_ERR_INVALID_STATE));
+        errno_abort_lifecycle(this->_initialised_state, "game_behavior_tree::initialize",
+            "already initialised");
     error_code = this->_root.initialize();
     if (error_code != FT_ERR_SUCCESS)
     {
@@ -496,14 +499,16 @@ int32_t game_behavior_tree::move(game_behavior_tree &other) noexcept
 {
     int32_t error_code;
 
-    if (this == &other)
-        return (this->set_error(FT_ERR_SUCCESS));
     if (other._initialised_state == FT_CLASS_STATE_UNINITIALISED)
     {
         errno_abort_lifecycle(other._initialised_state,
             "game_behavior_tree::move", "source is uninitialised");
         return (this->set_error(FT_ERR_INVALID_STATE));
     }
+    if (this == &other)
+        return (this->set_error(FT_ERR_SUCCESS));
+    const int32_t source_error = other.get_error();
+
     if (this->_initialised_state == FT_CLASS_STATE_INITIALISED)
     {
         error_code = this->destroy();
@@ -513,7 +518,8 @@ int32_t game_behavior_tree::move(game_behavior_tree &other) noexcept
     if (other._initialised_state == FT_CLASS_STATE_DESTROYED)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
-        return (this->set_error(FT_ERR_SUCCESS));
+        this->set_error(source_error);
+        return (FT_ERR_SUCCESS);
     }
     error_code = this->_root.move(other._root);
     if (error_code != FT_ERR_SUCCESS)
@@ -523,12 +529,16 @@ int32_t game_behavior_tree::move(game_behavior_tree &other) noexcept
     }
     this->_initialised_state = FT_CLASS_STATE_INITIALISED;
     other._initialised_state = FT_CLASS_STATE_DESTROYED;
-    return (this->set_error(FT_ERR_SUCCESS));
+    this->set_error(source_error);
+    return (FT_ERR_SUCCESS);
 }
 
 game_behavior_tree::~game_behavior_tree() noexcept
 {
+    const int32_t previous_error = _last_error;
+
     (void)this->destroy();
+    this->set_error(previous_error);
     return ;
 }
 
@@ -540,35 +550,38 @@ int32_t game_behavior_tree::set_error(int32_t error_code) noexcept
 
 void game_behavior_tree::set_root(const ft_sharedptr<game_behavior_node> &root) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_tree::set_root");
+    if (&this->_root == &root)
     {
-        this->set_error(FT_ERR_NOT_INITIALISED);
+        this->set_error(FT_ERR_SUCCESS);
         return ;
     }
     this->_root = root;
-    this->set_error(FT_ERR_SUCCESS);
+    this->set_error(this->_root.get_error());
     return ;
 }
 
 ft_sharedptr<game_behavior_node> &game_behavior_tree::get_root() noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_tree::get_root");
     this->set_error(FT_ERR_SUCCESS);
     return (this->_root);
 }
 
 const ft_sharedptr<game_behavior_node> &game_behavior_tree::get_root() const noexcept
 {
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_tree::get_root");
     const_cast<game_behavior_tree *>(this)->set_error(FT_ERR_SUCCESS);
     return (this->_root);
 }
 
 int32_t game_behavior_tree::tick(game_behavior_context &context) noexcept
 {
-    if (this->_initialised_state != FT_CLASS_STATE_INITIALISED)
-    {
-        this->set_error(FT_ERR_NOT_INITIALISED);
-        return (FT_BEHAVIOR_STATUS_FAILURE);
-    }
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "game_behavior_tree::tick");
     int32_t status = FT_BEHAVIOR_STATUS_FAILURE;
     int32_t root_error = FT_ERR_SUCCESS;
     const int32_t visit_error = this->_root.visit_retained(

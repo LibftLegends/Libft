@@ -88,9 +88,9 @@ static void table_fetch_profile(game_behavior_table &value)
   return ;
 }
 
-FT_TEST(test_game_behavior_table_move_self_uninitialised_is_noop)
+FT_TEST(test_game_behavior_table_move_self_uninitialised_aborts)
 {
-  FT_ASSERT_EQ(0, expect_sigabrt_on_uninitialised_object<game_behavior_table>(
+  FT_ASSERT_EQ(1, expect_sigabrt_on_uninitialised_object<game_behavior_table>(
                       table_move));
   return (1);
 }

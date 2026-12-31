@@ -96,8 +96,9 @@ FT_TEST(test_game_behavior_action_move_assignment_resets_source)
     FT_ASSERT_EQ(6, destination.get_action_id());
     FT_ASSERT_DOUBLE_EQ(0.5, destination.get_weight());
     FT_ASSERT_DOUBLE_EQ(1.25, destination.get_cooldown_seconds());
-    FT_ASSERT_EQ(0, source.get_action_id());
-    FT_ASSERT_DOUBLE_EQ(0.0, source.get_weight());
-    FT_ASSERT_DOUBLE_EQ(0.0, source.get_cooldown_seconds());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, source._initialised_state);
+    FT_ASSERT_EQ(0, source._action_id);
+    FT_ASSERT_DOUBLE_EQ(0.0, source._weight);
+    FT_ASSERT_DOUBLE_EQ(0.0, source._cooldown_seconds);
     return (1);
 }

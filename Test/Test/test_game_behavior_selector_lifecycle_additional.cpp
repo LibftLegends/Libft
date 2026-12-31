@@ -11,7 +11,7 @@ static void selector_initialize_twice(game_behavior_selector &value)
 
 FT_TEST(test_game_behavior_selector_initialize_twice_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_behavior_selector>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_selector>(
                         selector_initialize_twice));
     return (1);
 }

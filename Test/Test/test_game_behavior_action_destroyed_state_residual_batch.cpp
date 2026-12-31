@@ -40,42 +40,42 @@ static void behavior_action_destroyed_set_cooldown(game_behavior_action &value)
 
 FT_TEST(test_game_behavior_action_destroyed_get_action_id_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_behavior_action>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_behavior_action>(
                         behavior_action_destroyed_get_action_id));
     return (1);
 }
 
 FT_TEST(test_game_behavior_action_destroyed_set_action_id_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_behavior_action>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_behavior_action>(
                         behavior_action_destroyed_set_action_id));
     return (1);
 }
 
 FT_TEST(test_game_behavior_action_destroyed_get_weight_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_behavior_action>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_behavior_action>(
                         behavior_action_destroyed_get_weight));
     return (1);
 }
 
 FT_TEST(test_game_behavior_action_destroyed_set_weight_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_behavior_action>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_behavior_action>(
                         behavior_action_destroyed_set_weight));
     return (1);
 }
 
 FT_TEST(test_game_behavior_action_destroyed_get_cooldown_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_behavior_action>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_behavior_action>(
                         behavior_action_destroyed_get_cooldown));
     return (1);
 }
 
 FT_TEST(test_game_behavior_action_destroyed_set_cooldown_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_destroyed_sigabrt<game_behavior_action>(
+    FT_ASSERT_EQ(1, expect_game_destroyed_sigabrt<game_behavior_action>(
                         behavior_action_destroyed_set_cooldown));
     return (1);
 }

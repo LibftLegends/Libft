@@ -6,6 +6,9 @@ static void game_behavior_composite_add_child(game_behavior_composite &value)
 {
     ft_sharedptr<game_behavior_node> child;
 
+    if (child.initialize() != FT_ERR_SUCCESS)
+        return ;
+
     value.add_child(child);
     return ;
 }
@@ -45,30 +48,30 @@ game_behavior_composite_get_error_str(game_behavior_composite &value)
     return ;
 }
 
-FT_TEST(test_game_behavior_composite_add_child_uninitialised_is_safe)
+FT_TEST(test_game_behavior_composite_add_child_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_behavior_composite>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
                         game_behavior_composite_add_child));
     return (1);
 }
 
-FT_TEST(test_game_behavior_composite_clear_children_uninitialised_is_safe)
+FT_TEST(test_game_behavior_composite_clear_children_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_behavior_composite>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
                         game_behavior_composite_clear_children));
     return (1);
 }
 
-FT_TEST(test_game_behavior_composite_get_children_uninitialised_is_safe)
+FT_TEST(test_game_behavior_composite_get_children_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_behavior_composite>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
                         game_behavior_composite_get_children));
     return (1);
 }
 
-FT_TEST(test_game_behavior_composite_get_children_const_uninitialised_is_safe)
+FT_TEST(test_game_behavior_composite_get_children_const_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(0, expect_game_lifecycle_sigabrt<game_behavior_composite>(
+    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
                         game_behavior_composite_get_children_const));
     return (1);
 }

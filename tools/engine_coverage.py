@@ -66,13 +66,20 @@ def measure(feature, archive, sanitize=False):
         subprocess.run([*flags, "Modules/Memory/CMA/memory_cma_global_overloads.cpp",
                         main, *tests, *objects, archive, "-Wl,--allow-multiple-definition",
                         *libraries, "-o", program], cwd=ROOT, check=True)
-        env = dict(os.environ, FT_TEST_HIDE_SUCCESSFUL="1", FT_TEST_NAME_FILTER=",".join(prefixes))
+        env = dict(os.environ, FT_TEST_HIDE_SUCCESSFUL="1",
+                   FT_TEST_TRACE_CURRENT_TEST="1", FT_TEST_PRESERVE_TEST_TRACE="1",
+                   FT_TEST_PRESERVE_FAILURE_LOG="1", FT_TEST_NAME_FILTER=",".join(prefixes))
         if sanitize:
             env.update(ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
                        UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
         result = subprocess.run([program], cwd=work, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, errors="replace")
         print(result.stdout, flush=True)
+        if result.returncode:
+            for name in ("test_current.log", "test_failures.log"):
+                log = work / "tmp/build_logs" / name
+                if log.exists():
+                    print(log.read_text(errors="replace")[-4096:], flush=True)
         result.check_returncode()
         summary_match = re.search(r"^([1-9]\d*)/([1-9]\d*) tests passed", result.stdout, re.M)
         if not summary_match or summary_match[1] != summary_match[2]:
