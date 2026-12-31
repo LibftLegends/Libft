@@ -7,11 +7,17 @@ records the architecture backlog separately.
 
 Run `python -B tools/engine_coverage.py Engine/Core --archive Test/Full_Libft_test.a`
 from a Windows checkout with a current GCC test archive. Use the matching
-archive on Linux. Each run builds the selected implementation with gcov,
+archive on Linux. Add `--sanitize` on Ubuntu for a separate ASan and
+UBSan run with the same test selection. This instruments the selected
+implementation and tests. Dependencies linked from the archive retain
+their original build flags. The default run builds with gcov,
 runs registered tests matching its selector and saves line and branch
 details under `build/coverage/<parent>/<feature>/report.json`. Coverage
 measures execution. Review the assertions separately. A passing test count
-alone does not close any column.
+alone does not close any column. Selectors can overlap. For example,
+Voxel/Chunk and Voxel/Mesh both select `test_chunk_mesh` cases.
+Use an unfiltered suite for the overall count, including legacy tests
+outside these selectors.
 
 - **Lifecycle** includes fresh, failed initialization, repeated destruction,
   self move, moves between states, invalid use, reinitialization and destructor

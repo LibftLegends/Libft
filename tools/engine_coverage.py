@@ -35,12 +35,16 @@ def select(feature):
     return implementations, tests, prefixes
 
 
-def measure(feature, archive):
+def measure(feature, archive, sanitize=False):
     sources, tests, prefixes = select(feature)
     destination = ROOT / "build/coverage" / feature
     destination.mkdir(parents=True, exist_ok=True)
     flags = ["g++", "-std=c++17", "-O0", "-g", "-I.", "-DLIBFT_INTERNAL_HEADERS",
              "-DLIBFT_TEST_BUILD", "-Wall", "-Wextra", "-Werror"]
+    if sanitize:
+        flags.extend(["-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                      "-Wconversion", "-Wshadow", "-Wfloat-equal", "-Wuseless-cast"])
+    instrumentation = [] if sanitize else ["--coverage"]
     with tempfile.TemporaryDirectory(dir=destination) as folder:
         work = Path(folder)
         main = work / "main.cpp"
@@ -49,25 +53,33 @@ def measure(feature, archive):
         objects = []
         for source in sources:
             obj = work / (source.stem + ".o")
-            subprocess.run([*flags, "--coverage", "-c", source, "-o", obj], cwd=ROOT, check=True)
+            subprocess.run([*flags, *instrumentation, "-c", source, "-o", obj], cwd=ROOT, check=True)
             objects.append(obj)
         libraries = ["-pthread", "-lz"]
         if os.name == "nt":
             libraries.extend(["-lws2_32", "-lgdi32", "-lwinmm", "-ldbghelp", "-lopengl32"])
         else:
             libraries.extend(["-lssl", "-lcrypto", "-ldl", "-lX11", "-lXext", "-lasound"])
+        if not sanitize:
+            libraries.append("-lgcov")
         program = work / "suite.exe"
         subprocess.run([*flags, "Modules/Memory/CMA/memory_cma_global_overloads.cpp",
                         main, *tests, *objects, archive, "-Wl,--allow-multiple-definition",
-                        "-lgcov", *libraries, "-o", program], cwd=ROOT, check=True)
+                        *libraries, "-o", program], cwd=ROOT, check=True)
         env = dict(os.environ, FT_TEST_HIDE_SUCCESSFUL="1", FT_TEST_NAME_FILTER=",".join(prefixes))
+        if sanitize:
+            env.update(ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+                       UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
         result = subprocess.run([program], cwd=work, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, errors="replace")
         print(result.stdout, flush=True)
         result.check_returncode()
-        if not re.search(r"[1-9]\d*/[1-9]\d* tests passed", result.stdout):
-            raise RuntimeError("No test summary")
-        report = {"feature": feature, "tests": result.stdout.splitlines()[-1], "files": {}}
+        summary_match = re.search(r"^([1-9]\d*)/([1-9]\d*) tests passed", result.stdout, re.M)
+        if not summary_match or summary_match[1] != summary_match[2]:
+            raise RuntimeError("Missing or incomplete test results for " + feature)
+        if sanitize:
+            return
+        report = {"feature": feature, "tests": summary_match[0], "files": {}}
         for source, obj in zip(sources, objects):
             subprocess.run(["gcov", "-j", "-b", "-c", obj], cwd=work, check=True,
                            stdout=subprocess.DEVNULL)
@@ -90,5 +102,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("feature")
     parser.add_argument("--archive", required=True, type=Path)
+    parser.add_argument("--sanitize", action="store_true",
+                        help="Run with ASan and UBSan instead of generating gcov data")
     arguments = parser.parse_args()
-    measure(arguments.feature, arguments.archive.resolve(strict=True))
+    measure(arguments.feature, arguments.archive.resolve(strict=True), arguments.sanitize)
