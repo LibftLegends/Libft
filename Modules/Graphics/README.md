@@ -36,3 +36,5 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 [Mesh](Mesh/README.md) expands indexed vertices into transformed Render3D triangles.
 
 [Shader](Shader/README.md) evaluates materials and ordered C++ fragment callbacks.
+
+[Lighting](Lighting/README.md) applies ambient RGB and directional diffuse light to surface colors.

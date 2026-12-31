@@ -37,6 +37,7 @@ outside these selectors.
 | Graphics/Material | borrowed pixel changes, reset and reuse | all byte products and alpha thresholds | sampler, view, mode and coordinate errors with retry | 24 Windows and Ubuntu, 26/26 lines, 18/18 branches |
 | Graphics/Mesh | empty, reused and edited views | winding, transforms, colors and bounds | nonfinite vertices, bad indices, partial writes and retry | 36 Windows and Ubuntu, 36/36 lines, 38/38 branches |
 | Graphics/Shader | stage and context reuse | ordered callbacks, material discard and early stop | invalid data, callback failure and retry | 22 Windows and Ubuntu, 26/26 lines, 34/34 branches |
+| Graphics/Lighting | borrowed light reuse and in-place output | RGB accumulation, scaled normals and opacity | bad direction, intensity and count with retry | 29 Windows and Ubuntu, 45/45 lines, 36/36 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -224,3 +225,9 @@ must not overlap the caller's triangle buffer.
 A [public consumer](../Test/Reference/test_graphics_shader.cpp) verified 65,536
 checker pixels per platform. This exercises the CPU fragment path. It makes
 no claim about native GPU drivers or program compilation.
+
+### Graphics/Lighting
+
+A [public consumer](../Test/Reference/test_graphics_lighting.cpp) checked a
+33 by 33 by 33 grid of normals against a long double calculation. Both
+platforms passed, including the zero vector error and its untouched output.

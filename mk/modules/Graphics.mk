@@ -1,6 +1,6 @@
 Graphics_TARGET := Graphics.a
 Graphics_DEBUG_TARGET := Graphics_debug.a
-Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Animation Graphics/Camera Graphics/Render3D Graphics/Texture Graphics/Material Graphics/Mesh Graphics/Shader
+Graphics_FEATURES := Graphics/Renderer Graphics/Render2D Graphics/Animation Graphics/Camera Graphics/Render3D Graphics/Texture Graphics/Material Graphics/Mesh Graphics/Shader Graphics/Lighting
 
 Graphics/Animation_TESTS := test_graphics_animation_
 Graphics/Animation_DEPENDS := Graphics/Render2D
@@ -45,6 +45,11 @@ Graphics/Shader_TESTS := test_graphics_shader_
 Graphics/Shader_DEPENDS := Graphics/Material
 Graphics/Shader_SOURCES := graphics_shader.cpp
 Graphics/Shader_HEADERS := shader.hpp
+
+Graphics/Lighting_TESTS := test_graphics_lighting_
+Graphics/Lighting_DEPENDS := Graphics/Camera
+Graphics/Lighting_SOURCES := graphics_lighting.cpp
+Graphics/Lighting_HEADERS := lighting.hpp
 
 Graphics_SOURCES := $(foreach group,$(Graphics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Graphics_HEADERS := $(foreach group,$(Graphics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

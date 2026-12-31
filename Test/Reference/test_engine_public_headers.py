@@ -10,6 +10,7 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Graphics/Lighting/lighting.hpp",
     "Modules/Graphics/Shader/shader.hpp",
     "Modules/Graphics/Mesh/mesh.hpp",
     "Modules/Graphics/Material/material.hpp",

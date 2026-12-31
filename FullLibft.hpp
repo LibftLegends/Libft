@@ -180,6 +180,7 @@
 #include "Modules/Game/World/world_replay.hpp"
 #include "Modules/Graphics/Animation/animation.hpp"
 #include "Modules/Graphics/Camera/camera.hpp"
+#include "Modules/Graphics/Lighting/lighting.hpp"
 #include "Modules/Graphics/Material/material.hpp"
 #include "Modules/Graphics/Mesh/mesh.hpp"
 #include "Modules/Graphics/Render2D/render2d.hpp"
