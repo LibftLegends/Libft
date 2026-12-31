@@ -10,6 +10,10 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Input/Keyboard/keyboard.hpp",
+    "Modules/Input/Mouse/mouse.hpp",
+    "Modules/Input/Controller/controller.hpp",
+    "Modules/Input/Touch/touch.hpp",
     "Modules/Development/Documentation/documentation.hpp",
     "Modules/Development/Validation/validation.hpp",
     "Modules/Development/Capture/capture.hpp",

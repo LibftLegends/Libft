@@ -123,7 +123,7 @@ not a request to create empty directories.
 | Graphics | Renderer, Render2D, Render3D, Camera, Shader, Texture, Material, Mesh, Lighting, Shadow, Particle, Animation, PostProcessing | Drawing, views, geometry, animation and effects across supported backends |
 | UI | Layout, Widget, Font, Theme, Menu, Accessibility | Responsive sizing, controls, text measurement, styling, focus and navigation |
 | Audio | Device, Mixer, Sound, Music, WavStream, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
-| Input (possible future parent) | Keyboard, Mouse, Controller, Touch | Feed device events into Engine/Input. Preserve the existing action API if device handling grows into a separate parent. |
+| Input | Keyboard, Mouse, Controller, Touch | Translate host snapshots into Engine/Input actions. The host owns polling, focus and device lifetimes. |
 | Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition, World, Trigger | Broad phase, collision queries, movement and resolution |
 | Game | Character, Inventory, Equipment, Crafting, Economy, Combat, Skill, Effect, Quest, Dialogue, Achievement, Progression, World, Save | Reusable game rules, including optional RPG systems |
 | AI | BehaviourTree, StateMachine, Pathfinding, Navigation, Perception, Decision, Steering | In-game actors and movement |

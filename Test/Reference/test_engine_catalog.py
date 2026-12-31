@@ -28,8 +28,6 @@ class EngineCatalog(unittest.TestCase):
         self.assertTrue(rows)
         for row in rows:
             _, parent, names, _, _ = (cell.strip() for cell in row.split("|"))
-            if parent == "Input (possible future parent)":
-                continue
             for name in names.split(", "):
                 feature = parent + "/" + name
                 with self.subTest(feature=feature):

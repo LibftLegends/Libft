@@ -9,8 +9,8 @@ selectors remain subject to the acceptance work below.
 
 All 23 missing selectors now have public APIs, implementations and focused
 tests. The [catalogue checks](../Test/Reference/test_engine_catalog.py) verify
-that each of the 90 required entries has source files and a test selector.
-Six more entries bring the catalogue to 96. They are Game/Event, Game/Terrain,
+that each of the 94 entries including the four device adapters has source files and a test selector.
+Six more entries bring the catalogue to 100. They are Game/Event, Game/Terrain,
 Game/Session, Voxel/Scripting, CardGame/Scripting and CardGame/Choice.
 
 On Windows, GCC recorded 1,031
@@ -27,9 +27,18 @@ submodules, dependency code and separate consumer programs.
 | Multiplayer | 5 | 165 |
 | Development | 4 | 79 |
 
-Section 3 makes a separate Input parent conditional on device handling
-outgrowing Engine/Input. Review keyboard, mouse, controller and touch support
-against that condition. Preserve the existing action API.
+The separate [Input parent](../Modules/Input/README.md) adds four host
+snapshot adapters and preserves Engine/Input. All 105 device tests passed
+Windows GCC and Ubuntu ASan/UBSan. Windows exercised 106/106 lines and
+108/108 branches in these adapters. Public archive checks ran on both
+platforms with synthetic device samples.
+
+| Device | Tests | Independent checks |
+| --- | ---: | --- |
+| Keyboard | 23 | 4,096 chord and modifier combinations |
+| Mouse | 25 | 21,056 window positions across eight resizes |
+| Controller | 28 | 196,608 signed axis samples across three calibrations |
+| Touch | 29 | 19,600 contact pairs with overlapping regions |
 
 The [regression audit](engine_regression_audit.md) tracks lifecycle,
 input/output and failure checks for the nine Engine submodules and each new design feature.
@@ -84,7 +93,7 @@ consumer, catalogue and scaffold checks are excluded.
 
 | Design phase | Local evidence |
 | --- | --- |
-| 1 to 3, layout and selection | The family map covers 61 modules in 14 families. The catalogue checks public paths, dependency lists and test selectors. |
+| 1 to 3, layout and selection | The family map covers 62 modules in 14 families. The catalogue checks public paths, dependency lists and test selectors. |
 | 4, gameplay | The Ubuntu crafting example links Inventory and Crafting. The registered authoritative replay test seeds both card engines with 77891. The [voxel consumer](../Test/Reference/test_voxel_chunk_roundtrip.cpp) restores all eight corners and an interior block in separate chunks, then checks every face and index against the selected Mesh archive on Windows and Ubuntu. |
 | 5, gameplay failures | Ubuntu ran the Lanterns replay and 16 scenario CLI checks, including deliberate movement and missing wall failures. |
 | 6, 3D and prefabs | Ubuntu passed 18 persisted Beacon Vault replay checks, patrol variants and 100,000 prefab failure and retry comparisons. |

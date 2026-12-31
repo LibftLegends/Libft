@@ -205,6 +205,7 @@
 #include "Modules/Input/Controller/controller.hpp"
 #include "Modules/Input/Keyboard/keyboard.hpp"
 #include "Modules/Input/Mouse/mouse.hpp"
+#include "Modules/Input/Touch/touch.hpp"
 #include "Modules/Memory/Buffer/buffer.hpp"
 #include "Modules/Memory/Buffer/byte_buffer.hpp"
 #include "Modules/Memory/CMA/CMA.hpp"

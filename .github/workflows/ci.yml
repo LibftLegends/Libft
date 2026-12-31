@@ -771,11 +771,17 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          make -j4 AI/Decision AI/StateMachine Graphics/Texture Graphics/Material \
+          make -j4 Input/Keyboard Input/Mouse Input/Controller Input/Touch \
+            AI/Decision AI/StateMachine Graphics/Texture Graphics/Material \
             Graphics/Mesh Graphics/Shader Graphics/Lighting Graphics/Shadow \
             Graphics/Particle Graphics/PostProcessing Voxel/Mesh Voxel/Streaming Multiplayer/Session \
             Multiplayer/Replication Multiplayer/Synchronisation Multiplayer/Prediction Multiplayer/Matchmaking \
             Development/Profiler Development/Capture Development/Validation Development/Documentation
+          for device in Keyboard Mouse Controller Touch; do
+            name="input_${device,,}"
+            g++ -std=c++17 -Wall -Wextra -Werror "Test/Reference/test_$name.cpp" "build/features/Input/$device.a" -pthread -lz -ldl -o "build/$name"
+            "build/$name"
+          done
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_decision.cpp build/features/AI/Decision.a -pthread -lz -ldl -o build/ai_decision
           build/ai_decision
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_state_machine.cpp build/features/AI/StateMachine.a -pthread -lz -ldl -o build/ai_state_machine
