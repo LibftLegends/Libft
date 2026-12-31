@@ -1,0 +1,94 @@
+"""Measure one engine feature with the project's registered tests and GCC.
+
+Provide a matching, freshly built test archive. Results describe the executed
+configuration. They cannot establish that the tests assert correct behavior.
+"""
+
+import argparse
+import gzip
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def select(feature):
+    parent, leaf = feature.split("/")
+    if not parent.isalnum() or not leaf.isalnum():
+        raise ValueError(feature)
+    manifest = (ROOT / "mk/modules" / (parent + ".mk")).read_text()
+    fields = dict(re.findall("^" + re.escape(feature) + r"_(\w+)\s*:=\s*(.+)$", manifest, re.M))
+    prefixes = tuple(fields["TESTS"].strip().split(","))
+    implementations = [Path("Modules") / feature / name for name in fields["SOURCES"].split()]
+    tests = []
+    for path in sorted((ROOT / "Test/Test").glob("test_*.cpp")):
+        registrations = re.findall(rb"FT_TEST\s*\(\s*(\w+)", path.read_bytes())
+        if any(name.decode().startswith(prefixes) for name in registrations):
+            tests.append(path.relative_to(ROOT))
+    if not implementations or not tests:
+        raise RuntimeError("Missing tests or implementation for " + feature)
+    return implementations, tests, prefixes
+
+
+def measure(feature, archive):
+    sources, tests, prefixes = select(feature)
+    destination = ROOT / "build/coverage" / feature
+    destination.mkdir(parents=True, exist_ok=True)
+    flags = ["g++", "-std=c++17", "-O0", "-g", "-I.", "-DLIBFT_INTERNAL_HEADERS",
+             "-DLIBFT_TEST_BUILD", "-Wall", "-Wextra", "-Werror"]
+    with tempfile.TemporaryDirectory(dir=destination) as folder:
+        work = Path(folder)
+        main = work / "main.cpp"
+        main.write_text('#include "Modules/System/System_utils/test_system_utils_runner.hpp"\n'
+                        'int main()\n{\n    return (ft_run_registered_tests());\n}\n')
+        objects = []
+        for source in sources:
+            obj = work / (source.stem + ".o")
+            subprocess.run([*flags, "--coverage", "-c", source, "-o", obj], cwd=ROOT, check=True)
+            objects.append(obj)
+        libraries = ["-pthread", "-lz"]
+        if os.name == "nt":
+            libraries.extend(["-lws2_32", "-lgdi32", "-lwinmm", "-ldbghelp", "-lopengl32"])
+        else:
+            libraries.extend(["-lssl", "-lcrypto", "-ldl", "-lX11", "-lXext", "-lasound"])
+        program = work / "suite.exe"
+        subprocess.run([*flags, "Modules/Memory/CMA/memory_cma_global_overloads.cpp",
+                        main, *tests, *objects, archive, "-Wl,--allow-multiple-definition",
+                        "-lgcov", *libraries, "-o", program], cwd=ROOT, check=True)
+        env = dict(os.environ, FT_TEST_HIDE_SUCCESSFUL="1", FT_TEST_NAME_FILTER=",".join(prefixes))
+        result = subprocess.run([program], cwd=work, env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace")
+        print(result.stdout, flush=True)
+        result.check_returncode()
+        if not re.search(r"[1-9]\d*/[1-9]\d* tests passed", result.stdout):
+            raise RuntimeError("No test summary")
+        report = {"feature": feature, "tests": result.stdout.splitlines()[-1], "files": {}}
+        for source, obj in zip(sources, objects):
+            subprocess.run(["gcov", "-j", "-b", "-c", obj], cwd=work, check=True,
+                           stdout=subprocess.DEVNULL)
+            with gzip.open(work / (source.stem + ".gcov.json.gz")) as stream:
+                data = json.load(stream)
+            entry = next(item for item in data["files"] if Path(item["file"]).name == source.name)
+            lines = entry["lines"]
+            missing = sorted({line["line_number"] for line in lines if not line["count"]})
+            branches = [(line["line_number"], branch) for line in lines
+                        for branch in line["branches"] if not branch["throw"]]
+            missed = [number for number, branch in branches if not branch["count"]]
+            summary = {"lines": len(lines), "unexecuted": missing,
+                       "branches": len(branches), "untaken": missed}
+            print(source, summary)
+            report["files"][str(source)] = summary
+        (destination / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("feature")
+    parser.add_argument("--archive", required=True, type=Path)
+    arguments = parser.parse_args()
+    measure(arguments.feature, arguments.archive.resolve(strict=True))

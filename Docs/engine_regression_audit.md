@@ -1,0 +1,118 @@
+# Engine regression audit
+
+Scope covers every independent feature under the architecture's runtime,
+gameplay and development parents. The inventory started at 76 selectors.
+Add new selectors as they land. The [implementation tracker](engine_implementation_progress.md)
+records the architecture backlog separately.
+
+Run `python -B tools/engine_coverage.py Engine/Core --archive Test/Full_Libft_test.a`
+from a Windows checkout with a current GCC test archive. Use the matching
+archive on Linux. Each run builds the selected implementation with gcov,
+runs registered tests matching its selector and saves line and branch
+details under `build/coverage/<parent>/<feature>/report.json`. Coverage
+measures execution. Review the assertions separately. A passing test count
+alone does not close any column.
+
+- **Lifecycle** includes fresh, failed initialization, repeated destruction,
+  self move, moves between states, invalid use, reinitialization and destructor
+  behavior for each class. For plain values review reset, reuse, and borrowed
+  resources including invalid lifecycle calls where applicable.
+- **Input/output** includes observable results, limits, ordering and repeatability.
+- **Failure** includes invalid input, exact downstream errors, partial state,
+  cleanup, retry, allocation and locking where applicable.
+- **Evidence** records the platforms and measured gaps. Keep exclusions visible.
+
+## Review queue
+
+| Feature | Lifecycle | Input/output | Failure | Evidence |
+| --- | --- | --- | --- | --- |
+| AI/BehaviourTree | Pending | Pending | Pending | Pending |
+| AI/Pathfinding | Pending | Pending | Pending | Pending |
+| AI/Navigation | Pending | Pending | Pending | Pending |
+| AI/Steering | Pending | Pending | Pending | Pending |
+| AI/Perception | Pending | Pending | Pending | Pending |
+| Audio/WavStream | Pending | Pending | Pending | Pending |
+| Audio/Music | Pending | Pending | Pending | Pending |
+| Audio/Effects | Pending | Pending | Pending | Pending |
+| Audio/Spatial | Pending | Pending | Pending | Pending |
+| Audio/Sound | Pending | Pending | Pending | Pending |
+| Audio/Device | Pending | Pending | Pending | Pending |
+| Audio/Mixer | Pending | Pending | Pending | Pending |
+| CardGame/Card | Pending | Pending | Pending | Pending |
+| CardGame/Deck | Pending | Pending | Pending | Pending |
+| CardGame/Board | Pending | Pending | Pending | Pending |
+| CardGame/Effect | Pending | Pending | Pending | Pending |
+| CardGame/Choice | Pending | Pending | Pending | Pending |
+| CardGame/Turn | Pending | Pending | Pending | Pending |
+| CardGame/Trigger | Pending | Pending | Pending | Pending |
+| CardGame/Replay | Pending | Pending | Pending | Pending |
+| CardGame/Scripting | Pending | Pending | Pending | Pending |
+| Development/Inspector | Pending | Pending | Pending | Pending |
+| Development/Scenario | Pending | Pending | Pending | Pending |
+| Development/Replay | Pending | Pending | Pending | Pending |
+| Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
+| Engine/Entity | Pending | Pending | Pending | Pending |
+| Engine/Event | Pending | Pending | Pending | Pending |
+| Engine/Simulation | Pending | Pending | Pending | Pending |
+| Engine/Transform | Pending | Pending | Pending | Pending |
+| Engine/Input | Pending | Pending | Pending | Pending |
+| Engine/Prefab | Pending | Pending | Pending | Pending |
+| Engine/Resource | Pending | Pending | Pending | Pending |
+| Engine/Scene | Pending | Pending | Pending | Pending |
+| Game/Inventory | Pending | Pending | Pending | Pending |
+| Game/Crafting | Pending | Pending | Pending | Pending |
+| Game/Equipment | Pending | Pending | Pending | Pending |
+| Game/Economy | Pending | Pending | Pending | Pending |
+| Game/Combat | Pending | Pending | Pending | Pending |
+| Game/Skill | Pending | Pending | Pending | Pending |
+| Game/Effect | Pending | Pending | Pending | Pending |
+| Game/Quest | Pending | Pending | Pending | Pending |
+| Game/Dialogue | Pending | Pending | Pending | Pending |
+| Game/Achievement | Pending | Pending | Pending | Pending |
+| Game/Progression | Pending | Pending | Pending | Pending |
+| Game/Character | Pending | Pending | Pending | Pending |
+| Game/Event | Pending | Pending | Pending | Pending |
+| Game/Save | Pending | Pending | Pending | Pending |
+| Game/Terrain | Pending | Pending | Pending | Pending |
+| Game/World | Pending | Pending | Pending | Pending |
+| Game/Session | Pending | Pending | Pending | Pending |
+| Graphics/Animation | Pending | Pending | Pending | Pending |
+| Graphics/Camera | Pending | Pending | Pending | Pending |
+| Graphics/Renderer | Pending | Pending | Pending | Pending |
+| Graphics/Render2D | Pending | Pending | Pending | Pending |
+| Graphics/Render3D | Pending | Pending | Pending | Pending |
+| Physics/Collision | Pending | Pending | Pending | Pending |
+| Physics/Character | Pending | Pending | Pending | Pending |
+| Physics/Raycast | Pending | Pending | Pending | Pending |
+| Physics/RigidBody | Pending | Pending | Pending | Pending |
+| Physics/SpatialPartition | Pending | Pending | Pending | Pending |
+| Physics/Constraint | Pending | Pending | Pending | Pending |
+| Physics/World | Pending | Pending | Pending | Pending |
+| Physics/Trigger | Pending | Pending | Pending | Pending |
+| UI/Font | Pending | Pending | Pending | Pending |
+| UI/Layout | Pending | Pending | Pending | Pending |
+| UI/Widget | Pending | Pending | Pending | Pending |
+| UI/Theme | Pending | Pending | Pending | Pending |
+| UI/Menu | Pending | Pending | Pending | Pending |
+| UI/Accessibility | Pending | Pending | Pending | Pending |
+| Voxel/Block | Pending | Pending | Pending | Pending |
+| Voxel/Chunk | Pending | Pending | Pending | Pending |
+| Voxel/Generation | Pending | Pending | Pending | Pending |
+| Voxel/Lighting | Pending | Pending | Pending | Pending |
+| Voxel/Mesh | Pending | Pending | Pending | Pending |
+| Voxel/Storage | Pending | Pending | Pending | Pending |
+| Voxel/Scripting | Pending | Pending | Pending | Pending |
+
+## Review notes
+
+### Engine/Core
+
+[Recovery](../Test/Test/test_engine_core_recovery.cpp) completes the public
+operation checks after initialization failure and move. It verifies repeated
+destruction, self move, preserved errors and restart. The
+[move matrix](../Test/Test/test_engine_core_move_states.cpp) covers all 36
+source and destination combinations. The [callback tests](../Test/Test/test_engine_core_callback_boundaries.cpp)
+verify tick commit order and that a rejected move during a callback leaves
+the source usable. An active destination now rejects replacement through
+destroy(), and move() propagates its exact status. Windows GCC coverage
+measured engine_core.cpp. The Ubuntu run used ASan and UBSan.

@@ -56,7 +56,7 @@ int32_t ft_engine::move(ft_engine &other) noexcept
             "uninitialised source");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (this->_stepping == FT_TRUE || other._stepping == FT_TRUE)
+    if (other._stepping == FT_TRUE)
         return (FT_ERR_INVALID_STATE);
     status = this->destroy();
     if (status != FT_ERR_SUCCESS)

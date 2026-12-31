@@ -19,6 +19,10 @@ Section 3 makes a separate Input parent conditional on device handling
 outgrowing Engine/Input. Review keyboard, mouse, controller and touch support
 against that condition. Preserve the existing action API.
 
+The [regression audit](engine_regression_audit.md) tracks lifecycle,
+input/output and failure checks for all existing features, including the
+ones that shipped before this work.
+
 ## Focused evidence
 
 Each row records the tests run before work begins on the next feature.
