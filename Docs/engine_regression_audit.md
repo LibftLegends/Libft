@@ -1,10 +1,11 @@
 # Engine regression audit
 
-The review covers the 41 submodules added for the engine since `b158d227`
-and future engine additions. The [implementation tracker](engine_implementation_progress.md)
-records the architecture backlog separately. Existing Libft modules remain
-in the unfiltered suite. Two earlier AI reviews are recorded separately
-and do not count toward the engine total.
+The nine submodules under `Modules/Engine/` passed 769 focused tests
+on each platform. GCC measured 1,363 of 1,365 lines and 816 of 822
+branches on Windows. The notes below explain the remaining gaps.
+Review new design features individually as they land. Earlier Libft
+dependencies stay in the full tester. The [implementation tracker](engine_implementation_progress.md)
+lists the remaining design work.
 
 Run `python -B tools/engine_coverage.py Engine/Core --archive Test/Full_Libft_test.a`
 from a Windows checkout with a current GCC test archive. Use the matching
@@ -32,18 +33,6 @@ outside these selectors.
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
-| AI/Steering | Pending | Pending | Pending | Pending |
-| AI/Perception | Pending | Pending | Pending | Pending |
-| Audio/WavStream | Pending | Pending | Pending | Pending |
-| Audio/Music | Pending | Pending | Pending | Pending |
-| Audio/Effects | Pending | Pending | Pending | Pending |
-| Audio/Spatial | Pending | Pending | Pending | Pending |
-| Audio/Sound | Pending | Pending | Pending | Pending |
-| Audio/Device | Pending | Pending | Pending | Pending |
-| Audio/Mixer | Pending | Pending | Pending | Pending |
-| Development/Inspector | Pending | Pending | Pending | Pending |
-| Development/Scenario | Pending | Pending | Pending | Pending |
-| Development/Replay | Pending | Pending | Pending | Pending |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
 | Engine/Event | 36 move pairs, guards, reuse | FIFO, wraparound, listener identity | capacity, reentry, first callback error | 68/68 Windows and Ubuntu, 114/114 lines, 64/64 branches |
@@ -53,27 +42,9 @@ outside these selectors.
 | Engine/Prefab | snapshot reuse, borrowed registry and cache lifecycle | field order, signed limits, override aliasing | definition errors, missing assets, atomic spawn | 28/28 Windows and Ubuntu, 81/81 lines, 72/72 branches |
 | Engine/Resource | 36 state pairs, provider ownership and guards | load, borrow, reload, dependency release order | exhaustion, partial provider failure, reentry, retry | 96/96 Windows and Ubuntu, 191/191 lines, 133/134 branches |
 | Engine/Scene | 49 move pairs, invalid state guards, destructor | scene transitions, pending requests, replay | reentry, callback failures, allocation, rollback | 62/62 Windows and Ubuntu, 126/126 lines, 64/64 branches |
-| Graphics/Animation | Pending | Pending | Pending | Pending |
-| Graphics/Camera | Pending | Pending | Pending | Pending |
-| Graphics/Renderer | Pending | Pending | Pending | Pending |
-| Graphics/Render2D | Pending | Pending | Pending | Pending |
-| Graphics/Render3D | Pending | Pending | Pending | Pending |
-| Physics/Collision | Pending | Pending | Pending | Pending |
-| Physics/Character | Pending | Pending | Pending | Pending |
-| Physics/Raycast | Pending | Pending | Pending | Pending |
-| Physics/RigidBody | Pending | Pending | Pending | Pending |
-| Physics/SpatialPartition | Pending | Pending | Pending | Pending |
-| Physics/Constraint | Pending | Pending | Pending | Pending |
-| Physics/World | Pending | Pending | Pending | Pending |
-| Physics/Trigger | Pending | Pending | Pending | Pending |
-| UI/Font | Pending | Pending | Pending | Pending |
-| UI/Layout | Pending | Pending | Pending | Pending |
-| UI/Widget | Pending | Pending | Pending | Pending |
-| UI/Theme | Pending | Pending | Pending | Pending |
-| UI/Menu | Pending | Pending | Pending | Pending |
-| UI/Accessibility | Pending | Pending | Pending | Pending |
+| AI/Decision | fresh utility, choice reuse and context reset | ranking, ties, switch margin and signed limits | invalid inputs, callback errors and retry | 31 Windows and Ubuntu, 26/26 lines, 30/30 branches |
 
-## Previously reviewed Libft dependencies
+## Earlier checks outside Engine
 
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
@@ -208,3 +179,9 @@ exercise nonfinite coordinates and a finite endpoint that rounds to infinity
 during collision testing. Both APIs preserve the agent and accept a corrected
 route. The separate borrowed-vector checks cover uninitialized and destroyed
 wall endpoints.
+
+### AI/Decision
+
+Plain values carry no owned state. A [public consumer](../Test/Reference/test_ai_decision.cpp)
+compared 20,480 selections with an independent incumbent-bonus calculation on
+both platforms. Errors at every callback position preserve the prior output.

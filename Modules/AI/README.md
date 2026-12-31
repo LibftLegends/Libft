@@ -42,3 +42,4 @@ Run `make AI` for the module archive and `make test-AI` for focused tests.
 | [Navigation](Navigation/README.md) | Follow and shorten a route with body clearance checks. |
 | [Steering](Steering/README.md) | Seek, flee, arrive and avoid swept collisions. |
 | [Perception](Perception/README.md) | Filter targets by layer, sight cone, range and wall visibility. |
+| [Decision](Decision/README.md) | Choose an available action by score with a switching margin. |

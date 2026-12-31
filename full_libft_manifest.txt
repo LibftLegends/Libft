@@ -2,6 +2,7 @@ Modules/AI/BehaviourTree/behavior_action.hpp
 Modules/AI/BehaviourTree/behavior_profile.hpp
 Modules/AI/BehaviourTree/behavior_table.hpp
 Modules/AI/BehaviourTree/behavior_tree.hpp
+Modules/AI/Decision/decision.hpp
 Modules/AI/Navigation/navigation.hpp
 Modules/AI/Pathfinding/map3d.hpp
 Modules/AI/Pathfinding/pathfinding.hpp

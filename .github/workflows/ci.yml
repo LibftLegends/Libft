@@ -764,6 +764,14 @@ jobs:
               build/features/AI/{Navigation,Steering,Perception}.a -pthread -lz -ldl -o build/ai-borrow
           python3 -B Test/Reference/test_ai_borrow_lifecycle.py build/ai-borrow
 
+      - name: Verify AI/Decision public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 AI/Decision
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_decision.cpp build/features/AI/Decision.a -pthread -lz -ldl -o build/ai_decision
+          build/ai_decision
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

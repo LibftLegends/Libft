@@ -9,7 +9,7 @@ selectors remain subject to the acceptance work below.
 
 | Parent | Pending |
 | --- | --- |
-| AI | Decision, StateMachine |
+| AI | StateMachine |
 | Graphics | Texture, Material, Mesh, Shader, Lighting, Shadow, Particle, PostProcessing |
 | Voxel | Streaming |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking |
@@ -20,7 +20,7 @@ outgrowing Engine/Input. Review keyboard, mouse, controller and touch support
 against that condition. Preserve the existing action API.
 
 The [regression audit](engine_regression_audit.md) tracks lifecycle,
-input/output and failure checks for the 41 submodules added for the engine and each new engine feature.
+input/output and failure checks for the nine Engine submodules and each new design feature.
 Earlier Libft modules keep their existing regression suites.
 
 ## Focused evidence
@@ -31,6 +31,7 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 
 | Feature | Registered tests | Local verification |
 | --- | ---: | --- |
+| [AI/Decision](../Modules/AI/Decision/README.md) | 31 | Windows GCC and Ubuntu ASan/UBSan. 20,480 public comparisons, callback errors and retry. |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 46 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
 | [AI/Steering](../Modules/AI/Steering/README.md) | 45 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
 | [AI/Perception](../Modules/AI/Perception/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |
