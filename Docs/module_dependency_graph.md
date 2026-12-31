@@ -35,7 +35,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Crypto` | `Basic`, `Errno`, `RNG`, `Template` |
 | `DUMB` | `Basic`, `CMA`, `Compatebility`, `Errno`, `GetNextLine`, `PThread` |
 | `Debug` | `Basic`, `Compatebility`, `Errno` |
-| `Development` | `Engine`, `Errno` |
+| `Development` | `Engine`, `Errno`, `Graphics` |
 | `Encoding` | `Basic`, `CMA`, `Errno` |
 | `Encryption` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `PThread`, `RNG`, `System_utils`, `Template` |
 | `Engine` | `Basic`, `CMA`, `Errno` |
@@ -228,6 +228,7 @@ graph TD
     Debug --> Errno
     Development --> Engine
     Development --> Errno
+    Development --> Graphics
     Encoding --> Basic
     Encoding --> CMA
     Encoding --> Errno
@@ -519,4 +520,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 751 source file(s) and 459 header file(s).
+Generated from 752 source file(s) and 460 header file(s).
