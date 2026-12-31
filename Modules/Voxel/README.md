@@ -211,3 +211,4 @@ Run `make Voxel` for the module archive and `make test-Voxel` for focused tests.
 | [Mesh](Mesh/README.md) | Create renderable geometry from chunk faces. |
 | [Storage](Storage/README.md) | Save and restore chunks in binary and JSON formats. |
 | [Scripting](Scripting/README.md) | Expose voxel operations to scripts. |
+| [Streaming](Streaming/README.md) | Unload and load the difference between chunk windows with a tick budget. |

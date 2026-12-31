@@ -304,5 +304,6 @@
 #include "Modules/Voxel/Lighting/lighting.hpp"
 #include "Modules/Voxel/Lighting/shadow.hpp"
 #include "Modules/Voxel/Mesh/mesh.hpp"
+#include "Modules/Voxel/Streaming/streaming.hpp"
 
 #endif

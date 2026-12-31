@@ -844,6 +844,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_post_processing.cpp build/features/Graphics/PostProcessing.a -pthread -lz -ldl -o build/graphics_post_processing
           build/graphics_post_processing
 
+      - name: Verify Voxel/Streaming public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Voxel/Streaming
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_voxel_streaming.cpp build/features/Voxel/Streaming.a -pthread -lz -ldl -o build/voxel_streaming
+          build/voxel_streaming
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

@@ -301,3 +301,4 @@ Modules/Voxel/Generation/generation.hpp
 Modules/Voxel/Lighting/lighting.hpp
 Modules/Voxel/Lighting/shadow.hpp
 Modules/Voxel/Mesh/mesh.hpp
+Modules/Voxel/Streaming/streaming.hpp

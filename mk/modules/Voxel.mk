@@ -1,7 +1,7 @@
 Voxel_TARGET := Voxel.a
 Voxel_DEBUG_TARGET := Voxel_debug.a
 Voxel_CPP_FLAGS := -DGAME_USE_VOXEL_REGION_BACKEND=1
-Voxel_FEATURES := Voxel/Block Voxel/Chunk Voxel/Generation Voxel/Lighting Voxel/Mesh Voxel/Storage Voxel/Scripting
+Voxel_FEATURES := Voxel/Block Voxel/Chunk Voxel/Generation Voxel/Lighting Voxel/Mesh Voxel/Storage Voxel/Scripting Voxel/Streaming
 
 Voxel/Block_TESTS := test_voxel_register,test_voxel_config,test_voxel_default,test_voxel_unregister
 Voxel/Block_SOURCES := voxel_block_registry.cpp
@@ -38,6 +38,10 @@ Voxel/Scripting_TESTS := test_voxel_script
 Voxel/Scripting_SOURCES := voxel_scripting_bridge.cpp
 Voxel/Scripting_HEADERS := scripting_bridge.hpp
 Voxel/Scripting_DEPENDS := Game/Session Voxel/Generation
+
+Voxel/Streaming_TESTS := test_voxel_streaming_
+Voxel/Streaming_SOURCES := voxel_streaming.cpp
+Voxel/Streaming_HEADERS := streaming.hpp
 
 Voxel_SOURCES := $(foreach group,$(Voxel_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 
