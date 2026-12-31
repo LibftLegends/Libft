@@ -772,6 +772,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_decision.cpp build/features/AI/Decision.a -pthread -lz -ldl -o build/ai_decision
           build/ai_decision
 
+      - name: Verify AI/StateMachine public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 AI/StateMachine
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_ai_state_machine.cpp build/features/AI/StateMachine.a -pthread -lz -ldl -o build/ai_state_machine
+          build/ai_state_machine
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash

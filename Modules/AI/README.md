@@ -43,3 +43,4 @@ Run `make AI` for the module archive and `make test-AI` for focused tests.
 | [Steering](Steering/README.md) | Seek, flee, arrive and avoid swept collisions. |
 | [Perception](Perception/README.md) | Filter targets by layer, sight cone, range and wall visibility. |
 | [Decision](Decision/README.md) | Choose an available action by score with a switching margin. |
+| [StateMachine](StateMachine/README.md) | Apply ordered event rules with optional guards and actions. |

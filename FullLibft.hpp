@@ -10,6 +10,7 @@
 #include "Modules/AI/Pathfinding/map3d.hpp"
 #include "Modules/AI/Pathfinding/pathfinding.hpp"
 #include "Modules/AI/Perception/perception.hpp"
+#include "Modules/AI/StateMachine/state_machine.hpp"
 #include "Modules/AI/Steering/steering.hpp"
 #include "Modules/Audio/Device/device.hpp"
 #include "Modules/Audio/Effects/effects.hpp"

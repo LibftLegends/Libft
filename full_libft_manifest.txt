@@ -7,6 +7,7 @@ Modules/AI/Navigation/navigation.hpp
 Modules/AI/Pathfinding/map3d.hpp
 Modules/AI/Pathfinding/pathfinding.hpp
 Modules/AI/Perception/perception.hpp
+Modules/AI/StateMachine/state_machine.hpp
 Modules/AI/Steering/steering.hpp
 Modules/Audio/Device/device.hpp
 Modules/Audio/Effects/effects.hpp

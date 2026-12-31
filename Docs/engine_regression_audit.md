@@ -32,6 +32,7 @@ outside these selectors.
 
 | Feature | Lifecycle | Input/output | Failure | Evidence |
 | --- | --- | --- | --- | --- |
+| AI/StateMachine | reset, reused state and borrowed tables | rule priority, self transitions and event streams | guard and action errors, invalid tables, retry | 35 Windows and Ubuntu, 26/26 lines, 24/24 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -185,3 +186,10 @@ wall endpoints.
 Plain values carry no owned state. A [public consumer](../Test/Reference/test_ai_decision.cpp)
 compared 20,480 selections with an independent incumbent-bonus calculation on
 both platforms. Errors at every callback position preserve the prior output.
+
+### AI/StateMachine
+
+The caller owns the state ID and table. The [public consumer](../Test/Reference/test_ai_state_machine.cpp)
+validated all 65,536 sixteen-event sequences against a bit history on both
+platforms. The callback tests verify invocation order, rejected guards and
+unchanged state after errors at each of three positions.

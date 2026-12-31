@@ -1,6 +1,6 @@
 AI_TARGET := AI.a
 AI_DEBUG_TARGET := AI_debug.a
-AI_FEATURES := AI/BehaviourTree AI/Pathfinding AI/Navigation AI/Steering AI/Perception AI/Decision
+AI_FEATURES := AI/BehaviourTree AI/Pathfinding AI/Navigation AI/Steering AI/Perception AI/Decision AI/StateMachine
 
 AI/BehaviourTree_TESTS := test_game_behavior,test_behavior_
 AI/BehaviourTree_SOURCES := ai_behaviour_tree_behavior_action.cpp ai_behaviour_tree_behavior_profile.cpp ai_behaviour_tree_behavior_table.cpp ai_behaviour_tree_behavior_tree.cpp
@@ -28,6 +28,10 @@ AI/Perception_HEADERS := perception.hpp
 AI/Decision_TESTS := test_ai_decision_
 AI/Decision_SOURCES := ai_decision.cpp
 AI/Decision_HEADERS := decision.hpp
+
+AI/StateMachine_TESTS := test_ai_state_machine_
+AI/StateMachine_SOURCES := ai_state_machine.cpp
+AI/StateMachine_HEADERS := state_machine.hpp
 
 AI_SOURCES := $(foreach group,$(AI_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 

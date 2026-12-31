@@ -10,6 +10,7 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/AI/StateMachine/state_machine.hpp",
     "Modules/AI/Decision/decision.hpp",
     "Modules/AI/Perception/perception.hpp",
     "Modules/AI/Steering/steering.hpp",

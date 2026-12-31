@@ -9,7 +9,7 @@ selectors remain subject to the acceptance work below.
 
 | Parent | Pending |
 | --- | --- |
-| AI | StateMachine |
+| AI | Focused tests complete |
 | Graphics | Texture, Material, Mesh, Shader, Lighting, Shadow, Particle, PostProcessing |
 | Voxel | Streaming |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking |
@@ -32,6 +32,7 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 | Feature | Registered tests | Local verification |
 | --- | ---: | --- |
 | [AI/Decision](../Modules/AI/Decision/README.md) | 31 | Windows GCC and Ubuntu ASan/UBSan. 20,480 public comparisons, callback errors and retry. |
+| [AI/StateMachine](../Modules/AI/StateMachine/README.md) | 35 | Windows GCC and Ubuntu ASan/UBSan. 1,048,576 transitions, rejection and callback failure recovery. |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 46 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
 | [AI/Steering](../Modules/AI/Steering/README.md) | 45 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
 | [AI/Perception](../Modules/AI/Perception/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |
