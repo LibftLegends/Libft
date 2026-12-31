@@ -2,7 +2,7 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Multiplayer/Synchronisation/synchronisation.hpp"
 
-FT_TEST(test_multiplayer_synchronisation_mid)
+FT_TEST(test_multiplayer_synchronisation_playback_mid)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -18,7 +18,7 @@ FT_TEST(test_multiplayer_synchronisation_mid)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_late)
+FT_TEST(test_multiplayer_synchronisation_playback_late)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -34,7 +34,7 @@ FT_TEST(test_multiplayer_synchronisation_late)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_exact)
+FT_TEST(test_multiplayer_synchronisation_playback_exact)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -50,7 +50,7 @@ FT_TEST(test_multiplayer_synchronisation_exact)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_last)
+FT_TEST(test_multiplayer_synchronisation_playback_last)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -66,7 +66,7 @@ FT_TEST(test_multiplayer_synchronisation_last)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_extrapolate)
+FT_TEST(test_multiplayer_synchronisation_playback_extrapolate)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -82,7 +82,7 @@ FT_TEST(test_multiplayer_synchronisation_extrapolate)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_delay)
+FT_TEST(test_multiplayer_synchronisation_playback_delay)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -98,7 +98,7 @@ FT_TEST(test_multiplayer_synchronisation_delay)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_early)
+FT_TEST(test_multiplayer_synchronisation_playback_early)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -114,7 +114,7 @@ FT_TEST(test_multiplayer_synchronisation_early)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_start)
+FT_TEST(test_multiplayer_synchronisation_playback_start)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -130,7 +130,7 @@ FT_TEST(test_multiplayer_synchronisation_start)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_floor)
+FT_TEST(test_multiplayer_synchronisation_playback_floor)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -146,7 +146,7 @@ FT_TEST(test_multiplayer_synchronisation_floor)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_wide)
+FT_TEST(test_multiplayer_synchronisation_playback_wide)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -162,7 +162,7 @@ FT_TEST(test_multiplayer_synchronisation_wide)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_reset)
+FT_TEST(test_multiplayer_synchronisation_playback_reset)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -182,7 +182,7 @@ FT_TEST(test_multiplayer_synchronisation_reset)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_back)
+FT_TEST(test_multiplayer_synchronisation_playback_back)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -201,7 +201,7 @@ FT_TEST(test_multiplayer_synchronisation_back)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_null)
+FT_TEST(test_multiplayer_synchronisation_playback_null)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -220,7 +220,7 @@ FT_TEST(test_multiplayer_synchronisation_null)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_empty)
+FT_TEST(test_multiplayer_synchronisation_playback_empty)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -239,7 +239,7 @@ FT_TEST(test_multiplayer_synchronisation_empty)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_oversize)
+FT_TEST(test_multiplayer_synchronisation_playback_oversize)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -258,7 +258,7 @@ FT_TEST(test_multiplayer_synchronisation_oversize)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_overflow)
+FT_TEST(test_multiplayer_synchronisation_playback_overflow)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -277,7 +277,7 @@ FT_TEST(test_multiplayer_synchronisation_overflow)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_duplicate)
+FT_TEST(test_multiplayer_synchronisation_playback_duplicate)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -297,7 +297,7 @@ FT_TEST(test_multiplayer_synchronisation_duplicate)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_reverse)
+FT_TEST(test_multiplayer_synchronisation_playback_reverse)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};
@@ -317,7 +317,7 @@ FT_TEST(test_multiplayer_synchronisation_reverse)
     return (1);
 }
 
-FT_TEST(test_multiplayer_synchronisation_large)
+FT_TEST(test_multiplayer_synchronisation_playback_large)
 {
     ft_tick_sync clock = {};
     const uint64_t ticks[] = {50U, 100U, 104U, 120U};

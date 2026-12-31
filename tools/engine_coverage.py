@@ -26,10 +26,16 @@ def select(feature):
     prefixes = tuple(fields["TESTS"].strip().split(","))
     implementations = [Path("Modules") / feature / name for name in fields["SOURCES"].split()]
     tests = []
+    seen = {}
     for path in sorted((ROOT / "Test/Test").glob("test_*.cpp")):
         registrations = re.findall(rb"FT_TEST\s*\(\s*(\w+)", path.read_bytes())
-        if any(name.decode().startswith(prefixes) for name in registrations):
+        selected = [name.decode() for name in registrations if name.decode().startswith(prefixes)]
+        if selected:
             tests.append(path.relative_to(ROOT))
+        for name in selected:
+            if name in seen:
+                raise RuntimeError(f"Duplicate test {name} in {seen[name]} and {path.name}")
+            seen[name] = path.name
     if not implementations or not tests:
         raise RuntimeError("Missing tests or implementation for " + feature)
     return implementations, tests, prefixes
