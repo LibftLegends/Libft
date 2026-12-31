@@ -796,6 +796,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_material.cpp build/features/Graphics/Material.a -pthread -lz -ldl -o build/graphics_material
           build/graphics_material
 
+      - name: Verify Graphics/Mesh public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Graphics/Mesh
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_graphics_mesh.cpp build/features/Graphics/Mesh.a -pthread -lz -ldl -o build/graphics_mesh
+          build/graphics_mesh
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash
