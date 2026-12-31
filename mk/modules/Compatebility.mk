@@ -9,6 +9,8 @@ Compatebility_HEADERS := compatebility_internal.hpp \
         compatebility_stack_trace.hpp
 
 ifeq ($(OS),Windows_NT)
+Compatebility_HEADERS += compatebility_gpu_surface.hpp
+Compatebility_SOURCES += system_Compatebility_gpu_surface.cpp
 Compatebility_SOURCES += system_Compatebility_dumb_render_win32.cpp
 Compatebility_SOURCES += system_Compatebility_dumb_controls_win32.cpp
 Compatebility_SOURCES += system_Compatebility_dumb_sound_win32.cpp

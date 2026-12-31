@@ -123,9 +123,69 @@ check is reserved for the user.
 
 The user confirmed that the NVIDIA executable ran correctly. The Intel
 version still flickered and closed early. The exact exit status of that
-visible run was unavailable. The default executable now logs diagnostics
-and uses the [Intel retry policy](../Test/Visual/README.md#intel-presentation-diagnostics).
-The hidden Intel probe recovered from one, two and three consecutive
-black buffers. Four consecutive mismatches failed as expected. The
-120-frame hidden transition sequence also passed. Visible confirmation
-of this change remains open.
+visible run was unavailable. The later visible run completed with four
+fullscreen back buffer mismatches at ticks 55, 56, 59 and 62. Redrawing
+recovered each sample but the user still observed flicker.
+
+The [default Intel tester](../Test/Visual/README.md#intel-presentation-diagnostics)
+now submits the verified GPU capture through a separate layered window.
+A hidden run passed all 120 canvas comparisons, scaled sample checks and
+window bounds checks at 960 by 540, 1920 by 1200 and 960 by 540.
+Visible confirmation remains open. The discrete tester and direct GPU
+probe still exercise native buffer swaps.
+
+### Engine presentation
+
+The default visual tester and the game example now share
+[GPGR canvas windows](../Modules/Backends/GPGR/README.md#canvas-windows).
+The hidden Intel run exercised composed and direct presentation. The
+NVIDIA RTX 4080 Laptop GPU used direct presentation. Both passed move,
+input routing and teardown. The Intel probe checked all four corner colors
+at even and odd output sizes, injected bitmap, scale and submit failures,
+then recovered and ran the 120-frame sequence. Visible feedback applies
+to the earlier tester implementation. The integrated version has only
+been retested hidden.
+
+### Hidden pipeline performance on Windows
+
+Run these commands from the library root with a matching full test archive.
+The [benchmark](../tools/check_gpu_pipeline.py) recompiles the GPGR path
+at `-O3` with hidden-window hooks and stores unique CSV files under
+`Test/build_logs`. Neither command opens a visible window.
+
+```powershell
+python -B tools/check_gpu_pipeline.py --require-renderer Intel
+python -B tools/check_gpu_pipeline.py --discrete --require-renderer NVIDIA
+```
+
+The [workload](../Test/Efficiency/Standalone/check_gpu_pipeline.cpp) warms
+up for 30 seconds and records 10,000 frames. It polls events, prepares 512
+sprites, draws a resident atlas, applies one directional light with a 3 by 3
+shadow filter and resolves color at 320 by 180. Output is 1280 by 720.
+The program verifies final pixel colors and checks that the window stayed
+hidden at both endpoints. It samples private bytes and GDI handles 101 times.
+
+The CPU clock measures time inside the calls. Rendering includes command
+submission and presentation can include waiting for prior GPU work. Intel
+composition also reports time inside StretchDIBits and UpdateLayeredWindow.
+The native swap and composition paths have different pacing. Counts over
+nominal 60 Hz periods describe elapsed time, not observed display misses.
+The trace cannot establish visible smoothness, physical input latency or GPU
+execution time. Run the separate visible tester manually for display checks.
+
+### Projected shadow checks
+
+The [hidden lighting test](../Test/Reference/test_gpgr_lighting.hpp)
+rasterizes a light-space triangle without a color buffer, projects four
+scene depths into its map, uploads visibility and checks direct and ambient
+channels. It then changes a mask byte to exercise fractional visibility.
+This passed on Intel Raptor Lake and NVIDIA RTX 4080 Laptop on Windows and
+Mesa llvmpipe on Ubuntu. The same probe checks wrong-sized masks and
+preservation of the last successful image.
+
+The [CPU reference](../Test/Reference/test_graphics_shadow.cpp) verifies
+13,824 single-point comparisons and 262,144 projected pixels across 64
+camera positions and five filter radii. It passed against the optimized
+Windows Shadow archive and under Ubuntu ASan and UBSan. The registered
+sanitizer runs passed 19 Render3D and 50 Shadow tests. The performance
+document records [projection timings](code_first_game_engine_performance.md#cpu-shadow-projection).

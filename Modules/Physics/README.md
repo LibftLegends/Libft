@@ -108,3 +108,7 @@ without moving the center. `physics_sweep_pair` takes the first body's
 displacement minus the second's. Its hit center is in the reference frame
 where the second body stays at its starting point. The normal points
 outward from the second body. Use the fraction to advance both bodies.
+
+## 2D platformers
+
+[TileCollision](TileCollision/README.md), [Platformer](Platformer/README.md)

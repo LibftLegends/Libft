@@ -3,9 +3,16 @@
 #include <cstdio>
 #include <memory>
 #include <chrono>
+#include "test_gpgr_program.hpp"
+#include "test_gpgr_texture.hpp"
+#include "test_gpgr_material.hpp"
+#include <cstring>
+#include "test_gpgr_resolve.hpp"
+#include "test_gpgr_lighting.hpp"
 #ifdef _WIN32
 # include "../../Modules/Backends/GPGR/gpgr_window_test_hooks.hpp"
 # include "../Visual/stages.hpp"
+# include "test_gpgr_canvas_window.hpp"
 # ifdef FT_REQUEST_DISCRETE
 extern "C"
 {
@@ -525,7 +532,17 @@ int main()
         ++iteration;
     }
     std::puts("32 GPU resource and pixel cycles passed");
-    int32_t status = check_batches();
+    int32_t status = check_gpu_program();
+    if (!status)
+        status = check_texture_cache();
+    if (!status)
+        status = check_gpu_material();
+    if (!status)
+        status = check_render_target();
+    if (!status)
+        status = check_gpu_lighting();
+    if (!status)
+        status = check_batches();
     if (!status)
         status = check_scaling();
     if (!status)
@@ -572,7 +589,9 @@ int main()
         return (status);
     if (IsWindowVisible(gpgr_window_inspect(*window).window))
         return (99);
-    return (window->destroy() != FT_ERR_SUCCESS);
+    if (window->destroy())
+        return (100);
+    return (check_canvas_window());
 #else
     return (0);
 #endif

@@ -44,7 +44,7 @@ check. Run the full suite separately for the older backend tests.
 
 ```bash
 set -eu
-archive=${LIBFT_TEST_ARCHIVE:-Test/Full_Libft_test.a}
+archive=${LIBFT_TEST_ARCHIVE:-Test/build/Full_Libft_test.a}
 if [ -z "${LIBFT_TEST_ARCHIVE:-}" ]; then make -j4 "$archive"; fi
 mkdir -p build/audio-check
 g++ -std=c++17 -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer \

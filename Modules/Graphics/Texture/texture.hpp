@@ -8,6 +8,12 @@ constexpr uint32_t FT_TEXTURE_REPEAT = 1U;
 constexpr uint32_t FT_TEXTURE_NEAREST = 0U;
 constexpr uint32_t FT_TEXTURE_LINEAR = 1U;
 
+struct ft_texture_key
+{
+    uint64_t asset;
+    uint64_t revision;
+};
+
 struct ft_texture_sampler
 {
     uint32_t address = FT_TEXTURE_CLAMP;

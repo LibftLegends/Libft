@@ -147,6 +147,13 @@ int32_t camera_unproject(const ft_camera &camera, ft_render_size canvas,
 
     if (status != FT_ERR_SUCCESS)
         return (status);
+    return (camera_from_canvas(view, sample, output));
+}
+
+int32_t camera_from_canvas(const ft_camera_view &view, ft_camera_sample sample,
+    ft_render_position &output) noexcept
+{
+    const ft_camera &camera = view.camera;
     if (!std::isfinite(sample.x) || !std::isfinite(sample.y) || !std::isfinite(sample.depth))
         return (FT_ERR_INVALID_ARGUMENT);
     if (sample.depth < camera.near_plane || sample.depth > camera.far_plane)

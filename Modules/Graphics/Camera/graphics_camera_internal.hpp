@@ -19,6 +19,8 @@ int32_t camera_prepare(const ft_camera &camera, ft_render_size canvas,
     ft_camera_view &output) noexcept;
 int32_t camera_to_view(const ft_camera_view &view, ft_render_position point,
     ft_render_position &output) noexcept;
+int32_t camera_from_canvas(const ft_camera_view &view, ft_camera_sample sample,
+    ft_render_position &output) noexcept;
 int32_t camera_to_canvas(const ft_camera_view &view, ft_render_position point,
     ft_camera_sample &output) noexcept;
 

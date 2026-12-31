@@ -1,6 +1,6 @@
 Game_TARGET := Game.a
 Game_DEBUG_TARGET := Game_debug.a
-Game_FEATURES := Game/Inventory Game/Crafting Game/Equipment Game/Economy Game/Combat Game/Skill Game/Effect Game/Quest Game/Dialogue Game/Achievement Game/Progression Game/Character Game/Event Game/Save Game/Terrain Game/World Game/Session
+Game_FEATURES := Game/Inventory Game/Crafting Game/Equipment Game/Economy Game/Combat Game/Skill Game/Effect Game/Quest Game/Dialogue Game/Achievement Game/Progression Game/Character Game/Event Game/Save Game/Terrain Game/World Game/Session Game/Combat2D Game/Projectile Game/Feedback Game/Level Game/Checkpoint
 
 Game/Inventory_TESTS := test_game_inventory,test_game_item,test_inventory_
 Game/Inventory_SOURCES := game_inventory.cpp game_inventory_item.cpp
@@ -83,6 +83,30 @@ Game/Session_SOURCES := game_session_hooks.cpp game_session_scripting_bridge.cpp
 Game/Session_HEADERS := hooks.hpp scripting_bridge.hpp server.hpp state.hpp
 Game/Session_DEPENDS := Game/World
 Game/Session_LIBS := Scripting
+
+Game/Combat2D_TESTS := test_game_combat2d_
+Game/Combat2D_DEPENDS := Physics/TileCollision
+Game/Combat2D_SOURCES := game_combat2d.cpp
+Game/Combat2D_HEADERS := combat2d.hpp
+
+Game/Projectile_TESTS := test_game_projectile_
+Game/Projectile_DEPENDS := Physics/TileCollision
+Game/Projectile_SOURCES := game_projectile.cpp
+Game/Projectile_HEADERS := projectile.hpp
+
+Game/Feedback_TESTS := test_game_feedback_
+Game/Feedback_SOURCES := game_feedback.cpp
+Game/Feedback_HEADERS := feedback.hpp
+
+Game/Level_TESTS := test_game_level_
+Game/Level_DEPENDS := Graphics/Tilemap
+Game/Level_SOURCES := game_level.cpp
+Game/Level_HEADERS := level.hpp
+
+Game/Checkpoint_TESTS := test_game_checkpoint_
+Game/Checkpoint_DEPENDS := Game/Level Physics/Platformer
+Game/Checkpoint_SOURCES := game_checkpoint.cpp
+Game/Checkpoint_HEADERS := checkpoint.hpp
 
 Game_SOURCES := $(foreach group,$(Game_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 

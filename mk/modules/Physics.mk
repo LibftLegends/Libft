@@ -1,6 +1,6 @@
 Physics_TARGET := Physics.a
 Physics_DEBUG_TARGET := Physics_debug.a
-Physics_FEATURES := Physics/Collision Physics/Character Physics/Raycast Physics/RigidBody Physics/SpatialPartition Physics/Constraint Physics/World Physics/Trigger
+Physics_FEATURES := Physics/Collision Physics/Character Physics/Raycast Physics/RigidBody Physics/SpatialPartition Physics/Constraint Physics/World Physics/Trigger Physics/TileCollision Physics/Platformer
 
 Physics/Collision_TESTS := test_physics_collision_
 Physics/Collision_SOURCES := physics_collision.cpp
@@ -41,6 +41,15 @@ Physics/Trigger_TESTS := test_physics_trigger_
 Physics/Trigger_DEPENDS := Physics/SpatialPartition
 Physics/Trigger_SOURCES := physics_trigger.cpp
 Physics/Trigger_HEADERS := trigger.hpp
+
+Physics/TileCollision_TESTS := test_physics_tile_collision_
+Physics/TileCollision_SOURCES := physics_tile_collision.cpp
+Physics/TileCollision_HEADERS := tile_collision.hpp
+
+Physics/Platformer_TESTS := test_physics_platformer_
+Physics/Platformer_DEPENDS := Physics/TileCollision
+Physics/Platformer_SOURCES := physics_platformer.cpp
+Physics/Platformer_HEADERS := platformer.hpp
 
 Physics_SOURCES := $(foreach group,$(Physics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Physics_HEADERS := $(foreach group,$(Physics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

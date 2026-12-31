@@ -137,3 +137,90 @@ reproducer, measured cost, affected profiles, fix, before/after evidence and
 remaining risk. Mark each profile passed, failed or unmeasured. Keep the
 review open until required profiles have results and unresolved regressions
 have been addressed or explicitly accepted.
+
+## Windows library pipeline sample, 2026-12-31
+
+[Reproduction commands and workload](gpu_canvas_validation.md#hidden-pipeline-performance-on-windows).
+This local Windows run used MinGW GCC 13.2, optimized GPGR sources with
+test hooks and the test archive. A Libft rebuild and the WSL suite were
+running concurrently. Each row covers 10,000 frames after a 30 s warm-up.
+Timings below are elapsed CPU milliseconds. The two presentation paths
+have different pacing and cannot rank the devices by throughput.
+
+| Device and path | Render p50 | Present p50 | Total p50 | Total p95 | Total p99 | Maximum | Over 33.33 ms | GDI handles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intel Raptor Lake, composed | 0.605 | 5.899 | 6.519 | 8.450 | 28.352 | 185.025 | 75 | 4 |
+| RTX 4080 Laptop, direct | 0.509 | 16.140 | 16.668 | 17.070 | 17.516 | 33.465 | 2 | 7 |
+
+Private bytes went from 134,332,416 to 133,689,344 on Intel and from
+218,259,456 to 218,038,272 on NVIDIA. Neither run showed accumulating
+GDI handles. These samples do not establish long-term memory stability.
+
+Three alternating pairs measured 1,000 texture refreshes with the same
+source. Median time on Intel was 396.676 ms for forced uploads and
+0.108 ms for unchanged keys. NVIDIA recorded 408.940 ms and 0.036 ms.
+Use a stable nonzero asset ID and revision for unchanged content and bump
+the revision when pixels change. The comparison isolates the upload work
+and does not predict the speedup of an entire game.
+
+### Repeat after compilation
+
+The full Windows regression suite was still active during these runs.
+Each repeat used the same scene and frame count, with instrumentation
+added around the composed scaling and submission calls. Intel reported
+driver 32.0.101.6129 and NVIDIA reported 617.42 in the hidden checks.
+
+| Device | Render p50 | Present p50 | Total p50 | Total p95 | Total p99 | Total p99.9 | Maximum | Over 33.33 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intel | 0.163 | 2.027 | 2.199 | 3.351 | 4.600 | 8.056 | 10.447 | 0 |
+| NVIDIA | 0.180 | 16.480 | 16.667 | 16.819 | 16.930 | 17.130 | 69.714 | 1 |
+
+Intel spent a median 0.851 ms scaling the image and 0.444 ms submitting
+it to Windows. No measured frame exceeded 16.67 ms. The high outliers
+from the first run did not recur. The changed load and instrumentation
+prevent attribution to a single cause. NVIDIA spent 69.514 ms in the
+longest present call. Its median frame tracked a 60 Hz interval closely.
+This run did not measure the display itself.
+
+Intel private bytes increased by 4,096 and NVIDIA private bytes decreased
+by 1,384,448. GDI handles stayed at 4 and 8 respectively. For 1,000 texture
+refreshes, forced uploads and unchanged keys took 131.806 and 0.027 ms
+on Intel and 168.887 and 0.030 ms on NVIDIA.
+
+## CPU shadow projection
+
+The [projection probe](../Test/Efficiency/Standalone/check_projected_shadows.cpp)
+uses a previously rendered light depth map, a moving perspective eye and
+57,600 nonempty receivers. It checks lit and occluded cells on every frame.
+On Windows with GCC 13.2 at `-O3` during build preparation, 50 warm-up
+frames preceded 500 measured calls per radius.
+
+| Filter | Median ms | p95 ms | p99 ms | Maximum ms |
+| --- | ---: | ---: | ---: | ---: |
+| Single comparison | 5.230 | 6.002 | 6.501 | 7.089 |
+| Clipped 3 by 3 | 6.928 | 7.887 | 8.437 | 9.952 |
+
+This measures projection into a 320 by 180 visibility mask. It excludes
+depth rasterization, mask upload and presentation. Reuse an unchanged mask
+when the cameras and depth buffers have not changed. Profile before using
+this CPU path at larger resolutions.
+
+## Headless platformer, 2026-12-31
+
+The [public consumer](../Examples/platformer/README.md) linked all 13
+optimized platformer feature archives with GCC at `-O3` on this laptop.
+Full regression builds were running concurrently. A 320 by 180 software
+frame includes movement, animation, camera following, transforming a 16 by
+16 sprite, building and drawing the repeated sky and visible floor tiles,
+drawing the actor and checking the captured pixels. The initial import,
+projectile encounter, room transition and checkpoint restore are untimed.
+
+| Environment | Frames after 100 warm-up ticks | Median ms | p95 ms | p99 ms | Maximum ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows MinGW | 10,000 | 0.0942 | 0.2041 | 0.2828 | 0.8655 |
+| Ubuntu under WSL | 10,000 | 0.1478 | 0.2972 | 0.4559 | 2.7601 |
+
+Each run verified 169 jumps including warm-up. This small scripted scene
+uses one collision surface and no device polling, audio or display swap.
+The results describe its CPU cost only. A larger level with many actors
+needs separate measurements.

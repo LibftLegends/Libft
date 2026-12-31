@@ -813,6 +813,209 @@ FT_TEST(test_gpgr_shader_self_move_is_noop)
     return (1);
 }
 
+
+FT_TEST(test_gpgr_shader_diagnostic_missing_vertex)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        shader.initialize({nullptr, "source"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_VERTEX, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, ""));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_missing_fragment)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        shader.initialize({"source", nullptr}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_FRAGMENT, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, ""));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_both_missing)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT,
+        shader.initialize({nullptr, nullptr}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_VERTEX, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, ""));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_create_stage)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    g_gpgr_fake_gl_state.fail_create_shader = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INITIALIZATION_FAILED,
+        shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_VERTEX, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, ""));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    g_gpgr_fake_gl_state.fail_create_shader = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_compile_vertex)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    g_gpgr_fake_gl_state.fail_vertex_compile = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INITIALIZATION_FAILED,
+        shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_VERTEX, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, "fake shader compilation failure"));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    g_gpgr_fake_gl_state.fail_vertex_compile = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_compile_fragment)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    g_gpgr_fake_gl_state.fail_fragment_compile = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INITIALIZATION_FAILED,
+        shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_FRAGMENT, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, "fake shader compilation failure"));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    g_gpgr_fake_gl_state.fail_fragment_compile = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_create_program)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    g_gpgr_fake_gl_state.fail_create_program = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY,
+        shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_LINK, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, ""));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    g_gpgr_fake_gl_state.fail_create_program = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
+FT_TEST(test_gpgr_shader_diagnostic_link)
+{
+    ft_gpu_shader shader;
+    ft_gpu_program_diagnostic diagnostic = {FT_GPU_PROGRAM_LINK, "stale"};
+
+    gpgr_fake_gl_reset();
+    gpgr_fake_gl_install();
+    g_gpgr_fake_gl_state.fail_link = FT_TRUE;
+    FT_ASSERT_EQ(FT_ERR_INITIALIZATION_FAILED,
+        shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_LINK, diagnostic.stage);
+    FT_ASSERT_EQ(0, std::strcmp(diagnostic.message, "fake program link failure"));
+    FT_ASSERT_EQ(FT_FALSE, shader.ready());
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, shader._initialised_state);
+    FT_ASSERT_EQ(0U, shader._program);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    g_gpgr_fake_gl_state.fail_link = FT_FALSE;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.initialize({"v", "f"}, diagnostic));
+    FT_ASSERT_EQ(FT_GPU_PROGRAM_NONE, diagnostic.stage);
+    FT_ASSERT_EQ('\0', diagnostic.message[0]);
+    FT_ASSERT_EQ(FT_TRUE, shader.ready());
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, shader.destroy());
+    return (1);
+}
+
 FT_TEST(test_gpgr_shader_destructor_releases_program)
 {
     uint32_t delete_program_calls;

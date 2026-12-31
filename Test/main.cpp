@@ -439,7 +439,7 @@ namespace
         artifact_path = root_path + L"\\Test\\tmp\\build_logs\\test_su_file_stream.txt";
         if (test_remove_windows_path(artifact_path, root_path) == 0)
             cleanup_status = 0;
-        artifact_path = root_path + L"\\Test\\tmp_json_stream_reader.json";
+        artifact_path = root_path + L"\\Test\\tmp\\build_logs\\tmp_json_stream_reader.json";
         if (test_remove_windows_path(artifact_path, root_path) == 0)
             cleanup_status = 0;
         if ((preserve_failure_log == NULL || std::string(preserve_failure_log) != "1")
@@ -548,7 +548,7 @@ namespace
             test_remove_path(root_path / "Test" / "tmp/build_logs" / file);
             index += 1U;
         }
-        test_remove_path(root_path / "Test" / "tmp_json_stream_reader.json");
+        test_remove_path(root_path / "Test" / "tmp/build_logs" / "tmp_json_stream_reader.json");
         if ((preserve_failure_log == NULL || std::string(preserve_failure_log) != "1")
             && (preserve_test_trace == NULL || std::string(preserve_test_trace) != "1"))
             test_remove_path(root_path / "Test" / "tmp");

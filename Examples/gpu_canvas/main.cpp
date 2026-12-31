@@ -21,9 +21,8 @@ static int32_t run_fox(ft_gpu_window &window)
         const ft_render_size size = {window.get_width(), window.get_height()};
         if (size.width > 0 && size.height > 0)
         {
-            if (draw_fox(canvas, player, tick, nullptr) || canvas.present(size))
+            if (draw_fox(canvas, player, tick, nullptr) || window.present_canvas(canvas))
                 return (2);
-            window.swap_buffers();
             tick = (tick + 1) % 120;
         }
         std::this_thread::sleep_until(start + std::chrono::milliseconds(33));
@@ -33,7 +32,7 @@ static int32_t run_fox(ft_gpu_window &window)
 
 int main()
 {
-    std::unique_ptr<ft_gpu_window> window(ft_gpu_window::create());
+    std::unique_ptr<ft_gpu_window> window(ft_gpu_window::create_for_canvas());
 
     if (!window || !window->initialize("Libft GPU canvas", 960, 540, FT_FALSE))
         return (1);

@@ -43,7 +43,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `File` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Encryption`, `Errno`, `Observability`, `PThread`, `RNG`, `Template`, `Threading` |
 | `Filesystem` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `Time` |
 | `GPGR` | `Basic`, `Compatebility`, `Errno`, `Graphics`, `Printf` |
-| `Game` | `AI`, `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `JSon`, `Networking`, `Observability`, `PThread`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
+| `Game` | `AI`, `Basic`, `Buffer`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `Geometry`, `Graphics`, `JSon`, `Networking`, `Observability`, `PThread`, `Physics`, `Printf`, `Scripting`, `Storage`, `System_utils`, `Template`, `Time` |
 | `Geometry` | `Errno`, `Math`, `PThread` |
 | `GetNextLine` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `File`, `PThread`, `System_utils`, `Template` |
 | `Graphics` | `Basic`, `CMA`, `Engine`, `Errno` |
@@ -57,7 +57,7 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 | `Observability` | `Basic`, `CMA`, `Errno`, `PThread`, `Template`, `Threading`, `Time` |
 | `PThread` | `Analytics`, `Basic`, `Compatebility`, `Errno`, `System_utils`, `Template`, `Time` |
 | `Parser` | `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Networking`, `Observability`, `PThread`, `Printf`, `System_utils`, `Template` |
-| `Physics` | `Geometry` |
+| `Physics` | `Errno`, `Geometry` |
 | `Printf` | `Basic`, `CMA`, `CPP_class`, `Errno`, `PThread`, `System_utils` |
 | `RNG` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `Math`, `PThread`, `Printf`, `Template` |
 | `ReadLine` | `Advanced`, `Basic`, `CMA`, `CPP_class`, `Compatebility`, `Errno`, `GetNextLine`, `JSon`, `PThread`, `Printf`, `System_utils`, `Template` |
@@ -281,10 +281,12 @@ graph TD
     Game --> Errno
     Game --> File
     Game --> Geometry
+    Game --> Graphics
     Game --> JSon
     Game --> Networking
     Game --> Observability
     Game --> PThread
+    Game --> Physics
     Game --> Printf
     Game --> Scripting
     Game --> Storage
@@ -390,6 +392,7 @@ graph TD
     Parser --> Printf
     Parser --> System_utils
     Parser --> Template
+    Physics --> Errno
     Physics --> Geometry
     Printf --> Basic
     Printf --> CMA
@@ -524,4 +527,4 @@ graph TD
 ## Maintenance rule
 If a new module is added or existing includes change module-to-module dependencies, regenerate this document from the source tree in the same change set.
 
-Generated from 759 source file(s) and 467 header file(s).
+Generated from 775 source file(s) and 487 header file(s).

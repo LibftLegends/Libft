@@ -1,6 +1,8 @@
 #if defined(_WIN32)
 
 #include "gpgr_window_windows.hpp"
+#include "ft_gpu_canvas.hpp"
+#include "../../System/Compatebility/compatebility_gpu_surface.hpp"
 #include "gpgr_window_test_hooks.hpp"
 #include "../../Core/Basic/basic.hpp"
 #include "../../System/Compatebility/compatebility_internal.hpp"
@@ -14,7 +16,15 @@ class ft_gpu_window_windows : public ft_gpu_window
     public:
 #endif
     int32_t release_native() noexcept;
+    cmp_gpu_surface *_surface = nullptr;
+    ft_bool _canvas_mode = FT_FALSE;
     HWND _hwnd;
+    HWND input_window() const noexcept
+    {
+        if (this->_surface)
+            return (cmp_gpu_surface_window(this->_surface));
+        return (this->_hwnd);
+    }
     HDC _dc;
     HGLRC _ctx;
     uint8_t _initialised_state;
@@ -28,8 +38,8 @@ class ft_gpu_window_windows : public ft_gpu_window
     ft_bool _cursor_visible;
 
     public:
-        ft_gpu_window_windows() noexcept
-            : _hwnd(nullptr), _dc(nullptr), _ctx(nullptr),
+        explicit ft_gpu_window_windows(ft_bool canvas_mode = FT_FALSE) noexcept
+            : _canvas_mode(canvas_mode), _hwnd(nullptr), _dc(nullptr), _ctx(nullptr),
               _initialised_state(FT_CLASS_STATE_UNINITIALISED),
               _close_flag(FT_FALSE), _width(0), _height(0), _mouse_x(0),
               _mouse_y(0), _primary_presses(0U),
@@ -47,6 +57,9 @@ class ft_gpu_window_windows : public ft_gpu_window
         int32_t destroy() noexcept override;
         void poll_events() noexcept override;
         void swap_buffers() noexcept override;
+        ft_bool uses_composition() const noexcept override;
+        int32_t present_canvas(const ft_gpu_canvas &canvas,
+            int32_t width, int32_t height) noexcept override;
         ft_bool should_close() const noexcept override
         {
             errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
@@ -91,9 +104,9 @@ class ft_gpu_window_windows : public ft_gpu_window
             if (this->_cursor_visible == visible)
                 return ;
             if (visible == FT_TRUE)
-                ft_dumb_controls_win32_unregister_capture_window(this->_hwnd);
+                ft_dumb_controls_win32_unregister_capture_window(this->input_window());
             else if (this->_hwnd != nullptr)
-                ft_dumb_controls_win32_register_capture_window(this->_hwnd);
+                ft_dumb_controls_win32_register_capture_window(this->input_window());
             this->_cursor_visible = visible;
             return ;
         }
@@ -135,7 +148,7 @@ class ft_gpu_window_windows : public ft_gpu_window
 gpgr_window_snapshot gpgr_window_inspect(const ft_gpu_window &owner) noexcept
 {
     const auto &window = static_cast<const ft_gpu_window_windows &>(owner);
-    return (gpgr_window_snapshot{window._hwnd, window._dc, window._ctx, window._initialised_state});
+    return (gpgr_window_snapshot{window.input_window(), window._dc, window._ctx, window._initialised_state});
 }
 
 ft_size_t gpgr_window_owner_size() noexcept
@@ -302,9 +315,25 @@ ft_bool ft_gpu_window_windows::initialize(const char *title, int32_t width,
         return (FT_FALSE);
     }
 
+    ft_bool hidden = FT_FALSE;
 #ifdef LIBFT_TEST_BUILD
-    if (!g_gpgr_window_calls.hidden)
+    hidden = g_gpgr_window_calls.hidden;
 #endif
+    const char *vendor = nullptr;
+    if (this->_canvas_mode)
+        vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+    if (vendor && std::strstr(vendor, "Intel"))
+    {
+        this->_surface = cmp_gpu_surface_create(this->_hwnd, title, gpgr_window_proc,
+            this, width, height, hidden);
+        if (!this->_surface)
+        {
+            (void)this->release_native();
+            this->_initialised_state = FT_CLASS_STATE_DESTROYED;
+            return (FT_FALSE);
+        }
+    }
+    else if (!hidden)
     {
         ShowWindow(this->_hwnd, SW_SHOW);
         UpdateWindow(this->_hwnd);
@@ -327,6 +356,12 @@ static void gpgr_record_cleanup_error(int32_t &status) noexcept
 int32_t ft_gpu_window_windows::release_native() noexcept
 {
     int32_t status = FT_ERR_SUCCESS;
+    if (this->_surface)
+    {
+        ft_dumb_controls_win32_unregister_capture_window(this->input_window());
+        status = cmp_gpu_surface_destroy(this->_surface);
+        this->_surface = nullptr;
+    }
     if (this->_ctx != ft_nullptr)
     {
         if (wglGetCurrentContext() == this->_ctx)
@@ -420,12 +455,15 @@ int32_t ft_gpu_window_windows::move(ft_gpu_window &other) noexcept
         return (FT_ERR_SUCCESS);
     }
     SetLastError(ERROR_SUCCESS);
-    if (GPW_NATIVE(SetWindowLongPtrA)(other_window._hwnd, GWLP_USERDATA,
+    if (GPW_NATIVE(SetWindowLongPtrA)(other_window.input_window(), GWLP_USERDATA,
             reinterpret_cast<LONG_PTR>(this)) == 0 && GetLastError() != ERROR_SUCCESS)
     {
         this->_initialised_state = FT_CLASS_STATE_DESTROYED;
         return (FT_ERR_INTERNAL);
     }
+    this->_surface = other_window._surface;
+    other_window._surface = nullptr;
+    this->_canvas_mode = other_window._canvas_mode;
     this->_hwnd = other_window._hwnd;
     this->_dc = other_window._dc;
     this->_ctx = other_window._ctx;
@@ -481,8 +519,53 @@ void ft_gpu_window_windows::swap_buffers() noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
         "ft_gpu_window_windows::swap_buffers");
-    if (this->_dc != nullptr)
+    if (!this->_surface && this->_dc != nullptr)
         SwapBuffers(this->_dc);
+}
+
+ft_gpu_window *ft_gpu_window::create_for_canvas() noexcept
+{
+    return (new (std::nothrow) ft_gpu_window_windows(FT_TRUE));
+}
+
+ft_bool ft_gpu_window_windows::uses_composition() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_window_windows::uses_composition");
+    return (this->_surface != nullptr);
+}
+
+int32_t ft_gpu_window_windows::present_canvas(const ft_gpu_canvas &canvas,
+    int32_t width, int32_t height) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_window_windows::present_canvas");
+    if (wglGetCurrentContext() != this->_ctx)
+        return (FT_ERR_INVALID_STATE);
+    if (!this->_surface)
+        return (ft_gpu_window::present_canvas(canvas, width, height));
+    if (!width && !height)
+    {
+        width = this->_width;
+        height = this->_height;
+    }
+    if (width <= 0 || height <= 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (width > 65535 || height > 65535)
+        return (FT_ERR_OUT_OF_RANGE);
+    const ft_render_size size = canvas.size();
+    uint32_t *pixels = nullptr;
+    int32_t status = cmp_gpu_surface_prepare(this->_surface, size.width, size.height, &pixels);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    status = canvas.capture(pixels, static_cast<ft_size_t>(size.width)
+        * static_cast<ft_size_t>(size.height));
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    status = cmp_gpu_surface_present(this->_surface, width, height);
+    if (status == FT_ERR_SUCCESS)
+        this->set_size(width, height);
+    return (status);
 }
 
 ft_gpu_window *ft_gpu_window::create() noexcept

@@ -227,3 +227,7 @@ Run `make Game` for the module archive and `make test-Game` for focused tests.
 | [Terrain](Terrain/README.md) | Track voxel regions, block edits and world deltas. |
 | [World](World/README.md) | Manage regions, world state and world replay. |
 | [Session](Session/README.md) | Connect server state, hooks and gameplay scripts. |
+
+## 2D platformers
+
+[Combat2D](Combat2D/README.md), [Projectile](Projectile/README.md), [Feedback](Feedback/README.md), [Level](Level/README.md), [Checkpoint](Checkpoint/README.md)

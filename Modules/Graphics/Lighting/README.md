@@ -19,3 +19,19 @@ in byte space. Lighting ignores light alpha and retains surface alpha.
 Errors leave the destination unchanged. No input is retained.
 
 Run `make Graphics/Lighting` and `make test-Graphics-Lighting`.
+
+## GPU lighting
+
+Use [ft_gpu_lighting](gpu_lighting.hpp) with
+`destination.illuminate(source, pass)` on distinct GPGR canvases.
+`gpu_lighting_validate` checks the parameters. Supply up to eight
+directional lights with intensities from 0 to 65535. Ambient RGB also
+works without lights. The shader normalizes each direction. The default
+normal points along positive Z. An optional source-sized texture stores
+XYZ normals in RGB bytes centered on 128. A zero vector selects the
+default normal. A [shadow texture](../Shadow/README.md#gpu-shadows)
+attenuates the direct contribution. The shader preserves source alpha.
+For a [projected mask](../Shadow/README.md#projected-shadows), set
+`visibility` to a source-sized texture. Its red channel scales all direct
+light from zero to one. Leave shadow, bias and radius unset in this mode.
+All resources and light arrays are borrowed for one call.

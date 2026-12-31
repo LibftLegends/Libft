@@ -197,7 +197,7 @@ FT_TEST(test_json_stream_reader_decodes_escaped_strings)
 
 FT_TEST(test_json_document_streaming_loads_file)
 {
-    const char *file_path = "Test/tmp_json_stream_reader.json";
+    const char *file_path = "tmp/build_logs/tmp_json_stream_reader.json";
     std::string content = "{ \"config\": { \"value\": \"42\" } }";
     FILE *file = fopen(file_path, "wb");
     FT_ASSERT(file != ft_nullptr);

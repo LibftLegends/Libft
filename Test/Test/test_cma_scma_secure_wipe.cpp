@@ -43,9 +43,9 @@ struct s_runtime_file_guard
         this->destroy();
         if (this->preserve_diagnostics == FT_FALSE)
         {
-            (void)unlink("secure_wipe_runtime.err");
+            (void)unlink("tmp/build_logs/secure_wipe_runtime.err");
             (void)unlink("tmp/build_logs/secure_wipe_runtime.log");
-            (void)unlink("secure_wipe_runtime.cmd");
+            (void)unlink("tmp/build_logs/secure_wipe_runtime.cmd");
         }
         return ;
     }
@@ -103,7 +103,7 @@ static std::string runtime_project_root(void)
         std::filesystem::path modules_path;
         std::filesystem::path parent_directory;
 
-        test_archive_path = candidate_directory / "Test" / "Full_Libft_test.a";
+        test_archive_path = candidate_directory / "Test" / "build" / "Full_Libft_test.a";
         modules_path = candidate_directory / "Modules";
         if (std::filesystem::exists(test_archive_path)
             && std::filesystem::exists(modules_path))
@@ -209,7 +209,7 @@ static void *runtime_command_thread(void *argument)
 
     state = static_cast<s_runtime_command_state *>(argument);
     logged_command = state->command;
-    logged_command += " >> secure_wipe_runtime.err 2>&1";
+    logged_command += " >> tmp/build_logs/secure_wipe_runtime.err 2>&1";
     state->system_status = system(logged_command.c_str());
     if (state->detached.load(std::memory_order_acquire) == FT_TRUE)
         delete state;
@@ -259,7 +259,7 @@ static int32_t runtime_run_command(const std::string &command)
                 system_status);
             fclose(log_file);
         }
-        log_file = fopen("secure_wipe_runtime.cmd", "wb");
+        log_file = fopen("tmp/build_logs/secure_wipe_runtime.cmd", "wb");
         if (log_file != ft_nullptr)
         {
             fprintf(log_file, "@echo off\r\n%s\r\n", command.c_str());
@@ -500,10 +500,10 @@ static int32_t runtime_compile_and_run_helper(void)
         return (0);
 #if defined(_WIN32) || defined(_WIN64)
     source_path = project_root
-        + "\\Test\\secure_wipe_runtime_child.cpp";
+        + "\\Test\\build\\secure_wipe_runtime_child.cpp";
     executable_path = project_root
-        + "\\Test\\secure_wipe_runtime_child.exe";
-    archive_path = project_root + "\\Test\\Full_Libft_test.a";
+        + "\\Test\\build\\secure_wipe_runtime_child.exe";
+    archive_path = project_root + "\\Test\\build\\Full_Libft_test.a";
     modules_path = project_root + "\\Modules";
 #else
     {
@@ -511,11 +511,11 @@ static int32_t runtime_compile_and_run_helper(void)
 
         project_root_path = std::filesystem::path(project_root);
         source_path = (project_root_path / "Test"
-            / "secure_wipe_runtime_child.cpp").string();
+            / "build" / "secure_wipe_runtime_child.cpp").string();
         executable_path = (project_root_path / "Test"
-            / "secure_wipe_runtime_child.exe").string();
+            / "build" / "secure_wipe_runtime_child.exe").string();
         archive_path = (project_root_path / "Test"
-            / "Full_Libft_test.a").string();
+            / "build" / "Full_Libft_test.a").string();
         modules_path = (project_root_path / "Modules").string();
     }
 #endif
@@ -525,9 +525,9 @@ static int32_t runtime_compile_and_run_helper(void)
     runtime_cleanup_stale_child_process();
     (void)unlink(source_path.c_str());
     (void)unlink(executable_path.c_str());
-    (void)unlink("secure_wipe_runtime.err");
+    (void)unlink("tmp/build_logs/secure_wipe_runtime.err");
     (void)unlink("tmp/build_logs/secure_wipe_runtime.log");
-    (void)unlink("secure_wipe_runtime.cmd");
+    (void)unlink("tmp/build_logs/secure_wipe_runtime.cmd");
     formatted_length = pf_snprintf(file_guard.source_path,
         sizeof(file_guard.source_path), "%s",
         source_path.c_str());

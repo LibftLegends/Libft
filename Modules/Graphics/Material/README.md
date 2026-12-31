@@ -25,3 +25,21 @@ The caller keeps the image view and pixels alive. Reset the material with
 are ignored. Invalid modes and texture errors leave the output unchanged.
 
 Run `make Graphics/Material` and `make test-Graphics-Material`.
+
+## GPU sprites
+
+[gpu_material.hpp](gpu_material.hpp) defines a borrowed `ft_gpu_material`
+with a required resident GPGR texture, optional shader, AARRGGBB tint,
+mode and cutoff. `gpu_material_validate` checks the descriptor. Initialize
+the resources before calling `canvas.draw_material(material, sprites, count)`.
+The default shader samples nearest texels and implements opaque, mask and
+straight-alpha blend modes. Mask accepts alpha equal to the cutoff. The
+canvas owns the built-in shader and creates it on first use.
+
+For a custom fragment stage, link it with `gpu_canvas_vertex_source()`.
+The vertex stage uses `outputSize`, `destinations[64]` and `sources[64]`,
+and exposes flat integer rectangles `region` and `bounds`. The fragment
+stage may use `sampler2D sheet`, `vec4 tint` in RGBA order and integer
+`cutoff` (-1 for blend, 0 for opaque, otherwise the mask threshold).
+A custom program owns its final color and alpha calculations. See the
+[GPU comparison](../../../Test/Reference/test_gpgr_material.hpp).

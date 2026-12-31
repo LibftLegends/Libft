@@ -1,4 +1,5 @@
 #include "ft_gpu_canvas.hpp"
+#include "gpgr_texture_internal.hpp"
 #include "../../Core/Errno/errno_internal.hpp"
 
 static const char *const canvas_vertex = R"(#version 150
@@ -21,6 +22,11 @@ void main()
 }
 )";
 
+const char *gpu_canvas_vertex_source() noexcept
+{
+    return (canvas_vertex);
+}
+
 static const char *const canvas_fragment = R"(#version 150
 uniform sampler2D sheet;
 flat in ivec4 region;
@@ -33,6 +39,44 @@ void main()
     if (region.w < 0)
         offset.y = -1 - offset.y;
     color = texelFetch(sheet, region.xy + offset, 0);
+}
+)";
+
+static const char *const material_fragment = R"(#version 150
+uniform sampler2D sheet;
+uniform vec4 tint;
+uniform int cutoff;
+flat in ivec4 region;
+flat in ivec4 bounds;
+out vec4 color;
+void main()
+{
+    uvec2 local = uvec2(ivec2(gl_FragCoord.xy) - bounds.xy);
+    ivec2 offset = ivec2(local * uvec2(abs(region.zw)) / uvec2(bounds.zw));
+    if (region.w < 0)
+        offset.y = -1 - offset.y;
+    vec4 pixel = texelFetch(sheet, region.xy + offset, 0);
+    color = floor(pixel * tint * 255.0 + 0.5) / 255.0;
+    if (cutoff >= 0)
+        color.a = step(float(cutoff), floor(color.a * 255.0 + 0.5));
+}
+)";
+
+static const char *const resolve_fragment = R"(#version 150
+uniform sampler2D sheet;
+uniform vec4 transformRows[3];
+flat in ivec4 region;
+flat in ivec4 bounds;
+out vec4 color;
+void main()
+{
+    uvec2 local = uvec2(ivec2(gl_FragCoord.xy) - bounds.xy);
+    ivec2 offset = ivec2(local * uvec2(region.zw) / uvec2(bounds.zw));
+    vec4 pixel = texelFetch(sheet, region.xy + offset, 0);
+    vec4 bytes = vec4(floor(pixel.rgb * 255.0 + 0.5), 1.0);
+    vec3 rgb = vec3(dot(bytes, transformRows[0]), dot(bytes, transformRows[1]),
+        dot(bytes, transformRows[2]));
+    color = vec4(floor(clamp(rgb, 0.0, 255.0) + 0.5) / 255.0, pixel.a);
 }
 )";
 
@@ -60,7 +104,7 @@ static int32_t check_size(ft_render_size size) noexcept
     return (FT_ERR_SUCCESS);
 }
 
-static int32_t create_texture(GLuint &texture, ft_render_size size,
+int32_t gpgr_create_texture(GLuint &texture, ft_render_size size,
     const uint32_t *pixels, GLint stride) noexcept
 {
     const int32_t status = check_size(size);
@@ -102,7 +146,7 @@ int32_t ft_gpu_canvas::replace_target(ft_render_size size) noexcept
 {
     GLuint texture = 0U;
     GLuint framebuffer = 0U;
-    int32_t status = create_texture(texture, size, nullptr, 0);
+    int32_t status = gpgr_create_texture(texture, size, nullptr, 0);
 
     if (status == FT_ERR_SUCCESS)
     {
@@ -166,6 +210,9 @@ int32_t ft_gpu_canvas::destroy() noexcept
         glDeleteFramebuffers(1, &this->_framebuffer);
         glDeleteTextures(1, &this->_target);
         glDeleteTextures(1, &this->_image);
+        (void)this->_lighting_shader.destroy();
+        (void)this->_resolve_shader.destroy();
+        (void)this->_material_shader.destroy();
         (void)this->_shader.destroy();
     }
     this->_array = 0U;
@@ -190,6 +237,12 @@ int32_t ft_gpu_canvas::move(ft_gpu_canvas &other) noexcept
     const int32_t status = this->_shader.move(other._shader);
     if (status != FT_ERR_SUCCESS)
         return (status);
+    if (other._lighting_shader.ready())
+        (void)this->_lighting_shader.move(other._lighting_shader);
+    if (other._resolve_shader.ready())
+        (void)this->_resolve_shader.move(other._resolve_shader);
+    if (other._material_shader.ready())
+        (void)this->_material_shader.move(other._material_shader);
     this->_array = other._array;
     this->_framebuffer = other._framebuffer;
     this->_target = other._target;
@@ -219,7 +272,7 @@ int32_t ft_gpu_canvas::upload(const ft_sprite_view &image) noexcept
     if (image.stride > INT32_MAX)
         return (FT_ERR_OUT_OF_RANGE);
     GLuint texture = 0U;
-    status = create_texture(texture, image.size, image.pixels, static_cast<GLint>(image.stride));
+    status = gpgr_create_texture(texture, image.size, image.pixels, static_cast<GLint>(image.stride));
     if (status != FT_ERR_SUCCESS)
     {
         glDeleteTextures(1, &texture);
@@ -262,12 +315,33 @@ int32_t ft_gpu_canvas::clear(uint32_t background) noexcept
 }
 
 void ft_gpu_canvas::emit(const ft_sprite_instance *sprites, ft_size_t count,
-    ft_render_size output) const noexcept
+    ft_render_size output, const ft_gpu_material *material) const noexcept
 {
-    glUniform2f(this->_shader.uniform("outputSize"), static_cast<float>(output.width),
+    const ft_gpu_shader *program = &this->_shader;
+    uint32_t tint = 0xffffffffU;
+    int32_t cutoff = -1;
+    if (material)
+    {
+        tint = material->tint;
+        if (material->mode == FT_MATERIAL_OPAQUE)
+            cutoff = 0;
+        if (material->mode == FT_MATERIAL_MASK)
+            cutoff = material->cutoff;
+        program = &this->_material_shader;
+        if (material->program)
+            program = material->program;
+        program->use();
+        glUniform1i(program->uniform("sheet"), 0);
+        glUniform1i(program->uniform("cutoff"), cutoff);
+        glUniform4f(program->uniform("tint"),
+            static_cast<float>((tint >> 16U) & 255U) / 255.0F,
+            static_cast<float>((tint >> 8U) & 255U) / 255.0F,
+            static_cast<float>(tint & 255U) / 255.0F, static_cast<float>(tint >> 24U) / 255.0F);
+    }
+    glUniform2f(program->uniform("outputSize"), static_cast<float>(output.width),
         static_cast<float>(output.height));
-    const GLint sources = this->_shader.uniform("sources[0]");
-    const GLint destinations = this->_shader.uniform("destinations[0]");
+    const GLint sources = program->uniform("sources[0]");
+    const GLint destinations = program->uniform("destinations[0]");
     GLfloat uv[64][4];
     GLfloat positions[64][4];
 
@@ -300,13 +374,42 @@ void ft_gpu_canvas::emit(const ft_sprite_instance *sprites, ft_size_t count,
 int32_t ft_gpu_canvas::draw(const ft_sprite_instance *sprites, ft_size_t count) noexcept
 {
     errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_gpu_canvas::draw");
+    return (this->draw_sheet(this->_image, this->_sheet, sprites, count));
+}
+
+int32_t ft_gpu_canvas::draw(const ft_gpu_texture &texture, const ft_sprite_instance *sprites,
+    ft_size_t count) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_gpu_canvas::draw");
+    const ft_render_size sheet = texture.size();
+    return (this->draw_sheet(texture._image, sheet, sprites, count));
+}
+
+int32_t ft_gpu_canvas::draw_material(const ft_gpu_material &material,
+    const ft_sprite_instance *sprites, ft_size_t count) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state,
+        "ft_gpu_canvas::draw_material");
+    const int32_t status = gpu_material_validate(material);
+    if (status)
+        return (status);
+    const ft_render_size sheet = material.texture->size();
+    if (material.program && (material.program->uniform("outputSize") < 0
+            || material.program->uniform("destinations[0]") < 0))
+        return (FT_ERR_INVALID_ARGUMENT);
+    return (this->draw_sheet(material.texture->_image, sheet, sprites, count, &material));
+}
+
+int32_t ft_gpu_canvas::draw_sheet(GLuint image, ft_render_size sheet,
+    const ft_sprite_instance *sprites, ft_size_t count, const ft_gpu_material *material) noexcept
+{
     if (count == 0U)
         return (FT_ERR_SUCCESS);
     if (sprites == nullptr)
         return (FT_ERR_INVALID_ARGUMENT);
     if (count > PTRDIFF_MAX / sizeof(ft_sprite_instance))
         return (FT_ERR_OUT_OF_RANGE);
-    if (!this->_image)
+    if (!image)
         return (FT_ERR_INVALID_STATE);
     ft_size_t index = 0U;
     while (index < count)
@@ -317,19 +420,31 @@ int32_t ft_gpu_canvas::draw(const ft_sprite_instance *sprites, ft_size_t count) 
             return (FT_ERR_INVALID_ARGUMENT);
         if (destination.width > 65535 || destination.height > 65535)
             return (FT_ERR_OUT_OF_RANGE);
-        if (source.x < 0 || source.y < 0 || source.x > this->_sheet.width - source.width
-            || source.y > this->_sheet.height - source.height)
+        if (source.x < 0 || source.y < 0 || source.x > sheet.width - source.width
+            || source.y > sheet.height - source.height)
             return (FT_ERR_OUT_OF_RANGE);
     }
-    this->bind(this->_framebuffer, this->_image, this->_size);
+    if (material && !material->program && !this->_material_shader.ready())
+    {
+        const int32_t status = this->_material_shader.initialize(canvas_vertex, material_fragment);
+        if (status)
+            return (status);
+    }
+    this->bind(this->_framebuffer, image, this->_size);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    this->emit(sprites, count, this->_size);
+    this->emit(sprites, count, this->_size, material);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDisable(GL_BLEND);
     glBindFramebuffer(GL_FRAMEBUFFER, 0U);
     return (canvas_status());
+}
+
+ft_render_size ft_gpu_canvas::size() const noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_gpu_canvas::size");
+    return (this->_size);
 }
 
 int32_t ft_gpu_canvas::capture(uint32_t *pixels, ft_size_t count) const noexcept
@@ -365,5 +480,207 @@ int32_t ft_gpu_canvas::present(ft_render_size framebuffer) const noexcept
     const ft_sprite_instance screen = {{0, this->_size.height, this->_size.width, -this->_size.height},
         {0, 0, framebuffer.width, framebuffer.height}};
     this->emit(&screen, 1U, framebuffer);
+    return (canvas_status());
+}
+
+int32_t ft_gpu_canvas::resolve(const ft_gpu_canvas &source,
+    const ft_color_matrix &matrix) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_gpu_canvas::resolve");
+    const ft_render_size input = source.size();
+    if (this == &source)
+        return (FT_ERR_INVALID_ARGUMENT);
+    int32_t status = render_target_validate_matrix(matrix);
+    if (status)
+        return (status);
+    if (!this->_resolve_shader.ready())
+    {
+        status = this->_resolve_shader.initialize(canvas_vertex, resolve_fragment);
+        if (status)
+            return (status);
+    }
+    GLfloat rows[3][4];
+    uint32_t row = 0U;
+    while (row < 3U)
+    {
+        uint32_t column = 0U;
+        while (column < 4U)
+        {
+            rows[row][column] = static_cast<float>(matrix.rows[row][column]);
+            ++column;
+        }
+        ++row;
+    }
+    this->bind(this->_framebuffer, source._target, this->_size);
+    glDisable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    this->_resolve_shader.use();
+    glUniform4fv(this->_resolve_shader.uniform("transformRows[0]"), 3, rows[0]);
+    const ft_sprite_instance quad = {{0, 0, input.width, input.height},
+        {0, 0, this->_size.width, this->_size.height}};
+    ft_gpu_material pass = {};
+    pass.program = &this->_resolve_shader;
+    this->emit(&quad, 1U, this->_size, &pass);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0U);
+    return (canvas_status());
+}
+
+static const char *const lighting_fragment = R"(#version 150
+uniform sampler2D sheet;
+uniform sampler2D normalMap;
+uniform sampler2D shadowMap;
+uniform int useNormals;
+uniform int useShadow;
+uniform int receiver;
+uniform int radius;
+uniform int lightCount;
+uniform vec3 ambient;
+uniform vec4 directions[8];
+uniform vec3 channels[8];
+flat in ivec4 region;
+flat in ivec4 bounds;
+out vec4 color;
+
+float visibility(ivec2 position)
+{
+    if (useShadow == 0)
+        return 1.0;
+    if (useShadow == 2)
+        return texelFetch(shadowMap, position, 0).r;
+    ivec2 limit = textureSize(shadowMap, 0) - 1;
+    ivec2 first = max(ivec2(0), position - radius);
+    ivec2 last = min(limit, position + radius);
+    float lit = 0.0;
+    for (int y = first.y; y <= last.y; ++y)
+    {
+        for (int x = first.x; x <= last.x; ++x)
+        {
+            int depth = int(texelFetch(shadowMap, ivec2(x, y), 0).r * 255.0 + 0.5);
+            if (depth == 0 || depth >= receiver)
+                lit += 1.0;
+        }
+    }
+    ivec2 extent = last - first + 1;
+    return lit / float(extent.x * extent.y);
+}
+
+void main()
+{
+    uvec2 local = uvec2(ivec2(gl_FragCoord.xy) - bounds.xy);
+    ivec2 position = region.xy + ivec2(local * uvec2(region.zw) / uvec2(bounds.zw));
+    vec4 pixel = texelFetch(sheet, position, 0);
+    vec3 normal = vec3(0.0, 0.0, 1.0);
+    if (useNormals != 0)
+    {
+        vec3 unpacked = floor(texelFetch(normalMap, position, 0).rgb * 255.0 + 0.5) - 128.0;
+        if (dot(unpacked, unpacked) > 0.0)
+            normal = normalize(unpacked);
+    }
+    vec3 direct = vec3(0.0);
+    for (int index = 0; index < lightCount; ++index)
+    {
+        float cosine = clamp(dot(normal, normalize(directions[index].xyz)), 0.0, 1.0);
+        direct += channels[index] * min(255.0, cosine * directions[index].w);
+    }
+    vec3 light = min(vec3(1.0), ambient + direct * visibility(position));
+    color = vec4(floor(pixel.rgb * light * 255.0 + 0.5) / 255.0, pixel.a);
+}
+)";
+
+static void lighting_rgb(uint32_t color, GLfloat *values) noexcept
+{
+    values[0] = static_cast<float>((color >> 16U) & 255U) / 255.0F;
+    values[1] = static_cast<float>((color >> 8U) & 255U) / 255.0F;
+    values[2] = static_cast<float>(color & 255U) / 255.0F;
+    return ;
+}
+
+static void lighting_uniforms(const ft_gpu_shader &shader, const ft_gpu_lighting &pass) noexcept
+{
+    GLfloat directions[FT_GPU_LIGHT_LIMIT][4];
+    GLfloat channels[FT_GPU_LIGHT_LIMIT][3];
+    GLfloat ambient[3];
+    ft_size_t index = 0U;
+    while (index < pass.count)
+    {
+        const ft_directional_light &light = pass.lights[index];
+        const ft_render_position &direction = light.toward_light;
+        const double scale = std::fmax(std::abs(direction.x),
+            std::fmax(std::abs(direction.y), std::abs(direction.z)));
+        directions[index][0] = static_cast<float>(direction.x / scale);
+        directions[index][1] = static_cast<float>(direction.y / scale);
+        directions[index][2] = static_cast<float>(direction.z / scale);
+        directions[index][3] = static_cast<float>(light.intensity);
+        lighting_rgb(light.rgb, channels[index]);
+        ++index;
+    }
+    lighting_rgb(pass.ambient, ambient);
+    shader.use();
+    glUniform3fv(shader.uniform("ambient"), 1, ambient);
+    glUniform1i(shader.uniform("lightCount"), static_cast<GLint>(pass.count));
+    if (pass.count)
+    {
+        glUniform4fv(shader.uniform("directions[0]"), static_cast<GLsizei>(pass.count), directions[0]);
+        glUniform3fv(shader.uniform("channels[0]"), static_cast<GLsizei>(pass.count), channels[0]);
+    }
+    glUniform1i(shader.uniform("normalMap"), 1);
+    glUniform1i(shader.uniform("shadowMap"), 2);
+    glUniform1i(shader.uniform("useNormals"), pass.normals != nullptr);
+    GLint mode = 0;
+    if (pass.shadow)
+        mode = 1;
+    else if (pass.visibility)
+        mode = 2;
+    glUniform1i(shader.uniform("useShadow"), mode);
+    glUniform1i(shader.uniform("receiver"), pass.receiver_depth - pass.bias);
+    glUniform1i(shader.uniform("radius"), static_cast<GLint>(pass.radius));
+    return ;
+}
+
+int32_t ft_gpu_canvas::illuminate(const ft_gpu_canvas &source,
+    const ft_gpu_lighting &pass) noexcept
+{
+    errno_abort_if_uninitialised_or_destroyed(this->_initialised_state, "ft_gpu_canvas::illuminate");
+    const ft_render_size input = source.size();
+    if (this == &source)
+        return (FT_ERR_INVALID_ARGUMENT);
+    int32_t status = gpu_lighting_validate(pass);
+    if (status)
+        return (status);
+    if (pass.normals && (pass.normals->size().width != input.width
+        || pass.normals->size().height != input.height))
+        return (FT_ERR_INVALID_ARGUMENT);
+    const ft_gpu_texture *map = pass.shadow;
+    if (pass.visibility)
+        map = pass.visibility;
+    if (map && (map->size().width != input.width || map->size().height != input.height))
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (!this->_lighting_shader.ready())
+    {
+        status = this->_lighting_shader.initialize(canvas_vertex, lighting_fragment);
+        if (status)
+            return (status);
+    }
+    this->bind(this->_framebuffer, source._target, this->_size);
+    glDisable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    lighting_uniforms(this->_lighting_shader, pass);
+    if (pass.normals)
+    {
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, pass.normals->_image);
+    }
+    if (map)
+    {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, map->_image);
+    }
+    glActiveTexture(GL_TEXTURE0);
+    const ft_sprite_instance quad = {{0, 0, input.width, input.height},
+        {0, 0, this->_size.width, this->_size.height}};
+    ft_gpu_material material = {};
+    material.program = &this->_lighting_shader;
+    this->emit(&quad, 1U, this->_size, &material);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0U);
     return (canvas_status());
 }

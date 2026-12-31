@@ -26,3 +26,26 @@ The backend owns any GPU handle and handles rollback. Neither function
 retains a pointer. Keep source storage alive through the call.
 
 Run `make Graphics/Texture` and `make test-Graphics-Texture`.
+
+## GPU texture reuse
+
+Use [ft_gpu_texture](../../Backends/GPGR/ft_gpu_texture.hpp) in a current
+GPGR context. Each object owns one upload. `ft_texture_key` is a pair of
+64-bit asset and revision numbers supplied by the game. Change the
+revision whenever pixels change. Asset zero disables cache hits.
+
+```cpp
+ft_gpu_texture atlas;
+int32_t status = atlas.initialize(image, {42U, revision});
+if (status)
+    return (status);
+return (canvas.draw(atlas, sprites, count));
+```
+
+Keep the initialized atlas across frames. `matches(key)` allows skipping
+asset decoding. `refresh(image, key)` validates the view and skips the upload
+for a matching key with unchanged dimensions. A failure keeps the old
+texture and key. `size()` reports the uploaded dimensions. The view can
+be released after upload. `move(source)` transfers ownership and destroys
+the source. Repeated `destroy()` is safe. Release textures before the
+context. A canvas borrows the texture only for the draw call.

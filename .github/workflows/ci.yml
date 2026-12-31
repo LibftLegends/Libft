@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --yes build-essential clang cmake gdb pkg-config python3 python3-pip libssl-dev libsodium-dev libsqlite3-dev libx11-dev libxext-dev libxi-dev libxtst-dev libgl-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+          sudo apt-get install --yes build-essential clang cmake gdb pkg-config python3 python3-pip python3-pil libssl-dev libsodium-dev libsqlite3-dev libx11-dev libxext-dev libxi-dev libxtst-dev libgl-dev libgl1-mesa-dri libasound2-dev xvfb xauth
 
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
@@ -177,6 +177,7 @@ jobs:
           FT_TEST_HIDE_SUCCESSFUL: '1' # CI_DIAGNOSTIC: Keep successful tests out of the Actions log to avoid exhausting runner storage.
           FT_TEST_PRESERVE_FAILURE_LOG: '1' # CI_DIAGNOSTIC: Preserve assertion details for failed Unix runs.
         run: | # CI_DIAGNOSTIC: Capture the complete Unix test output while preserving the test exit status.
+          mkdir -p Test/build_logs
           set +e
           set -o pipefail
           if [ "$RUNNER_OS" = "macOS" ]; then
@@ -184,7 +185,7 @@ jobs:
               cd Test || exit 1
               ulimit -c unlimited # CI_DIAGNOSTIC: Preserve automatic core dumps for the main tester process.
               printf '%s\n' "macOS main tester core dump limit: $(ulimit -c)" # CI_DIAGNOSTIC: Record the runner limit; expected-abort children disable it themselves.
-              FT_TEST_TRACE_CURRENT_TEST=1 ./libft_tests > ci_unix_full_output.log 2>&1 &
+              FT_TEST_TRACE_CURRENT_TEST=1 ./libft_tests > build_logs/ci_unix_full_output.log 2>&1 &
               test_pid=$!
               on_cancel()
               {
@@ -195,12 +196,12 @@ jobs:
                 exit 128
               }
               trap on_cancel TERM INT HUP
-              tail -f ci_unix_full_output.log &
+              tail -f build_logs/ci_unix_full_output.log &
               tail_pid=$!
               last_output_size=-1
               idle_seconds=0
               while kill -0 "$test_pid" 2>/dev/null; do
-                output_size=$(wc -c < ci_unix_full_output.log)
+                output_size=$(wc -c < build_logs/ci_unix_full_output.log)
                 if [ "$output_size" -eq "$last_output_size" ]; then
                   idle_seconds=$((idle_seconds + 5))
                 else
@@ -220,7 +221,7 @@ jobs:
                       -o 'thread backtrace all' \
                       -o 'process save-core ci_macos_hang.core' \
                       -o 'detach' \
-                      -o 'quit' > ci_unix_stack_trace.log 2>&1 || true
+                      -o 'quit' > build_logs/ci_unix_stack_trace.log 2>&1 || true
                   fi
                   kill -TERM "$test_pid" 2>/dev/null || true
                   sleep 5
@@ -240,40 +241,40 @@ jobs:
             test_status=$?
           else
             sh mk/ci_run_test_with_abort_trap.sh sh -c 'cd Test && ./libft_tests' 2>&1 \
-              | tee Test/ci_unix_full_output.log
+              | tee Test/build_logs/ci_unix_full_output.log
             test_status=${PIPESTATUS[0]}
           fi
           if [ "$test_status" -ne 0 ] && [ "$RUNNER_OS" = "macOS" ] \
-            && [ ! -f Test/ci_macos_hang_detected.txt ]; then
+            && [ ! -f Test/build_logs/ci_macos_hang_detected.txt ]; then
             if [ -f Test/tmp/build_logs/test_failures.log ]; then
-              cp Test/tmp/build_logs/test_failures.log Test/ci_macos_original_failures.log
-              cat Test/ci_macos_original_failures.log
+              cp Test/tmp/build_logs/test_failures.log Test/build_logs/ci_macos_original_failures.log
+              cat Test/build_logs/ci_macos_original_failures.log
             fi
             if [ -f Test/tmp/build_logs/test_current.log ]; then
-              cp Test/tmp/build_logs/test_current.log Test/ci_macos_original_current_test.log
-              cat Test/ci_macos_original_current_test.log
+              cp Test/tmp/build_logs/test_current.log Test/build_logs/ci_macos_original_current_test.log
+              cat Test/build_logs/ci_macos_original_current_test.log
             fi
-            failed_test_names=$(grep 'FAIL' Test/ci_unix_full_output.log \
+            failed_test_names=$(grep 'FAIL' Test/build_logs/ci_unix_full_output.log \
               | grep -o 'test_[A-Za-z0-9_]*' | sort -u)
             if [ -n "$failed_test_names" ]; then
               printf '%s\n' "$failed_test_names" | while IFS= read -r test_name; do
                 [ -n "$test_name" ] || continue
                 (cd Test && FT_TEST_NAME_FILTER="$test_name" \
                   FT_TEST_HIDE_SUCCESSFUL=0 FT_TEST_PRESERVE_FAILURE_LOG=1 \
-                  ./libft_tests > "ci_macos_${test_name}_output.log" 2>&1 || true)
+                  ./libft_tests > "build_logs/ci_macos_${test_name}_output.log" 2>&1 || true)
                 if [ -f Test/tmp/build_logs/test_failures.log ]; then
                   cp Test/tmp/build_logs/test_failures.log \
-                    "Test/ci_macos_${test_name}_failures.log"
+                    "Test/build_logs/ci_macos_${test_name}_failures.log"
                 fi
-                cat "Test/ci_macos_${test_name}_output.log"
-                if [ -f "Test/ci_macos_${test_name}_failures.log" ]; then
-                  cat "Test/ci_macos_${test_name}_failures.log"
+                cat "Test/build_logs/ci_macos_${test_name}_output.log"
+                if [ -f "Test/build_logs/ci_macos_${test_name}_failures.log" ]; then
+                  cat "Test/build_logs/ci_macos_${test_name}_failures.log"
                 fi
               done
             fi
           fi
           if [ "$test_status" -ne 0 ]; then
-            if [ "$RUNNER_OS" = "macOS" ] && [ -f Test/ci_macos_hang_detected.txt ]; then
+            if [ "$RUNNER_OS" = "macOS" ] && [ -f Test/build_logs/ci_macos_hang_detected.txt ]; then
               printf '%s\n' 'macOS hang diagnostics were already captured.'
             elif command -v gdb >/dev/null 2>&1; then
               (cd Test && gdb -q -batch \
@@ -286,7 +287,7 @@ jobs:
                 -ex 'handle SIGHUP nostop noprint pass' \
                 -ex run \
                 -ex 'thread apply all bt full' \
-                --args ./libft_tests) 2>&1 | tee Test/ci_unix_stack_trace.log
+                --args ./libft_tests) 2>&1 | tee Test/build_logs/ci_unix_stack_trace.log
             elif command -v lldb >/dev/null 2>&1; then
               (cd Test && lldb --batch \
                 -o 'settings set target.env-vars FT_TEST_HIDE_SUCCESSFUL=0' \
@@ -297,9 +298,9 @@ jobs:
                 -o 'process handle SIGHUP -s false -n false -p true' \
                 -k 'thread backtrace all' \
                 -o run \
-                -- ./libft_tests) 2>&1 | tee Test/ci_unix_stack_trace.log
+                -- ./libft_tests) 2>&1 | tee Test/build_logs/ci_unix_stack_trace.log
             else
-              printf '%s\n' 'No debugger was available for stack trace capture.' | tee Test/ci_unix_stack_trace.log
+              printf '%s\n' 'No debugger was available for stack trace capture.' | tee Test/build_logs/ci_unix_stack_trace.log
             fi
           fi
           exit "$test_status"
@@ -316,11 +317,12 @@ jobs:
           Remove-Item Env:FT_TEST_SKIP_NAME_FILTER -ErrorAction SilentlyContinue
           $test_status = 1 # CI_DIAGNOSTIC: Default to failure if process launch itself fails.
           $test_directory_pushed = $false
-          $windows_output_path = Join-Path (Get-Location) 'Test\ci_windows_full_output.log'
+          New-Item -ItemType Directory -Force -Path Test\build_logs | Out-Null
+          $windows_output_path = Join-Path (Get-Location) 'Test\build_logs\ci_windows_full_output.log'
           try {
             Push-Location Test
             $test_directory_pushed = $true
-            & .\libft_tests.exe 2>&1 | Tee-Object -FilePath ci_windows_full_output.log # CI_DIAGNOSTIC: Stream test output while preserving the complete log.
+            & .\libft_tests.exe 2>&1 | Tee-Object -FilePath build_logs\ci_windows_full_output.log # CI_DIAGNOSTIC: Stream test output while preserving the complete log.
             $test_status = $LASTEXITCODE # CI_DIAGNOSTIC: Preserve the executable exit status.
           }
           catch {
@@ -330,14 +332,14 @@ jobs:
             if ($test_directory_pushed) { Pop-Location }
           }
           Write-Host "Windows test exit code: $test_status" # CI_DIAGNOSTIC: Make native process failures explicit.
-          if (Test-Path Test\tmp\build_logs\test_failures.log) { Copy-Item Test\tmp\build_logs\test_failures.log Test\ci_windows_failures.log } # CI_DIAGNOSTIC: Preserve Windows assertion details.
-          if (Test-Path Test\secure_wipe_runtime.log) { Copy-Item Test\secure_wipe_runtime.log Test\ci_windows_secure_wipe_runtime.log } # CI_DIAGNOSTIC: Preserve runtime compilation status.
-          if (Test-Path Test\secure_wipe_runtime.err) { Copy-Item Test\secure_wipe_runtime.err Test\ci_windows_secure_wipe_runtime.err } # CI_DIAGNOSTIC: Preserve runtime compiler or execution errors.
-          if (Test-Path Test\tmp\build_logs\windows_crash_stack_trace.log) { Copy-Item Test\tmp\build_logs\windows_crash_stack_trace.log Test\ci_windows_crash_stack_trace.log } # CI_DIAGNOSTIC: Preserve the native Windows exception stack trace.
-          if (Test-Path Test\ci_windows_full_output.log) { Get-Content Test\ci_windows_full_output.log } # CI_DIAGNOSTIC: Make the executable output visible in the Actions log.
-          if (Test-Path Test\ci_windows_failures.log) { Get-Content Test\ci_windows_failures.log } # CI_DIAGNOSTIC: Make assertion details visible in the Actions log.
-          if (Test-Path Test\secure_wipe_runtime.log) { Get-Content Test\secure_wipe_runtime.log } # CI_DIAGNOSTIC: Make runtime status visible in the Actions log.
-          if (Test-Path Test\secure_wipe_runtime.err) { Get-Content Test\secure_wipe_runtime.err } # CI_DIAGNOSTIC: Make runtime compiler errors visible in the Actions log.
+          if (Test-Path Test\tmp\build_logs\test_failures.log) { Copy-Item Test\tmp\build_logs\test_failures.log Test\build_logs\ci_windows_failures.log } # CI_DIAGNOSTIC: Preserve Windows assertion details.
+          if (Test-Path Test\tmp\build_logs\secure_wipe_runtime.log) { Copy-Item Test\tmp\build_logs\secure_wipe_runtime.log Test\build_logs\ci_windows_secure_wipe_runtime.log } # CI_DIAGNOSTIC: Preserve runtime compilation status.
+          if (Test-Path Test\tmp\build_logs\secure_wipe_runtime.err) { Copy-Item Test\tmp\build_logs\secure_wipe_runtime.err Test\build_logs\ci_windows_secure_wipe_runtime.err } # CI_DIAGNOSTIC: Preserve runtime compiler or execution errors.
+          if (Test-Path Test\tmp\build_logs\windows_crash_stack_trace.log) { Copy-Item Test\tmp\build_logs\windows_crash_stack_trace.log Test\build_logs\ci_windows_crash_stack_trace.log } # CI_DIAGNOSTIC: Preserve the native Windows exception stack trace.
+          if (Test-Path Test\build_logs\ci_windows_full_output.log) { Get-Content Test\build_logs\ci_windows_full_output.log } # CI_DIAGNOSTIC: Make the executable output visible in the Actions log.
+          if (Test-Path Test\build_logs\ci_windows_failures.log) { Get-Content Test\build_logs\ci_windows_failures.log } # CI_DIAGNOSTIC: Make assertion details visible in the Actions log.
+          if (Test-Path Test\tmp\build_logs\secure_wipe_runtime.log) { Get-Content Test\tmp\build_logs\secure_wipe_runtime.log } # CI_DIAGNOSTIC: Make runtime status visible in the Actions log.
+          if (Test-Path Test\tmp\build_logs\secure_wipe_runtime.err) { Get-Content Test\tmp\build_logs\secure_wipe_runtime.err } # CI_DIAGNOSTIC: Make runtime compiler errors visible in the Actions log.
           if (Test-Path Test\tmp\build_logs\windows_crash_stack_trace.log) { Get-Content Test\tmp\build_logs\windows_crash_stack_trace.log } # CI_DIAGNOSTIC: Print the native Windows exception stack trace.
           if ($test_status -ne 0) { # CI_DIAGNOSTIC: Capture a debugger backtrace for fail-fast heap corruption.
             $gdb_command = Get-Command gdb.exe -ErrorAction SilentlyContinue
@@ -354,17 +356,17 @@ jobs:
                 'run'
                 'thread apply all bt full'
                 'quit'
-              ) | Set-Content -Path Test\ci_windows_gdb_commands.txt
+              ) | Set-Content -Path Test\build_logs\ci_windows_gdb_commands.txt
               $saved_error_action = $ErrorActionPreference
               $ErrorActionPreference = 'Continue'
               & $gdb_command.Source --batch --nx `
-                -x Test\ci_windows_gdb_commands.txt `
-                .\Test\libft_tests.exe *> Test\ci_windows_gdb.log
+                -x Test\build_logs\ci_windows_gdb_commands.txt `
+                .\Test\libft_tests.exe *> Test\build_logs\ci_windows_gdb.log
               $gdb_status = $LASTEXITCODE
               $ErrorActionPreference = $saved_error_action
               Write-Host "GDB exit code: $gdb_status"
-              if (Test-Path Test\ci_windows_gdb.log) {
-                Get-Content Test\ci_windows_gdb.log
+              if (Test-Path Test\build_logs\ci_windows_gdb.log) {
+                Get-Content Test\build_logs\ci_windows_gdb.log
               }
             }
             else {
@@ -404,9 +406,20 @@ jobs:
           set -euo pipefail
           mkdir -p build/native-stack-trace
           g++ -std=c++17 -O2 -g -rdynamic -DLIBFT_INTERNAL_HEADERS \
-            Test/Efficiency/Standalone/benchmark_stack_trace.cpp Test/Full_Libft_test.a \
+            Test/Efficiency/Standalone/benchmark_stack_trace.cpp Test/build/Full_Libft_test.a \
             -o build/native-stack-trace/check -pthread -ldl -lssl -lcrypto
           sh mk/ci_run_with_timeout.sh 30 build/native-stack-trace/check
+
+      - name: Verify UDP replication and reconnect on loopback
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-multiplayer
+          g++ -std=c++17 -Wall -Wextra -Werror -DLIBFT_TEST_BUILD \
+            Test/Reference/test_multiplayer_transport.cpp Test/build/Full_Libft_test.a \
+            -pthread -lz -lssl -lcrypto -ldl -o build/native-multiplayer/transport
+          sh mk/ci_run_with_timeout.sh 15 build/native-multiplayer/transport
 
       - name: Verify native allocator thread exit
         if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
@@ -422,7 +435,7 @@ jobs:
             probe="build/native-thread-exit/$allocator"
             g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
               "Test/Efficiency/Standalone/check_${allocator}_thread_exit.cpp" \
-              Test/Full_Libft_test.a -o "$probe" -pthread "${openssl_libs[@]}"
+              Test/build/Full_Libft_test.a -o "$probe" -pthread "${openssl_libs[@]}"
             sh mk/ci_run_with_timeout.sh 15 "$probe"
             printf '%s\n' "$allocator native nested-lock thread-exit check passed"
           done
@@ -435,7 +448,7 @@ jobs:
           mkdir -p build/native-alsa
           g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_dumb_sound_linux_alsa.cpp \
-            Test/Full_Libft_test.a -o build/native-alsa/check \
+            Test/build/Full_Libft_test.a -o build/native-alsa/check \
             -pthread -ldl -lasound -lssl -lcrypto
           python3 Test/tools/verify_dumb_sound_linux_alsa.py build/native-alsa/check
 
@@ -456,11 +469,11 @@ jobs:
           g++ "${flags[@]}" -c Modules/Network/Networking/network_networking_select.cpp -o build/native-posix-poll/select.o
           g++ "${flags[@]}" -DLIBFT_STANDALONE_POSIX_EVENT_LOOP \
             Test/Efficiency/Standalone/check_networking_posix_poll.cpp \
-            build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/Full_Libft_test.a \
+            build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/build/Full_Libft_test.a \
             -o build/native-posix-poll/check -pthread -ldl -lssl -lcrypto
           sh mk/ci_run_with_timeout.sh 15 build/native-posix-poll/check
           g++ "${flags[@]}" Test/Efficiency/Standalone/benchmark_networking_event_loop_wakeup.cpp \
-            build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/Full_Libft_test.a \
+            build/native-posix-poll/event_loop.o build/native-posix-poll/select.o Test/build/Full_Libft_test.a \
             -o build/native-posix-poll/check_wakeup -pthread -ldl -lssl -lcrypto
           sh mk/ci_run_with_timeout.sh 15 build/native-posix-poll/check_wakeup
 
@@ -475,7 +488,7 @@ jobs:
           mkdir -p build/native-x11
           g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_linux_x11_backends.cpp \
-            Test/Full_Libft_test.a -o build/native-x11/check \
+            Test/build/Full_Libft_test.a -o build/native-x11/check \
             -pthread -ldl -lX11 -lXext -lXi -lXtst -lGL -lssl -lcrypto
           status=0
           sh mk/ci_run_with_timeout.sh 30 xvfb-run -a \
@@ -497,7 +510,7 @@ jobs:
           mkdir -p build/native-macos-graphics
           clang++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_macos_graphics_backends.mm \
-            Test/Full_Libft_test.a -o build/native-macos-graphics/check \
+            Test/build/Full_Libft_test.a -o build/native-macos-graphics/check \
             -framework Cocoa -framework CoreGraphics -framework QuartzCore -framework OpenGL \
             -L"$(brew --prefix openssl@3)/lib" -lssl -lcrypto
           status=0
@@ -514,7 +527,7 @@ jobs:
           mkdir -p build/native-coreaudio
           clang++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS -DLIBFT_TEST_BUILD \
             Test/Efficiency/Standalone/check_macos_coreaudio_offline.cpp \
-            Test/Full_Libft_test.a -o build/native-coreaudio/check -framework AudioToolbox -framework CoreFoundation \
+            Test/build/Full_Libft_test.a -o build/native-coreaudio/check -framework AudioToolbox -framework CoreFoundation \
             -L"$(brew --prefix openssl@3)/lib" -lssl -lcrypto
           python3 - <<'PY'
           import struct
@@ -686,6 +699,13 @@ jobs:
           python3 -B Test/Reference/test_engine_scaffold.py
           python3 -B Test/Reference/test_audio_scene.py
 
+      - name: Verify standalone game creation, relocation and sprite import
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 visual-tester Graphics/RenderTarget
+          /usr/bin/python3 -B Test/Reference/test_development_project.py
+
       - name: Verify sprite animation and the selected archive
         if: runner.os == 'Linux'
         shell: bash
@@ -774,6 +794,11 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
+          make -j4 Graphics/Camera2D Graphics/Parallax Graphics/Tilemap Graphics/Sprite Graphics/AnimationController Physics/TileCollision Physics/Platformer Game/Combat2D Game/Projectile Game/Feedback Development/AssetPipeline Game/Level Game/Checkpoint
+          g++ -std=c++17 -O3 -Wall -Wextra -Werror Examples/platformer/main.cpp -Wl,--start-group build/features/Graphics/Camera2D.a build/features/Graphics/Parallax.a build/features/Graphics/Tilemap.a build/features/Graphics/Sprite.a build/features/Graphics/AnimationController.a build/features/Physics/TileCollision.a build/features/Physics/Platformer.a build/features/Game/Combat2D.a build/features/Game/Projectile.a build/features/Game/Feedback.a build/features/Development/AssetPipeline.a build/features/Game/Level.a build/features/Game/Checkpoint.a -Wl,--end-group -pthread -lz -ldl -o build/platformer-headless
+          ./build/platformer-headless
+          g++ -std=c++17 -O3 -Wall -Wextra -Werror Test/Reference/test_platformer_geometry.cpp build/features/Graphics/Tilemap.a build/features/Game/Projectile.a -pthread -lz -ldl -o build/platformer-geometry
+          ./build/platformer-geometry
           make -j4 Input/Keyboard Input/Mouse Input/Controller Input/Touch \
             AI/Decision AI/StateMachine Graphics/Texture Graphics/Material \
             Graphics/Mesh Graphics/Shader Graphics/Lighting Graphics/Shadow \
@@ -940,8 +965,8 @@ jobs:
         with:
           name: performance-benchmarks-${{ matrix.os }}-${{ github.run_id }}
           path: |
-            Test/performance_benchmarks.json
-            Test/performance_benchmarks_failed.json
+            Test/build_logs/performance_benchmarks.json
+            Test/build_logs/performance_benchmarks_failed.json
           if-no-files-found: warn
 
       # CI_DIAGNOSTIC: Re-run every reported Ubuntu failure separately with full output and preserved assertion logs.
@@ -950,17 +975,17 @@ jobs:
         shell: bash # CI_DIAGNOSTIC: Use the same shell as the Ubuntu test runner.
         run: |
           set +e # CI_DIAGNOSTIC: Continue collecting all failure evidence after an individual test fails.
-          failed_test_names=$(grep 'FAIL' Test/ci_unix_full_output.log \
+          failed_test_names=$(grep 'FAIL' Test/build_logs/ci_unix_full_output.log \
             | grep -o 'test_[A-Za-z0-9_]*' | sort -u) # CI_DIAGNOSTIC: Derive the rerun set from the actual failed tests.
           for test_name in $failed_test_names; do # CI_DIAGNOSTIC: Re-run each currently failing test independently.
-            (cd Test && FT_TEST_NAME_FILTER="$test_name" FT_TEST_HIDE_SUCCESSFUL=0 FT_TEST_PRESERVE_FAILURE_LOG=1 ./libft_tests) > "Test/ci_ubuntu_${test_name}_output.log" 2>&1 # CI_DIAGNOSTIC: Capture complete targeted test output.
-            if [ -f Test/tmp/build_logs/test_failures.log ]; then cp Test/tmp/build_logs/test_failures.log "Test/ci_ubuntu_${test_name}_failures.log"; fi # CI_DIAGNOSTIC: Preserve assertion file when the targeted test reaches the runner.
-            if [ -f Test/secure_wipe_runtime.log ]; then cp Test/secure_wipe_runtime.log "Test/ci_ubuntu_${test_name}_secure_wipe_runtime.log"; fi # CI_DIAGNOSTIC: Preserve runtime compilation status.
-            if [ -f Test/secure_wipe_runtime.err ]; then cp Test/secure_wipe_runtime.err "Test/ci_ubuntu_${test_name}_secure_wipe_runtime.err"; fi # CI_DIAGNOSTIC: Preserve runtime compiler or execution errors.
-            cat "Test/ci_ubuntu_${test_name}_output.log" # CI_DIAGNOSTIC: Print targeted output into the Actions log.
-            if [ -f "Test/ci_ubuntu_${test_name}_failures.log" ]; then cat "Test/ci_ubuntu_${test_name}_failures.log"; fi # CI_DIAGNOSTIC: Print exact assertion details when available.
-            if [ -f "Test/ci_ubuntu_${test_name}_secure_wipe_runtime.log" ]; then cat "Test/ci_ubuntu_${test_name}_secure_wipe_runtime.log"; fi # CI_DIAGNOSTIC: Print runtime status into the Actions log.
-            if [ -f "Test/ci_ubuntu_${test_name}_secure_wipe_runtime.err" ]; then cat "Test/ci_ubuntu_${test_name}_secure_wipe_runtime.err"; fi # CI_DIAGNOSTIC: Print runtime compiler errors into the Actions log.
+            (cd Test && FT_TEST_NAME_FILTER="$test_name" FT_TEST_HIDE_SUCCESSFUL=0 FT_TEST_PRESERVE_FAILURE_LOG=1 ./libft_tests) > "Test/build_logs/ci_ubuntu_${test_name}_output.log" 2>&1 # CI_DIAGNOSTIC: Capture complete targeted test output.
+            if [ -f Test/tmp/build_logs/test_failures.log ]; then cp Test/tmp/build_logs/test_failures.log "Test/build_logs/ci_ubuntu_${test_name}_failures.log"; fi # CI_DIAGNOSTIC: Preserve assertion file when the targeted test reaches the runner.
+            if [ -f Test/tmp/build_logs/secure_wipe_runtime.log ]; then cp Test/tmp/build_logs/secure_wipe_runtime.log "Test/build_logs/ci_ubuntu_${test_name}_secure_wipe_runtime.log"; fi # CI_DIAGNOSTIC: Preserve runtime compilation status.
+            if [ -f Test/tmp/build_logs/secure_wipe_runtime.err ]; then cp Test/tmp/build_logs/secure_wipe_runtime.err "Test/build_logs/ci_ubuntu_${test_name}_secure_wipe_runtime.err"; fi # CI_DIAGNOSTIC: Preserve runtime compiler or execution errors.
+            cat "Test/build_logs/ci_ubuntu_${test_name}_output.log" # CI_DIAGNOSTIC: Print targeted output into the Actions log.
+            if [ -f "Test/build_logs/ci_ubuntu_${test_name}_failures.log" ]; then cat "Test/build_logs/ci_ubuntu_${test_name}_failures.log"; fi # CI_DIAGNOSTIC: Print exact assertion details when available.
+            if [ -f "Test/build_logs/ci_ubuntu_${test_name}_secure_wipe_runtime.log" ]; then cat "Test/build_logs/ci_ubuntu_${test_name}_secure_wipe_runtime.log"; fi # CI_DIAGNOSTIC: Print runtime status into the Actions log.
+            if [ -f "Test/build_logs/ci_ubuntu_${test_name}_secure_wipe_runtime.err" ]; then cat "Test/build_logs/ci_ubuntu_${test_name}_secure_wipe_runtime.err"; fi # CI_DIAGNOSTIC: Print runtime compiler errors into the Actions log.
           done # CI_DIAGNOSTIC: Finish all targeted reruns.
           uname -a # CI_DIAGNOSTIC: Record the Ubuntu kernel and architecture.
           c++ --version # CI_DIAGNOSTIC: Record the active C++ compiler.
@@ -974,15 +999,15 @@ jobs:
         with:
           name: ubuntu-test-diagnostics-${{ github.run_id }} # CI_DIAGNOSTIC: Give each diagnostic bundle a unique name.
           path: | # CI_DIAGNOSTIC: Include full and targeted output plus assertion logs.
-            Test/ci_ubuntu_*_output.log
-            Test/ci_ubuntu_*_failures.log
-            Test/ci_ubuntu_*_secure_wipe_runtime.log
-            Test/ci_ubuntu_*_secure_wipe_runtime.err
-            Test/ci_unix_full_output.log
-            Test/ci_unix_stack_trace.log
-            Test/ci_macos_sample.txt
-            Test/ci_macos_hang_detected.txt
-            Test/ci_macos_hang.core
+            Test/build_logs/ci_ubuntu_*_output.log
+            Test/build_logs/ci_ubuntu_*_failures.log
+            Test/build_logs/ci_ubuntu_*_secure_wipe_runtime.log
+            Test/build_logs/ci_ubuntu_*_secure_wipe_runtime.err
+            Test/build_logs/ci_unix_full_output.log
+            Test/build_logs/ci_unix_stack_trace.log
+            Test/build_logs/ci_macos_sample.txt
+            Test/build_logs/ci_macos_hang_detected.txt
+            Test/build_logs/ci_macos_hang.core
             Test/tmp/build_logs/test_failures.log
             tmp/build_logs/test_failures.log
           if-no-files-found: warn # CI_DIAGNOSTIC: Do not hide the original test failure if a log is unavailable.
@@ -994,15 +1019,15 @@ jobs:
         with:
           name: macos-test-diagnostics-${{ github.run_id }}
           path: |
-            Test/ci_unix_full_output.log
-            Test/ci_unix_stack_trace.log
-            Test/ci_macos_sample.txt
-            Test/ci_macos_hang_detected.txt
-            Test/ci_macos_hang.core
+            Test/build_logs/ci_unix_full_output.log
+            Test/build_logs/ci_unix_stack_trace.log
+            Test/build_logs/ci_macos_sample.txt
+            Test/build_logs/ci_macos_hang_detected.txt
+            Test/build_logs/ci_macos_hang.core
             Test/tmp/build_logs/test_failures.log
-            Test/ci_macos_original_current_test.log
-            Test/ci_macos_*_output.log
-            Test/ci_macos_*_failures.log
+            Test/build_logs/ci_macos_original_current_test.log
+            Test/build_logs/ci_macos_*_output.log
+            Test/build_logs/ci_macos_*_failures.log
             tmp/build_logs/test_failures.log
           if-no-files-found: warn
 
@@ -1013,13 +1038,13 @@ jobs:
         with:
           name: windows-test-diagnostics-${{ github.run_id }} # CI_DIAGNOSTIC: Give each diagnostic bundle a unique name.
           path: | # CI_DIAGNOSTIC: Include Windows test output and runtime failure details.
-            Test/ci_windows_full_output.log
-            Test/ci_windows_failures.log
-            Test/ci_windows_secure_wipe_runtime.log
-            Test/ci_windows_secure_wipe_runtime.err
-            Test/ci_windows_crash_stack_trace.log
-            Test/ci_windows_gdb.log
-            Test/ci_windows_gdb_commands.txt
+            Test/build_logs/ci_windows_full_output.log
+            Test/build_logs/ci_windows_failures.log
+            Test/build_logs/ci_windows_secure_wipe_runtime.log
+            Test/build_logs/ci_windows_secure_wipe_runtime.err
+            Test/build_logs/ci_windows_crash_stack_trace.log
+            Test/build_logs/ci_windows_gdb.log
+            Test/build_logs/ci_windows_gdb_commands.txt
             tmp/build_logs/test_failures.log
           if-no-files-found: warn # CI_DIAGNOSTIC: Do not hide the original Windows test failure if a log is unavailable.
 
@@ -1063,6 +1088,7 @@ jobs:
             | tee sanitizer_full_output.log
           test_status=${PIPESTATUS[0]}
           if [ "$test_status" -ne 0 ]; then
+            mkdir -p Test/build_logs
             printf '%s\n' "ASan/UBSan test command exit status: $test_status"
             if [ "$test_status" -ge 128 ]; then
               printf '%s\n' "ASan/UBSan process signal: $((test_status - 128))"
@@ -1070,7 +1096,7 @@ jobs:
             if [ -f Test/tmp/build_logs/test_failures.log ]; then
               printf '%s\n' 'Test failure details:'
               cat Test/tmp/build_logs/test_failures.log
-              cp Test/tmp/build_logs/test_failures.log Test/asan_original_failures.log
+              cp Test/tmp/build_logs/test_failures.log Test/build_logs/asan_original_failures.log
             fi
             if [ -f Test/tmp/build_logs/test_current.log ]; then
               printf '%s\n' 'Last started test:'
@@ -1082,10 +1108,10 @@ jobs:
                 (cd Test && FT_TEST_NAME_FILTER="$last_test_name" \
                   FT_TEST_HIDE_SUCCESSFUL=0 FT_TEST_PRESERVE_FAILURE_LOG=1 \
                   FT_TEST_DIAGNOSTIC_OUTPUT=1 \
-                  ./libft_tests) >"Test/asan_last_test_output.log" 2>&1
+                  ./libft_tests) >"Test/build_logs/asan_last_test_output.log" 2>&1
                 rerun_status=$?
                 printf '%s\n' "Last-test rerun exit status: $rerun_status"
-                cat Test/asan_last_test_output.log
+                cat Test/build_logs/asan_last_test_output.log
                 if [ -f Test/tmp/build_logs/test_failures.log ]; then
                   cat Test/tmp/build_logs/test_failures.log
                 fi
@@ -1098,8 +1124,8 @@ jobs:
               printf '%s\n' "Sanitizer report: $report"
               cat "$report"
             done
-            for runtime_log in Test/secure_wipe_runtime.log \
-              Test/secure_wipe_runtime.err Test/secure_wipe_runtime.cmd; do
+            for runtime_log in Test/tmp/build_logs/secure_wipe_runtime.log \
+              Test/tmp/build_logs/secure_wipe_runtime.err Test/tmp/build_logs/secure_wipe_runtime.cmd; do
               if [ -f "$runtime_log" ]; then
                 printf '%s\n' "Secure-wipe runtime diagnostic: $runtime_log"
                 cat "$runtime_log"
@@ -1121,13 +1147,13 @@ jobs:
             Test/asan_report.*
             Test/ubsan_report.*
             Test/tmp/build_logs/test_failures.log
-            Test/asan_original_failures.log
+            Test/build_logs/asan_original_failures.log
             Test/tmp/build_logs/test_current.log
-            Test/asan_last_test_output.log
-            Test/secure_wipe_runtime.log
-            Test/secure_wipe_runtime.err
-            Test/secure_wipe_runtime.cmd
-            Test/ci_unix_full_output.log
+            Test/build_logs/asan_last_test_output.log
+            Test/tmp/build_logs/secure_wipe_runtime.log
+            Test/tmp/build_logs/secure_wipe_runtime.err
+            Test/tmp/build_logs/secure_wipe_runtime.cmd
+            Test/build_logs/ci_unix_full_output.log
           if-no-files-found: warn
 
   networking-fuzz:
@@ -1261,6 +1287,7 @@ jobs:
             | tee tsan_full_output.log
           test_status=${PIPESTATUS[0]}
           if [ "$test_status" -ne 0 ]; then
+            mkdir -p Test/build_logs
             printf '%s\n' "TSan test command exit status: $test_status"
             if [ "$test_status" -ge 128 ]; then
               printf '%s\n' "TSan process signal: $((test_status - 128))"
@@ -1268,7 +1295,7 @@ jobs:
             if [ -f Test/tmp/build_logs/test_failures.log ]; then
               printf '%s\n' 'Test failure details:'
               cat Test/tmp/build_logs/test_failures.log
-              cp Test/tmp/build_logs/test_failures.log Test/tsan_original_failures.log
+              cp Test/tmp/build_logs/test_failures.log Test/build_logs/tsan_original_failures.log
             fi
             if [ -f Test/tmp/build_logs/test_current.log ]; then
               printf '%s\n' 'Last started test:'
@@ -1280,10 +1307,10 @@ jobs:
                 (cd Test && FT_TEST_NAME_FILTER="$last_test_name" \
                   FT_TEST_HIDE_SUCCESSFUL=0 FT_TEST_PRESERVE_FAILURE_LOG=1 \
                   FT_TEST_DIAGNOSTIC_OUTPUT=1 \
-                  ./libft_tests) >"Test/tsan_last_test_output.log" 2>&1
+                  ./libft_tests) >"Test/build_logs/tsan_last_test_output.log" 2>&1
                 rerun_status=$?
                 printf '%s\n' "Last-test rerun exit status: $rerun_status"
-                cat Test/tsan_last_test_output.log
+                cat Test/build_logs/tsan_last_test_output.log
                 if [ -f Test/tmp/build_logs/test_failures.log ]; then
                   cat Test/tmp/build_logs/test_failures.log
                 fi
@@ -1304,8 +1331,8 @@ jobs:
                 >"tsan_core_backtrace.log" 2>&1 || true
               cat tsan_core_backtrace.log
             done
-            for runtime_log in Test/secure_wipe_runtime.log \
-              Test/secure_wipe_runtime.err Test/secure_wipe_runtime.cmd; do
+            for runtime_log in Test/tmp/build_logs/secure_wipe_runtime.log \
+              Test/tmp/build_logs/secure_wipe_runtime.err Test/tmp/build_logs/secure_wipe_runtime.cmd; do
               if [ -f "$runtime_log" ]; then
                 printf '%s\n' "Secure-wipe runtime diagnostic: $runtime_log"
                 cat "$runtime_log"
@@ -1339,12 +1366,12 @@ jobs:
             Test/core.*
             Test/tsan_report.*
             Test/tmp/build_logs/test_failures.log
-            Test/tsan_original_failures.log
+            Test/build_logs/tsan_original_failures.log
             Test/tmp/build_logs/test_current.log
-            Test/tsan_last_test_output.log
-            Test/secure_wipe_runtime.log
-            Test/secure_wipe_runtime.err
-            Test/secure_wipe_runtime.cmd
+            Test/build_logs/tsan_last_test_output.log
+            Test/tmp/build_logs/secure_wipe_runtime.log
+            Test/tmp/build_logs/secure_wipe_runtime.err
+            Test/tmp/build_logs/secure_wipe_runtime.cmd
           if-no-files-found: warn
 
   crypto-fuzz:

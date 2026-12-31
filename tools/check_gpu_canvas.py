@@ -35,7 +35,7 @@ def save_trace(source, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, default=ROOT / "Test/Full_Libft_test.a")
+    parser.add_argument("--archive", type=Path, default=ROOT / "Test/build/Full_Libft_test.a")
     parser.add_argument("--discrete", action="store_true", help="Request a Windows high-performance GPU")
     parser.add_argument("--require-renderer", help="Require a substring of the reported renderer")
     parser.add_argument("--trace", type=Path, help="Record a Windows 10,000-frame hardware trace to a new CSV")

@@ -1,5 +1,41 @@
 # Libft individual test case count
 
+## 2D platformer library, 2026-12-31
+
+The complete unfiltered suites passed **28,616/28,616** on Windows
+and **29,203/29,203** on Ubuntu under WSL. The 144 new registered
+cases also passed together on Windows and under Ubuntu ASan and UBSan.
+
+| Batch | Registered tests | Total |
+| --- | --- | ---: |
+| Rendering | Camera2D 9, Parallax 6, Tilemap 12, Sprite 15, AnimationController 10 | 52 |
+| Gameplay | TileCollision 15, Platformer 11, Combat2D 9, Projectile 10, Feedback 4 | 49 |
+| Content and world | AssetPipeline 19, Level 16, Checkpoint 8 | 43 |
+
+The [integration and reference checks](engine_implementation_progress.md#2d-platformer-features)
+and [frame timings](code_first_game_engine_performance.md#headless-platformer-2026-12-31)
+are separate from registered totals. The unfiltered builds preceded
+local variable renames and whitespace cleanup. Windows compiler output
+was identical at -O0 and -O3 for the renamed sources. The focused checks
+were repeated after the renames.
+
+## Projected shadows, 2026-12-31
+
+The complete unfiltered suites passed **28,472/28,472** on Windows and
+**29,059/29,059** on Ubuntu under WSL. The 30 new registered tests cover
+10 Render3D depth cases, 19 shadow projection cases and one GPU lighting
+configuration case. The [independent graphics checks](gpu_canvas_validation.md#projected-shadow-checks)
+run separately and are excluded from these totals.
+
+## GPU resource and pass contracts, 2026-12-31
+
+The complete suites passed **28,442/28,442** on Windows and
+**29,029/29,029** on Ubuntu under WSL. The 76 additions cover 8 shader
+diagnostics, 23 texture cases, 7 canvas window cases, 5 material cases,
+3 GPU resolve cases, 14 lighting cases and 16 CPU render-target cases.
+Separate hidden device, UDP loopback, project CLI and performance checks
+are excluded from the totals.
+
 ## Device adapters and GPU canvas, 2026-12-31
 
 The full Windows run passed **28,366/28,366** and Ubuntu under WSL

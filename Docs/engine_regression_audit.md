@@ -1,5 +1,9 @@
 # Engine regression audit
 
+The [platformer verification record](engine_implementation_progress.md#2d-platformer-features)
+covers the 13 later features. Their tests are separate from the historical
+coverage measurements below.
+
 The nine submodules under `Modules/Engine/` passed 769 focused tests
 on each platform. GCC measured 1,363 of 1,365 lines and 816 of 822
 branches on Windows. The notes below explain the remaining gaps.
@@ -7,7 +11,7 @@ The 23 additional features passed 740 focused tests per platform. Earlier Libft
 dependencies stay in the full tester. The [implementation tracker](engine_implementation_progress.md)
 lists the remaining design work.
 
-Run `python -B tools/engine_coverage.py Engine/Core --archive Test/Full_Libft_test.a`
+Run `python -B tools/engine_coverage.py Engine/Core --archive Test/build/Full_Libft_test.a`
 from a Windows checkout with a current GCC test archive. Use the matching
 archive on Linux. Add `--sanitize` on Ubuntu for a separate ASan and
 UBSan run with the same test selection. This instruments the selected
@@ -338,3 +342,19 @@ The bounded step tests cover zero and invalid horizons, overflow in velocity dif
 ### AI/Perception
 
 A closer target wins even with a larger ID. Equal distance and ID preserve the first position. A nonfinite coordinate in any axis after a valid candidate leaves every output field untouched. Repairing the target allows the same call to succeed. The public consumer checks 1,681 integer cone cases.
+
+## Local tester outputs
+
+Launch programs from `Test/`. The standalone visual programs remain opt-in.
+Generated files have separate destinations.
+
+| Directory | Contents |
+| --- | --- |
+| `Test/build/` | Full test archives, configuration stamps, temporary link response files and the secure-wipe runtime helper |
+| `Test/build_logs/` | Benchmark JSON, visual tester log and CI diagnostics |
+| `Test/tmp/build_logs/` | Temporary test files, failure records and current-test tracing when launched from Test |
+
+The regression runner resolves `tmp/build_logs` relative to its working
+directory. The visual and efficiency programs resolve `build_logs` beside
+the executable. Pass the new archive path to standalone tools that take
+an explicit `--archive` argument.

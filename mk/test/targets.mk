@@ -8,8 +8,8 @@ EFFICIENCY_TARGET := libft_efficiency_tests.exe
 endif
 EFFICIENCY_OPT_LEVEL ?= 3
 EFFICIENCY_ARCHIVE_SUFFIX := _opt$(EFFICIENCY_OPT_LEVEL)
-LIBFT_ARCHIVE := $(LIBFT_ROOT_DIR)/Test/Full_Libft_test.a
-LIBFT_DEBUG_ARCHIVE := $(LIBFT_ROOT_DIR)/Test/Full_Libft_test_debug.a
+LIBFT_ARCHIVE := $(LIBFT_ROOT_DIR)/Test/build/Full_Libft_test.a
+LIBFT_DEBUG_ARCHIVE := $(LIBFT_ROOT_DIR)/Test/build/Full_Libft_test_debug.a
 EFFICIENCY_LIBFT_RELATIVE_ARCHIVES := \
 	Modules/Basic/Basic$(EFFICIENCY_ARCHIVE_SUFFIX).a \
 	Modules/Compatebility/Compatebility$(EFFICIENCY_ARCHIVE_SUFFIX).a \

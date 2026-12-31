@@ -37,6 +37,10 @@ Test/objs_efficiency_test_opt3/
 Test/libft_tests
 Test/libft_efficiency_tests
 Test/libft_tests.exe
+Test/visual_tester
+Test/visual_tester.exe
+Test/visual_tester_discrete.exe
+Test/Visual/*.log
 Test/libft_tests_debug.exe
 Test/libft_efficiency_tests.exe
 /Test/crypto_x25519_million.exe

@@ -3,6 +3,8 @@
 
 #include "../../Core/Basic/basic.hpp"
 
+class ft_gpu_canvas;
+
 class ft_gpu_window
 {
     public:
@@ -34,6 +36,10 @@ class ft_gpu_window
         virtual uint32_t primary_press_count() const noexcept;
 
         static ft_gpu_window *create() noexcept;
+        static ft_gpu_window *create_for_canvas() noexcept;
+        virtual ft_bool uses_composition() const noexcept;
+        virtual int32_t present_canvas(const ft_gpu_canvas &canvas,
+            int32_t width = 0, int32_t height = 0) noexcept;
 };
 
 #endif

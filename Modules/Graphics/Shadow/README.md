@@ -19,3 +19,43 @@ A receiver outside the canvas returns a range error. Invalid sampled depths
 leave the result untouched. The caller retains the buffer.
 
 Run `make Graphics/Shadow` and `make test-Graphics-Shadow`.
+
+## GPU shadows
+
+The [GPU lighting pass](../Lighting/README.md#gpu-lighting) accepts a
+source-sized, aligned depth texture in `pass.shadow`. Encode occluder
+depths from 1 to 255 in red. Zero marks empty space. Set receiver_depth
+in the same range and bias in depth bytes. A sample is lit if empty or
+at least receiver_depth minus bias. Radius 0 is a single comparison.
+Radii up to 4 average the valid neighborhood, clipping at the image
+edges. This mode uses a constant receiver depth.
+
+## Projected shadows
+
+For per-pixel receivers, generate a depth map from the light camera with
+[render3d_depth](../Render3D/render3d.hpp). Reuse it until the light or
+occluders move. Use the scene depth from Render3D and its matching camera.
+Projection and filtering run on the CPU. Upload the resulting grayscale
+mask to apply it to direct illumination on the GPU.
+
+```cpp
+if (render3d_depth(sun.camera, sun.size, sun.depth, faces, face_count))
+    return (1);
+if (shadow_project(sun, scene, 0.001, 1U, mask, capacity))
+    return (2);
+if (texture.refresh({mask, capacity, scene.size,
+        static_cast<ft_size_t>(scene.size.width)}))
+    return (3);
+ft_gpu_lighting pass = {lights, light_count, ambient};
+pass.visibility = &texture;
+return (destination.illuminate(source, pass));
+```
+
+Both views borrow tightly packed depth arrays. The mask must be disjoint
+from both arrays. Invalid input leaves it unchanged. The two cameras may
+use different sizes and projections. A zero scene depth or a point outside
+the light frustum produces white. Otherwise, project the scene cell center
+into the light camera and compare its depth against the clipped neighborhood.
+Bias is measured in light camera units. A black mask removes direct light
+while retaining ambient and the original alpha. Recompute the mask when
+either view changes. Use separate passes for lights with different masks.

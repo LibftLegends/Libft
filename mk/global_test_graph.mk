@@ -106,7 +106,7 @@ endef
 $(foreach source_file,$(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(eval $(call LIBFT_GLOBAL_DEFINE_TEST_OBJECT,$(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/%.o,$(source_file)),$(source_file))))
 $(foreach source_file,$(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(eval $(call LIBFT_GLOBAL_DEFINE_TEST_DEBUG_OBJECT,$(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/%.o,$(source_file)),$(source_file))))
 
-LIBFT_TEST_RESPONSE_FILE = $(if $(CAMPUS_BUILD_DIR),$(CAMPUS_BUILD_DIR)/$(notdir $@),$@).rsp
+LIBFT_TEST_RESPONSE_FILE = $(if $(CAMPUS_BUILD_DIR),$(CAMPUS_BUILD_DIR)/$(notdir $@),$(dir $@)build/$(notdir $@)).rsp
 
 $(LIBFT_GLOBAL_TEST_EXECUTABLE): $(LIBFT_GLOBAL_TEST_OBJECTS) \
 		$(LIBFT_GLOBAL_TEST_TARGET) mk/global_test_graph.mk

@@ -7,6 +7,7 @@ object_root=$2
 source_root=$3
 shift 3
 
+mkdir -p "$(dirname "$response_file")"
 : > "$response_file"
 
 object_directories=

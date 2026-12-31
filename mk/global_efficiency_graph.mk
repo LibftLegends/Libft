@@ -98,10 +98,10 @@ $(sort $(patsubst %/,%,$(dir $(LIBFT_GLOBAL_EFFICIENCY_OBJECTS) $(LIBFT_GLOBAL_E
 $(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE): $(LIBFT_GLOBAL_EFFICIENCY_TEST_OBJECTS) $(LIBFT_GLOBAL_EFFICIENCY_ARCHIVES) mk/global_efficiency_graph.mk
 	@if [ "$(BUILD_PLAN_MODE)" = "1" ]; then printf '%s\n' "__BUILD_PLAN__|link|libft|EfficiencyTest|$@"; else printf '\033[1;35m[LIBFT][EfficiencyTest] Linking %s\033[0m\n' "$@"; fi
 	@$(MKDIR) "$(dir $@)"
-	@sh mk/write_object_response_file.sh "$@.rsp" "$(LIBFT_GLOBAL_EFFICIENCY_TEST_ROOT)" "Test/Efficiency"
-	@printf '%s\n' "$(LIBFT_GLOBAL_EFFICIENCY_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_EFFICIENCY_ARCHIVES) $(LIBFT_GLOBAL_EFFICIENCY_ARCHIVE_GROUP_END)" >> "$@.rsp"
-	@$(CXX) $(LIBFT_GLOBAL_EFFICIENCY_COMPILE_FLAGS) -o $@ @$@.rsp $(LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS)
-	@$(RM) $@.rsp
+	@sh mk/write_object_response_file.sh "$(dir $@)build/$(notdir $@).rsp" "$(LIBFT_GLOBAL_EFFICIENCY_TEST_ROOT)" "Test/Efficiency"
+	@printf '%s\n' "$(LIBFT_GLOBAL_EFFICIENCY_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_EFFICIENCY_ARCHIVES) $(LIBFT_GLOBAL_EFFICIENCY_ARCHIVE_GROUP_END)" >> "$(dir $@)build/$(notdir $@).rsp"
+	@$(CXX) $(LIBFT_GLOBAL_EFFICIENCY_COMPILE_FLAGS) -o $@ @$(dir $@)build/$(notdir $@).rsp $(LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS)
+	@$(RM) $(dir $@)build/$(notdir $@).rsp
 	@printf '\033[1;35m[LIBFT][EfficiencyTest] Link ready: %s\033[0m\n' "$@"
 
 ifneq ($(filter performance_benchmarks Efficiency run_performance_benchmarks run_Efficiency,$(MAKECMDGOALS)),)

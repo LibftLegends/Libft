@@ -1,6 +1,6 @@
 Development_TARGET := Development.a
 Development_DEBUG_TARGET := Development_debug.a
-Development_FEATURES := Development/Inspector Development/Scenario Development/Replay Development/Profiler Development/Capture Development/Validation Development/Documentation
+Development_FEATURES := Development/Inspector Development/Scenario Development/Replay Development/Profiler Development/Capture Development/Validation Development/Documentation Development/AssetPipeline
 
 Development/Inspector_TESTS := test_development_inspector_
 Development/Inspector_DEPENDS := Engine/Simulation
@@ -33,6 +33,11 @@ Development/Validation_HEADERS := validation.hpp
 Development/Documentation_TESTS := test_development_documentation_
 Development/Documentation_SOURCES := development_documentation.cpp
 Development/Documentation_HEADERS := documentation.hpp
+
+Development/AssetPipeline_TESTS := test_development_asset_pipeline_
+Development/AssetPipeline_DEPENDS := Graphics/Tilemap
+Development/AssetPipeline_SOURCES := development_asset_pipeline.cpp
+Development/AssetPipeline_HEADERS := asset_pipeline.hpp
 
 Development_SOURCES := $(foreach group,$(Development_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Development_HEADERS := $(foreach group,$(Development_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

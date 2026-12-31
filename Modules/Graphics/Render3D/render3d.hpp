@@ -20,4 +20,8 @@ int32_t render3d_clear(ft_renderer &renderer, ft_depth_buffer depth) noexcept;
 int32_t render3d_batch(ft_renderer &renderer, const ft_camera &camera, ft_depth_buffer depth,
     const ft_render_triangle *triangles, ft_size_t count) noexcept;
 
+// Replace the entire depth map after validating the camera and all triangles.
+int32_t render3d_depth(const ft_camera &camera, ft_render_size size, ft_depth_buffer depth,
+    const ft_render_triangle *triangles, ft_size_t count) noexcept;
+
 #endif

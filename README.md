@@ -86,6 +86,9 @@ emits zone transitions. Build both dependency chains with
 
 ## Graphics
 
+[Graphics/RenderTarget](Modules/Graphics/RenderTarget/README.md) scales and transforms offscreen images on CPU or GPU.
+[Development/Project](Modules/Development/Project/README.md) builds a standalone game kit and imports sprites.
+
 [Graphics/Camera](Modules/Graphics/Camera/README.md) projects world points
 and generates picking rays in perspective and orthographic views.
 [Graphics/Render3D](Modules/Graphics/Render3D/README.md) draws depth-tested
@@ -557,3 +560,5 @@ Every module that allocates through this layer inherits the same mechanisms for 
   These scripts wrap repetitive commands, expose shortcuts for the toolchain, and keep the repository developer-friendly.
   tools/ exists to reduce friction when working on the project by giving quick access to linting, formatting, and release automation.
   Keeping these utilities isolated means contributors can evolve the workflows without touching the core library.
+
+[2D platformer features](Docs/platformer_library.md) cover rendering, movement, combat, rooms and asset import.

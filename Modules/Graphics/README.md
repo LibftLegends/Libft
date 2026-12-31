@@ -44,3 +44,9 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 [Particle](Particle/README.md) emits and advances particles in caller storage with stable expiry order.
 
 [PostProcessing](PostProcessing/README.md) transforms RGB in writable pixel rows and preserves alpha and padding.
+
+[RenderTarget](RenderTarget/README.md) scales and color-transforms images between distinct targets.
+
+## 2D platformers
+
+[Camera2D](Camera2D/README.md), [Parallax](Parallax/README.md), [Tilemap](Tilemap/README.md), [Sprite](Sprite/README.md), [AnimationController](AnimationController/README.md)

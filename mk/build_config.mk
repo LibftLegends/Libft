@@ -131,8 +131,8 @@ TOTAL_TEST_LIBS := $(words $(TEST_LIBS))
 
 TARGET        := build/archives/Full_Libft.a
 DEBUG_TARGET  := build/archives/Full_Libft_debug.a
-TEST_TARGET   := Test/Full_Libft_test.a
-TEST_DEBUG_TARGET := Test/Full_Libft_test_debug.a
+TEST_TARGET   := Test/build/Full_Libft_test.a
+TEST_DEBUG_TARGET := Test/build/Full_Libft_test_debug.a
 
 CPP_CLASS_LIB := Modules/CPP_class/CPP_class$(LIBFT_ARCHIVE_SUFFIX).a
 

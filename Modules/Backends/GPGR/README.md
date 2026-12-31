@@ -77,3 +77,49 @@ target. It uses the same `ft_sprite_view` and `ft_sprite_instance` inputs as
 
 The [hardware checks](../../../Docs/gpu_canvas_validation.md) separate
 hidden WGL and GLX readback from visible display tests.
+
+## Canvas windows
+
+Use `ft_gpu_window::create_for_canvas()` for a game drawing through an
+`ft_gpu_canvas`. Initialize the window before GPU resources and destroy
+those resources while its context is still current. See the
+[fox example](../../../Examples/gpu_canvas/main.cpp).
+
+- `canvas.size()` returns the current offscreen pixel dimensions.
+- `window.uses_composition()` reports the selected presentation path after
+  initialization. Windows selects composition for an Intel OpenGL vendor.
+  The original `create()` factory always keeps the direct path.
+- `window.present_canvas(canvas)` renders and submits one complete frame.
+  Skip minimized windows. Do not separately call `swap_buffers()`. On direct
+  windows this wraps canvas presentation and the existing buffer swap.
+- `window.present_canvas(canvas, width, height)` can change the centered
+  borderless output size on a composed window. Use the monitor dimensions
+  for fullscreen. On direct windows explicit sizes must match the drawable.
+  Two zeroes select the current size. One zero or a negative dimension is
+  invalid. The maximum supported dimension is 65535.
+
+Composition keeps the GL drawable hidden and transfers a top-down GPU
+capture to a separate window. It costs a synchronous readback. The first
+successful frame shows that window. Scaling and submission failures return
+an error without committing a new output size. Mouse and close events
+belong to the output, including after a move. Keep all calls on the
+window thread. The hidden integration probe checks both paths.
+
+The `ft_gpu_shader::initialize(source, diagnostic)` overload compiles and
+links a [Graphics/Shader program](../../Graphics/Shader/README.md#gpu-programs)
+without printing. The two-string overload keeps its stderr diagnostics.
+Use the same lifecycle and current-context rules for both.
+
+Use [ft_gpu_texture](../../Graphics/Texture/README.md#gpu-texture-reuse)
+and `canvas.draw(texture, sprites, count)` to draw from multiple resident
+sheets. This overload leaves the canvas's own uploaded sheet unchanged.
+
+`draw_material` borrows a [GPU material](../../Graphics/Material/README.md#gpu-sprites).
+`gpu_canvas_vertex_source()` returns static GLSL for compatible fragment
+programs. Material programs are separate from the direct presentation shader.
+
+Use [destination.resolve(source, matrix)](../../Graphics/RenderTarget/README.md) for GPU-to-GPU image passes. The source and destination must be different initialized canvases.
+
+`destination.illuminate(source, pass)` applies [directional lighting](../../Graphics/Lighting/README.md#gpu-lighting)
+and optional normal and shadow textures between distinct canvases. Texture
+units 0 through 2 are used. Unit 0 is active on return.

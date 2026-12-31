@@ -102,3 +102,12 @@ g++ -std=c++17 -O2 -DLIBFT_INTERNAL_HEADERS Examples/graphics_render3d/window.cp
 With Xvfb, xauth, stdbuf and Python Xlib available, run
 `python3 Test/Reference/test_graphics_render3d_window.py` for the
 isolated window check.
+
+## Depth-only rendering
+
+Call `render3d_depth(camera, size, depth, triangles, count)` to rebuild a
+depth map without initializing a color renderer. It uses the same clipping,
+pixel centers and nearest-depth rules as render3d_batch. A valid empty
+batch clears the active cells to zero. Invalid geometry, cameras, capacity
+or overlapping triangles and output leave the previous map intact.
+The caller owns the buffers. See [projected shadows](../Shadow/README.md#projected-shadows).

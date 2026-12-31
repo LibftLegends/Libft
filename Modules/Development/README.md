@@ -21,3 +21,10 @@ fresh simulation from C++ arrays or a bounded version 1 scenario file. Build wit
 [Validation](Validation/README.md) checks versioned asset records, paths and dependencies before host file checks.
 
 [Documentation](Documentation/README.md) exposes indexed and named feature lookup from the build manifests.
+
+[Project](Project/README.md) creates standalone games and imports sprites
+with an optional Python CLI. It adds no runtime dependency.
+
+## 2D platformers
+
+[AssetPipeline](AssetPipeline/README.md)

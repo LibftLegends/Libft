@@ -3,6 +3,7 @@
 
 #include "../../Core/Basic/basic.hpp"
 #include "gpgr_gl_funcs.hpp"
+#include "../../Graphics/Shader/gpu_program.hpp"
 #include <cstdint>
 
 class ft_gpu_shader
@@ -22,6 +23,8 @@ class ft_gpu_shader
         ~ft_gpu_shader() noexcept;
 
         int32_t initialize(const char *vert_src, const char *frag_src) noexcept;
+        int32_t initialize(ft_gpu_program_source source,
+            ft_gpu_program_diagnostic &diagnostic) noexcept;
         int32_t destroy() noexcept;
         int32_t move(ft_gpu_shader &other) noexcept;
         void   use() const noexcept;

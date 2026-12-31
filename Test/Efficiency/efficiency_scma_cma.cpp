@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <filesystem>
 
 #include "../../Modules/Basic/class_nullptr.hpp"
 #include "../../Modules/Basic/limits.hpp"
@@ -26,9 +27,6 @@ static const ft_size_t EFFICIENCY_MUTEX_OPERATIONS = 1000000;
 static const ft_size_t EFFICIENCY_TRANSITION_OPERATIONS = 128;
 static const ft_size_t EFFICIENCY_THREAD_LIFECYCLE_OPERATIONS = 128;
 static const ft_size_t EFFICIENCY_SAMPLE_COUNT = 10;
-static const char *EFFICIENCY_JSON_PATH = "Test/performance_benchmarks.json";
-static const char *EFFICIENCY_FAILED_JSON_PATH =
-    "Test/performance_benchmarks_failed.json";
 
 struct s_allocator_result
 {
@@ -953,8 +951,6 @@ static int32_t write_performance_json(
         * EFFICIENCY_ROUNDS;
     FILE *output;
 
-    (void)std::remove(EFFICIENCY_JSON_PATH);
-    (void)std::remove(EFFICIENCY_FAILED_JSON_PATH);
     output = std::fopen(path, "w");
     if (output == NULL)
     {
@@ -1002,7 +998,7 @@ static int32_t write_performance_json(
     return (0);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     s_allocator_result malloc_result;
     s_allocator_result cma_result;
@@ -1019,6 +1015,18 @@ int main(void)
     int32_t exit_code;
     ft_bool all_benchmarks_passed;
 
+    std::error_code directory_error;
+    std::filesystem::path log_directory = "build_logs";
+    if (argc > 0 && argv[0])
+        log_directory = std::filesystem::path(argv[0]).parent_path() / "build_logs";
+    std::filesystem::create_directories(log_directory, directory_error);
+    if (directory_error)
+    {
+        std::fprintf(stderr, "Cannot create benchmark output directory\n");
+        return (1);
+    }
+    const std::string report = (log_directory / "performance_benchmarks.json").string();
+    const std::string failed = (log_directory / "performance_benchmarks_failed.json").string();
     std::printf("[PERFORMANCE] Initializing SCMA\n");
     std::fflush(stdout);
     scma_initialization_result = scma_initialize(1024 * 1024);
@@ -1117,8 +1125,12 @@ int main(void)
         all_benchmarks_passed = FT_FALSE;
         exit_code = 1;
     }
-    if (write_performance_json(all_benchmarks_passed == FT_TRUE
-            ? EFFICIENCY_JSON_PATH : EFFICIENCY_FAILED_JSON_PATH,
+    const char *report_path = failed.c_str();
+    if (all_benchmarks_passed == FT_TRUE)
+        report_path = report.c_str();
+    (void)std::remove(report.c_str());
+    (void)std::remove(failed.c_str());
+    if (write_performance_json(report_path,
             all_benchmarks_passed, malloc_result, cma_result, scma_result,
             std_mutex_result, pt_mutex_result, pt_lock_tracking_result,
             std_recursive_mutex_result, pt_recursive_mutex_result,

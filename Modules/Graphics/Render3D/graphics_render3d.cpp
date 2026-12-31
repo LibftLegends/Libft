@@ -271,7 +271,9 @@ static void draw_triangle(const raster_target &target, raster_vertex first, rast
     {
         const int64_t cell_y = canvas_cell(row - viewport.y, canvas.height, viewport.height);
         const int64_t sample_y = cell_y * SUBPIXELS + SUBPIXELS / 2;
-        uint32_t *line = target.pixels + static_cast<int64_t>(row) * target.layout.surface.framebuffer.width;
+        uint32_t *line = target.pixels;
+        if (line)
+            line += static_cast<int64_t>(row) * target.layout.surface.framebuffer.width;
         double *depth_line = target.depth + cell_y * canvas.width;
         int32_t column = bounds.x;
 
@@ -305,7 +307,8 @@ static void draw_triangle(const raster_target &target, raster_vertex first, rast
                 if (depth_line[cell_x] <= 0.0 || depth < depth_line[cell_x])
                 {
                     depth_line[cell_x] = depth;
-                    line[column] = color;
+                    if (line)
+                        line[column] = color;
                 }
             }
             ++column;
@@ -315,27 +318,28 @@ static void draw_triangle(const raster_target &target, raster_vertex first, rast
     return ;
 }
 
-int32_t render3d_batch(ft_renderer &renderer, const ft_camera &camera, ft_depth_buffer depth,
+static int32_t raster_batch(raster_target &target, const ft_camera &camera,
     const ft_render_triangle *triangles, ft_size_t count) noexcept
 {
-    raster_target target;
-    int32_t status = get_target(renderer, depth, target, "render3d_batch");
-
-    if (status != FT_ERR_SUCCESS || count == 0U)
-        return (status);
-    if (triangles == nullptr)
+    if (!triangles && count)
         return (FT_ERR_INVALID_ARGUMENT);
     if (count > PTRDIFF_MAX / sizeof(ft_render_triangle))
         return (FT_ERR_OUT_OF_RANGE);
     ft_camera_view view;
 
-    status = camera_prepare(camera, target.layout.surface.canvas, view);
+    int32_t status = camera_prepare(camera, target.layout.surface.canvas, view);
     if (status != FT_ERR_SUCCESS)
         return (status);
     // Preflight the entire batch before modifying color or depth.
     uint32_t pass = 0U;
     while (pass < 2U)
     {
+        if (pass && !target.pixels)
+        {
+            const ft_render_size size = target.layout.surface.canvas;
+            std::fill_n(target.depth, static_cast<ft_size_t>(size.width)
+                * static_cast<ft_size_t>(size.height), 0.0);
+        }
         ft_size_t index = 0U;
 
         while (index < count)
@@ -359,4 +363,34 @@ int32_t render3d_batch(ft_renderer &renderer, const ft_camera &camera, ft_depth_
         ++pass;
     }
     return (FT_ERR_SUCCESS);
+}
+
+int32_t render3d_batch(ft_renderer &renderer, const ft_camera &camera, ft_depth_buffer depth,
+    const ft_render_triangle *triangles, ft_size_t count) noexcept
+{
+    raster_target target;
+    const int32_t status = get_target(renderer, depth, target, "render3d_batch");
+
+    if (status != FT_ERR_SUCCESS || count == 0U)
+        return (status);
+    return (raster_batch(target, camera, triangles, count));
+}
+
+int32_t render3d_depth(const ft_camera &camera, ft_render_size size, ft_depth_buffer depth,
+    const ft_render_triangle *triangles, ft_size_t count) noexcept
+{
+    if (!depth.values || size.width <= 0 || size.height <= 0)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (size.width > MAX_CANVAS || size.height > MAX_CANVAS
+        || depth.count > PTRDIFF_MAX / sizeof(double)
+        || depth.count / static_cast<ft_size_t>(size.width) < static_cast<ft_size_t>(size.height)
+        || count > PTRDIFF_MAX / sizeof(ft_render_triangle))
+        return (FT_ERR_OUT_OF_RANGE);
+    const uintptr_t input = reinterpret_cast<uintptr_t>(triangles);
+    const uintptr_t output = reinterpret_cast<uintptr_t>(depth.values);
+    if (count && ((input <= output && output - input < count * sizeof(ft_render_triangle))
+        || (input > output && input - output < depth.count * sizeof(double))))
+        return (FT_ERR_INVALID_ARGUMENT);
+    raster_target target = {{{size, size, size}, {0, 0, size.width, size.height}}, nullptr, depth.values};
+    return (raster_batch(target, camera, triangles, count));
 }
