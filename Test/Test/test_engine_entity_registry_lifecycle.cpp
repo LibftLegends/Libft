@@ -145,3 +145,23 @@ FT_TEST(test_engine_entity_registry_move_preserves_pending_and_invalidates_old_h
     FT_ASSERT_EQ(0U, first.size());
     return (1);
 }
+
+FT_TEST(test_engine_entity_registry_failed_and_moved_guards)
+{
+    ft_entity_registry source;
+    ft_entity_registry destination;
+
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, source.initialize(0U));
+    FT_ASSERT_EQ(1, check_entity_guards(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(1U));
+    const int32_t result = source.initialize(16U);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, cma_set_alloc_limit(0U));
+    FT_ASSERT_EQ(FT_ERR_NO_MEMORY, result);
+    FT_ASSERT_EQ(1, check_entity_guards(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(2U));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, destination.move(source));
+    FT_ASSERT_EQ(1, check_entity_guards(source));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, source.initialize(1U));
+    FT_ASSERT_EQ(0U, source.size());
+    return (1);
+}

@@ -51,7 +51,7 @@ alone does not close any column.
 | Development/Scenario | Pending | Pending | Pending | Pending |
 | Development/Replay | Pending | Pending | Pending | Pending |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
-| Engine/Entity | Pending | Pending | Pending | Pending |
+| Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
 | Engine/Event | Pending | Pending | Pending | Pending |
 | Engine/Simulation | Pending | Pending | Pending | Pending |
 | Engine/Transform | Pending | Pending | Pending | Pending |
@@ -116,3 +116,19 @@ verify tick commit order and that a rejected move during a callback leaves
 the source usable. An active destination now rejects replacement through
 destroy(), and move() propagates its exact status. Windows GCC coverage
 measured engine_core.cpp. The Ubuntu run used ASan and UBSan.
+
+### Engine/Entity
+
+[Registry tests](../Test/Test/test_engine_entity_registry_lifecycle.cpp)
+exercise all guarded methods after invalid initialization, denied allocation,
+move and destroy. [Generation tests](../Test/Test/test_engine_entity_registry_generation.cpp)
+use an isolated test-only counter to force a stale read, reserve the final
+generation and reject more creates without losing a pending removal.
+The [move matrix](../Test/Test/test_engine_entity_registry_move_states.cpp)
+checks fresh, destroyed, failed, empty, live and pending registries.
+
+Windows x64 GCC left two branches untaken. The UINT32_MAX capacity guard
+rejects inputs before the larger PTRDIFF_MAX byte limit can fire. The array
+placement expression also has a compiler-generated edge after the size
+and null checks. Retain the size guard for narrower targets. These counts
+do not establish 32-bit coverage. The Ubuntu run used ASan and UBSan.

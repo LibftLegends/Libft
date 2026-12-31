@@ -18,17 +18,31 @@ struct ft_entity_slot
     uint32_t live_index;
 };
 
-static uint64_t next_entity_generation() noexcept
-{
-    static std::atomic<uint64_t> counter{0U};
-    uint64_t previous = counter.load(std::memory_order_relaxed);
+#ifdef LIBFT_TEST_BUILD
+// Exercise exhaustion without rewinding the process-wide handle counter.
+thread_local std::atomic<uint64_t> *ft_entity_generation_for_test = nullptr;
+#endif
 
+static uint64_t reserve_generation(std::atomic<uint64_t> &counter, uint64_t previous) noexcept
+{
     while (previous != UINT64_MAX)
     {
         if (counter.compare_exchange_weak(previous, previous + 1U, std::memory_order_relaxed))
             return (previous + 1U);
     }
     return (0U);
+}
+
+static uint64_t next_entity_generation() noexcept
+{
+    static std::atomic<uint64_t> counter{0U};
+
+#ifdef LIBFT_TEST_BUILD
+    if (ft_entity_generation_for_test != nullptr)
+        // A stale zero snapshot forces compare_exchange to refresh its expected value.
+        return (reserve_generation(*ft_entity_generation_for_test, 0U));
+#endif
+    return (reserve_generation(counter, counter.load(std::memory_order_relaxed)));
 }
 
 ft_entity_registry::ft_entity_registry() noexcept
@@ -104,7 +118,7 @@ int32_t ft_entity_registry::move(ft_entity_registry &other) noexcept
             "uninitialised source");
     if (this == &other)
         return (FT_ERR_SUCCESS);
-    if (this->_visiting || other._visiting)
+    if (other._visiting)
         return (FT_ERR_INVALID_STATE);
     const int32_t status = this->destroy();
 
