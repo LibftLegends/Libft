@@ -12,7 +12,7 @@ selectors remain subject to the acceptance work below.
 | AI | Focused tests complete |
 | Graphics | Focused tests complete |
 | Voxel | Focused tests complete |
-| Multiplayer | Matchmaking |
+| Multiplayer | Focused tests complete |
 | Development | Profiler, Capture, Validation, Documentation |
 
 Section 3 makes a separate Input parent conditional on device handling
@@ -46,6 +46,7 @@ legacy tester at integration checkpoints. Keep results for platforms separate.
 | [Multiplayer/Replication](../Modules/Multiplayer/Replication/README.md) | 26 | Windows GCC and Ubuntu ASan/UBSan. 4,096 snapshots and every truncated full message. |
 | [Multiplayer/Synchronisation](../Modules/Multiplayer/Synchronisation/README.md) | 25 | Windows GCC and Ubuntu ASan/UBSan. 65,536 playback times, stale replies and tick overflow. |
 | [Multiplayer/Prediction](../Modules/Multiplayer/Prediction/README.md) | 23 | Windows GCC and Ubuntu ASan/UBSan. 4,096 corrections, gaps and mid-replay failure. |
+| [Multiplayer/Matchmaking](../Modules/Multiplayer/Matchmaking/README.md) | 24 | Windows GCC and Ubuntu ASan/UBSan. 46,080 queue permutations and invalid ticket recovery. |
 | [AI/Navigation](../Modules/AI/Navigation/README.md) | 46 | Windows GCC and Ubuntu ASan/UBSan. A* detour, 4,097 distance samples, lock failure and retry. |
 | [AI/Steering](../Modules/AI/Steering/README.md) | 45 | Windows GCC and Ubuntu ASan/UBSan. Acceleration limits, 4,097 arrival samples and redirected wall impacts. |
 | [AI/Perception](../Modules/AI/Perception/README.md) | 41 | Windows GCC and Ubuntu ASan/UBSan. 1,681 integer cone cases, visibility failures and retry. |

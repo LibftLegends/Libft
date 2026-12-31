@@ -884,6 +884,14 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_prediction.cpp build/features/Multiplayer/Prediction.a -pthread -lz -ldl -o build/multiplayer_prediction
           build/multiplayer_prediction
 
+      - name: Verify Multiplayer/Matchmaking public archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make -j4 Multiplayer/Matchmaking
+          g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_matchmaking.cpp build/features/Multiplayer/Matchmaking.a -pthread -lz -ldl -o build/multiplayer_matchmaking
+          build/multiplayer_matchmaking
+
       - name: Verify prefab spawning and the selected archive
         if: runner.os == 'Linux'
         shell: bash
