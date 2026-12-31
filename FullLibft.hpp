@@ -209,6 +209,7 @@
 #include "Modules/Memory/CMA/cma_internal.hpp"
 #include "Modules/Memory/SCMA/SCMA.hpp"
 #include "Modules/Memory/SCMA/scma_internal.hpp"
+#include "Modules/Multiplayer/Prediction/prediction.hpp"
 #include "Modules/Multiplayer/Replication/replication.hpp"
 #include "Modules/Multiplayer/Session/session.hpp"
 #include "Modules/Multiplayer/Synchronisation/synchronisation.hpp"

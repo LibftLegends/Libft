@@ -45,6 +45,7 @@ outside these selectors.
 | Multiplayer/Session | all 49 move pairs, guards, restart and release | capacity, stale handles, readiness and phases | allocator denial, registry errors and retry | 67 Windows and Ubuntu, 113/113 lines, 54/54 branches |
 | Multiplayer/Replication | reset, reuse, replay and resynchronization | byte order, high bits and field masks | stale ticks, missing baseline, length and capacity | 26 Windows and Ubuntu, 72/72 lines, 66/66 branches |
 | Multiplayer/Synchronisation | first sample, subsequent replies and reset | latency, delay, bracketing and hold | reordered input, clock overflow and retry | 25 Windows and Ubuntu, 42/42 lines, 42/42 branches |
+| Multiplayer/Prediction | history reset and in-place reconciliation | tick prefixes, idle input and high ticks | bad history, gaps and callback error rollback | 23 Windows and Ubuntu, 30/30 lines, 26/26 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -281,3 +282,9 @@ The tests also check prior output after errors and recovery by full snapshot.
 A [consumer](../Test/Reference/test_multiplayer_synchronisation.cpp) compared
 65,536 reconstructed playback times with clamped signed arithmetic on both
 platforms. These are deterministic clock inputs without live network traffic.
+
+### Multiplayer/Prediction
+
+A [consumer](../Test/Reference/test_multiplayer_prediction.cpp) verified 4,096
+replicated corrections against a closed-form result with up to 63 pending
+inputs. The test passes packets in memory without a live transport.
