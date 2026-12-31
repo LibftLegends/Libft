@@ -10,6 +10,7 @@ import unittest
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Development/Documentation/documentation.hpp",
     "Modules/Development/Validation/validation.hpp",
     "Modules/Development/Capture/capture.hpp",
     "Modules/Development/Profiler/profiler.hpp",

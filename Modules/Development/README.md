@@ -19,3 +19,5 @@ fresh simulation from C++ arrays or a bounded version 1 scenario file. Build wit
 [Capture](Capture/README.md) copies completed frames for headless comparisons and export.
 
 [Validation](Validation/README.md) checks versioned asset records, paths and dependencies before host file checks.
+
+[Documentation](Documentation/README.md) exposes indexed and named feature lookup from the build manifests.

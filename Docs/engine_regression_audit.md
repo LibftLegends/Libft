@@ -50,6 +50,7 @@ outside these selectors.
 | Development/Profiler | zeroed counters, interval reset and reuse | extrema, totals and budget equality | clock and task failures, reversed time and overflow | 19 Windows and Ubuntu, 32/32 lines, 34/34 branches |
 | Development/Capture | fresh, failed, moved and destroyed renderer, buffer reuse | completed frame, border pixels and layout | incomplete frame, bad capacity and retry | 14 Windows and Ubuntu, 15/15 lines, 8/8 branches |
 | Development/Validation | record and diagnostic reuse | first failing record, forward references and paths | cycles, duplicate IDs, missing assets and callback errors | 27 Windows and Ubuntu, 60/60 lines, 66/66 branches |
+| Development/Documentation | static string lifetime and output reuse | sorted enumeration, dependencies and search | bad names, invalid indices and stale generation | 19 Windows and Ubuntu, 21/21 lines, 12/12 branches |
 | AI/Navigation | value reuse and borrowed wall lifetimes | distance budget, arrival, shortcut and A* detour | endpoint locks, invalid vectors, sweep overflow and retry | 46 Windows and Ubuntu, 65/65 lines, 52/52 branches |
 | Engine/Core | Move matrix and invalid-state aborts | Tick budgets and callback order | Stop, reentry, overflow and retries | 105 passed on Windows and Ubuntu. GCC 97/97 lines, 42/42 branches. |
 | Engine/Entity | 36 moves, failed and moved guards, destructor balance | Identity, stale handles, slot reuse, commit and cancel | Generation exhaustion, allocation, visitor rollback | 47 passed on Windows and Ubuntu. GCC 189/189 lines, 82/84 branches. |
@@ -317,3 +318,9 @@ A [consumer](../Test/Reference/test_development_validation.cpp) used an
 independent iterative resolver over 625 dependency graphs. Validation
 checks lexical paths. Disk case and format verification belong to the
 host callback.
+
+### Development/Documentation
+
+A [consumer](../Test/Reference/test_development_documentation.cpp) verified
+all 96 selector entries on both platforms. [CLI checks](../Test/Reference/test_engine_catalog.py)
+compare names and fields to manifests and reject stale generated C++ data.
