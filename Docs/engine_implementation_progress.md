@@ -5,6 +5,37 @@ At `be244ab2`, 23 named features in section 3 lacked selectors. This inventory
 counts proposed capabilities, not the proof needed for release. Existing
 selectors remain subject to the acceptance work below.
 
+## Engine expansion batches
+
+1. World runtime. WorldTime, Origin, WorldPartition, Persistence, Scheduler, EntityStreaming and World are available as independent targets. The 14 new cases and 16 streaming cases passed standalone Windows GCC and Ubuntu ASan/UBSan checks. The independent [traversal benchmark](../Test/Reference/test_world_traversal.cpp) verified 100,000 ticks with 64 actors, nine slots and 10,000 scheduled actions in 37.787 ms on Ubuntu at -O2. This includes reference checks and excludes disk I/O, rendering and audio.
+
+The complete Ubuntu tester passed 29,242/29,242 from Test after fixing the case of two CMA includes. Run there to resolve fixtures.
+
+2. AI. Memory, Relationships, Needs, Schedule, Utility, Communication, Group, Navigation2D and WorldSimulation passed 18 focused Windows and Ubuntu sanitizer tests. [Independent route checks](../Test/Reference/test_ai_platform_routes.cpp) compared 64,000 first hops and route costs against all-pairs distances in 21.826 ms on Ubuntu at -O2.
+
+The Ubuntu suite passed 29,260/29,260 after adding AI.
+
+3. Gameplay. Interaction, Consequences, Faction, WorldEvent, Spawn, Survival, Ability, Discovery and SaveMigration passed 18 focused Windows and Ubuntu sanitizer checks. [Elapsed survival checks](../Test/Reference/test_survival_elapsed.cpp) compared 100,000 intervals to 4,950,000 individual updates in 34.066 ms including both paths.
+
+The Ubuntu suite passed 29,278/29,278 after adding gameplay.
+
+4. Background assets, detail selection, sprite visibility and batching, lighting, skeletal animation, particles and debug geometry passed 16 focused Windows and Ubuntu sanitizer tests. [Batch reference](../Test/Reference/test_visible_batches.cpp) checked 10,000 frames in 30.827 ms on Ubuntu. Each frame culled half of 1,024 sprites and emitted eight ordered groups. The measurement excludes GPU submission.
+
+The Ubuntu suite passed 29,294/29,294 after Batch 4.
+
+5. Continuous collision, platform connectivity, rope constraints, buoyancy, breakable terrain, contact materials, climate and weather passed 16 focused Windows and Ubuntu sanitizer checks. The [moving contact benchmark](../Test/Reference/test_moving_contacts.cpp) verified 100,100 cases including receding walls in 2.353 ms.
+
+Ubuntu passed 29,310/29,310 through Batch 5 and 29,320/29,320 through Batch 6.
+
+6. Occlusion, ambience, adaptive music, streaming PCM and surface cues passed ten Windows and Ubuntu sanitizer checks. [Decode and blend](../Test/Reference/test_audio_decode_blocks.cpp) processed 5,120,000 stereo frames in 36.065 ms without opening an audio device.
+7. Mesh validation, projection, deferred light validation and depth reconstruction passed five Windows and Ubuntu sanitizer cases. The [hidden GPGR scene check](../Test/Reference/test_gpgr_scene.cpp) ran 2,048 frames at 128 by 128 on Intel Raptor Lake mobile graphics (258.85 ms), RTX 4080 Laptop (448.59 ms) and Ubuntu software GL (18,849.74 ms). First-run shader costs and synchronization affect these results. The Windows check linked existing Minecraft Libft test dependencies with the new graphics and GPGR sources. No visible fullscreen check was performed.
+
+Ubuntu passed 29,325/29,325 after the GPU changes.
+
+8. Development tools. HotReload, WorldInspector, PerformanceBudget, ScenarioBuilder, Headless, Regression and AssetValidation passed 14 focused Windows and Ubuntu sanitizer tests. [Hot reload churn](../Test/Reference/test_hot_reload_churn.cpp) balanced two million allocations and releases with ASan leak checks. All 14 Ubuntu project tests passed, including relocated graphical and headless kits and compilation of imported CSV and WAV data. The [silent device probe](../Test/Reference/test_audio_hardware_silent.cpp) drained three 4,096-frame cycles on Windows.
+
+The complete Ubuntu tester passed 29,339/29,339 from Test. Focused Windows checks are separate. The branch adds 53 selectors for a total of 168. Physical controller, visible fullscreen and two-machine multiplayer checks remain manual.
+
 ## World streaming
 
 Engine/Streaming supports bounded region windows, prediction, background work, dirty eviction and distance-based simulation. The 16 focused Windows cases include 600 moving windows checked against an independent model and a real worker completing a stale request. Full-suite and Linux results remain unverified.
@@ -159,21 +190,9 @@ feature archives on Windows and Ubuntu, performed a room change and
 respawn and checked pixels during 169 jumps on each platform.
 These separate programs are excluded from the registered counts.
 
-## Next library work
+## Further library work
 
-All nine Engine submodules have implementations. The following extensions
-can stay optional so a game can keep using the software renderer and pick
-only the features it needs.
-
-| Submodule | Follow-up |
-| --- | --- |
-| Graphics/Mesh | Let the backend retain a validated indexed mesh across frames. Cover refresh failures, move, destroy and retry. |
-| Graphics/Render3D | Add a GPU path for opaque triangles. Match the CPU camera, clipping and nearest-depth behavior. |
-| Backends/GPGR | Allocate the depth attachment only for 3D work. Replace color and depth together on resize. Preserve the old target on failure and restore 2D state before sprites. |
-| Graphics/Shadow | Retain a light-space depth texture on the GPU. Use the existing CPU projection as a reference for bias, filtering and coverage. |
-| Graphics/Lighting | Reconstruct the receiver from GPU depth and apply each light's visibility without a CPU mask upload. Benchmark the same scene and filter sizes on both paths. |
-| Development/Project | Expand import beyond static sprites as consumers require it. Bring the separate scenario and replay commands into the optional CLI. |
-| Development/Documentation | Review individual method contracts and examples against the public headers. |
+The GPU backend now supports retained indexed geometry and single-light deferred rendering. Further work includes comparing filtered CPU and GPU shadows over more camera angles, multi-light accumulation, and adding scenario and replay commands to the optional project CLI.
 
 Hardware validation also covers Engine/Input with Input/Keyboard, Mouse,
 Controller and Touch, and Audio/Device, Mixer and WavStream. Cross-host
@@ -188,8 +207,8 @@ These checks are separate from implementing the features above.
   GPU canvas. Graphics/Shader supports CPU callbacks and GLSL sources for GPGR.
 - Measure multiplayer across hosts under sustained loss and jitter.
   The race example runs in memory and Session supports up to 64 players.
-- Verify kit relocation across supported toolchains, expand asset import
-  beyond static images and finish reviewed per-method documentation.
+- Verify kit relocation across supported toolchains, extend asset import
+  beyond sprites, PCM and tile layers and finish reviewed per-method documentation.
 - Run hosted platform jobs, including supported macOS checks. Verify the
   consuming Minecraft builds before changing its pinned revision.
 - Run the independent human and fresh-agent exercises in the

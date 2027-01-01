@@ -1,6 +1,6 @@
 Game_TARGET := Game.a
 Game_DEBUG_TARGET := Game_debug.a
-Game_FEATURES := Game/Inventory Game/Crafting Game/Equipment Game/Economy Game/Combat Game/Skill Game/Effect Game/Quest Game/Dialogue Game/Achievement Game/Progression Game/Character Game/Event Game/Save Game/Terrain Game/World Game/Session Game/Combat2D Game/Projectile Game/Feedback Game/Level Game/Checkpoint
+Game_FEATURES := Game/Inventory Game/Crafting Game/Equipment Game/Economy Game/Combat Game/Skill Game/Effect Game/Quest Game/Dialogue Game/Achievement Game/Progression Game/Character Game/Event Game/Save Game/Terrain Game/World Game/Session Game/Combat2D Game/Projectile Game/Feedback Game/Level Game/Checkpoint Game/Interaction Game/Consequences Game/Faction Game/WorldEvent Game/Spawn Game/Survival Game/Ability Game/Discovery Game/SaveMigration
 
 Game/Inventory_TESTS := test_game_inventory,test_game_item,test_inventory_
 Game/Inventory_SOURCES := game_inventory.cpp game_inventory_item.cpp
@@ -107,6 +107,43 @@ Game/Checkpoint_TESTS := test_game_checkpoint_
 Game/Checkpoint_DEPENDS := Game/Level Physics/Platformer
 Game/Checkpoint_SOURCES := game_checkpoint.cpp
 Game/Checkpoint_HEADERS := checkpoint.hpp
+
+Game/Interaction_TESTS := test_game_interaction_
+Game/Interaction_SOURCES := game_interaction.cpp
+Game/Interaction_HEADERS := interaction.hpp
+
+Game/Consequences_TESTS := test_game_consequences_
+Game/Consequences_SOURCES := game_consequences.cpp
+Game/Consequences_HEADERS := consequences.hpp
+
+Game/Faction_TESTS := test_game_faction_
+Game/Faction_SOURCES := game_faction.cpp
+Game/Faction_HEADERS := faction.hpp
+
+Game/WorldEvent_TESTS := test_game_world_event_
+Game/WorldEvent_SOURCES := game_world_event.cpp
+Game/WorldEvent_HEADERS := world_event.hpp
+
+Game/Spawn_TESTS := test_game_spawn_
+Game/Spawn_SOURCES := game_spawn.cpp
+Game/Spawn_HEADERS := spawn.hpp
+
+Game/Survival_TESTS := test_game_survival_
+Game/Survival_DEPENDS := AI/Needs
+Game/Survival_SOURCES := game_survival.cpp
+Game/Survival_HEADERS := survival.hpp
+
+Game/Ability_TESTS := test_game_ability_
+Game/Ability_SOURCES := game_ability.cpp
+Game/Ability_HEADERS := ability.hpp
+
+Game/Discovery_TESTS := test_game_discovery_
+Game/Discovery_SOURCES := game_discovery.cpp
+Game/Discovery_HEADERS := discovery.hpp
+
+Game/SaveMigration_TESTS := test_game_save_migration_
+Game/SaveMigration_SOURCES := game_save_migration.cpp
+Game/SaveMigration_HEADERS := save_migration.hpp
 
 Game_SOURCES := $(foreach group,$(Game_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 

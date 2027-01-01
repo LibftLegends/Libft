@@ -1,5 +1,7 @@
 # Graphics/Mesh
 
+[GPU support](upload.hpp) — mesh_validate_upload checks triangle grouping, indices and float conversion bounds before GPGR changes any retained buffers.
+
 [mesh_expand](mesh.hpp) transforms indexed geometry into the triangles
 accepted by [render3d_batch](../Render3D/render3d.hpp). Pass the world
 matrix from the transform tree and one color. Every three indices produce

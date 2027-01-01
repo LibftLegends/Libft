@@ -31,7 +31,7 @@ ft_bool complete = FT_FALSE;
 int32_t status = stream_step(pool, &window, 3, complete);
 ```
 
-Call `stream_step` on one owner thread each update. It reconciles the
+Use `stream_validate_target` to check a window and pool without changing any slot. Call `stream_step` on one owner thread each update. It reconciles the
 latest target, drops obsolete requests, evicts excess regions, then requests
 the center, core and predicted fringe in that order. Overlap stays resident.
 A budget unit permits one load request, save or unload. Polling, scanning

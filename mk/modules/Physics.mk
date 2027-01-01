@@ -1,6 +1,6 @@
 Physics_TARGET := Physics.a
 Physics_DEBUG_TARGET := Physics_debug.a
-Physics_FEATURES := Physics/Collision Physics/Character Physics/Raycast Physics/RigidBody Physics/SpatialPartition Physics/Constraint Physics/World Physics/Trigger Physics/TileCollision Physics/Platformer
+Physics_FEATURES := Physics/Collision Physics/Character Physics/Raycast Physics/RigidBody Physics/SpatialPartition Physics/Constraint Physics/World Physics/Trigger Physics/TileCollision Physics/Platformer Physics/ContinuousCollision Physics/PlatformNavigation Physics/Rope Physics/Fluid Physics/Destruction Physics/Material
 
 Physics/Collision_TESTS := test_physics_collision_
 Physics/Collision_SOURCES := physics_collision.cpp
@@ -50,6 +50,33 @@ Physics/Platformer_TESTS := test_physics_platformer_
 Physics/Platformer_DEPENDS := Physics/TileCollision
 Physics/Platformer_SOURCES := physics_platformer.cpp
 Physics/Platformer_HEADERS := platformer.hpp
+
+Physics/ContinuousCollision_TESTS := test_physics_continuous_collision_
+Physics/ContinuousCollision_DEPENDS := Physics/TileCollision
+Physics/ContinuousCollision_SOURCES := physics_continuous_collision.cpp
+Physics/ContinuousCollision_HEADERS := continuous_collision.hpp
+
+Physics/PlatformNavigation_TESTS := test_physics_platform_navigation_
+Physics/PlatformNavigation_DEPENDS := Physics/TileCollision
+Physics/PlatformNavigation_SOURCES := physics_platform_navigation.cpp
+Physics/PlatformNavigation_HEADERS := platform_navigation.hpp
+
+Physics/Rope_TESTS := test_physics_rope_
+Physics/Rope_SOURCES := physics_rope.cpp
+Physics/Rope_HEADERS := rope.hpp
+
+Physics/Fluid_TESTS := test_physics_fluid_
+Physics/Fluid_DEPENDS := Physics/TileCollision
+Physics/Fluid_SOURCES := physics_fluid.cpp
+Physics/Fluid_HEADERS := fluid.hpp
+
+Physics/Destruction_TESTS := test_physics_destruction_
+Physics/Destruction_SOURCES := physics_destruction.cpp
+Physics/Destruction_HEADERS := destruction.hpp
+
+Physics/Material_TESTS := test_physics_material_
+Physics/Material_SOURCES := physics_material.cpp
+Physics/Material_HEADERS := material.hpp
 
 Physics_SOURCES := $(foreach group,$(Physics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Physics_HEADERS := $(foreach group,$(Physics_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

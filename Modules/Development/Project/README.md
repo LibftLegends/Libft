@@ -1,11 +1,15 @@
 # Development/Project
 
+Build `make Development/Headless` and use `python -B Modules/Development/Project/project.py new path --headless` for a deterministic four-tick starter. Run `python -B project.py check` inside it. The default starter still uses the GPU canvas.
+
+Both starters support `python -B project.py tiles layer.csv --name ground` for a rectangular grid of unsigned 16-bit tile IDs and `python -B project.py pcm effect.wav --name step` for PCM16 audio. The resulting headers contain dimensions or frame count and rate. Mono is expanded to stereo. Input limits are 8 MiB and 1,048,576 cells or frames. Existing assets are preserved.
+
 Create a standalone C++17 game from the Libft checkout. Build the public
 kit archives for the target platform first. On Windows use MinGW and GNU
 Make in a shell with the project's Unix tools available.
 
 ```sh
-make -j4 visual-tester Graphics/RenderTarget
+make -j4 visual-tester Graphics/RenderTarget Development/Headless
 python -B Modules/Development/Project/project.py new "build/My Game"
 cd "build/My Game"
 python -B project.py check

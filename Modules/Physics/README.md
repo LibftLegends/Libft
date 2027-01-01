@@ -7,6 +7,13 @@ use either feature without a renderer or a simulation clock. For planar
 motion keep one component fixed and give the bodies overlapping thickness
 along that axis.
 
+- [Physics/ContinuousCollision](ContinuousCollision/README.md) — sweep_tiles returns the earliest ft_sweep_hit for a moving box against solid rectangles and translating platforms.
+- [Physics/PlatformNavigation](PlatformNavigation/README.md) — platform_connections builds candidate ft_platform_connection edges from top surfaces, ladder rectangles and ft_platform_limits in positive-down coordinates.
+- [Physics/Rope](Rope/README.md) — rope_step advances a chain of ft_rope_node positions one fixed tick with Verlet integration.
+- [Physics/Fluid](Fluid/README.md) — fluid_step computes submerged area against an ft_fluid rectangle, blends velocity toward the current by drag and applies upward lift per fixed tick.
+- [Physics/Destruction](Destruction/README.md) — damage_terrain reduces durability of an ft_breakable.
+- [Physics/Material](Material/README.md) — material_response takes normal and tangential contact velocities.
+
 ## Moving a character
 
 ```cpp

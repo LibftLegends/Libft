@@ -7,6 +7,14 @@
 - `ft_gpu_window` - Abstract window interface for creating a GL-capable window, polling events, swapping buffers, and reading input state.
 - `ft_gpu_shader` - Lifecycle shader wrapper for compiling, binding, querying uniforms, moving ownership, and releasing a linked GL program.
 
+## Retained 3D rendering
+
+Use [gpu_scene.hpp](gpu_scene.hpp) on the current GL context. Start with zeroed ft_gpu_geometry and ft_gpu_surface records. Keep one owner and never copy live handles. Initialize two ft_gpu_shader objects with gpgr_geometry_source and gpgr_deferred_source. Call gpgr_upload_geometry once per indexed mesh revision. World coordinates should be local to the camera origin. gpgr_resize_surface allocates color and depth together. Refresh and resize preserve old resources on failure. Unbind resources before replacement.
+
+Call gpgr_clear_surface and gpgr_draw_geometry for opaque geometry, once from the scene camera and again from the light camera into a separate shadow surface. Submit the same light camera to gpgr_illuminate with an independent output surface. It reconstructs positions and visible face normals from fragment depth and filters the light depth texture on the GPU. Use a bias in world units and a filter radius of zero through eight texels. One pass resolves one directional light. Read target.color using OpenGL bottom-left coordinates. The host owns compositing between passes.
+
+The API restores viewport, depth test and write masks, blend, culling, scissor, framebuffer, vertex array, program and texture bindings it changes. Use default depth range and polygon fill. Release surfaces and geometry with gpgr_release_surface and gpgr_release_geometry before destroying the GL context. Both accept empty records. See the [hidden integration test](../../../Test/Reference/test_gpgr_scene.cpp).
+
 ## Public API
 
 - `ft_gpu_window::create()` - Allocates the platform-specific window implementation.

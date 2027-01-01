@@ -245,6 +245,22 @@ static int32_t fill_box(ft_region_pool &pool, const stream_box &box,
     return (FT_ERR_SUCCESS);
 }
 
+int32_t stream_validate_target(const ft_region_pool &pool,
+    const ft_region_window *target) noexcept
+{
+    if (!pool.slots || !pool.capacity || !pool.provider.load || !pool.provider.unload)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (!target)
+        return (FT_ERR_SUCCESS);
+    stream_box wanted{};
+    int32_t status = measure(*target, wanted);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    if (wanted.count > pool.capacity)
+        return (FT_ERR_FULL);
+    return (FT_ERR_SUCCESS);
+}
+
 int32_t stream_step(ft_region_pool &pool, const ft_region_window *target,
     ft_size_t budget, ft_bool &complete) noexcept
 {

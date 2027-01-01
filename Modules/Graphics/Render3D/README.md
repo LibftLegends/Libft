@@ -1,5 +1,7 @@
 # Graphics/Render3D
 
+[GPU support](projection.hpp) — render3d_projection converts a validated camera to a column-major ft_clip_matrix for the GPGR hardware path. Use the same dimensions for the render target.
+
 [Render3D](render3d.hpp) adds opaque triangles to an open
 [Renderer](../Renderer/README.md) frame. It shares the canvas, viewport,
 resize handling, frame capture and presenter with sprites and UI.

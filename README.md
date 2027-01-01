@@ -141,6 +141,69 @@ versioned defaults and field overrides. See the [patrol example](Examples/engine
 to subscribers. The [door example](Examples/engine_event/main.cpp) connects
 two systems to the same pickup. Run `make test-Engine-Event`.
 
+- [Engine/WorldTime](Modules/Engine/WorldTime/README.md) — Advance a caller-owned ft_world_clock with world_advance.
+- [Engine/Origin](Modules/Engine/Origin/README.md) — Store absolute positions in ft_world_point in integer subunits.
+- [Engine/WorldPartition](Modules/Engine/WorldPartition/README.md) — ft_partition defines cell size, load radius, lookahead ticks and maximum lead.
+- [Engine/Persistence](Modules/Engine/Persistence/README.md) — Give ft_world_journal a caller-owned ft_world_edit array and count zero.
+- [Engine/Scheduler](Modules/Engine/Scheduler/README.md) — Give ft_task_queue zero-initialized ft_scheduled_task slots.
+- [Engine/EntityStreaming](Modules/Engine/EntityStreaming/README.md) — Give ft_actor_set a fixed roster of ft_world_actor records with unique nonzero IDs and game callbacks.
+- [Engine/World](Modules/Engine/World/README.md) — ft_world_runtime borrows one region pool, journal, actor set, task queue and clock.
+
+- [AI/Memory](Modules/AI/Memory/README.md) — Give each observer a zeroed ft_ai_memory array through ft_ai_memories.
+- [AI/Relationships](Modules/AI/Relationships/README.md) — Give each observer a zeroed ft_ai_bond array.
+- [AI/Needs](Modules/AI/Needs/README.md) — ft_ai_needs describes hunger, fatigue, danger and exposure from zero to 1000.
+- [AI/Schedule](Modules/AI/Schedule/README.md) — ai_routine_at selects the highest priority active ft_ai_routine for a recurring period.
+- [AI/Utility](Modules/AI/Utility/README.md) — ai_prioritize scores each available ft_ai_option by adding base to the weighted sum of four needs.
+- [AI/Group](Modules/AI/Group/README.md) — ai_formation selects the highest leadership among available ft_ai_member records.
+- [AI/Navigation2D](Modules/AI/Navigation2D/README.md) — ai_platform_route searches directed ft_platform_link edges by travel ticks.
+- [AI/WorldSimulation](Modules/AI/WorldSimulation/README.md) — ai_population_step applies signed growth to each distant ft_population over a coarse interval.
+- [AI/Communication](Modules/AI/Communication/README.md) — ai_broadcast shares a sighting with ft_ai_listener records within a circular range.
+
+- [Game/Interaction](Modules/Game/Interaction/README.md) — game_interaction filters ft_interaction offers by inclusive reach, required context bits and forbidden bits.
+- [Game/Consequences](Modules/Game/Consequences/README.md) — game_apply_choice evaluates ft_consequence rules matching an action in table order.
+- [Game/Faction](Modules/Game/Faction/README.md) — Use one ft_faction_link per directed pair.
+- [Game/WorldEvent](Modules/Game/WorldEvent/README.md) — Poll game_trigger with world flags and time.
+- [Game/Spawn](Modules/Game/Spawn/README.md) — ft_spawn_site limits concurrent residents.
+- [Game/Survival](Modules/Game/Survival/README.md) — game_survive updates ft_survivor needs using AI/Needs.
+- [Game/Ability](Modules/Game/Ability/README.md) — game_unlock spends points only once after checking required and forbidden story flags.
+- [Game/Discovery](Modules/Game/Discovery/README.md) — ft_exploration uses a zeroed row-major bit map.
+- [Game/SaveMigration](Modules/Game/SaveMigration/README.md) — game_migrate copies ft_save_buffer into disjoint scratch storage.
+
+- [Engine/ResourceStreaming](Modules/Engine/ResourceStreaming/README.md) — Use one stationary ft_asset_request per in-flight asset.
+- [Engine/LOD](Modules/Engine/LOD/README.md) — Pass a near-to-far array of ft_detail_band and a per-object level initially SIZE_MAX.
+
+- [Graphics/Culling](Modules/Graphics/Culling/README.md) — cull_visible tests a sprite or chunk against a positive ft_render_rect viewport.
+- [Graphics/Batching](Modules/Graphics/Batching/README.md) — batch_visible culls ft_batch_item bounds and merges consecutive visible instances sharing an atlas.
+- [Graphics/Lighting2D](Modules/Graphics/Lighting2D/README.md) — light_sample accumulates movable ft_point_light sources over ambient darkness.
+- [Graphics/Animation2D](Modules/Graphics/Animation2D/README.md) — blend_skeleton interpolates local ft_bone_pose translations and shortest-angle rotations, then composes parent transforms.
+- [Graphics/Particle2D](Modules/Graphics/Particle2D/README.md) — emit_sparks copies an ft_spark prototype into an ft_emitter using deterministic signed velocity spread.
+- [Graphics/DebugDraw](Modules/Graphics/DebugDraw/README.md) — Append colored ft_debug_line segments to an ft_debug_lines buffer with debug_path for routes or debug_bounds for collision and streaming boxes.
+
+- [Physics/ContinuousCollision](Modules/Physics/ContinuousCollision/README.md) — sweep_tiles returns the earliest ft_sweep_hit for a moving box against solid rectangles and translating platforms.
+- [Physics/PlatformNavigation](Modules/Physics/PlatformNavigation/README.md) — platform_connections builds candidate ft_platform_connection edges from top surfaces, ladder rectangles and ft_platform_limits in positive-down coordinates.
+- [Physics/Rope](Modules/Physics/Rope/README.md) — rope_step advances a chain of ft_rope_node positions one fixed tick with Verlet integration.
+- [Physics/Fluid](Modules/Physics/Fluid/README.md) — fluid_step computes submerged area against an ft_fluid rectangle, blends velocity toward the current by drag and applies upward lift per fixed tick.
+- [Physics/Destruction](Modules/Physics/Destruction/README.md) — damage_terrain reduces durability of an ft_breakable.
+- [Physics/Material](Modules/Physics/Material/README.md) — material_response takes normal and tangential contact velocities.
+
+- [Engine/Environment](Modules/Engine/Environment/README.md) — climate_transition interpolates two ft_climate samples.
+
+- [Graphics/Weather](Modules/Graphics/Weather/README.md) — weather_layer converts local climate into an ft_weather_layer for a rain or snow emitter and a fog overlay.
+
+- [Audio/Occlusion](Modules/Audio/Occlusion/README.md) — audio_occlusion multiplies gain by transmission in thousandths for each ft_sound_wall segment crossed between source and listener.
+- [Audio/Ambience](Modules/Audio/Ambience/README.md) — audio_ambience updates independent ft_ambient_layer gains in thousandths per tick according to environment flags.
+- [Audio/AdaptiveMusic](Modules/Audio/AdaptiveMusic/README.md) — audio_transition retargets an ft_track_blend from its current mix toward 0 for the first track or 65536 for the second.
+- [Audio/Streaming](Modules/Audio/Streaming/README.md) — Use audio_read_pcm as an ft_music_source reader over ft_raw_audio mono or stereo unsigned 8-bit, big-endian signed 16-bit or little-endian signed 24-bit samples.
+- [Audio/Surface](Modules/Audio/Surface/README.md) — audio_surface chooses a sound ID for a material and event from ft_surface_cue records.
+
+- [Development/HotReload](Modules/Development/HotReload/README.md) — Start ft_live_asset with a provider, nonzero ID, null payload and zero revision.
+- [Development/WorldInspector](Modules/Development/WorldInspector/README.md) — Call inspect_world from the owner thread to snapshot counts in ft_world_report without touching in-flight payloads.
+- [Development/PerformanceBudget](Modules/Development/PerformanceBudget/README.md) — check_budget compares ft_frame_cost measurements with inclusive limits.
+- [Development/ScenarioBuilder](Modules/Development/ScenarioBuilder/README.md) — Start an ft_scenario_builder with empty action storage and a fixed duration.
+- [Development/Headless](Modules/Development/Headless/README.md) — headless_advance turns held-action masks into fixed simulation ticks without a display or clock.
+- [Development/Regression](Modules/Development/Regression/README.md) — compare_frame compares game digests and packed pixels.
+- [Development/AssetValidation](Modules/Development/AssetValidation/README.md) — validate_asset_content validates IDs, paths and dependencies before opening assets.
+
 [Engine/Streaming](Modules/Engine/Streaming/README.md) loads bounded windows of world data, predicts travel and schedules distant simulation. Build with `make Engine/Streaming` and test with `make test-Engine-Streaming`.
 
 [Engine/Scene](Modules/Engine/Scene/README.md) commits scene changes at a game-defined

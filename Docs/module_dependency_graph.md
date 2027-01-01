@@ -11,6 +11,71 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 
 The Engine/Streaming feature uses Core/Errno. The host supplies payload storage and worker scheduling.
 
+- Engine/WorldTime uses Core/Errno.
+- Engine/Origin uses Core/Errno and Engine/Streaming.
+- Engine/WorldPartition uses Core/Errno and Engine/Streaming.
+- Engine/Persistence uses Core/Errno.
+- Engine/Scheduler uses Core/Errno.
+- Engine/EntityStreaming uses Core/Errno and Engine/Streaming, Engine/Persistence.
+- Engine/World uses Core/Errno and Engine/EntityStreaming, Engine/WorldPartition, Engine/WorldTime, Engine/Scheduler.
+
+- AI/Memory uses Core/Errno.
+- AI/Relationships uses Core/Errno.
+- AI/Needs uses Core/Errno.
+- AI/Schedule uses Core/Errno.
+- AI/Utility uses Core/Errno and AI/Needs, AI/Decision.
+- AI/Group uses Core/Errno.
+- AI/Navigation2D uses Core/Errno.
+- AI/WorldSimulation uses Core/Errno.
+- AI/Communication uses Core/Errno and AI/Memory.
+
+- Game/Interaction uses Core/Errno.
+- Game/Consequences uses Core/Errno.
+- Game/Faction uses Core/Errno.
+- Game/WorldEvent uses Core/Errno.
+- Game/Spawn uses Core/Errno.
+- Game/Survival uses Core/Errno and AI/Needs.
+- Game/Ability uses Core/Errno.
+- Game/Discovery uses Core/Errno.
+- Game/SaveMigration uses Core/Errno.
+
+- Engine/ResourceStreaming uses Core/Errno and Engine/Resource.
+- Engine/LOD uses Core/Errno.
+
+- Graphics/Culling uses Core/Errno and Graphics/Renderer.
+- Graphics/Batching uses Core/Errno and Graphics/Culling, Graphics/Render2D.
+- Graphics/Lighting2D uses Core/Errno and Graphics/Renderer.
+- Graphics/Animation2D uses Core/Errno.
+- Graphics/Particle2D uses Core/Errno and Graphics/Renderer.
+- Graphics/DebugDraw uses Core/Errno and Graphics/Renderer.
+
+- Physics/ContinuousCollision uses Core/Errno and Physics/TileCollision.
+- Physics/PlatformNavigation uses Core/Errno and Physics/TileCollision.
+- Physics/Rope uses Core/Errno.
+- Physics/Fluid uses Core/Errno and Physics/TileCollision.
+- Physics/Destruction uses Core/Errno.
+- Physics/Material uses Core/Errno.
+
+- Engine/Environment uses Core/Errno.
+
+- Graphics/Weather uses Core/Errno and Engine/Environment, Graphics/Particle2D.
+
+- Audio/Occlusion uses Core/Errno.
+- Audio/Ambience uses Core/Errno.
+- Audio/AdaptiveMusic uses Core/Errno.
+- Audio/Streaming uses Core/Errno and Audio/Music.
+- Audio/Surface uses Core/Errno.
+
+GPGR uses Graphics/Mesh, Graphics/Render3D, Graphics/Lighting and Graphics/Shadow for retained 3D surfaces.
+
+- Development/HotReload uses Core/Errno and Engine/Resource.
+- Development/WorldInspector uses Core/Errno and Engine/EntityStreaming.
+- Development/PerformanceBudget uses Core/Errno.
+- Development/ScenarioBuilder uses Core/Errno and Development/Scenario.
+- Development/Headless uses Core/Errno and Engine/Simulation.
+- Development/Regression uses Core/Errno.
+- Development/AssetValidation uses Core/Errno and Development/Validation.
+
 ## Direct dependencies
 
 | Module | Direct dependencies |

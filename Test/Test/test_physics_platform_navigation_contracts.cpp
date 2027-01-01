@@ -1,0 +1,32 @@
+#include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
+#include "../../Modules/Physics/PlatformNavigation/platform_navigation.hpp"
+
+FT_TEST(test_physics_platform_navigation_ladder)
+{
+    ft_box2d surfaces[2] = {{0,0,10,1},{0,10,10,1}};
+    ft_box2d ladder{3,0,1,10};
+    ft_platform_connection edges[2]{};
+    ft_size_t count = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platform_connections(surfaces,2,&ladder,1,{0,4,3,12,10},edges,2,count));
+    FT_ASSERT_EQ(2U, count);
+    FT_ASSERT_EQ(4U, edges[1].action);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platform_connections(surfaces,2,nullptr,0,{0,4,3,12,10},edges,2,count));
+    FT_ASSERT_EQ(1U, count);
+    FT_ASSERT_EQ(8U, edges[0].action);
+    return (1);
+}
+
+FT_TEST(test_physics_platform_navigation_gap)
+{
+    ft_box2d surfaces[2] = {{0,0,10,1},{13,0,10,1}};
+    ft_platform_connection edges[2]{};
+    ft_size_t count = 9;
+    FT_ASSERT_EQ(FT_ERR_FULL, platform_connections(surfaces,2,nullptr,0,{0,3,1,1,0},edges,1,count));
+    FT_ASSERT_EQ(9U, count);
+    FT_ASSERT_EQ(0U, edges[0].action);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platform_connections(surfaces,2,nullptr,0,{0,3,1,1,0},edges,2,count));
+    FT_ASSERT_EQ(2U, edges[0].action);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platform_connections(surfaces,2,nullptr,0,{3,3,1,1,0},edges,2,count));
+    FT_ASSERT_EQ(1U, edges[0].action);
+    return (1);
+}

@@ -703,7 +703,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          make -j4 visual-tester Graphics/RenderTarget
+          make -j4 visual-tester Graphics/RenderTarget Development/Headless
           /usr/bin/python3 -B Test/Reference/test_development_project.py
 
       - name: Verify sprite animation and the selected archive

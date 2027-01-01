@@ -29,6 +29,12 @@ platform audio callback. Build with `make Audio/Device` and run `make test-Audio
 The mixer is independent of the platform sound device. A game can render
 buffers offline or hand them to its playback backend.
 
+- [Audio/Occlusion](Occlusion/README.md) — audio_occlusion multiplies gain by transmission in thousandths for each ft_sound_wall segment crossed between source and listener.
+- [Audio/Ambience](Ambience/README.md) — audio_ambience updates independent ft_ambient_layer gains in thousandths per tick according to environment flags.
+- [Audio/AdaptiveMusic](AdaptiveMusic/README.md) — audio_transition retargets an ft_track_blend from its current mix toward 0 for the first track or 65536 for the second.
+- [Audio/Streaming](Streaming/README.md) — Use audio_read_pcm as an ft_music_source reader over ft_raw_audio mono or stereo unsigned 8-bit, big-endian signed 16-bit or little-endian signed 24-bit samples.
+- [Audio/Surface](Surface/README.md) — audio_surface chooses a sound ID for a material and event from ft_surface_cue records.
+
 ## Reproduce the focused memory checks
 
 From the repository root on Linux, use the same test configuration as the

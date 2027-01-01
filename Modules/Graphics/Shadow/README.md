@@ -1,5 +1,7 @@
 # Graphics/Shadow
 
+[GPU support](depth_pass.hpp) — shadow_depth_parameters converts a camera to ft_shadow_depth coefficients. Multiply normalized depth by scale and add offset. Take the reciprocal for perspective.
+
 [shadow_visibility](shadow.hpp) compares a point projected from a light
 camera against its Render3D depth buffer. Render the occluders from the
 light first. Project the receiving point with the same camera and canvas

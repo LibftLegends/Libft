@@ -1,7 +1,7 @@
 GPGR_TARGET := GPGR.a
 GPGR_DEBUG_TARGET := GPGR_debug.a
 
-GPGR_SOURCES := backends_gpgr_canvas.cpp \
+GPGR_SOURCES := backends_gpgr_scene.cpp  backends_gpgr_canvas.cpp \
     backends_gpgr_texture.cpp \
     backends_gpgr_gl_funcs.cpp \
     backends_gpgr_window.cpp \
@@ -9,7 +9,7 @@ GPGR_SOURCES := backends_gpgr_canvas.cpp \
 
 GPGR_MM_SOURCES :=
 
-GPGR_HEADERS := ft_gpu_canvas.hpp \
+GPGR_HEADERS := gpu_scene.hpp  ft_gpu_canvas.hpp \
     ft_gpu_texture.hpp gpgr_texture_internal.hpp \
     gpgr_gl_funcs.hpp \
     ft_gpu_window.hpp \

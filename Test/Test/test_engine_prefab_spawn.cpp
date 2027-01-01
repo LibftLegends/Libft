@@ -1,7 +1,7 @@
 #include "../test_internal.hpp"
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Engine/Prefab/prefab.hpp"
-#include "../../Modules/Memory/CMA/cma.hpp"
+#include "../../Modules/Memory/CMA/CMA.hpp"
 
 namespace
 {

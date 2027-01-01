@@ -9,6 +9,19 @@ Run `make Engine/Core` to build the feature with its Libft dependencies.
 `make Engine` builds the parent module archive. `make test-Engine` selects
 the engine tests in the shared runner.
 
+- [Engine/WorldTime](WorldTime/README.md) — Advance a caller-owned ft_world_clock with world_advance.
+- [Engine/Origin](Origin/README.md) — Store absolute positions in ft_world_point in integer subunits.
+- [Engine/WorldPartition](WorldPartition/README.md) — ft_partition defines cell size, load radius, lookahead ticks and maximum lead.
+- [Engine/Persistence](Persistence/README.md) — Give ft_world_journal a caller-owned ft_world_edit array and count zero.
+- [Engine/Scheduler](Scheduler/README.md) — Give ft_task_queue zero-initialized ft_scheduled_task slots.
+- [Engine/EntityStreaming](EntityStreaming/README.md) — Give ft_actor_set a fixed roster of ft_world_actor records with unique nonzero IDs and game callbacks.
+- [Engine/World](World/README.md) — ft_world_runtime borrows one region pool, journal, actor set, task queue and clock.
+
+- [Engine/ResourceStreaming](ResourceStreaming/README.md) — Use one stationary ft_asset_request per in-flight asset.
+- [Engine/LOD](LOD/README.md) — Pass a near-to-far array of ft_detail_band and a per-object level initially SIZE_MAX.
+
+- [Engine/Environment](Environment/README.md) — climate_transition interpolates two ft_climate samples.
+
 ## World streaming
 
 [Engine/Streaming](Streaming/README.md) manages 2D and 3D region windows. Games supply storage and callbacks, choose synchronous or background loading and decide what distant actors simulate. Build with `make Engine/Streaming` and run `make test-Engine-Streaming`.

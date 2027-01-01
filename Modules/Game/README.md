@@ -4,6 +4,16 @@ The `Game` module contains gameplay-domain lifecycle classes for characters, ite
 
 `game_world`, the behavior-tree composite/root classes, `game_voxel_region`, and the voxel chunk/section classes require caller-side synchronization when shared between threads. They intentionally do not provide internal mutexes.
 
+- [Game/Interaction](Interaction/README.md) — game_interaction filters ft_interaction offers by inclusive reach, required context bits and forbidden bits.
+- [Game/Consequences](Consequences/README.md) — game_apply_choice evaluates ft_consequence rules matching an action in table order.
+- [Game/Faction](Faction/README.md) — Use one ft_faction_link per directed pair.
+- [Game/WorldEvent](WorldEvent/README.md) — Poll game_trigger with world flags and time.
+- [Game/Spawn](Spawn/README.md) — ft_spawn_site limits concurrent residents.
+- [Game/Survival](Survival/README.md) — game_survive updates ft_survivor needs using AI/Needs.
+- [Game/Ability](Ability/README.md) — game_unlock spends points only once after checking required and forbidden story flags.
+- [Game/Discovery](Discovery/README.md) — ft_exploration uses a zeroed row-major bit map.
+- [Game/SaveMigration](SaveMigration/README.md) — game_migrate copies ft_save_buffer into disjoint scratch storage.
+
 ## Public Contract
 
 The classes below are the main orchestration surfaces in the module. Their lower-level record types mostly follow the same lifecycle and error patterns, but these four are the ones that coordinate the larger subsystems.

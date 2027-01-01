@@ -47,6 +47,15 @@ Start with the [menu example](../../Examples/graphics_renderer/main.cpp).
 
 [RenderTarget](RenderTarget/README.md) scales and color-transforms images between distinct targets.
 
+- [Graphics/Culling](Culling/README.md) — cull_visible tests a sprite or chunk against a positive ft_render_rect viewport.
+- [Graphics/Batching](Batching/README.md) — batch_visible culls ft_batch_item bounds and merges consecutive visible instances sharing an atlas.
+- [Graphics/Lighting2D](Lighting2D/README.md) — light_sample accumulates movable ft_point_light sources over ambient darkness.
+- [Graphics/Animation2D](Animation2D/README.md) — blend_skeleton interpolates local ft_bone_pose translations and shortest-angle rotations, then composes parent transforms.
+- [Graphics/Particle2D](Particle2D/README.md) — emit_sparks copies an ft_spark prototype into an ft_emitter using deterministic signed velocity spread.
+- [Graphics/DebugDraw](DebugDraw/README.md) — Append colored ft_debug_line segments to an ft_debug_lines buffer with debug_path for routes or debug_bounds for collision and streaming boxes.
+
+- [Graphics/Weather](Weather/README.md) — weather_layer converts local climate into an ft_weather_layer for a rain or snow emitter and a fog overlay.
+
 ## 2D platformers
 
 [Camera2D](Camera2D/README.md), [Parallax](Parallax/README.md), [Tilemap](Tilemap/README.md), [Sprite](Sprite/README.md), [AnimationController](AnimationController/README.md)

@@ -1,5 +1,7 @@
 # Graphics/Lighting
 
+[GPU support](deferred.hpp) — lighting_validate_pass checks ft_deferred_light direction, ambient fraction, intensity, bias and shadow filter radius before GPU submission.
+
 [lighting_diffuse](lighting.hpp) applies ambient RGB and directional
 Lambert lighting to a straight-alpha color. Supply a nonzero surface normal
 and directions pointing from the surface toward each source in the same

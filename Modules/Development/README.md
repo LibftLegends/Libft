@@ -25,6 +25,14 @@ fresh simulation from C++ arrays or a bounded version 1 scenario file. Build wit
 [Project](Project/README.md) creates standalone games and imports sprites
 with an optional Python CLI. It adds no runtime dependency.
 
+- [Development/HotReload](HotReload/README.md) — Start ft_live_asset with a provider, nonzero ID, null payload and zero revision.
+- [Development/WorldInspector](WorldInspector/README.md) — Call inspect_world from the owner thread to snapshot counts in ft_world_report without touching in-flight payloads.
+- [Development/PerformanceBudget](PerformanceBudget/README.md) — check_budget compares ft_frame_cost measurements with inclusive limits.
+- [Development/ScenarioBuilder](ScenarioBuilder/README.md) — Start an ft_scenario_builder with empty action storage and a fixed duration.
+- [Development/Headless](Headless/README.md) — headless_advance turns held-action masks into fixed simulation ticks without a display or clock.
+- [Development/Regression](Regression/README.md) — compare_frame compares game digests and packed pixels.
+- [Development/AssetValidation](AssetValidation/README.md) — validate_asset_content validates IDs, paths and dependencies before opening assets.
+
 ## 2D platformers
 
 [AssetPipeline](AssetPipeline/README.md)

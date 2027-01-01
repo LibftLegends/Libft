@@ -119,18 +119,18 @@ not a request to create empty directories.
 
 | Parent under `Modules/` | Proposed submodules | Responsibility |
 | --- | --- | --- |
-| Engine | Core, Scene, Entity, Transform, Input, Event, Resource, Prefab, Simulation, Streaming | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
-| Graphics | Renderer, Render2D, Render3D, Camera, Shader, Texture, Material, Mesh, Lighting, Shadow, Particle, Animation, PostProcessing, RenderTarget, Camera2D, Parallax, Tilemap, Sprite, AnimationController | Drawing, views, geometry, animation and effects across supported backends |
+| Engine | Core, Scene, Entity, Transform, Input, Event, Resource, Prefab, Simulation, Streaming, WorldTime, Origin, WorldPartition, Persistence, Scheduler, EntityStreaming, World, ResourceStreaming, LOD, Environment | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
+| Graphics | Renderer, Render2D, Render3D, Camera, Shader, Texture, Material, Mesh, Lighting, Shadow, Particle, Animation, PostProcessing, RenderTarget, Camera2D, Parallax, Tilemap, Sprite, AnimationController, Culling, Batching, Lighting2D, Animation2D, Particle2D, DebugDraw, Weather | Drawing, views, geometry, animation and effects across supported backends |
 | UI | Layout, Widget, Font, Theme, Menu, Accessibility | Responsive sizing, controls, text measurement, styling, focus and navigation |
-| Audio | Device, Mixer, Sound, Music, WavStream, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
+| Audio | Device, Mixer, Sound, Music, WavStream, Spatial, Effects, Occlusion, Ambience, AdaptiveMusic, Streaming, Surface | Playback, streaming, mixing, positioning and processing |
 | Input | Keyboard, Mouse, Controller, Touch | Translate host snapshots into Engine/Input actions. The host owns polling, focus and device lifetimes. |
-| Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition, World, Trigger, TileCollision, Platformer | Broad phase, collision queries, movement and resolution |
-| Game | Character, Inventory, Equipment, Crafting, Economy, Combat, Skill, Effect, Quest, Dialogue, Achievement, Progression, World, Save, Combat2D, Projectile, Feedback, Level, Checkpoint | Reusable game rules, including optional RPG systems |
-| AI | BehaviourTree, StateMachine, Pathfinding, Navigation, Perception, Decision, Steering | In-game actors and movement |
+| Physics | Collision, RigidBody, Character, Constraint, Raycast, SpatialPartition, World, Trigger, TileCollision, Platformer, ContinuousCollision, PlatformNavigation, Rope, Fluid, Destruction, Material | Broad phase, collision queries, movement and resolution |
+| Game | Character, Inventory, Equipment, Crafting, Economy, Combat, Skill, Effect, Quest, Dialogue, Achievement, Progression, World, Save, Combat2D, Projectile, Feedback, Level, Checkpoint, Interaction, Consequences, Faction, WorldEvent, Spawn, Survival, Ability, Discovery, SaveMigration | Reusable game rules, including optional RPG systems |
+| AI | BehaviourTree, StateMachine, Pathfinding, Navigation, Perception, Decision, Steering, Memory, Relationships, Needs, Schedule, Utility, Group, Navigation2D, WorldSimulation, Communication | In-game actors and movement |
 | CardGame | Card, Deck, Board, Effect, Trigger, Turn, Replay | Card definitions, zones, choices, resolution, resource limits and match history |
 | Voxel | Block, Chunk, Generation, Lighting, Mesh, Storage, Streaming | Block registry, terrain, chunk lifecycle, mesh generation and persistence |
 | Multiplayer | Session, Replication, Synchronisation, Prediction, Matchmaking | Game-specific state exchange, reconciliation and session management |
-| Development | Inspector, Profiler, Scenario, Replay, Capture, Validation, Documentation, AssetPipeline | Optional diagnostics and verification for people and coding agents |
+| Development | Inspector, Profiler, Scenario, Replay, Capture, Validation, Documentation, AssetPipeline, HotReload, WorldInspector, PerformanceBudget, ScenarioBuilder, Headless, Regression, AssetValidation | Optional diagnostics and verification for people and coding agents |
 
 ### Responsibilities that cross boundaries
 

@@ -1,6 +1,7 @@
 """Create, build and import sprites into standalone Libft games."""
 
 import argparse
+import csv
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ PROJECT_VERSION = 1
 MAX_PIXELS = 1024 * 1024
 
 
-def create(destination, suffix):
+def create(destination, suffix, headless=False):
     if destination.exists() or destination.is_symlink():
         raise ValueError(f"Destination already exists: {destination}")
     if not re.fullmatch(r"[a-zA-Z0-9_-]*", suffix):
@@ -28,17 +29,21 @@ def create(destination, suffix):
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         stage = Path(temp) / "game"
         stage.mkdir()
+        template = "main.cpp.in"
+        features = ["Graphics/RenderTarget", "--library", "GPGR", "--library", "DUMB",
+                    "--header", "Modules/Backends/GPGR/ft_gpu_canvas.hpp",
+                    "--header", "Modules/Backends/GPGR/ft_gpu_window.hpp"]
+        if headless:
+            template = "headless.cpp.in"
+            features = ["Development/Headless"]
         subprocess.run([sys.executable, "-B", str(installer), str(stage / "kit"),
-                        "Graphics/RenderTarget", "--library", "GPGR", "--library", "DUMB",
-                        "--header", "Modules/Backends/GPGR/ft_gpu_canvas.hpp",
-                        "--header", "Modules/Backends/GPGR/ft_gpu_window.hpp",
-                        "--suffix", suffix], check=True)
+                        *features, "--suffix", suffix], check=True)
         (stage / "assets").mkdir()
-        shutil.copyfile(HERE / "main.cpp.in", stage / "main.cpp")
+        shutil.copyfile(HERE / template, stage / "main.cpp")
         shutil.copyfile(HERE / "project.py", stage / "project.py")
         shutil.copyfile(HERE / "starter.md", stage / "README.md")
         (stage / "game.json").write_text(json.dumps({"format": PROJECT_VERSION,
-            "platform": sys.platform}, indent=2) + "\n", encoding="utf-8")
+            "platform": sys.platform, "headless": headless}, indent=2) + "\n", encoding="utf-8")
         (stage / ".gitignore").write_text("/build/\n", encoding="utf-8")
         if destination.exists() or destination.is_symlink():
             raise ValueError("Destination appeared during creation")
@@ -52,16 +57,82 @@ def validate_project(root):
     return metadata
 
 
-def import_sprite(root, source, name):
+def asset_destination(root, name, kind):
     validate_project(root)
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", name):
         raise ValueError("Use a lowercase asset name starting with a letter, up to 63 characters")
     assets = root / "assets"
     if not assets.is_dir() or assets.resolve() != root.resolve() / "assets":
         raise ValueError("Expected a local assets directory")
-    destination = assets / f"sprite_{name}.hpp"
+    destination = assets / f"{kind}_{name}.hpp"
     if destination.exists() or destination.is_symlink():
         raise ValueError(f"Asset already exists: {destination}")
+    return destination
+
+
+def import_data(root, source, name, kind):
+    import struct
+    import wave
+
+    if kind not in ("tiles", "pcm"):
+        raise ValueError("Expected tiles or pcm")
+    destination = asset_destination(root, name, kind)
+    if source.stat().st_size > 8 * MAX_PIXELS:
+        raise ValueError("Input exceeds the import limit")
+    if kind == "tiles":
+        rows = []
+        width = 0
+        with source.open(newline="", encoding="utf-8-sig") as stream:
+            for row in csv.reader(stream, strict=True):
+                if not width:
+                    width = len(row)
+                if not width or len(row) != width or (len(rows) + 1) * width > MAX_PIXELS:
+                    raise ValueError("Expected a bounded rectangular tile layer")
+                values = [int(value, 10) for value in row]
+                if any(value < 0 or value > 65535 for value in values):
+                    raise ValueError("Tile IDs must be in 0..65535")
+                rows.append(values)
+        if not rows:
+            raise ValueError("Empty tile layer")
+        dimensions = {"width": width, "height": len(rows)}
+        samples = (value for row in rows for value in row)
+        storage = "uint16_t"
+    else:
+        try:
+            with wave.open(str(source), "rb") as stream:
+                frames = stream.getnframes()
+                channels = stream.getnchannels()
+                if (stream.getsampwidth() != 2 or channels not in (1, 2)
+                        or not 0 < frames <= MAX_PIXELS or stream.getframerate() <= 0):
+                    raise ValueError("Expected a PCM16 mono or stereo WAV")
+                dimensions = {"rate": stream.getframerate(), "frames": frames}
+                data = stream.readframes(frames)
+                if len(data) != frames * channels * 2:
+                    raise ValueError("Incomplete audio")
+        except (wave.Error, EOFError) as error:
+            raise ValueError("Invalid WAV") from error
+        samples = (value for (value,) in struct.iter_unpack("<h", data)
+                   for _ in range(3 - channels))
+        storage = "int16_t"
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        pending = Path(temp) / destination.name
+        with pending.open("w", encoding="utf-8") as output:
+            output.write("#pragma once\n#include <cstdint>\n")
+            for key, value in dimensions.items():
+                output.write(f"inline constexpr uint32_t {kind}_{name}_{key} = {value}U;\n")
+            output.write(f"inline constexpr {storage} {kind}_{name}[] = {{\n")
+            for index, value in enumerate(samples):
+                output.write(f"{value},")
+                if index % 16 == 15:
+                    output.write("\n")
+            output.write("\n};\n")
+        os.link(pending, destination)
+    return destination
+
+
+def import_sprite(root, source, name):
+    destination = asset_destination(root, name, "sprite")
+    assets = destination.parent
     try:
         from PIL import Image
     except ImportError as error:
@@ -107,7 +178,10 @@ def build(root, check):
     if sys.platform != "darwin":
         libs = ["-Wl,--start-group", *libs, "-Wl,--end-group"]
     libs.extend(["-pthread", "-lz"])
-    if os.name == "nt":
+    if validate_project(root).get("headless"):
+        if os.name == "nt":
+            libs.extend(["-lws2_32", "-ldbghelp"])
+    elif os.name == "nt":
         libs.extend(["-lws2_32", "-lgdi32", "-lwinmm", "-ldbghelp", "-lopengl32"])
     elif sys.platform == "darwin":
         libs.extend(["-framework", "OpenGL", "-framework", "Cocoa"])
@@ -135,6 +209,11 @@ def main():
     new = commands.add_parser("new", help="Install a game kit into a new directory")
     new.add_argument("destination", type=Path)
     new.add_argument("--suffix", default="")
+    new.add_argument("--headless", action="store_true")
+    for kind in ("tiles", "pcm"):
+        importer = commands.add_parser(kind, help=f"Convert {kind} to a C++ header")
+        importer.add_argument("source", type=Path)
+        importer.add_argument("--name", required=True)
     sprite = commands.add_parser("import", help="Convert one sprite to a C++ header")
     sprite.add_argument("source", type=Path)
     sprite.add_argument("--name", default="player")
@@ -143,13 +222,15 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "new":
-            create(args.destination.absolute(), args.suffix)
+            create(args.destination.absolute(), args.suffix, args.headless)
             print(args.destination)
+        elif args.command in ("tiles", "pcm"):
+            print(import_data(HERE, args.source, args.name, args.command))
         elif args.command == "import":
             print(import_sprite(HERE, args.source, args.name))
         else:
             print(build(HERE, args.command == "check"))
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, OSError, csv.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"Project command failed: {error}\n")
 
 

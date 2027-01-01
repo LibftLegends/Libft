@@ -1,0 +1,19 @@
+#include "Modules/Development/Headless/headless.hpp"
+#include <cstdio>
+
+static int32_t simulate(void *, const ft_simulation_tick &tick, uint64_t &score) noexcept
+{
+    if (tick.actions.pressed & 1U)
+        score++;
+    return (FT_ERR_SUCCESS);
+}
+
+int main()
+{
+    ft_headless_run run{{60,42,1},0,0,0};
+    const uint64_t input[] = {1,1,0,1};
+    if (headless_advance(run,input,4,simulate,nullptr) || run.digest != 2 || run.next != 4)
+        return (1);
+    std::puts("Headless check passed for four ticks");
+    return (0);
+}

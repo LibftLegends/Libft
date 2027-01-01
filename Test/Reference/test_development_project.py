@@ -105,6 +105,46 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(exe.read_bytes(), b"previous")
         self.assertEqual(list(exe.parent.iterdir()), [exe])
 
+    def test_data_headers(self):
+        import wave
+        self.empty_game()
+        tiles = self.root / "floor.csv"
+        tiles.write_text("0,1\n2,65535\n")
+        project.import_data(self.game, tiles, "floor", "tiles")
+        with self.assertRaises(ValueError):
+            project.import_data(self.game, tiles, "floor", "tiles")
+        sound = self.root / "samples.wav"
+        with wave.open(str(sound), "wb") as stream:
+            stream.setparams((1, 2, 44100, 0, "NONE", ""))
+            stream.writeframes(b"\x00\x80\xff\x7f")
+        project.import_data(self.game, sound, "probe", "pcm")
+        source = self.game / "test.cpp"
+        source.write_text('#include "assets/pcm_probe.hpp"\n#include "assets/tiles_floor.hpp"\n'
+                          'static_assert(tiles_floor_width == 2 && tiles_floor_height == 2);\n'
+                          'static_assert(tiles_floor[3] == 65535 && pcm_probe_rate == 44100);\n'
+                          'static_assert(pcm_probe[1] == -32768 && pcm_probe[3] == 32767);\n')
+        subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-fsyntax-only",
+                        str(source)], check=True)
+
+    def test_corrupt_data_no_output(self):
+        self.empty_game()
+        source = self.root / "broken.csv"
+        for text in ("", "1,2\n3", "-1", "65536", "x"):
+            source.write_text(text)
+            with self.assertRaises(ValueError):
+                project.import_data(self.game, source, "bad", "tiles")
+        with self.assertRaises(ValueError):
+            project.import_data(self.game, source, "bad", "pcm")
+        self.assertFalse(list((self.game / "assets").iterdir()))
+
+    def test_headless_kit(self):
+        project.create(self.game, os.environ.get("LIBFT_ARCHIVE_SUFFIX", ""), headless=True)
+        relocated = self.root / "Moved headless game"
+        self.game.rename(relocated)
+        result = subprocess.run([sys.executable, "-B", relocated / "project.py", "check"],
+                                cwd=self.root, text=True, capture_output=True, check=True)
+        self.assertIn("Headless check passed for four ticks", result.stdout)
+
     def test_standalone(self):
         command = [sys.executable, "-B"]
         env = dict(os.environ)

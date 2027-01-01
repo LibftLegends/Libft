@@ -2,7 +2,7 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Engine/Event/event.hpp"
 #include "../../Modules/Engine/Simulation/simulation.hpp"
-#include "../../Modules/Memory/CMA/cma.hpp"
+#include "../../Modules/Memory/CMA/CMA.hpp"
 
 namespace
 {

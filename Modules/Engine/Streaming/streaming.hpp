@@ -80,6 +80,8 @@ int32_t stream_find(const ft_region_pool &pool, const ft_region_key &key,
     ft_size_t &index) noexcept;
 int32_t stream_mark_dirty(ft_region_pool &pool, const ft_region_key &key) noexcept;
 int32_t stream_flush(ft_region_pool &pool, ft_size_t budget, ft_bool &complete) noexcept;
+int32_t stream_validate_target(const ft_region_pool &pool,
+    const ft_region_window *target) noexcept;
 int32_t stream_step(ft_region_pool &pool, const ft_region_window *target,
     ft_size_t budget, ft_bool &complete) noexcept;
 ft_bool stream_work_one(ft_region_pool &pool) noexcept;

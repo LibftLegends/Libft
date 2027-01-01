@@ -2,6 +2,16 @@
 
 Select individual AI features using the targets listed below. Game.a keeps the legacy AI symbols for existing callers.
 
+- [AI/Memory](Memory/README.md) — Give each observer a zeroed ft_ai_memory array through ft_ai_memories.
+- [AI/Relationships](Relationships/README.md) — Give each observer a zeroed ft_ai_bond array.
+- [AI/Needs](Needs/README.md) — ft_ai_needs describes hunger, fatigue, danger and exposure from zero to 1000.
+- [AI/Schedule](Schedule/README.md) — ai_routine_at selects the highest priority active ft_ai_routine for a recurring period.
+- [AI/Utility](Utility/README.md) — ai_prioritize scores each available ft_ai_option by adding base to the weighted sum of four needs.
+- [AI/Group](Group/README.md) — ai_formation selects the highest leadership among available ft_ai_member records.
+- [AI/Navigation2D](Navigation2D/README.md) — ai_platform_route searches directed ft_platform_link edges by travel ticks.
+- [AI/WorldSimulation](WorldSimulation/README.md) — ai_population_step applies signed growth to each distant ft_population over a coarse interval.
+- [AI/Communication](Communication/README.md) — ai_broadcast shares a sighting with ft_ai_listener records within a circular range.
+
 ## Calling the API
 
 The existing `game_*` names keep old callers source-compatible. Initialize

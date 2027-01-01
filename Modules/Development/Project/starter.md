@@ -1,5 +1,7 @@
 # First game
 
+Run `python -B project.py check` for a display-free check. The headless template runs four simulation ticks and needs no GPU. Import rectangular tile maps with `python -B project.py tiles layer.csv --name ground` or PCM16 audio with `python -B project.py pcm effect.wav --name step`. Include the generated headers from `assets` in your code.
+
 Edit `main.cpp` directly. Use a C++17 compiler compatible with the supplied
 archives. Python 3.10 or later drives these commands from this directory.
 
