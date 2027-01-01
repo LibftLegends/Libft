@@ -1,6 +1,23 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Engine/Persistence/persistence.hpp"
 
+FT_TEST(test_engine_persistence_additional_boundaries)
+{
+    uint64_t value = 0;
+    ft_size_t length = 0;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, world_read({},0,0,value));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, world_snapshot({},nullptr,0,length));
+    ft_world_edit edits[2] = {{8,1,2},{8,1,3}};
+    ft_world_journal source{edits,2,2};
+    uint8_t bytes[72]{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, world_snapshot(source,bytes,72,length));
+    ft_world_edit scratch[2]{};
+    source.count = 1;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, world_restore(source,bytes,length,scratch,2));
+    FT_ASSERT_EQ(1U, source.count);
+    return (1);
+}
+
 FT_TEST(test_engine_persistence_upsert)
 {
     ft_world_edit entries[1]{};

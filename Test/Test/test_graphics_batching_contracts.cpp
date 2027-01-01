@@ -1,6 +1,20 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Graphics/Batching/batching.hpp"
 
+FT_TEST(test_graphics_batching_additional_boundaries)
+{
+    ft_batch_item item{0,{{},{0,0,1,1}}};
+    ft_sprite_instance buffer{};
+    ft_size_t cursor = 0;
+    auto submit = [](void *,uint64_t,const ft_sprite_instance *,ft_size_t) noexcept -> int32_t
+    {
+        return (0);
+    };
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, batch_visible(&item,1,{0,0,1,1},&buffer,1,submit,nullptr,cursor));
+    FT_ASSERT_EQ(0U, cursor);
+    return (1);
+}
+
 FT_TEST(test_graphics_batching_order)
 {
     ft_batch_item items[4] = {{1,{{},{0,0,1,1}}},{2,{{},{10,0,1,1}}},{1,{{},{2,0,1,1}}},{2,{{},{3,0,1,1}}}};

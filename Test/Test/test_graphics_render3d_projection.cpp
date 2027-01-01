@@ -35,6 +35,8 @@ FT_TEST(test_graphics_render3d_projection_failure_preserves_matrix)
     ft_camera camera{};
     ft_clip_matrix matrix{};
     matrix.values[0] = 7.0F;
+    camera.pose.position_x = 1e100;
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, render3d_projection(camera, {1,1}, matrix));
     camera.far_plane = camera.near_plane;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, render3d_projection(camera, {1,1}, matrix));
     FT_ASSERT_EQ(1, matrix.values[0] > 6.99F);

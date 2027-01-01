@@ -31,6 +31,9 @@ FT_TEST(test_development_hot_reload_rollback)
     FT_ASSERT_EQ(2U, values[0]);
     FT_ASSERT_EQ(2U, asset.revision);
     FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, reload_asset(asset,2,accept));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, reload_asset(asset, 3, accept));
+    FT_ASSERT_EQ(2U, values[0]);
+    FT_ASSERT_EQ(2U, asset.revision);
     reload_clear(asset);
     reload_clear(asset);
     FT_ASSERT_EQ(3U, values[0]);

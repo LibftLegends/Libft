@@ -158,11 +158,6 @@ struct tls_test_server_context
 static void tls_signal_server_stop(tls_test_server_context &context)
 {
     context.stop.store(true);
-    if (context.client_fd < 0 && context.listen_fd >= 0)
-    {
-        nw_close(context.listen_fd);
-        context.listen_fd = -1;
-    }
     return ;
 }
 
@@ -301,7 +296,20 @@ static void tls_test_server_run(tls_test_server_context *context)
     }
     context->ready.store(true);
     client_length = sizeof(client_address);
-    context->client_fd = nw_accept(context->listen_fd, reinterpret_cast<struct sockaddr*>(&client_address), &client_length);
+    // Keep descriptor ownership on the worker, even during early cancellation.
+    while (!context->stop.load())
+    {
+        int32_t listener = context->listen_fd;
+        int32_t ready = nw_poll(&listener, 1, ft_nullptr, 0, 25);
+        if (ready < 0)
+            break ;
+        if (ready > 0)
+        {
+            context->client_fd = nw_accept(context->listen_fd,
+                reinterpret_cast<struct sockaddr*>(&client_address), &client_length);
+            break ;
+        }
+    }
     if (context->client_fd < 0)
     {
         nw_close(context->listen_fd);

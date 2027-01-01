@@ -195,16 +195,15 @@ build_plan()
 
 dependency_source_from_file()
 {
-    dependency_path=$1
-    relative_path=${dependency_path#"$release_root/"}
-    relative_path=${relative_path%.d}
-    printf '%s\n' cpp c mm | while IFS= read -r extension; do
-        if [ -f "$checkout_directory/$relative_path.$extension" ]; then
-            printf '%s\n' "$relative_path.$extension"
-            return 0
-        fi
-    done
-    return 1
+    # The compiler lists the source first, sometimes on a continuation line.
+    # Object paths omit family directories and can flatten nested features.
+    awk '{
+        for (i = 1; i <= NF; i++)
+            if ($i ~ /^Modules\/.*[.](cpp|c|mm)$/) {
+                print $i
+                exit
+            }
+    }' "$1"
 }
 
 dependent_sources()
@@ -213,7 +212,7 @@ dependent_sources()
     header_basename=${header_name##*/}
     find "$release_root" -type f -name '*.d' -print \
         | while IFS= read -r dependency_path; do
-            if grep -F "$header_basename" "$dependency_path" \
+            if grep -F "/$header_basename" "$dependency_path" \
                 >/dev/null 2>&1; then
                 dependency_source_from_file "$dependency_path" || true
             fi

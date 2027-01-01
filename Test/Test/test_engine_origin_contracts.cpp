@@ -1,6 +1,14 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Engine/Origin/origin.hpp"
 
+FT_TEST(test_engine_origin_additional_boundaries)
+{
+    ft_region_key local{3,4,5};
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, world_local({INT64_MAX,0,0},{INT64_MIN,0,0},local));
+    FT_ASSERT_EQ(5, local.z);
+    return (1);
+}
+
 FT_TEST(test_engine_origin_rebase_extremes)
 {
     ft_world_point origin{INT64_MAX, INT64_MIN, 1};

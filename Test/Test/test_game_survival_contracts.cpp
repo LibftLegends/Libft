@@ -1,6 +1,14 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Game/Survival/survival.hpp"
 
+FT_TEST(test_game_survival_additional_boundaries)
+{
+    ft_survivor actor{{0,0,0,1000},11};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, game_survive(actor,{},5));
+    FT_ASSERT_EQ(6U, actor.health);
+    return (1);
+}
+
 FT_TEST(test_game_survival_catchup)
 {
     ft_survivor actor{{990,1000,1000,991},50};

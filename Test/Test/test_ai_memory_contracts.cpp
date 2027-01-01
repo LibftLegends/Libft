@@ -1,6 +1,13 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/AI/Memory/memory.hpp"
 
+FT_TEST(test_ai_memory_additional_boundaries)
+{
+    ft_ai_memory result{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_recall({},0,0,0,result));
+    return (1);
+}
+
 FT_TEST(test_ai_memory_expiry)
 {
     ft_ai_memory item{}, result{};

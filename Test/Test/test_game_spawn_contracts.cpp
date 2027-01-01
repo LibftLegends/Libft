@@ -1,6 +1,15 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Game/Spawn/spawn.hpp"
 
+FT_TEST(test_game_spawn_additional_boundaries)
+{
+    ft_spawn_site site{1,1,1,0};
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, game_despawn(site,UINT64_MAX));
+    FT_ASSERT_EQ(1U, site.live);
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, game_spawn(site,1,nullptr,nullptr));
+    return (1);
+}
+
 FT_TEST(test_game_spawn_cycle)
 {
     ft_spawn_site site{2,2,5,0};

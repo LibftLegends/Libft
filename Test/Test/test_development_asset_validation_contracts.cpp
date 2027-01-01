@@ -1,6 +1,20 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Development/AssetValidation/asset_validation.hpp"
 
+FT_TEST(test_development_asset_validation_additional_boundaries)
+{
+    ft_asset_record invalid{1,"../remote",1,0};
+    ft_asset_metadata expected{};
+    ft_size_t failed = 7;
+    auto probe = [](void *, const ft_asset_record &, ft_asset_metadata &) noexcept -> int32_t
+    {
+        return (FT_ERR_IO);
+    };
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, validate_asset_content(&invalid,&expected,1,probe,nullptr,failed));
+    FT_ASSERT_EQ(0U, failed);
+    return (1);
+}
+
 FT_TEST(test_development_asset_validation_missing)
 {
     ft_asset_record records[2] = {{1,"a.bin",1,0},{2,"b.bin",1,1}};

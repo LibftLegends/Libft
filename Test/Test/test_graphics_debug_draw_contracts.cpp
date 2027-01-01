@@ -1,6 +1,13 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Graphics/DebugDraw/debug_draw.hpp"
 
+FT_TEST(test_graphics_debug_draw_additional_boundaries)
+{
+    ft_debug_lines batch{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, debug_bounds(batch,{},0));
+    return (1);
+}
+
 FT_TEST(test_graphics_debug_draw_box)
 {
     ft_debug_line lines[4]{};

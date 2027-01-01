@@ -1,6 +1,22 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Game/SaveMigration/save_migration.hpp"
 
+FT_TEST(test_game_save_migration_additional_boundaries)
+{
+    uint8_t bytes[2]{3,4}, scratch[2]{};
+    ft_save_buffer save{bytes,2,2,1};
+    auto expand = [](uint32_t, uint8_t *, ft_size_t, ft_size_t &size) noexcept -> int32_t
+    {
+        size++;
+        return (0);
+    };
+    FT_ASSERT_EQ(FT_ERR_FULL, game_migrate(save,2,expand,scratch,1));
+    FT_ASSERT_EQ(FT_ERR_FULL, game_migrate(save,2,expand,scratch,2));
+    FT_ASSERT_EQ(1U, save.version);
+    FT_ASSERT_EQ(2U, save.size);
+    return (1);
+}
+
 static int32_t append_version(uint32_t version, uint8_t *bytes, ft_size_t capacity,
     ft_size_t &size) noexcept
 {

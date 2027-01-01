@@ -1,6 +1,13 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Game/Consequences/consequences.hpp"
 
+FT_TEST(test_game_consequences_additional_boundaries)
+{
+    ft_outcome result{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, game_apply_choice(result,0,nullptr,0));
+    return (1);
+}
+
 FT_TEST(test_game_consequences_chain)
 {
     ft_consequence rules[2] = {{4,1,2,2,1,5},{4,2,4,4,0,3}};

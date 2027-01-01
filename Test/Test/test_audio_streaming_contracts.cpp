@@ -1,6 +1,15 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Audio/Streaming/streaming.hpp"
 
+FT_TEST(test_audio_streaming_additional_boundaries)
+{
+    int16_t sample[2]{};
+    ft_raw_audio raw{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, audio_read_pcm(nullptr,0,sample,1));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, audio_read_pcm(&raw,0,sample,1));
+    return (1);
+}
+
 #include <thread>
 
 FT_TEST(test_audio_streaming_formats)

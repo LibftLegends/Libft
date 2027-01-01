@@ -1,6 +1,21 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/AI/Communication/communication.hpp"
 
+FT_TEST(test_ai_communication_additional_boundaries)
+{
+    ft_ai_memory item{};
+    ft_ai_listener sender{1,1,1,{}};
+    ft_ai_listener other{0,-1,-1,{&item,1}};
+    ft_size_t cursor = 0;
+    ft_ai_memory fact{1,0,9,9,1,8};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_broadcast(sender,&other,1,3,fact,2,cursor));
+    other.id = 2;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_broadcast(sender,&other,1,3,fact,2,cursor));
+    FT_ASSERT_EQ(9, item.x);
+    FT_ASSERT_EQ(1U, cursor);
+    return (1);
+}
+
 FT_TEST(test_ai_communication_retry)
 {
     ft_ai_memory items[3]{};

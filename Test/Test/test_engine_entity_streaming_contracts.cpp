@@ -17,6 +17,10 @@ FT_TEST(test_engine_entity_streaming_retry)
     ft_world_edit edit{};
     ft_world_journal journal{&edit, 1, 0};
     ft_region_window target{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, actor_sync(actors, pool, &target, journal, 2));
+    target.radius.z = -1;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, actor_sync(actors, pool, &target, journal, 1));
+    target = {{2,0,0},{},{-2,0,0}};
     FT_ASSERT_EQ(FT_ERR_SUCCESS, actor_sync(actors, pool, &target, journal, 1));
     FT_ASSERT_EQ(0, actor.active);
     slot.phase.store(FT_REGION_RESIDENT);

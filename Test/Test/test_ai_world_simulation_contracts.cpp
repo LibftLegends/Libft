@@ -1,6 +1,15 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/AI/WorldSimulation/world_simulation.hpp"
 
+FT_TEST(test_ai_world_simulation_additional_boundaries)
+{
+    ft_population group{2,1,1};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_population_step(nullptr,1,nullptr,0,1));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, ai_population_step(&group,1,nullptr,0,1));
+    FT_ASSERT_EQ(2U, group.size);
+    return (1);
+}
+
 FT_TEST(test_ai_world_simulation_migration)
 {
     ft_population groups[3] = {{8,10,1},{4,5,0},{1,5,-1}};

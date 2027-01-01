@@ -12,6 +12,8 @@ FT_TEST(test_graphics_mesh_upload_retry)
     FT_ASSERT_EQ(FT_ERR_SUCCESS, mesh_validate_upload(mesh));
     vertices[2].x = DBL_MAX;
     FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, mesh_validate_upload(mesh));
+    mesh.index_count = static_cast<ft_size_t>(UINT32_MAX);
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, mesh_validate_upload(mesh));
     mesh.index_count = 2;
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, mesh_validate_upload(mesh));
     FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, mesh_validate_upload({}));

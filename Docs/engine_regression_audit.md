@@ -1,5 +1,18 @@
 # Engine regression audit
 
+## World and engine expansion
+
+The 156 focused cases include the existing streaming tests. They passed on
+Ubuntu with ASan, UBSan and leak detection. A separate GCC coverage run
+executed 1,899 of 1,901 measured C++ lines across the expansion and streaming.
+The audio cue search has a defensive fallback after counting valid matches.
+Material response checks that interpolating two finite speeds stays finite.
+Neither guard fired. This figure excludes the four supporting implementations
+(Camera, TileCollision, Validation and Decision), the live GPGR backend,
+the project CLI and headers. It measures lines, not branch or platform coverage.
+
+## Earlier measurements
+
 The [platformer verification record](engine_implementation_progress.md#2d-platformer-features)
 covers the 13 later features. Their tests are separate from the historical
 coverage measurements below.

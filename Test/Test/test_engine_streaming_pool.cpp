@@ -54,6 +54,34 @@ static ft_region_pool make_pool(stream_probe &probe, ft_size_t capacity)
     return (ft_region_pool{probe.slots, capacity, {&probe, read_region, save_region, discard_region, nullptr}});
 }
 
+FT_TEST(test_engine_streaming_pool_preflight_and_neighbor_failure)
+{
+    stream_probe probe{};
+    ft_region_pool pool{probe.slots,3,{&probe,read_region,save_region,discard_region,nullptr}};
+    ft_region_window target{};
+    ft_bool done = 0;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, stream_validate_target({}, &target));
+    target.radius.y = -1;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, stream_validate_target(pool, &target));
+    target.radius.y = 1;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_step(pool, &target, 1, done));
+    probe.failure = 1;
+    FT_ASSERT_EQ(FT_ERR_IO, stream_step(pool, &target, 2, done));
+    probe.failure = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_step(pool, &target, 2, done));
+    FT_ASSERT_EQ(1, done);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_mark_dirty(pool, {}));
+    pool.provider.save = nullptr;
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, stream_flush(pool, 1, done));
+    pool.provider.save = save_region;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_step(pool, nullptr, 4, done));
+    FT_ASSERT_EQ(1, done);
+    ft_region_update update{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, stream_simulation_due({1,2,2,3,4},{},{0,0,4},1,0,3,update));
+    FT_ASSERT_EQ(FT_REGION_FAR, update.detail);
+    return (1);
+}
+
 FT_TEST(test_engine_streaming_pool_empty_drain_and_repeat)
 {
     stream_probe probe{};

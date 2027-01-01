@@ -1,6 +1,18 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Graphics/Particle2D/particle2d.hpp"
 
+FT_TEST(test_graphics_particle2d_additional_boundaries)
+{
+    ft_emitter emitter{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, step_sparks(emitter,{}));
+    ft_spark item{};
+    emitter = {&item,0,1,0};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, emit_sparks(emitter,{{INT32_MIN,0},{-1,0},2,1},0,1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, step_sparks(emitter,{}));
+    FT_ASSERT_EQ(INT32_MIN, item.position.x);
+    return (1);
+}
+
 FT_TEST(test_graphics_particle2d_reuse)
 {
     ft_spark items[2]{};

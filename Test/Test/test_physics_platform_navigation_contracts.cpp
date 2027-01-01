@@ -1,6 +1,16 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Physics/PlatformNavigation/platform_navigation.hpp"
 
+FT_TEST(test_physics_platform_navigation_additional_boundaries)
+{
+    ft_box2d surfaces[2] = {{0,0,1,1},{}};
+    ft_size_t count = 0;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platform_connections(nullptr,1,nullptr,0,{},nullptr,0,count));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platform_connections(surfaces,2,nullptr,0,{},nullptr,0,count));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platform_connections(surfaces,1,surfaces+1,1,{},nullptr,0,count));
+    return (1);
+}
+
 FT_TEST(test_physics_platform_navigation_ladder)
 {
     ft_box2d surfaces[2] = {{0,0,10,1},{0,10,10,1}};

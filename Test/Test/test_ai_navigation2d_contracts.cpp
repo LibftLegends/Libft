@@ -1,6 +1,13 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/AI/Navigation2D/navigation2d.hpp"
 
+FT_TEST(test_ai_navigation2d_additional_boundaries)
+{
+    ft_route_cost result{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_platform_route(nullptr,0,nullptr,0,0,0,15,result));
+    return (1);
+}
+
 FT_TEST(test_ai_navigation2d_alternatives)
 {
     ft_platform_link links[5] = {{0,1,FT_WALK,4},{1,2,FT_CLIMB,4},{0,2,FT_JUMP,5},{2,3,FT_DROP,2},{2,0,FT_DROP,1}};

@@ -1,6 +1,15 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Graphics/Animation2D/animation2d.hpp"
 
+FT_TEST(test_graphics_animation2d_additional_boundaries)
+{
+    ft_size_t parents[2]{SIZE_MAX,0};
+    ft_bone_pose pose[2]{{1.7e308,0,0},{1.7e308,0,0}},scratch[2]{},output[2]{};
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, blend_skeleton(parents,pose,pose,2,1.0,scratch,output));
+    FT_ASSERT_EQ(1, (output[0].x < 1));
+    return (1);
+}
+
 FT_TEST(test_graphics_animation2d_chain)
 {
     ft_size_t parents[2]{SIZE_MAX,0};

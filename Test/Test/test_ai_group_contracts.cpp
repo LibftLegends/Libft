@@ -1,6 +1,14 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/AI/Group/group.hpp"
 
+FT_TEST(test_ai_group_additional_boundaries)
+{
+    ft_ai_member member{};
+    ft_ai_destination destination{};
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_formation(&member,1,0,0,1,&destination));
+    return (1);
+}
+
 FT_TEST(test_ai_group_regroup)
 {
     ft_ai_member pack[2] = {{7,5,-2,3,1},{1,5,4,0,1}};

@@ -36,6 +36,16 @@ Ubuntu passed 29,325/29,325 after the GPU changes.
 
 The complete Ubuntu tester passed 29,339/29,339 from Test. Focused Windows checks are separate. The branch adds 53 selectors for a total of 168. Physical controller, visible fullscreen and two-machine multiplayer checks remain manual.
 
+A second pass added 29 registered cases, plus assertions in existing tests.
+The complete Ubuntu tester passed 29,368/29,368. The UDP loopback probe
+also passed its packet loss, delay and reconnect checks.
+See the [coverage audit](engine_regression_audit.md#world-and-engine-expansion).
+A hidden Windows stress run at 640 by 360 drew 524,288 depth and shadow
+frames on each adapter. Intel took 93.71 seconds and NVIDIA took 48.59.
+Process private memory at the last sample was 694,668 KiB and 102,384 KiB
+respectively. These measurements include driver allocations and do not
+measure fullscreen stability, game frame rate or dedicated video memory.
+
 ## World streaming
 
 Engine/Streaming supports bounded region windows, prediction, background work, dirty eviction and distance-based simulation. The 16 focused Windows cases include 600 moving windows checked against an independent model and a real worker completing a stale request. Full-suite and Linux results remain unverified.

@@ -1,6 +1,15 @@
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Audio/Surface/surface.hpp"
 
+FT_TEST(test_audio_surface_additional_boundaries)
+{
+    ft_surface_cue bad{};
+    uint64_t sound = 1;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, audio_surface(&bad,1,0,0,0,sound));
+    FT_ASSERT_EQ(1U, sound);
+    return (1);
+}
+
 FT_TEST(test_audio_surface_steps)
 {
     ft_surface_cue cues[3] = {{1,1,7},{2,1,8},{1,1,9}};
