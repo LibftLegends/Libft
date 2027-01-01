@@ -141,6 +141,8 @@ versioned defaults and field overrides. See the [patrol example](Examples/engine
 to subscribers. The [door example](Examples/engine_event/main.cpp) connects
 two systems to the same pickup. Run `make test-Engine-Event`.
 
+[Engine/Streaming](Modules/Engine/Streaming/README.md) loads bounded windows of world data, predicts travel and schedules distant simulation. Build with `make Engine/Streaming` and test with `make test-Engine-Streaming`.
+
 [Engine/Scene](Modules/Engine/Scene/README.md) commits scene changes at a game-defined
 boundary. Try the [menu to level example](Examples/engine_scene/main.cpp)
 with `make Engine/Scene` and run `make test-Engine-Scene`.

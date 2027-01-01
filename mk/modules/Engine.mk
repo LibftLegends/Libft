@@ -1,6 +1,6 @@
 Engine_TARGET := Engine.a
 Engine_DEBUG_TARGET := Engine_debug.a
-Engine_FEATURES := Engine/Core Engine/Entity Engine/Event Engine/Simulation Engine/Transform Engine/Input Engine/Prefab Engine/Resource Engine/Scene
+Engine_FEATURES := Engine/Core Engine/Entity Engine/Event Engine/Simulation Engine/Transform Engine/Input Engine/Prefab Engine/Resource Engine/Scene Engine/Streaming
 
 Engine/Core_TESTS := test_engine_core_
 Engine/Core_SOURCES := engine_core.cpp
@@ -40,6 +40,10 @@ Engine/Scene_TESTS := test_engine_scene_
 Engine/Scene_DEPENDS := Engine/Simulation
 Engine/Scene_SOURCES := engine_scene.cpp
 Engine/Scene_HEADERS := scene.hpp
+
+Engine/Streaming_TESTS := test_engine_streaming_
+Engine/Streaming_SOURCES := engine_streaming.cpp engine_streaming_region.cpp
+Engine/Streaming_HEADERS := streaming.hpp
 
 Engine_SOURCES := $(foreach group,$(Engine_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_SOURCES)))
 Engine_HEADERS := $(foreach group,$(Engine_FEATURES),$(addprefix $(notdir $(group))/,$($(group)_HEADERS)))

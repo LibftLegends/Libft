@@ -38,6 +38,7 @@
     {"Engine/Resource", "Modules/Engine/Resource/README.md", "test-Engine-Resource", ""},
     {"Engine/Scene", "Modules/Engine/Scene/README.md", "test-Engine-Scene", "Engine/Simulation"},
     {"Engine/Simulation", "Modules/Engine/Simulation/README.md", "test-Engine-Simulation", ""},
+    {"Engine/Streaming", "Modules/Engine/Streaming/README.md", "test-Engine-Streaming", ""},
     {"Engine/Transform", "Modules/Engine/Transform/README.md", "test-Engine-Transform", ""},
     {"Game/Achievement", "Modules/Game/Achievement/README.md", "test-Game-Achievement", ""},
     {"Game/Character", "Modules/Game/Character/README.md", "test-Game-Character", "Game/Combat Game/Effect Game/Equipment Game/Progression Game/Skill"},

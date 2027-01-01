@@ -70,6 +70,7 @@ outside these selectors.
 | Engine/Input | move pairs, all guarded methods, simulation lifetime | all actions, full bindings, disconnect and replay | invalid input, busy and failed simulation, retry | 66/66 Windows and Ubuntu, 149/150 lines, 81/82 branches |
 | Engine/Prefab | snapshot reuse, borrowed registry and cache lifecycle | field order, signed limits, override aliasing | definition errors, missing assets, atomic spawn | 28/28 Windows and Ubuntu, 81/81 lines, 72/72 branches |
 | Engine/Resource | 36 state pairs, provider ownership and guards | load, borrow, reload, dependency release order | exhaustion, partial provider failure, reentry, retry | 96/96 Windows and Ubuntu, 191/191 lines, 133/134 branches |
+| Engine/Streaming | cold start, retarget, cancel, drain and reuse | signed coordinates, prediction, 600 moving windows, simulation timing | stale worker, capacity, budget, load, save and eviction retries | 16 focused Windows cases passed |
 | Engine/Scene | 49 move pairs, invalid state guards, destructor | scene transitions, pending requests, replay | reentry, callback failures, allocation, rollback | 62/62 Windows and Ubuntu, 126/126 lines, 64/64 branches |
 | AI/Decision | fresh utility, choice reuse and context reset | ranking, ties, switch margin and signed limits | invalid inputs, callback errors and retry | 31 Windows and Ubuntu, 26/26 lines, 30/30 branches |
 

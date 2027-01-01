@@ -119,7 +119,7 @@ not a request to create empty directories.
 
 | Parent under `Modules/` | Proposed submodules | Responsibility |
 | --- | --- | --- |
-| Engine | Core, Scene, Entity, Transform, Input, Event, Resource, Prefab, Simulation | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
+| Engine | Core, Scene, Entity, Transform, Input, Event, Resource, Prefab, Simulation, Streaming | Startup, scene transitions, identity, hierarchies, dispatch, assets, templates and ticking |
 | Graphics | Renderer, Render2D, Render3D, Camera, Shader, Texture, Material, Mesh, Lighting, Shadow, Particle, Animation, PostProcessing, RenderTarget, Camera2D, Parallax, Tilemap, Sprite, AnimationController | Drawing, views, geometry, animation and effects across supported backends |
 | UI | Layout, Widget, Font, Theme, Menu, Accessibility | Responsive sizing, controls, text measurement, styling, focus and navigation |
 | Audio | Device, Mixer, Sound, Music, WavStream, Spatial, Effects | Playback, streaming, mixing, positioning and processing |
@@ -906,6 +906,12 @@ paints controls with bitmap text. [UI/Menu](../Modules/UI/Menu/README.md)
 routes pointer events and keyboard or controller actions. [UI/Accessibility](../Modules/UI/Accessibility/README.md)
 maps alternate bindings and adjusts scale and contrast. The
 [Beacon Vault menu](../Examples/beacon_vault/menu.hpp) uses this action path.
+
+### Continuous worlds
+
+[Engine/Streaming](../Modules/Engine/Streaming/README.md) keeps a bounded working set of signed 2D or 3D regions around a moving focus. The host owns the payloads and can load them on a worker. The owner thread publishes completed regions, saves changed payloads before eviction and retries failed transfers. Games can also store changes separately and apply them to immutable regions on demand.
+
+Use logical distance and elapsed simulation ticks to schedule distant actors independently of worker completion. A game can keep a journey in its save state while releasing terrain along the route.
 
 ### Scene transitions
 

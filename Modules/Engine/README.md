@@ -9,6 +9,10 @@ Run `make Engine/Core` to build the feature with its Libft dependencies.
 `make Engine` builds the parent module archive. `make test-Engine` selects
 the engine tests in the shared runner.
 
+## World streaming
+
+[Engine/Streaming](Streaming/README.md) manages 2D and 3D region windows. Games supply storage and callbacks, choose synchronous or background loading and decide what distant actors simulate. Build with `make Engine/Streaming` and run `make test-Engine-Streaming`.
+
 ## Game objects
 
 [Entity](Entity/README.md) lets a game refer to actors by stable ID or

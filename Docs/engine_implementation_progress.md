@@ -5,6 +5,10 @@ At `be244ab2`, 23 named features in section 3 lacked selectors. This inventory
 counts proposed capabilities, not the proof needed for release. Existing
 selectors remain subject to the acceptance work below.
 
+## World streaming
+
+Engine/Streaming supports bounded region windows, prediction, background work, dirty eviction and distance-based simulation. The 16 focused Windows cases include 600 moving windows checked against an independent model and a real worker completing a stale request. Full-suite and Linux results remain unverified.
+
 ## Section 3 implementation status
 
 All 23 missing selectors now have public APIs, implementations and focused

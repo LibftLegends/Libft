@@ -9,6 +9,8 @@ For a broader architecture view grouped by layer, see [Docs/module_layering.md](
 ## Legend
 - `A --> B` means module `A` depends on module `B`.
 
+The Engine/Streaming feature uses Core/Errno. The host supplies payload storage and worker scheduling.
+
 ## Direct dependencies
 
 | Module | Direct dependencies |
