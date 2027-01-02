@@ -1,5 +1,16 @@
-#ifdef _WIN32
 #include "compatebility_gpu_surface.hpp"
+
+#ifdef __APPLE__
+# ifndef GL_SILENCE_DEPRECATION
+#  define GL_SILENCE_DEPRECATION
+# endif
+# include <OpenGL/OpenGL.h>
+
+ft_bool cmp_gpu_context_current() noexcept
+{
+    return (CGLGetCurrentContext() != ft_nullptr);
+}
+#elif defined(_WIN32)
 #include "../../Core/Errno/errno.hpp"
 #include <new>
 

@@ -51,7 +51,7 @@ int32_t ft_gpu_texture::initialize(const ft_sprite_view &image, ft_texture_key k
     int32_t status = gpgr_validate_texture(image);
     if (status)
         return (status);
-    if (!glGetString(GL_VERSION))
+    if (!gpgr_has_current_context())
         return (FT_ERR_INVALID_STATE);
 #ifndef __APPLE__
     if (!gpgr_load_gl_functions())

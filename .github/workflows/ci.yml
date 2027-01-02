@@ -89,11 +89,16 @@ jobs:
         shell: bash
         env:
           FT_TEST_TRACE_CURRENT_TEST: '1'
+          FT_TEST_HIDE_SUCCESSFUL: '1'
+          FT_TEST_PRESERVE_FAILURE_LOG: '1'
         run: |
           status=0
           make -j4 networking-message-tests || status=$?
           if [ "$status" -ne 0 ] && [ -f Test/tmp/build_logs/test_current.log ]; then
             cat Test/tmp/build_logs/test_current.log
+          fi
+          if [ "$status" -ne 0 ] && [ -f Test/tmp/build_logs/test_failures.log ]; then
+            cat Test/tmp/build_logs/test_failures.log
           fi
           exit "$status"
 
@@ -523,6 +528,8 @@ jobs:
             -Wl,--allow-multiple-definition -lz -lssl -lcrypto -ldl -o build/native-multiplayer/peers
           sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \
             --local build/native-multiplayer/peers
+          sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \
+            --local build/native-multiplayer/peers --pipelined
           sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \
             --local build/native-multiplayer/peers --outages
           sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \

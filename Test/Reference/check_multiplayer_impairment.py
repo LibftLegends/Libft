@@ -145,6 +145,10 @@ def exercise_pipelined(sock, schedule_events):
         if not select.select([sock], [], [], max(0, wake - now))[0]:
             continue
         reply = sock.recv(18)
+        # Readiness can race the timeout, including on the final reply.
+        received = time.monotonic()
+        if received >= deadline:
+            raise TimeoutError(f"Missing reply for packet {oldest}")
         if len(reply) != 17:
             raise ValueError(f"Incorrect reply size {len(reply)}")
         tick, = struct.unpack_from("<Q", reply)
@@ -156,7 +160,7 @@ def exercise_pipelined(sock, schedule_events):
                 break
         else:
             raise ValueError(f"Unexpected receiver state for tick {tick}")
-        times.append((time.monotonic() - sent) * 1000)
+        times.append((received - sent) * 1000)
     print(f"Peak outstanding replies: {peak_pending}")
     print(f"Verified {len(times)} updates in {time.monotonic() - start:.2f} s, "
           f"median RTT {statistics.median(times):.3f} ms, maximum {max(times):.3f} ms")

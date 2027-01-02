@@ -1,6 +1,9 @@
 #pragma once
-#ifdef _WIN32
 #include "../../Core/Basic/basic.hpp"
+
+#ifdef __APPLE__
+ft_bool cmp_gpu_context_current() noexcept;
+#elif defined(_WIN32)
 #include <windows.h>
 
 struct cmp_gpu_surface;

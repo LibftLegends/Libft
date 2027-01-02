@@ -636,6 +636,28 @@ The [hosted Ubuntu job](https://github.com/LibftLegends/Libft/actions/runs/53344
 on `bbb53d22` passed 29,415 of 29,415 full-suite tests and all four relocated
 consumers. Its totals are separate from the local run and the sanitizer jobs.
 
+## Native runtime checks
+
+The [macOS job on 3b9c71a2](https://github.com/LibftLegends/Libft/actions/runs/53347444048/job/165213875631)
+linked the tester successfully. It reported failures in HTTP concurrency,
+the initial allocator state, stack trace formatting and directory watching.
+The last test recorded before a segmentation fault initialized a texture
+without a current context. Canvas and texture initialization now check for
+a current CGL context before calling OpenGL on macOS. The allocator test
+still requires zero live blocks and now reports its initial counts on failure.
+
+A focused Ubuntu executable built from five test files and updated GPGR
+sources passed 80 of 80 checks on a private Linux filesystem. The HTTP
+concurrency and sibling notification cases passed 20 further repetitions
+each. The sibling notification failed on the Windows-mounted checkout.
+These results leave the macOS rerun and initial allocator failure open.
+
+All 17 multiplayer impairment tests passed on Windows and Ubuntu. A final
+reply read at or after its five-second deadline now fails, even when the
+socket became readable during the wait. Ubuntu loopback verified 3,373
+pipelined replies and 2,527 outage replies in separate one-minute runs.
+Both peers agreed on the counts and recovered to tick 3,601.
+
 ## Remaining acceptance work
 
 - Monitor memory on longer runs and other driver versions. The current

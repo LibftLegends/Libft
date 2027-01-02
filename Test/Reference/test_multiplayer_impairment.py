@@ -127,6 +127,28 @@ class ImpairmentTests(unittest.TestCase):
         wait.assert_called_once_with([sock], [], [], 4.996)
         self.assertEqual(sock.recv.call_count, 1)
 
+    def test_pipeline_final_reply_deadline(self):
+        sock = Mock()
+        sock.recv.return_value = struct.pack("<QQB", 1, 1, 1)
+        for arrival in (4.999, 5, 5.001):
+            with self.subTest(arrival=arrival), \
+                    patch.object(audit.time, "monotonic", side_effect=[0, 0, 0, 0, arrival, arrival]), \
+                    patch.object(audit.select, "select", return_value=([sock], [], [])), \
+                    patch("builtins.print"):
+                if arrival < 5:
+                    self.assertEqual(audit.exercise_pipelined(sock, [(0, 1)]), (1, 0, 0, 1))
+                else:
+                    with self.assertRaisesRegex(TimeoutError, "packet 1"):
+                        audit.exercise_pipelined(sock, [(0, 1)])
+
+    def test_pipeline_later_reply_cannot_extend_oldest_deadline(self):
+        sock = Mock()
+        sock.recv.return_value = struct.pack("<QQB", 2, 2, 1)
+        with patch.object(audit.time, "monotonic", side_effect=[0, 0, 0, 1, 1, 1, 5]), \
+                patch.object(audit.select, "select", return_value=([sock], [], [])), \
+                self.assertRaisesRegex(TimeoutError, "packet 1"):
+            audit.exercise_pipelined(sock, [(0, 1), (1, 2)])
+
     def test_outage_delayed_replies(self):
         sock = Mock()
         events = [(0, 1), (0, 76), (0, 91), (0, 31), (0, 32), (0, 92)]

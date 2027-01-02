@@ -267,7 +267,8 @@ static std::atomic<void *> g_config_notification{ft_nullptr};
 
 static void config_watch_record(const char *path, file_watch_event_type type, void *user_data)
 {
-    if (path && ft_strcmp(path, "sibling.ini") == 0
+    const char *expected = static_cast<const char *>(user_data);
+    if (path && expected && ft_strcmp(path, expected) == 0
         && (type == FILE_WATCH_EVENT_CREATE || type == FILE_WATCH_EVENT_MODIFY))
         g_config_notification.store(user_data);
     return ;
@@ -277,10 +278,15 @@ static void config_watch_record(const char *path, file_watch_event_type type, vo
 FT_TEST(test_config_watch_sibling_forwards_user_data)
 {
     config_watch_directory directory;
-    int32_t marker = 0;
     FT_ASSERT(directory.prepare(FT_TRUE));
+#if defined(__APPLE__) || defined(__FreeBSD__)
+    // kqueue reports the watched directory when no leaf name is available.
+    char *expected = directory.directory.path;
+#else
+    char expected[] = "sibling.ini";
+#endif
     g_config_notification.store(ft_nullptr);
-    ft_file_watch *watch = config_watch_file(directory.target, config_watch_record, &marker);
+    ft_file_watch *watch = config_watch_file(directory.target, config_watch_record, expected);
     FT_ASSERT(watch != ft_nullptr);
     const int32_t written = file_write_all(directory.sibling, "a=1\n", 4U);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
@@ -291,6 +297,6 @@ FT_TEST(test_config_watch_sibling_forwards_user_data)
     delete watch;
     FT_ASSERT_EQ(FT_ERR_SUCCESS, written);
     FT_ASSERT_EQ(FT_ERR_SUCCESS, destroyed);
-    FT_ASSERT(g_config_notification.exchange(ft_nullptr) == &marker);
+    FT_ASSERT(g_config_notification.exchange(ft_nullptr) == expected);
     return (1);
 }

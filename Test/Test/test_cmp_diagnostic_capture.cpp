@@ -71,11 +71,12 @@ struct trace_probe
 # else
     char **list = ft_nullptr;
     int32_t released = 0;
+    int32_t symbol_count = 0;
 
     static char **symbols(void *const *, int size) noexcept
     {
         ++active->calls;
-        active->count = static_cast<uint64_t>(size);
+        active->symbol_count = size;
         return (active->list);
     }
 
@@ -376,7 +377,7 @@ FT_TEST(test_cmp_diagnostic_mac_release_symbols)
     p.list[1] = second;
     cmp_stack_trace_print(p.stream, p.frames, 2U);
     FT_ASSERT_EQ(1, p.calls);
-    FT_ASSERT_EQ(2U, p.count);
+    FT_ASSERT_EQ(2, p.symbol_count);
     FT_ASSERT_EQ(1, p.released);
     FT_ASSERT(p.read());
     FT_ASSERT_EQ(0, std::strcmp("    #0 alpha\n    #1 beta\n", p.text));

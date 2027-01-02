@@ -530,8 +530,14 @@ static int32_t check_empty_leak_entries()
     cma_leak_summary summary = {};
     ft_size_t count = SIZE_MAX;
 
-    if (cma_get_leak_summary(&summary) != FT_ERR_SUCCESS || summary.live_block_count != 0U)
+    const int32_t status = cma_get_leak_summary(&summary);
+    if (status != FT_ERR_SUCCESS || summary.live_block_count != 0U)
+    {
+        std::fprintf(stderr, "Initial CMA summary status=%" PRId32
+            " live_blocks=%" PRIu64 " live_bytes=%" PRIu64 "\n",
+            status, summary.live_block_count, summary.live_bytes);
         return (1);
+    }
     if (cma_get_leak_entries(ft_nullptr, 0U, &count) != FT_ERR_SUCCESS || count != 0U)
         return (2);
     return (0);

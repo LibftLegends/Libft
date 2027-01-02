@@ -106,8 +106,9 @@ The sender matches the attempted tick, retained tick and acceptance flag.
 Replies may arrive in any order. Each reply consumes one matching attempt.
 For identical replies the oldest matching attempt is used, so individual
 round-trip times for those duplicates are estimates. Every send has its own
-five-second deadline. Peak outstanding replies counts sent updates still
-awaiting a match. The forward link must preserve the fixture's programmed
+five-second deadline. The sender must read the reply before that deadline,
+including the final reply. Peak outstanding replies counts sent updates
+still awaiting a match. The forward link must preserve the fixture's programmed
 delivery order. Additional forward loss, reordering that changes replica
 state or a missing reply fails the check. The fixture injects forward faults
 only. A local low-latency run may have just one outstanding reply.

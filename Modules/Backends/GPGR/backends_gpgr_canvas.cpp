@@ -2,6 +2,19 @@
 #include "gpgr_texture_internal.hpp"
 #include "../../Core/Errno/errno_internal.hpp"
 
+#ifdef __APPLE__
+# include "../../System/Compatebility/compatebility_gpu_surface.hpp"
+#endif
+
+ft_bool gpgr_has_current_context() noexcept
+{
+#ifdef __APPLE__
+    return (cmp_gpu_context_current());
+#else
+    return (glGetString(GL_VERSION) != ft_nullptr);
+#endif
+}
+
 static const char *const canvas_vertex = R"(#version 150
 uniform vec4 destinations[64];
 uniform vec4 sources[64];
@@ -184,7 +197,7 @@ int32_t ft_gpu_canvas::initialize(ft_render_size size) noexcept
     this->_initialised_state = FT_CLASS_STATE_DESTROYED;
     if (size.width <= 0 || size.height <= 0)
         return (FT_ERR_INVALID_ARGUMENT);
-    if (!glGetString(GL_VERSION))
+    if (!gpgr_has_current_context())
         return (FT_ERR_INVALID_STATE);
 #ifndef __APPLE__
     if (!gpgr_load_gl_functions())

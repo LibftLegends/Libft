@@ -17,6 +17,8 @@ Compatebility_SOURCES += system_Compatebility_dumb_sound_win32.cpp
 else
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
+Compatebility_HEADERS += compatebility_gpu_surface.hpp
+Compatebility_SOURCES += system_Compatebility_gpu_surface.cpp
 Compatebility_MM_SOURCES += system_Compatebility_dumb_render_platform_macos.mm
 Compatebility_MM_SOURCES += system_Compatebility_dumb_controls_platform_macos.mm
 Compatebility_MM_FLAGS += -x objective-c++

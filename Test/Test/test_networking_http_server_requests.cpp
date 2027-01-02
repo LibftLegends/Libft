@@ -458,15 +458,12 @@ FT_TEST(test_networking_http_server_thread_safe_run_once)
         return (1);
     ft_http_server server;
     http_server_context run_context;
-    http_server_context error_context;
     ft_thread server_thread;
-    ft_thread error_thread;
     SocketConfig client_configuration;
     ft_socket client_socket;
     const char *request_string;
     ft_string response;
     ft_bool run_thread_started;
-    ft_bool error_thread_started;
     ft_bool watchdog_started;
     ft_bool client_initialized;
     ft_bool response_initialized;
@@ -478,7 +475,6 @@ FT_TEST(test_networking_http_server_thread_safe_run_once)
     uint16_t server_port;
 
     run_thread_started = FT_FALSE;
-    error_thread_started = FT_FALSE;
     watchdog_started = FT_FALSE;
     client_initialized = FT_FALSE;
     response_initialized = FT_FALSE;
@@ -486,21 +482,11 @@ FT_TEST(test_networking_http_server_thread_safe_run_once)
     watchdog_stop_requested.store(false);
     watchdog_timed_out.store(false);
     run_context.result = FT_ERR_INVALID_STATE;
-    error_context.result = FT_ERR_INVALID_STATE;
     FT_TEST_REQUIRE(server.initialize() == FT_ERR_SUCCESS);
     FT_TEST_REQUIRE(start_http_server_with_retry(server) == FT_ERR_SUCCESS);
     FT_TEST_REQUIRE(get_bound_server_port(server, server_port) == FT_TRUE);
     run_context.server = &server;
     run_context.result = -1;
-    error_context.server = &server;
-    error_context.result = -1;
-    server_thread = ft_thread(http_server_run_once, &run_context);
-    FT_TEST_REQUIRE(server_thread.joinable());
-    run_thread_started = FT_TRUE;
-    usleep(50000);
-    error_thread = ft_thread(http_server_run_once, &error_context);
-    FT_TEST_REQUIRE(error_thread.joinable());
-    error_thread_started = FT_TRUE;
     FT_TEST_REQUIRE(response.initialize() == FT_ERR_SUCCESS);
     response_initialized = FT_TRUE;
     FT_TEST_REQUIRE(client_configuration.initialize() == FT_ERR_SUCCESS);
@@ -518,6 +504,14 @@ FT_TEST(test_networking_http_server_thread_safe_run_once)
     watchdog_thread = ft_thread(http_server_watchdog, &watchdog_context);
     FT_TEST_REQUIRE(watchdog_thread.joinable());
     watchdog_started = FT_TRUE;
+    // Keep the first request incomplete until the competing call returns.
+    server_thread = ft_thread(http_server_run_once, &run_context);
+    FT_TEST_REQUIRE(server_thread.joinable());
+    run_thread_started = FT_TRUE;
+    while (!server._run_once_active.load() && !watchdog_timed_out.load())
+        time_sleep_ms(1);
+    FT_TEST_REQUIRE(!watchdog_timed_out.load());
+    FT_TEST_REQUIRE(server.run_once() == FT_ERR_INVALID_OPERATION);
     request_string = "GET /thread HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
     FT_TEST_REQUIRE(client_socket.send_all(request_string, ft_strlen(request_string), 0)
         == static_cast<ssize_t>(ft_strlen(request_string)));
@@ -527,21 +521,13 @@ FT_TEST(test_networking_http_server_thread_safe_run_once)
         server_thread.join();
         run_thread_started = FT_FALSE;
     }
-    if (error_thread_started == FT_TRUE)
-    {
-        error_thread.join();
-        error_thread_started = FT_FALSE;
-    }
     watchdog_stop_requested.store(true);
     if (watchdog_started == FT_TRUE)
     {
         watchdog_thread.join();
         watchdog_started = FT_FALSE;
     }
-    FT_TEST_REQUIRE(run_context.result == FT_ERR_SUCCESS
-        || run_context.result == 1
-        || error_context.result == FT_ERR_SUCCESS
-        || error_context.result == 1);
+    FT_TEST_REQUIRE(run_context.result == FT_ERR_SUCCESS);
     FT_TEST_REQUIRE(watchdog_timed_out.load() == false);
     FT_TEST_REQUIRE(ft_strnstr(response.c_str(), "HTTP/1.1 200 OK", response.size()) != ft_nullptr);
     test_passed = FT_TRUE;
@@ -553,8 +539,6 @@ cleanup:
         FT_ASSERT_EQ(FT_ERR_SUCCESS, response.destroy());
     if (client_initialized == FT_TRUE)
         FT_ASSERT_EQ(FT_ERR_SUCCESS, client_socket.destroy());
-    if (error_thread_started == FT_TRUE)
-        error_thread.join();
     if (run_thread_started == FT_TRUE)
         server_thread.join();
     FT_ASSERT_EQ(FT_ERR_SUCCESS, server.destroy());

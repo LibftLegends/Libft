@@ -1,6 +1,7 @@
 #include "../test_internal.hpp"
 #include "../../Modules/System/System_utils/test_system_utils_runner.hpp"
 #include "../../Modules/Backends/GPGR/ft_gpu_canvas.hpp"
+#include "../../Modules/Backends/GPGR/gpgr_texture_internal.hpp"
 #include "test_lifecycle_guard_fixture.hpp"
 
 FT_TEST(test_gpgr_texture_fresh_and_repeat_destroy)
@@ -303,12 +304,24 @@ FT_TEST(test_gpgr_texture_initialize_active_aborts)
     return (1);
 }
 
+FT_TEST(test_gpgr_canvas_no_context_preserves_destroyed_state)
+{
+    ft_gpu_canvas canvas;
+
+    if (gpgr_has_current_context())
+        return (1);
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, canvas.initialize({1, 1}));
+    FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, canvas._initialised_state);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, canvas.destroy());
+    return (1);
+}
+
 FT_TEST(test_gpgr_texture_no_context_preserves_destroyed_state)
 {
     ft_gpu_texture texture;
     const uint32_t pixel = 0xff123456U;
 
-    if (glGetString(GL_VERSION))
+    if (gpgr_has_current_context())
         return (1);
     FT_ASSERT_EQ(FT_ERR_INVALID_STATE, texture.initialize({&pixel, 1U, {1, 1}, 1U}));
     FT_ASSERT_EQ(FT_CLASS_STATE_DESTROYED, texture._initialised_state);
