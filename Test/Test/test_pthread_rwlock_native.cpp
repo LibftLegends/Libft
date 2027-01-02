@@ -284,7 +284,8 @@ FT_TEST(test_pthread_rwlock_spill_failure)
         while (initialized)
         {
             probe.target = &locks[--initialized];
-            if (checked_strategy_destroy(probe.target) != FT_ERR_SUCCESS)
+            probe.cleanup = 0;
+            if (checked_strategy_destroy(probe.target) != FT_ERR_SUCCESS || probe.cleanup != 123)
                 outcome = 0;
         }
         return ;

@@ -7,6 +7,7 @@
 #if defined(__APPLE__)
 # include <AudioToolbox/AudioToolbox.h>
 # include <cstring>
+# include <type_traits>
 
 namespace
 {
@@ -28,9 +29,19 @@ struct audio_script
 static audio_script audio;
 static AudioQueueRef queue_token = reinterpret_cast<AudioQueueRef>(&audio);
 static uint8_t fixture_bytes[2][8];
+// Older SDKs expose an aggregate. Newer SDKs provide a C++ constructor.
+template <typename Buffer>
+static Buffer make_fixture_buffer(uint8_t *bytes)
+{
+    if constexpr (std::is_aggregate_v<Buffer>)
+        return (Buffer{8U, bytes, 0U, ft_nullptr, 0U, ft_nullptr, 0U});
+    else
+        return (Buffer(bytes, 8U, ft_nullptr, 0U));
+}
+
 static AudioQueueBuffer fixture_buffers[] = {
-    {8U, fixture_bytes[0], 0U, ft_nullptr, 0U, ft_nullptr, 0U},
-    {8U, fixture_bytes[1], 0U, ft_nullptr, 0U, ft_nullptr, 0U}
+    make_fixture_buffer<AudioQueueBuffer>(fixture_bytes[0]),
+    make_fixture_buffer<AudioQueueBuffer>(fixture_bytes[1])
 };
 
 static OSStatus new_output(const AudioStreamBasicDescription *format,

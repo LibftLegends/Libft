@@ -169,8 +169,38 @@ int32_t teardown()
 }
 }
 
+static int32_t check_initialized_future(void)
+{
+    std::atomic<int32_t> ran{};
+    ft_task_scheduler scheduler(1U);
+    ft_future<int32_t> output;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
+    ft_size_t before = 0;
+    ft_size_t after = 0;
+    ft_size_t freed = 0;
+    // Create workers inside the guard. On POSIX a fork cannot inherit
+    // running workers to release locks they held in the parent.
+    FT_ASSERT(argument_guard(FT_CLASS_STATE_INITIALISED, "ft_future::initialize",
+        "ft_future::initialize", [&]()
+        {
+            if (scheduler.initialize() == FT_ERR_SUCCESS
+                && cma_get_stats(&before, &freed) == FT_ERR_SUCCESS)
+                (void)scheduler.submit(output, [&]() { ++ran; return (79); });
+            return ;
+        }, [&]()
+        {
+            return (cma_get_stats(&after, &freed) == FT_ERR_SUCCESS && before == after
+                && !output.valid() && !ran.load() && scheduler.get_queue_size() == 0);
+        }));
+    return (1);
+}
+
 int32_t schedops_child(int32_t id)
 {
+    // The guard forks and starts a worker in its child. Run before the
+    // watchdog so the fork happens in a fresh single-threaded process.
+    if (id == 6)
+        return (check_initialized_future() != 1);
     std::atomic<bool> done{};
     std::thread watchdog([&]() {
         const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(7);
@@ -260,26 +290,6 @@ FT_TEST(test_threading_ts_op_05)
 // TS-OP-06
 FT_TEST(test_threading_ts_op_06)
 {
-    std::atomic<int32_t> ran{};
-    ft_task_scheduler scheduler(1U);
-    ft_future<int32_t> output;
-    FT_ASSERT_EQ(FT_ERR_SUCCESS, output.initialize());
-    ft_size_t before = 0;
-    ft_size_t after = 0;
-    ft_size_t freed = 0;
-    // Create workers inside the guard. On POSIX a fork cannot inherit
-    // running workers to release locks they held in the parent.
-    FT_ASSERT(argument_guard(FT_CLASS_STATE_INITIALISED, "ft_future::initialize",
-        "ft_future::initialize", [&]()
-        {
-            if (scheduler.initialize() == FT_ERR_SUCCESS
-                && cma_get_stats(&before, &freed) == FT_ERR_SUCCESS)
-                (void)scheduler.submit(output, [&]() { ++ran; return (79); });
-            return ;
-        }, [&]()
-        {
-            return (cma_get_stats(&after, &freed) == FT_ERR_SUCCESS && before == after
-                && !output.valid() && !ran.load() && scheduler.get_queue_size() == 0);
-        }));
+    FT_ASSERT_EQ(0, run_isolated_case(6, isolated_schedops));
     return (1);
 }

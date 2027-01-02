@@ -32,6 +32,7 @@ enum isolated_suite
     isolated_blocking,
     isolated_pool,
     isolated_schedops,
+    isolated_service_signals,
     isolated_scheduler_submit,
     isolated_schedtimer,
     isolated_pendingvoid,
@@ -130,6 +131,7 @@ static intptr_t run_isolated_case(int32_t id, isolated_suite suite)
     char blocking[] = "--libft-blocking";
     char pool[] = "--libft-pool";
     char schedops[] = "--libft-schedops";
+    char service_signals[] = "--libft-service-signals";
     char scheduler_submit[] = "--libft-scheduler_submit";
     char schedtimer[] = "--libft-schedtimer";
     char pendingvoid[] = "--libft-pendingvoid";
@@ -163,6 +165,8 @@ static intptr_t run_isolated_case(int32_t id, isolated_suite suite)
         args[1] = pool;
     if (suite == isolated_schedops)
         args[1] = schedops;
+    if (suite == isolated_service_signals)
+        args[1] = service_signals;
     if (suite == isolated_scheduler_submit)
         args[1] = scheduler_submit;
     if (suite == isolated_schedtimer)

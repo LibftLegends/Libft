@@ -1,5 +1,5 @@
 #include "../../Examples/beacon_vault/replay.hpp"
-#include "../../Modules/Memory/CMA/cma.hpp"
+#include "../../Modules/Memory/CMA/CMA.hpp"
 #include <cstdio>
 
 static ft_bool record_room(FILE *file) noexcept

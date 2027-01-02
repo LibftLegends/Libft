@@ -16,6 +16,7 @@
 # include <windows.h>
 #else
 # include <unistd.h>
+# include "test_isolated_case.hpp"
 # include <setjmp.h>
 #endif
 
@@ -348,33 +349,23 @@ static ft_bool service_signals_in_child(ft_bool reject)
         && g_registered_signal == 0 && !cmp_service_callback_present_for_test());
 }
 
-static ft_bool check_service_signals(ft_bool reject)
+// Use a fresh signal table and sanitizer runtime, even when the suite has workers.
+int32_t service_signals_child(int32_t reject)
 {
-    const pid_t child = fork();
-    if (child < 0)
-        return (FT_FALSE);
-    if (child == 0)
-    {
-        if (service_signals_in_child(reject))
-            _exit(0);
-        _exit(1);
-    }
-    int32_t status = 0;
-    return (waitpid(child, &status, 0) == child
-        && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    return (!service_signals_in_child(reject != 0));
 }
 
 // SSD-15
 FT_TEST(test_system_utils_service_hangup_rollback)
 {
-    FT_ASSERT(check_service_signals(FT_TRUE));
+    FT_ASSERT_EQ(0, run_isolated_case(1, isolated_service_signals));
     return (1);
 }
 
 // SSD-16
 FT_TEST(test_system_utils_service_hangup_clear)
 {
-    FT_ASSERT(check_service_signals(FT_FALSE));
+    FT_ASSERT_EQ(0, run_isolated_case(0, isolated_service_signals));
     return (1);
 }
 

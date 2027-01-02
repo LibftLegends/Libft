@@ -8,6 +8,7 @@
 #endif
 
 #include <cstdlib>
+#include <csignal>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -570,6 +571,9 @@ int32_t handoff_child(int32_t id);
 int32_t blocking_child(int32_t id);
 int32_t pool_child(int32_t id);
 int32_t schedops_child(int32_t id);
+# if !defined(_WIN32) && !defined(_WIN64) && defined(SIGHUP)
+int32_t service_signals_child(int32_t reject);
+# endif
 int32_t scheduler_submit_child(int32_t id);
 int32_t schedtimer_child(int32_t id);
 int32_t pendingvoid_child(int32_t id);
@@ -609,6 +613,10 @@ int main(int argc, char **argv)
         return (blocking_child(std::atoi(argv[2])));
     if (argc == 3 && std::strcmp(argv[1], "--libft-pool") == 0)
         return (pool_child(std::atoi(argv[2])));
+# if !defined(_WIN32) && !defined(_WIN64) && defined(SIGHUP)
+    if (argc == 3 && std::strcmp(argv[1], "--libft-service-signals") == 0)
+        return (service_signals_child(std::atoi(argv[2])));
+# endif
     if (argc == 3 && std::strcmp(argv[1], "--libft-schedops") == 0)
         return (schedops_child(std::atoi(argv[2])));
     if (argc == 3 && std::strcmp(argv[1], "--libft-scheduler_submit") == 0)
