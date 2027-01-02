@@ -1,6 +1,5 @@
-Exit code: 0
-Wall time: 5.3 seconds
-Output:
+.DEFAULT_GOAL := all
+
 ifeq ($(OS),Windows_NT)
 SHELL := C:/Progra~1/Git/usr/bin/bash.exe
 .SHELLFLAGS := -lc
@@ -403,6 +402,20 @@ test-coverage-manifest: $(LIBFT_GLOBAL_TEST_EXECUTABLE)
 
 run_performance_benchmarks run_Efficiency: $(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE)
 	@./$(LIBFT_GLOBAL_EFFICIENCY_EXECUTABLE)
+
+.PHONY: ci-native-config
+ci-native-config:
+	@$(MKDIR) build
+	@{ \
+		printf 'Platform %s\nConfiguration %s\nCompiler ' '$(LIBFT_TARGET_PLATFORM)' '$(LIBFT_GLOBAL_CONFIG)'; \
+		$(CXX) --version | head -n 1; \
+		printf 'Compiler target '; $(CXX) -dumpmachine; \
+		printf 'Test flags %s\n' '$(strip $(LIBFT_GLOBAL_TEST_CXX_FLAGS))'; \
+		printf 'Test link flags %s\n' '$(strip $(LIBFT_GLOBAL_TEST_LINK_FLAGS))'; \
+		printf 'Archive modules %s\n' '$(strip $(LIBFT_GLOBAL_ARCHIVE_MODULE_NAMES))'; \
+		printf 'Selected test sources %s\n' '$(words $(LIBFT_GLOBAL_TEST_SOURCE_FILES))'; \
+		printf 'Excluded test sources %s\n' '$(or $(filter-out $(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(LIBFT_GLOBAL_TEST_DISCOVERED_SOURCE_FILES)),none)'; \
+	} > build/ci-native-config.txt
 
 print-build-mode:
 	printf "MAKEFLAGS=%s\n" "$(MAKEFLAGS)"

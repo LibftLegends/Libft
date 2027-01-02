@@ -24,6 +24,17 @@ struct ft_gpu_surface
     ft_render_size size;
 };
 
+struct ft_gpu_scene_light
+{
+    const ft_gpu_surface *shadow;
+    const ft_camera *camera;
+    ft_deferred_light pass;
+};
+
+int32_t gpgr_illuminate_many(const ft_gpu_surface &target, const ft_gpu_surface &scene,
+    const ft_camera &camera, const ft_gpu_scene_light *lights, ft_size_t count,
+    const ft_gpu_shader &shader) noexcept;
+
 ft_gpu_program_source gpgr_geometry_source() noexcept;
 ft_gpu_program_source gpgr_deferred_source() noexcept;
 int32_t gpgr_upload_geometry(ft_gpu_geometry &target, ft_mesh_view mesh) noexcept;

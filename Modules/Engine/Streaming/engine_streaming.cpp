@@ -130,7 +130,9 @@ ft_bool stream_work_one(ft_region_pool &pool) noexcept
     {
         ft_region_slot &slot = pool.slots[index];
         uint32_t expected = FT_REGION_QUEUED;
-        if (slot.phase.compare_exchange_strong(expected, FT_REGION_LOADING))
+        // The claim synchronizes with dispatch. Skip writes to idle slots.
+        if (slot.phase.load(std::memory_order_relaxed) == FT_REGION_QUEUED
+            && slot.phase.compare_exchange_strong(expected, FT_REGION_LOADING))
         {
             slot.result = pool.provider.load(pool.provider.context, index, slot.key);
             slot.phase.store(FT_REGION_FINISHED);

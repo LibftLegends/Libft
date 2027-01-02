@@ -1,15 +1,28 @@
 """Verify the engine pilots compile as ordinary C++17 consumers from the repo root."""
 
+import json
 import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import unittest
 
 
 COMPILER = shlex.split(os.environ.get("CXX", "g++"))
 OPTIONS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"]
 PUBLIC = [
+    "Modules/Engine/World/world.hpp",
+    "Modules/Engine/WorldPartition/world_partition.hpp",
+    "Modules/Engine/WorldTime/world_time.hpp",
+    "Modules/Engine/Streaming/streaming.hpp",
+    "Modules/Engine/EntityStreaming/entity_streaming.hpp",
+    "Modules/Engine/Persistence/persistence.hpp",
+    "Modules/Engine/ResourceStreaming/resource_streaming.hpp",
+    "Modules/Engine/Scheduler/scheduler.hpp",
+    "Modules/Audio/Streaming/streaming.hpp",
+    "Modules/Graphics/Lighting/deferred.hpp",
+    "Modules/Graphics/Shadow/depth_pass.hpp",
     "Modules/Graphics/Camera2D/camera2d.hpp",
     "Modules/Graphics/Parallax/parallax.hpp",
     "Modules/Graphics/Tilemap/tilemap.hpp",
@@ -96,6 +109,25 @@ def compile_source(*sources, contents=""):
 
 
 class EngineHeaders(unittest.TestCase):
+    def test_catalogue_headers_together(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "tools/build_signature_catalog.py", "--engine", "--json"],
+            capture_output=True, check=True, timeout=180,
+        )
+        features = json.loads(result.stdout)
+        headers = sorted({header for feature in features for header in feature["headers"]})
+        self.assertIn("Modules/Physics/Platformer/platformer.hpp", headers)
+        self.assertIn("Modules/AI/WorldSimulation/world_simulation.hpp", headers)
+        for enabled in (False, True):
+            with self.subTest(voxel_region_backend=enabled):
+                options = ["-DGAME_USE_VOXEL_REGION_BACKEND"] if enabled else []
+                source = "".join(f'#include "{header}"\n' for header in headers)
+                if enabled:
+                    source += "static_assert(sizeof(voxel_runtime_block_handle) > 0);\n"
+                source += '#ifdef LIBFT_INTERNAL_HEADERS\n#error "internal flag leaked"\n#endif\n'
+                result = compile_source(*options, "-x", "c++", "-", contents=source)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_self_contained_public_headers(self):
         for header in PUBLIC:
             with self.subTest(header=header):

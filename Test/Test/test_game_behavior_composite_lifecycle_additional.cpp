@@ -11,8 +11,8 @@ static void composite_initialize_twice(game_behavior_composite &value)
 
 FT_TEST(test_game_behavior_composite_initialize_twice_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        composite_initialize_twice));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        composite_initialize_twice)));
     return (1);
 }
 

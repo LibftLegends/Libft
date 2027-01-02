@@ -21,4 +21,8 @@ struct ft_population_flow
 int32_t ai_population_step(ft_population *groups, ft_size_t count,
     const ft_population_flow *flows, ft_size_t flow_count, uint32_t ticks) noexcept;
 
+int32_t ai_population_catch_up(ft_population *groups, ft_size_t count,
+    const ft_population_flow *flows, ft_size_t flow_count, uint64_t now,
+    uint32_t budget, uint64_t &last_tick) noexcept;
+
 #endif

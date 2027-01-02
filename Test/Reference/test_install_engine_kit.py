@@ -24,6 +24,19 @@ class KitTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.destination = Path(work.name) / "new kit"
 
+    def test_device_includes_backend_interface(self):
+        backend = Path("Modules/Backends/DUMB/sound_device.hpp")
+        self.assertIn(backend, kit.feature_headers("Audio/Device"))
+        self.assertNotIn(backend, kit.feature_headers("Audio/Streaming"))
+
+    def test_native_clang_header_paths(self):
+        result = subprocess.CompletedProcess([], 0, stdout=(
+            "kit: Modules\\Graphics\\Animation\\animation.hpp " + "\\\n"
+            " Modules\\Graphics\\Animation\\..\\..\\Core\\Errno\\errno.hpp\n"))
+        with patch.object(subprocess, "run", return_value=result):
+            self.assertEqual(kit.dependencies({HEADER}),
+                             sorted([HEADER, Path("Modules/Core/Errno/errno.hpp")]))
+
     def test_public_features_compile_together(self):
         headers = set()
         for feature in kit.FEATURES:

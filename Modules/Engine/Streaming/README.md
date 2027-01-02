@@ -31,7 +31,11 @@ ft_bool complete = FT_FALSE;
 int32_t status = stream_step(pool, &window, 3, complete);
 ```
 
-Use `stream_validate_target` to check a window and pool without changing any slot. Call `stream_step` on one owner thread each update. It reconciles the
+Use `stream_validate_target` to check a window and pool without changing
+any slot. A null target here only validates the pool. To start draining,
+pass a null target to `stream_step`.
+
+Call `stream_step` on one owner thread each update. It reconciles the
 latest target, drops obsolete requests, evicts excess regions, then requests
 the center, core and predicted fringe in that order. Overlap stays resident.
 A budget unit permits one load request, save or unload. Polling, scanning
@@ -53,10 +57,22 @@ unavailable until `stream_find` returns success. Never retain a payload
 reference across owner steps. Pass a null target until complete to release
 everything. Stop and join workers before destroying the table.
 
+Several workers may call `stream_work_one` concurrently. Each call scans
+from the first slot and atomically claims at most one queued load. A false
+result means this call claimed nothing. Other workers can still be loading.
+Use the owner's `complete` output to check whether a drain has finished.
+The [lifetime test](../../../Test/Reference/test_region_lifetime.cpp) shows
+a condition variable with a pending count so a wake arriving while workers
+are busy stays available when they next wait.
+
 ## Persistence
 
 Use `stream_mark_dirty` after editing a resident payload. `stream_flush`
-writes dirty slots without unloading them. Eviction saves first. An
+writes dirty slots without unloading them. Check the return status before
+reading `complete`. A successful flush with `complete` set means all resident
+edits are saved. Loads can still be queued or running at that point.
+
+Eviction saves first. An
 unsuccessful save leaves the slot dirty and resident. A failed unload
 leaves it resident and a successful save is never repeated without a new
 edit. Callbacks return exact Libft statuses and must leave the previous

@@ -11,6 +11,30 @@
 #include <new>
 #include <pthread.h>
 
+static ft_bool write_alsa_period(snd_pcm_t *handle, const uint8_t *data,
+    snd_pcm_uframes_t remaining, ft_size_t bytes_per_frame)
+{
+    ft_bool recovered = FT_FALSE;
+
+    while (remaining != 0U)
+    {
+        const snd_pcm_sframes_t written = snd_pcm_writei(handle, data, remaining);
+        if (written < 0)
+        {
+            if (recovered || snd_pcm_recover(handle, static_cast<int32_t>(written), 1) < 0)
+                return (FT_FALSE);
+            recovered = FT_TRUE;
+            continue ;
+        }
+        if (written == 0 || static_cast<snd_pcm_uframes_t>(written) > remaining)
+            return (FT_FALSE);
+        data += static_cast<ft_size_t>(written) * bytes_per_frame;
+        remaining -= static_cast<snd_pcm_uframes_t>(written);
+        recovered = FT_FALSE;
+    }
+    return (FT_TRUE);
+}
+
 void *ft_sound_device_alsa::sound_thread(void *argument)
 {
     ft_sound_device_alsa *sound_device = static_cast<ft_sound_device_alsa *>(argument);
@@ -18,28 +42,15 @@ void *ft_sound_device_alsa::sound_thread(void *argument)
     const uint8_t *data = clip.get_data();
     const ft_size_t bytes_per_frame = sound_device->_bytes_per_frame;
     ft_size_t remaining_frames = clip.get_size() / bytes_per_frame;
-    ft_bool recovered = FT_FALSE;
     while (remaining_frames != 0U)
     {
         snd_pcm_uframes_t requested = sound_device->_period_frames;
         if (remaining_frames < requested)
             requested = ft_platform_cast<snd_pcm_uframes_t>(remaining_frames);
-        const snd_pcm_sframes_t written = snd_pcm_writei(sound_device->_pcm_handle,
-            data, requested);
-        if (written < 0)
-        {
-            if (recovered || snd_pcm_recover(sound_device->_pcm_handle,
-                    static_cast<int32_t>(written), 1) < 0)
-                break ;
-            recovered = FT_TRUE;
-            continue ;
-        }
-        if (written == 0 || static_cast<snd_pcm_uframes_t>(written) > requested)
+        if (!write_alsa_period(sound_device->_pcm_handle, data, requested, bytes_per_frame))
             break ;
-        const ft_size_t completed_frames = static_cast<ft_size_t>(written);
-        data += completed_frames * bytes_per_frame;
-        remaining_frames -= completed_frames;
-        recovered = FT_FALSE;
+        data += requested * bytes_per_frame;
+        remaining_frames -= requested;
     }
     return (ft_nullptr);
 }
@@ -50,7 +61,6 @@ void *ft_sound_device_alsa::stream_thread_main(void *argument)
     const ft_size_t period_bytes = ft_platform_cast<ft_size_t>(sound_device->_period_frames)
         * sound_device->_bytes_per_frame;
     uint8_t *buffer = new (std::nothrow) uint8_t[period_bytes];
-    ft_bool recovered = FT_FALSE;
 
     if (buffer == ft_nullptr)
         return (ft_nullptr);
@@ -59,17 +69,9 @@ void *ft_sound_device_alsa::stream_thread_main(void *argument)
         ft_memset(buffer, 0, period_bytes);
         sound_device->_stream_callback(sound_device->_stream_user_data, buffer,
             static_cast<int32_t>(period_bytes));
-        const snd_pcm_sframes_t written = snd_pcm_writei(sound_device->_pcm_handle,
-            buffer, sound_device->_period_frames);
-        if (written < 0)
-        {
-            if (recovered || snd_pcm_recover(sound_device->_pcm_handle,
-                    static_cast<int32_t>(written), 1) < 0)
-                break ;
-            recovered = FT_TRUE;
-            continue ;
-        }
-        recovered = FT_FALSE;
+        if (!write_alsa_period(sound_device->_pcm_handle, buffer,
+                sound_device->_period_frames, sound_device->_bytes_per_frame))
+            break ;
     }
     delete[] buffer;
     return (ft_nullptr);
@@ -111,6 +113,7 @@ int32_t ft_sound_device_alsa::open(const ft_sound_spec *spec)
         || snd_pcm_hw_params_set_rate_near(handle, hardware_parameters, &frequency, ft_nullptr) < 0
         || snd_pcm_hw_params_set_period_size_near(handle, hardware_parameters, &period_frames, ft_nullptr) < 0
         || period_frames == 0U || period_frames > static_cast<snd_pcm_uframes_t>(FT_INT32_MAX)
+            / sizeof(int16_t) / channels
         || snd_pcm_hw_params(handle, hardware_parameters) < 0)
     {
         (void)snd_pcm_close(handle);

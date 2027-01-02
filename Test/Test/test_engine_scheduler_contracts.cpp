@@ -69,3 +69,43 @@ FT_TEST(test_engine_scheduler_worker_retry_recycle)
     FT_ASSERT_EQ(FT_TASK_FREE, task.phase.load());
     return (1);
 }
+
+FT_TEST(test_engine_scheduler_collect_mixed_results)
+{
+    ft_scheduled_task tasks[4]{};
+    ft_task_queue queue{tasks, 4, FT_FALSE};
+    task_log log{};
+    task_log first{{}, 0, FT_ERR_IO};
+    task_log second{{}, 0, FT_ERR_INVALID_STATE};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_task(queue, 1, 5, 0, record_task, &log, 1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_task(queue, 2, 5, 3, record_task, &log, 1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_task(queue, 3, 5, 0, record_task, &second, 1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_task(queue, 4, 5, 0, record_task, &first, 1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_run(queue, 5, 4));
+    uint32_t index = 0;
+    while (index < 4)
+    {
+        FT_ASSERT(schedule_work_one(queue));
+        ++index;
+    }
+    FT_ASSERT_EQ(2U, log.count);
+    FT_ASSERT_EQ(FT_ERR_IO, schedule_run(queue, 5, 0));
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, schedule_cancel(queue, 1));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_task(queue, 5, 5, 0, record_task, &log, 0));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, schedule_run(queue, 5, 4));
+    FT_ASSERT_EQ(2U, log.count);
+    first.failure = 0;
+    second.failure = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_run(queue, 5, 4));
+    FT_ASSERT_EQ(3U, log.count);
+    FT_ASSERT(schedule_work_one(queue));
+    FT_ASSERT(schedule_work_one(queue));
+    FT_ASSERT(!schedule_work_one(queue));
+    FT_ASSERT_EQ(1U, first.count);
+    FT_ASSERT_EQ(1U, second.count);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, schedule_run(queue, 8, 1));
+    FT_ASSERT(schedule_work_one(queue));
+    FT_ASSERT_EQ(4U, log.count);
+    FT_ASSERT_EQ(82U, log.values[3]);
+    return (1);
+}

@@ -7,12 +7,26 @@ static ft_bool valid_bone(const ft_bone_pose &pose) noexcept
     return (std::isfinite(pose.x) && std::isfinite(pose.y) && std::isfinite(pose.radians));
 }
 
+static ft_bool pose_ranges_overlap(const ft_bone_pose *first, const ft_bone_pose *second,
+    ft_size_t bytes) noexcept
+{
+    const uintptr_t first_address = reinterpret_cast<uintptr_t>(first);
+    const uintptr_t second_address = reinterpret_cast<uintptr_t>(second);
+    if (first_address < second_address)
+        return (second_address - first_address < bytes);
+    return (first_address - second_address < bytes);
+}
+
 int32_t blend_skeleton(const ft_size_t *parents, const ft_bone_pose *from,
     const ft_bone_pose *to, ft_size_t count, double weight, ft_bone_pose *scratch,
     ft_bone_pose *output) noexcept
 {
-    if (!parents || !from || !to || !scratch || !output || !count || scratch == output
-        || scratch == from || scratch == to || !(weight >= 0.0 && weight <= 1.0))
+    if (!parents || !from || !to || !scratch || !output || !count
+        || count > SIZE_MAX / sizeof(ft_bone_pose) || !(weight >= 0.0 && weight <= 1.0))
+        return (FT_ERR_INVALID_ARGUMENT);
+    const ft_size_t bytes = count * sizeof(ft_bone_pose);
+    if (pose_ranges_overlap(scratch, output, bytes) || pose_ranges_overlap(scratch, from, bytes)
+        || pose_ranges_overlap(scratch, to, bytes))
         return (FT_ERR_INVALID_ARGUMENT);
     ft_size_t index = 0;
     while (index < count)

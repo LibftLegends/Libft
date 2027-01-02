@@ -66,7 +66,8 @@ void ft_sound_device_coreaudio::audio_queue_callback(void *user_data,
 
 ft_sound_device_coreaudio::ft_sound_device_coreaudio(void)
     : _audio_queue(ft_nullptr), _buffers{}, _bytes_per_frame(0U), _is_running(FT_FALSE),
-      _refill_enabled(FT_FALSE), _streaming(FT_FALSE), _stream_callback(ft_nullptr),
+      _stream_stop_pending(FT_FALSE), _refill_enabled(FT_FALSE), _streaming(FT_FALSE),
+      _stream_callback(ft_nullptr),
       _stream_user_data(ft_nullptr), _clip_data(ft_nullptr), _clip_size(0U), _playback_pos(0U)
 {
     return ;
@@ -140,6 +141,7 @@ void ft_sound_device_coreaudio::close(void)
         AudioQueueDispose(this->_audio_queue, FT_TRUE);
         this->_audio_queue = ft_nullptr;
     }
+    this->_stream_stop_pending = FT_FALSE;
     this->_clip_data = ft_nullptr;
     this->_clip_size = 0U;
     this->_playback_pos = 0U;
@@ -166,7 +168,7 @@ ft_bool ft_sound_device_coreaudio::prepare_clip(const ft_sound_clip *clip)
     if (clip == ft_nullptr || this->_audio_queue == ft_nullptr)
         return (FT_FALSE);
     this->stop();
-    if (this->_clip_data != ft_nullptr)
+    if (this->_clip_data != ft_nullptr || this->_stream_stop_pending)
         return (FT_FALSE);
     const uint8_t *data = clip->get_data();
     const ft_size_t size = clip->get_size();
@@ -210,6 +212,10 @@ int32_t ft_sound_device_coreaudio::start_stream(void)
     if (this->_stream_callback == ft_nullptr)
         return (FT_ERR_INVALID_OPERATION);
     this->stop();
+    if (this->_clip_data != ft_nullptr || this->_stream_stop_pending)
+        return (FT_ERR_IO);
+    // A partially primed queue still needs a successful stop before reuse.
+    this->_stream_stop_pending = FT_TRUE;
     this->_streaming.store(FT_TRUE, std::memory_order_release);
     buffer_index = 0;
     while (buffer_index < 2)
@@ -232,22 +238,17 @@ int32_t ft_sound_device_coreaudio::start_stream(void)
 
 void ft_sound_device_coreaudio::stop(void)
 {
-    const ft_bool was_streaming = this->_streaming.exchange(FT_FALSE, std::memory_order_acq_rel);
-
+    this->_streaming.store(FT_FALSE, std::memory_order_release);
     this->_refill_enabled.store(FT_FALSE, std::memory_order_release);
-    if (was_streaming == FT_TRUE && this->_audio_queue != ft_nullptr)
-    {
-        if (AudioQueueStop(this->_audio_queue, FT_TRUE) == noErr)
-            this->_is_running = FT_FALSE;
+    if (!this->_stream_stop_pending && this->_clip_data == ft_nullptr)
         return ;
-    }
-    if (this->_clip_data != ft_nullptr && AudioQueueStop(this->_audio_queue, FT_TRUE) == noErr)
-    {
-        this->_is_running = FT_FALSE;
-        this->_clip_data = ft_nullptr;
-        this->_clip_size = 0U;
-        this->_playback_pos = 0U;
-    }
+    if (AudioQueueStop(this->_audio_queue, FT_TRUE) != noErr)
+        return ;
+    this->_stream_stop_pending = FT_FALSE;
+    this->_is_running = FT_FALSE;
+    this->_clip_data = ft_nullptr;
+    this->_clip_size = 0U;
+    this->_playback_pos = 0U;
     return ;
 }
 

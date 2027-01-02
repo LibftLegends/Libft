@@ -8,6 +8,7 @@
 #include "test_cma_failure_injection.hpp"
 #include <initializer_list>
 #include <cstdio>
+#include <cinttypes>
 
 namespace
 {
@@ -88,7 +89,9 @@ struct path_requests
         {
             char message[384] = {};
             std::snprintf(message, sizeof(message),
-                "requests=%zu live=%zu outstanding=%zu sizes=%zu,%zu,%zu,%zu,%zu,%zu",
+                "requests=%" PRIu64 " live=%" PRIu64 " outstanding=%" PRIu64
+                " sizes=%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64
+                ",%" PRIu64 ",%" PRIu64,
                 count, live_at_failure, outstanding, sizes[0], sizes[1], sizes[2],
                 sizes[3], sizes[4], sizes[5]);
             ft_test_fail(message, __FILE__, __LINE__);

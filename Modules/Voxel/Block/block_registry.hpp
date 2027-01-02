@@ -1,6 +1,8 @@
 #ifndef VOXEL_BLOCK_REGISTRY_HPP
 # define VOXEL_BLOCK_REGISTRY_HPP
 
+#ifdef GAME_USE_VOXEL_REGION_BACKEND
+
 # include "types.hpp"
 # include "../../Core/CPP_class/class_string.hpp"
 # include "../../Memory/Buffer/byte_buffer.hpp"
@@ -71,6 +73,8 @@ extern thread_local ft_bool g_voxel_fail_reference_lock;
 extern thread_local ft_bool g_voxel_fail_asset_read;
 extern thread_local ft_bool g_voxel_failed_asset_closed;
 void voxel_runtime_reset_for_tests(void) noexcept;
+#endif
+
 #endif
 
 #endif

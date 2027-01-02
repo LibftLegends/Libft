@@ -37,6 +37,16 @@ else
     $(error Unsupported OPT_LEVEL=$(OPT_LEVEL))
 endif
 
+# Probe in a unique directory under the build invocation's working directory.
+# An explicit .exe suffix avoids a second output name on MinGW.
+define LIBFT_LINK_PROBE
+$(shell probe=$$(mktemp -d ./.libft-probe.XXXXXXXX) || exit 1; \
+    trap 'rm -f "$$probe/check.exe"; rmdir "$$probe"' EXIT; \
+    export TMPDIR="$$PWD/$$probe" TMP="$$PWD/$$probe" TEMP="$$PWD/$$probe"; \
+    if printf 'int main(void){return 0;}\n' | $(CXX) -x c++ - -o "$$probe/check.exe" $(1) >/dev/null 2>&1; \
+    then printf '1'; else printf '0'; fi)
+endef
+
 SANITIZERS ?=
 SANITIZER_FLAGS :=
 SANITIZER_SUFFIX :=
@@ -60,8 +70,7 @@ ifneq ($(strip $(SANITIZERS)),)
     SPACE := $(EMPTY) $(EMPTY)
     SANITIZER_SUFFIX := _san_$(subst $(SPACE),_,$(SANITIZER_SELECTION))
 
-    LIBFT_SANITIZER_PROBE := /tmp/libft_sanitizer_probe_$(SANITIZER_SUFFIX)
-    LIBFT_SANITIZER_PROBE_RESULT := $(shell printf 'int main(void){return 0;}\n' | $(CXX) $(SANITIZER_FLAGS) -pthread -x c++ - -o $(LIBFT_SANITIZER_PROBE) >/dev/null 2>&1; probe_status=$$?; rm -f $(LIBFT_SANITIZER_PROBE); if [ $$probe_status -eq 0 ]; then printf '1'; else printf '0'; fi)
+    LIBFT_SANITIZER_PROBE_RESULT := $(call LIBFT_LINK_PROBE,$(SANITIZER_FLAGS) -pthread)
     ifneq ($(LIBFT_SANITIZER_PROBE_RESULT),1)
         $(error Sanitizer toolchain unavailable for SANITIZERS=$(SANITIZER_SELECTION); compiler/linker runtime support is required)
     endif

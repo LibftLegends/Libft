@@ -311,6 +311,15 @@ copy_checkout_to "$checkout_directory"
 cd "$checkout_directory"
 printf '%s\n' "incremental-build temporary checkout: $temporary_root" >&2
 
+# Query the actual default after all included makefiles have been parsed.
+make --no-print-directory -f Makefile -f - check-default-goal <<'MAKE'
+ifneq ($(.DEFAULT_GOAL),all)
+$(error Expected the default goal to be all, got $(.DEFAULT_GOAL))
+endif
+.PHONY: check-default-goal
+check-default-goal:
+MAKE
+
 run_make baseline global-all
 release_root=$(find build/libft -type d -name release -print | head -n 1)
 if [ -z "$release_root" ]; then

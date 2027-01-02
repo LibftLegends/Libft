@@ -13,7 +13,7 @@ endif
 ifeq ($(LIBFT_DISABLE_OPENSSL),1)
 HAS_OPENSSL_LIBS := 0
 else
-HAS_OPENSSL_LIBS := $(shell printf 'int main(void){return 0;}\n' | $(CXX) -x c++ -o /tmp/libft_test_openssl_check_$$$$_tmp - -lssl -lcrypto >/dev/null 2>&1 && echo 1 || echo 0)
+HAS_OPENSSL_LIBS := $(call LIBFT_LINK_PROBE,-lssl -lcrypto)
 endif
 ifeq ($(and $(HAS_OPENSSL_HEADERS),$(HAS_OPENSSL_LIBS)),1)
 OPENSSL_LIBS := -lssl -lcrypto
@@ -22,7 +22,7 @@ OPENSSL_LIBS :=
 endif
 
 HAS_SQLITE3_HEADERS := $(shell printf "\#include <sqlite3.h>\n" | $(CXX) -x c++ -E - >/dev/null 2>&1 && echo 1 || echo 0)
-HAS_SQLITE3_LIBS := $(shell printf 'int main(void){return 0;}\n' | $(CXX) -x c++ -o /tmp/libft_test_sqlite3_check_$$$$_tmp - -lsqlite3 >/dev/null 2>&1 && echo 1 || echo 0)
+HAS_SQLITE3_LIBS := $(call LIBFT_LINK_PROBE,-lsqlite3)
 ifeq ($(and $(HAS_SQLITE3_HEADERS),$(HAS_SQLITE3_LIBS)),1)
 SQLITE_LIBS := -lsqlite3
 else

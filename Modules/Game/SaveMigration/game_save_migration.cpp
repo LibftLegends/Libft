@@ -1,5 +1,17 @@
 #include "save_migration.hpp"
 
+static ft_bool storage_overlaps(const void *first, ft_size_t first_size,
+    const void *second, ft_size_t second_size) noexcept
+{
+    if (!first_size || !second_size)
+        return (FT_FALSE);
+    const uintptr_t left = reinterpret_cast<uintptr_t>(first);
+    const uintptr_t right = reinterpret_cast<uintptr_t>(second);
+    if (left < right)
+        return (right - left < first_size);
+    return (left - right < second_size);
+}
+
 int32_t game_migrate(ft_save_buffer &save, uint32_t target, ft_save_upgrade upgrade,
     uint8_t *scratch, ft_size_t capacity) noexcept
 {
@@ -7,7 +19,10 @@ int32_t game_migrate(ft_save_buffer &save, uint32_t target, ft_save_upgrade upgr
         return (FT_ERR_INVALID_ARGUMENT);
     if (target == save.version)
         return (FT_ERR_SUCCESS);
-    if (!upgrade || !scratch || scratch == save.bytes)
+    if (!upgrade || !scratch || scratch == save.bytes
+        || storage_overlaps(save.bytes, save.capacity, scratch, capacity)
+        || storage_overlaps(&save, sizeof(save), scratch, capacity)
+        || storage_overlaps(&save, sizeof(save), save.bytes, save.capacity))
         return (FT_ERR_INVALID_ARGUMENT);
     if (capacity < save.size)
         return (FT_ERR_FULL);

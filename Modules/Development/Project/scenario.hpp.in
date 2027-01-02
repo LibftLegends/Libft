@@ -1,0 +1,28 @@
+#ifndef FT_STARTER_SCENARIO_HPP
+# define FT_STARTER_SCENARIO_HPP
+
+#include <cstdint>
+#include <iostream>
+
+template <typename Step>
+static int32_t run_scenario(Step step)
+{
+    std::cin.tie(nullptr);
+    uint64_t seed = 0;
+    uint64_t count = 0;
+    if (!(std::cin >> seed >> count) || !count || count > 100000)
+        return (1);
+    uint64_t index = 0;
+    while (index < count)
+    {
+        uint64_t held = 0;
+        uint64_t digest = 0;
+        if (!(std::cin >> held) || step(seed, held, digest))
+            return (1);
+        std::cout << digest << '\n';
+        index++;
+    }
+    return (0);
+}
+
+#endif

@@ -145,7 +145,7 @@ ssize_t device_read(int32_t descriptor, void *buffer, size_t count)
         return (0);
     if (partial && probe.reads == 1)
         count = 2;
-    std::memcpy(buffer, "abcde" + offset, count);
+    std::memcpy(buffer, &"abcde"[offset], count);
     return (static_cast<ssize_t>(count));
 }
 

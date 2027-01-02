@@ -24,7 +24,7 @@ HEADERS = {
     "Game/Inventory": "inventory item",
     "Graphics/Camera": "camera",
     "Graphics/Render2D": "render2d",
-    "Graphics/Render3D": "render3d",
+    "Graphics/Render3D": "render3d projection",
     "Graphics/Renderer": "renderer",
     "IO/File": "file_utils open_dir",
     "Memory/CMA": "CMA",

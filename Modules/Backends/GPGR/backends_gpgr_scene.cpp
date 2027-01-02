@@ -33,26 +33,27 @@ void main()
     static const char *const FRAGMENT = R"(#version 150
 uniform sampler2D paint;
 uniform sampler2D depths;
-uniform sampler2D lightDepth;
 uniform mat4 clip;
-uniform mat4 lightClip;
-uniform vec3 depthParams;
-uniform vec3 direction;
-uniform vec3 radiance;
+uniform int lightCount;
 uniform float ambient;
-uniform float bias;
-uniform int radius;
+uniform sampler2D maps[8];
+uniform mat4 lightClip[8];
+uniform vec3 depthParams[8];
+uniform vec3 direction[8];
+uniform vec3 radiance[8];
+uniform float bias[8];
+uniform int radius[8];
 out vec4 color;
-float linearDepth(float depth)
+float linearDepth(float depth, vec3 depthParams)
 {
     float value = depthParams.x * depth + depthParams.y;
     if (depthParams.z > 0.5)
         return 1.0 / value;
     return value;
 }
-float visibility(vec3 point)
+float visibility(vec3 point, sampler2D lightDepth, int index)
 {
-    vec4 projected = lightClip * vec4(point, 1.0);
+    vec4 projected = lightClip[index] * vec4(point, 1.0);
     if (projected.w <= 0.0)
         return 1.0;
     vec3 uv = 0.5 + 0.5 * projected.xyz / projected.w;
@@ -60,9 +61,9 @@ float visibility(vec3 point)
         return 1.0;
     ivec2 extent = textureSize(lightDepth,0);
     ivec2 center = ivec2(uv.xy * vec2(extent));
-    ivec2 low = max(ivec2(0), center - ivec2(radius));
-    ivec2 high = min(extent - 1, center + ivec2(radius));
-    float receiver = linearDepth(uv.z);
+    ivec2 low = max(ivec2(0), center - ivec2(radius[index]));
+    ivec2 high = min(extent - 1, center + ivec2(radius[index]));
+    float receiver = linearDepth(uv.z, depthParams[index]);
     float lit = 0.0;
     int row = low.y;
     while (row <= high.y)
@@ -71,7 +72,7 @@ float visibility(vec3 point)
         while (col <= high.x)
         {
             float stored = texelFetch(lightDepth,ivec2(col,row),0).r;
-            if (stored >= 1.0 || receiver - linearDepth(stored) <= bias)
+            if (stored >= 1.0 || receiver - linearDepth(stored, depthParams[index]) <= bias[index])
                 lit += 1.0;
             col++;
         }
@@ -79,6 +80,11 @@ float visibility(vec3 point)
     }
     ivec2 area = high - low + 1;
     return lit / float(area.x * area.y);
+}
+vec3 contribution(vec3 point, vec3 normal, sampler2D mapDepth, int index)
+{
+    float diffuse = max(0.0, dot(normal, normalize(direction[index])));
+    return diffuse * radiance[index] * visibility(point, mapDepth, index);
 }
 void main()
 {
@@ -90,7 +96,27 @@ void main()
     vec3 point = position.xyz / position.w;
     vec3 normal = normalize(cross(dFdx(point), dFdy(point)));
     if (depth < 1.0)
-        base *= ambient + max(0.0,dot(normal,normalize(direction))) * radiance * visibility(point);
+    {
+        vec3 sum = vec3(ambient);
+        // GLSL 1.50 requires constant sampler indices.
+        if (lightCount > 0)
+            sum += contribution(point, normal, maps[0], 0);
+        if (lightCount > 1)
+            sum += contribution(point, normal, maps[1], 1);
+        if (lightCount > 2)
+            sum += contribution(point, normal, maps[2], 2);
+        if (lightCount > 3)
+            sum += contribution(point, normal, maps[3], 3);
+        if (lightCount > 4)
+            sum += contribution(point, normal, maps[4], 4);
+        if (lightCount > 5)
+            sum += contribution(point, normal, maps[5], 5);
+        if (lightCount > 6)
+            sum += contribution(point, normal, maps[6], 6);
+        if (lightCount > 7)
+            sum += contribution(point, normal, maps[7], 7);
+        base *= sum;
+    }
     color = vec4(base,1.0);
 }
 )";
@@ -344,24 +370,68 @@ int32_t gpgr_draw_geometry(const ft_gpu_surface &target, const ft_gpu_geometry &
     return (end_draw(saved));
 }
 
-int32_t gpgr_illuminate(const ft_gpu_surface &target, const ft_gpu_surface &scene,
-    const ft_camera &camera, const ft_gpu_surface &shadow, const ft_camera &light_camera,
-    const ft_deferred_light &light, const ft_gpu_shader &shader) noexcept
+static void bind_scene_light(const ft_gpu_shader &shader, const ft_deferred_light &light,
+    const ft_clip_matrix &light_matrix, const ft_shadow_depth &params, uint32_t index) noexcept
 {
-    if (!target.framebuffer || !scene.framebuffer || !shadow.framebuffer
-        || target.framebuffer == scene.framebuffer || target.framebuffer == shadow.framebuffer
+    char matrix_name[] = "lightClip[0]";
+    char depth_name[] = "depthParams[0]";
+    char direction_name[] = "direction[0]";
+    char radiance_name[] = "radiance[0]";
+    char bias_name[] = "bias[0]";
+    char radius_name[] = "radius[0]";
+    char map_name[] = "maps[0]";
+    char digit = static_cast<char>('0' + index);
+    matrix_name[sizeof(matrix_name) - 3] = digit;
+    depth_name[sizeof(depth_name) - 3] = digit;
+    direction_name[sizeof(direction_name) - 3] = digit;
+    radiance_name[sizeof(radiance_name) - 3] = digit;
+    bias_name[sizeof(bias_name) - 3] = digit;
+    radius_name[sizeof(radius_name) - 3] = digit;
+    map_name[sizeof(map_name) - 3] = digit;
+    glUniform1i(shader.uniform(map_name), static_cast<GLint>(index + 2));
+    glUniformMatrix4fv(shader.uniform(matrix_name), 1, GL_FALSE, light_matrix.values);
+    glUniform3f(shader.uniform(depth_name), params.scale, params.offset,
+        static_cast<float>(params.perspective));
+    const ft_render_position &direction = light.light.toward_light;
+    glUniform3f(shader.uniform(direction_name), static_cast<float>(direction.x),
+        static_cast<float>(direction.y), static_cast<float>(direction.z));
+    float intensity = static_cast<float>(light.light.intensity);
+    uint32_t rgb = light.light.rgb;
+    glUniform3f(shader.uniform(radiance_name), intensity * channel_value(rgb,16),
+        intensity * channel_value(rgb,8), intensity * channel_value(rgb,0));
+    glUniform1f(shader.uniform(bias_name), light.bias);
+    glUniform1i(shader.uniform(radius_name), static_cast<GLint>(light.radius));
+    return ;
+}
+
+int32_t gpgr_illuminate_many(const ft_gpu_surface &target, const ft_gpu_surface &scene,
+    const ft_camera &camera, const ft_gpu_scene_light *lights, ft_size_t count,
+    const ft_gpu_shader &shader) noexcept
+{
+    if (!target.framebuffer || !scene.framebuffer || !lights || !count
+        || target.framebuffer == scene.framebuffer
         || target.size.width != scene.size.width || target.size.height != scene.size.height)
         return (FT_ERR_INVALID_ARGUMENT);
+    if (count > 8)
+        return (FT_ERR_OUT_OF_RANGE);
     ft_clip_matrix matrix{};
-    ft_clip_matrix light_matrix{};
-    ft_shadow_depth params{};
-    int32_t status = lighting_validate_pass(light);
-    if (!status)
-        status = render3d_projection(camera, scene.size, matrix);
-    if (!status)
-        status = render3d_projection(light_camera, shadow.size, light_matrix);
-    if (!status)
-        status = shadow_depth_parameters(light_camera, params);
+    ft_clip_matrix light_matrices[8]{};
+    ft_shadow_depth parameters[8]{};
+    int32_t status = render3d_projection(camera, scene.size, matrix);
+    uint32_t index = 0;
+    while (!status && index < count)
+    {
+        const ft_gpu_scene_light &light = lights[index];
+        if (!light.shadow || !light.camera || !light.shadow->framebuffer
+            || target.framebuffer == light.shadow->framebuffer)
+            return (FT_ERR_INVALID_ARGUMENT);
+        status = lighting_validate_pass(light.pass);
+        if (!status)
+            status = render3d_projection(*light.camera, light.shadow->size, light_matrices[index]);
+        if (!status)
+            status = shadow_depth_parameters(*light.camera, parameters[index]);
+        index++;
+    }
     if (status)
         return (status);
     scene_state saved{};
@@ -369,33 +439,31 @@ int32_t gpgr_illuminate(const ft_gpu_surface &target, const ft_gpu_surface &scen
     glDisable(GL_DEPTH_TEST);
     shader.use();
     GLint active = 0;
-    GLint textures[3]{};
-    const GLuint input[] = {scene.color, scene.depth, shadow.depth};
-    const char *names[] = {"paint", "depths", "lightDepth"};
+    GLint textures[10]{};
     glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
-    uint32_t index = 0;
-    while (index < 3)
+    glUniformMatrix4fv(shader.uniform("clip"), 1, GL_FALSE, matrix.values);
+    glUniform1i(shader.uniform("lightCount"), static_cast<GLint>(count));
+    glUniform1f(shader.uniform("ambient"), lights[0].pass.ambient);
+    glUniform1i(shader.uniform("paint"), 0);
+    glUniform1i(shader.uniform("depths"), 1);
+    index = 0;
+    while (index < count + 2)
     {
         glActiveTexture(GL_TEXTURE0 + index);
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &textures[index]);
-        glBindTexture(GL_TEXTURE_2D, input[index]);
-        glUniform1i(shader.uniform(names[index]), static_cast<GLint>(index));
+        if (index == 0)
+            glBindTexture(GL_TEXTURE_2D, scene.color);
+        else if (index == 1)
+            glBindTexture(GL_TEXTURE_2D, scene.depth);
+        else
+        {
+            uint32_t current = index - 2;
+            glBindTexture(GL_TEXTURE_2D, lights[current].shadow->depth);
+            bind_scene_light(shader, lights[current].pass, light_matrices[current],
+                parameters[current], current);
+        }
         index++;
     }
-    glUniformMatrix4fv(shader.uniform("clip"), 1, GL_FALSE, matrix.values);
-    glUniformMatrix4fv(shader.uniform("lightClip"), 1, GL_FALSE, light_matrix.values);
-    glUniform3f(shader.uniform("depthParams"), params.scale, params.offset,
-        static_cast<float>(params.perspective));
-    const ft_render_position &direction = light.light.toward_light;
-    glUniform3f(shader.uniform("direction"), static_cast<float>(direction.x),
-        static_cast<float>(direction.y), static_cast<float>(direction.z));
-    float intensity = static_cast<float>(light.light.intensity);
-    uint32_t rgb = light.light.rgb;
-    glUniform3f(shader.uniform("radiance"), intensity * channel_value(rgb,16),
-        intensity * channel_value(rgb,8), intensity * channel_value(rgb,0));
-    glUniform1f(shader.uniform("ambient"), light.ambient);
-    glUniform1f(shader.uniform("bias"), light.bias);
-    glUniform1i(shader.uniform("radius"), static_cast<GLint>(light.radius));
     glBindVertexArray(target.array);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     while (index)
@@ -406,4 +474,12 @@ int32_t gpgr_illuminate(const ft_gpu_surface &target, const ft_gpu_surface &scen
     }
     glActiveTexture(static_cast<GLenum>(active));
     return (end_draw(saved));
+}
+
+int32_t gpgr_illuminate(const ft_gpu_surface &target, const ft_gpu_surface &scene,
+    const ft_camera &camera, const ft_gpu_surface &shadow, const ft_camera &light_camera,
+    const ft_deferred_light &light, const ft_gpu_shader &shader) noexcept
+{
+    ft_gpu_scene_light entry{&shadow, &light_camera, light};
+    return (gpgr_illuminate_many(target, scene, camera, &entry, 1, shader));
 }

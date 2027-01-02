@@ -39,8 +39,8 @@ current checkout. Keep compatibility paths through migration.
 - Use the existing [AGENTS.md](../AGENTS.md) as the authority for code,
   lifecycle, errors, concurrency and testing. This proposal does not change it.
   Keep examples and generated skeletons subject to the same rules as hand-written code.
-- Preserve existing callers during migration. Keep the Minecraft integration,
-  older tests, public includes and standalone module builds working throughout.
+- Preserve existing callers during migration. Keep older tests, public
+  includes and standalone module builds working throughout.
 - Treat a small working example, documented failure behaviour and a repeatable
   test as part of delivering each public feature.
 
@@ -54,7 +54,6 @@ current checkout. Keep compatibility paths through migration.
 
 A parent module groups related capabilities. A **submodule** here means a source
 directory and selectable build unit within Libft. It has no separate Git history.
-Minecraft continues to pin Libft as a Git submodule.
 
 The following edges connect selectable features in the
 [Make manifests](../mk/modules). Arrows point from the consumer to its
@@ -103,7 +102,8 @@ Keep new edges acyclic. Use small value types, explicit callbacks or an adapter
 owned by the consumer when two features need to cooperate. For example, a game
 can grant inventory items after a card effect through an integration callback.
 Inventory never needs to know what a card is. Preserve the existing
-[card, scripting and inventory contracts](card_game_scripting_inventory_crafting_integration_design.md).
+[card](../Modules/CardGame/README.md), [scripting](../Modules/Scripting/README.md)
+and [inventory](../Modules/Game/Inventory/README.md) contracts.
 
 Check the [current dependency graph](module_dependency_graph.md),
 [layering notes](module_layering.md) and [existing cycle analysis](module_dependency_cycle_resolution.md)
@@ -674,8 +674,8 @@ from a clean checkout.
 ## 9. Migration and acceptance
 
 Land small, reversible changes. Keep mechanical moves separate from behaviour
-changes. Reuse Minecraft functionality only once an independent example
-demonstrates the same need. Minecraft retains its own game rules and content.
+changes. Require an independent example before moving application code
+into Libft. Keep game rules and content in the application.
 
 The phases record dependency order. A later prototype can answer a design
 question while earlier acceptance work remains open. Link the run that
@@ -683,7 +683,7 @@ closes each check and name its platform and revision.
 
 | Phase | Present on main | Evidence still needed for acceptance |
 | --- | --- | --- |
-| 0. Baseline | Original inventory of 53 modules, including Game, CardGame and Voxel | Keep the exact revision and configuration for standalone Libft, DUMB and both Minecraft builds with each release comparison. |
+| 0. Baseline | Original inventory of 53 modules, including Game, CardGame and Voxel | Keep the exact revision and configuration for standalone Libft and DUMB with each release comparison. |
 | 1–3. Index and group | The [family index](../Modules/README.md) covers 48 foundation modules and two backends. BMP and CSV have independent selectors. | On each move, compare registrations, old and new includes, archive members and clean and incremental build plans. |
 | 4. Split gameplay | Game, AI, CardGame and Voxel expose independent features. | Verify a crafting consumer excludes unrelated systems, a seeded card match replays and a voxel chunk survives saving, loading and meshing on supported targets. |
 | 5. First playable game | Lanterns shares rules between the headless pilot and a Linux window. Inspector and Scenario have separate examples. | Check physical display transitions, measure sustained play and reproduce a game failure from a saved input trace. |
@@ -1015,9 +1015,6 @@ available. Rerun affected checks after changing a backend or target device.
   older suites. Exercise Windows, Linux and macOS where supported. Publish the
   actual platform, compiler, configuration, selected features, exclusions and
   test totals. Keep CPU-only jobs separate from GPU and display-dependent jobs.
-- On changes affecting Minecraft, verify normal and analytics builds against
-  the candidate Libft revision. Keep a working pinned revision available until
-  integration passes. Change the parent Git pointer in a separate reviewed step.
 - Have a person implement a small gameplay change using the public examples
   with generation and AI tools disabled. Then give a fresh coding agent the
   same checkout and a feature request. Both should be able to locate the API,

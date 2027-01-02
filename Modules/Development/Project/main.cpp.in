@@ -1,5 +1,6 @@
 #include "Modules/Backends/GPGR/ft_gpu_canvas.hpp"
 #include "Modules/Backends/GPGR/ft_gpu_window.hpp"
+#include "scenario.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -30,6 +31,13 @@ static int32_t check_game()
     return (0);
 }
 
+static void move_player(ft_sprite_instance &sprite, int32_t horizontal, int32_t vertical)
+{
+    sprite.destination.x = horizontal - 16;
+    sprite.destination.y = vertical - 16;
+    return ;
+}
+
 static int32_t play(ft_gpu_window &window)
 {
     ft_gpu_canvas canvas;
@@ -51,8 +59,8 @@ static int32_t play(ft_gpu_window &window)
         {
             if (window.was_mouse_clicked())
             {
-                sprite.destination.x = window.get_mouse_x() * 320 / width - 16;
-                sprite.destination.y = window.get_mouse_y() * 180 / height - 16;
+                move_player(sprite, window.get_mouse_x() * 320 / width,
+                    window.get_mouse_y() * 180 / height);
             }
             if (canvas.clear(0x102038U) || canvas.draw_material(material, &sprite, 1U)
                 || window.present_canvas(canvas))
@@ -67,6 +75,19 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && std::strcmp(argv[1], "--check") == 0)
         return (check_game());
+    if (argc == 2 && std::strcmp(argv[1], "--scenario") == 0)
+    {
+        ft_sprite_instance sprite = {{}, {144, 74, 32, 32}};
+        return (run_scenario([&sprite](uint64_t, uint64_t held, uint64_t &digest)
+        {
+            if (held & 1U)
+                move_player(sprite, static_cast<int32_t>((held >> 1) & 511U),
+                    static_cast<int32_t>((held >> 10) & 255U));
+            digest = static_cast<uint64_t>(sprite.destination.x + 16)
+                | (static_cast<uint64_t>(sprite.destination.y + 16) << 16);
+            return (0);
+        }));
+    }
     std::unique_ptr<ft_gpu_window> window(ft_gpu_window::create_for_canvas());
     if (!window || !window->initialize("First game", 960, 540, FT_FALSE))
         return (1);

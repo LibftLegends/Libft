@@ -69,6 +69,6 @@ exporter and trace formatting changing the workload being measured.
   primary output receives non-world records and the world output receives
   active-world records.
 
-Minecraft or another application supplies region names and timing events;
+The application supplies region names and timing events.
 Libft owns the buffers, serialization, file handle, exporter thread, and
 shutdown ordering.

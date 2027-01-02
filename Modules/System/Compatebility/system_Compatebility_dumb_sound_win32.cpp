@@ -4,7 +4,8 @@
 #include "compatebility_sound_device_win32.hpp"
 #include <new>
 
-static constexpr uint32_t WAVE_BUFFER_COUNT = 2;
+static constexpr uint32_t CLIP_BUFFER_COUNT = 2U;
+static constexpr uint32_t STREAM_BUFFER_COUNT = 4U;
 
 #if !defined(LIBFT_TEST_BUILD) || !defined(CMP_WAVE_TEST_STORAGE)
 # define CMP_WAVE_ALLOCATE(array) new (std::nothrow) array
@@ -60,7 +61,7 @@ DWORD WINAPI ft_sound_device_win32::playback_worker(void *argument)
 void ft_sound_device_win32::refill_completed_buffers(void)
 {
     uint32_t index = 0;
-    while (index < WAVE_BUFFER_COUNT)
+    while (index < this->_prepared_headers)
     {
         if (this->_queued[index] && (this->_headers[index].dwFlags & WHDR_DONE) != 0)
         {
@@ -103,7 +104,8 @@ void ft_sound_device_win32::submit_buffer(uint32_t index)
     return ;
 }
 
-int32_t ft_sound_device_win32::open_device(const ft_sound_spec &spec, DWORD buffer_capacity)
+int32_t ft_sound_device_win32::open_device(const ft_sound_spec &spec, DWORD buffer_capacity,
+    uint32_t count)
 {
     this->_stream_callback = spec.callback;
     this->_stream_user_data = spec.userdata;
@@ -111,9 +113,9 @@ int32_t ft_sound_device_win32::open_device(const ft_sound_spec &spec, DWORD buff
     this->_stop_event = CreateEventA(ft_nullptr, TRUE, FALSE, ft_nullptr);
     if (this->_completion_event == ft_nullptr || this->_stop_event == ft_nullptr)
         return (FT_ERR_IO);
-    this->_headers = CMP_WAVE_ALLOCATE(WAVEHDR[WAVE_BUFFER_COUNT]());
+    this->_headers = CMP_WAVE_ALLOCATE(WAVEHDR[count]());
     this->_buffer = CMP_WAVE_ALLOCATE(
-        uint8_t[static_cast<ft_size_t>(buffer_capacity) * WAVE_BUFFER_COUNT]);
+        uint8_t[static_cast<ft_size_t>(buffer_capacity) * count]);
     if (this->_headers == ft_nullptr || this->_buffer == ft_nullptr)
         return (FT_ERR_NO_MEMORY);
     this->_buffer_capacity = buffer_capacity;
@@ -131,7 +133,7 @@ int32_t ft_sound_device_win32::open_device(const ft_sound_spec &spec, DWORD buff
         != MMSYSERR_NOERROR)
         return (FT_ERR_IO);
     this->_wave_out = wave_out;
-    while (this->_prepared_headers < WAVE_BUFFER_COUNT)
+    while (this->_prepared_headers < count)
     {
         WAVEHDR &header = this->_headers[this->_prepared_headers];
         header.lpData = reinterpret_cast<LPSTR>(this->_buffer
@@ -154,18 +156,30 @@ int32_t ft_sound_device_win32::open(const ft_sound_spec *spec)
     if (spec == ft_nullptr || spec->freq <= 0 || spec->channels <= 0 || spec->samples <= 0)
         return (FT_ERR_INVALID_ARGUMENT);
     const ft_size_t frame_bytes = static_cast<ft_size_t>(spec->channels) * 2;
-    const ft_size_t frames = (static_cast<ft_size_t>(spec->samples) + 1) / WAVE_BUFFER_COUNT;
+    uint32_t count = CLIP_BUFFER_COUNT;
+    if (spec->callback)
+        count = STREAM_BUFFER_COUNT;
+    ft_size_t frames = (static_cast<ft_size_t>(spec->samples) + count - 1U) / count;
+    if (spec->callback)
+    {
+        // Several headers can complete before WinMM wakes the refill worker.
+        // Keep at least 40 ms queued across four headers for callback streams.
+        const ft_size_t minimum = (static_cast<ft_size_t>(spec->freq) + 99U) / 100U;
+        if (frames < minimum)
+            frames = minimum;
+    }
+    if (frame_bytes > UINT16_MAX || static_cast<ft_size_t>(spec->freq) > UINT32_MAX / frame_bytes
+        || frames > SIZE_MAX / count / frame_bytes)
+        return (FT_ERR_OUT_OF_RANGE);
     const ft_size_t buffer_capacity = frame_bytes * frames;
-    if (frame_bytes > UINT16_MAX || frame_bytes * static_cast<ft_size_t>(spec->freq) > UINT32_MAX
-        || (spec->callback && buffer_capacity > INT32_MAX)
-        || buffer_capacity > UINT32_MAX || buffer_capacity > SIZE_MAX / WAVE_BUFFER_COUNT)
+    if ((spec->callback && buffer_capacity > INT32_MAX) || buffer_capacity > UINT32_MAX)
         return (FT_ERR_OUT_OF_RANGE);
 
     AcquireSRWLockExclusive(&this->_playback_lock);
     int32_t status = FT_ERR_INVALID_STATE;
     if (this->_wave_out == ft_nullptr && !this->_closing)
     {
-        status = this->open_device(*spec, static_cast<DWORD>(buffer_capacity));
+        status = this->open_device(*spec, static_cast<DWORD>(buffer_capacity), count);
         if (status != FT_ERR_SUCCESS)
             this->release_device();
     }
@@ -179,12 +193,15 @@ ft_bool ft_sound_device_win32::reset_playback(void)
     this->_streaming = FT_FALSE;
     this->_sample_size = 0;
     this->_playback_pos = 0;
-    if (!this->_queued[0] && !this->_queued[1])
+    uint32_t index = 0;
+    while (index < this->_prepared_headers && !this->_queued[index])
+        ++index;
+    if (index == this->_prepared_headers)
         return (FT_TRUE);
     if (waveOutReset(this->_wave_out) != MMSYSERR_NOERROR)
         return (FT_FALSE);
-    this->_queued[0] = FT_FALSE;
-    this->_queued[1] = FT_FALSE;
+    while (index < this->_prepared_headers)
+        this->_queued[index++] = FT_FALSE;
     return (FT_TRUE);
 }
 
@@ -317,7 +334,10 @@ int32_t ft_sound_device_win32::start_stream(void)
         else
         {
             this->_streaming = FT_TRUE;
-            if (this->submit_stream(0U) && this->submit_stream(1U))
+            uint32_t index = 0;
+            while (index < this->_prepared_headers && this->submit_stream(index))
+                ++index;
+            if (index == this->_prepared_headers)
                 status = FT_ERR_SUCCESS;
             else
             {

@@ -45,6 +45,8 @@ index($0, "__BUILD_PLAN__|") == 0 {
     if (fields[1] == "compile")
     {
         total_compile += 1
+        if (!(fields[2] in project_compile))
+            project_order[++project_count] = fields[2]
         project_compile[fields[2]] += 1
         module_key = fields[2] SUBSEP fields[3]
         module_compile[module_key] += 1
@@ -66,10 +68,14 @@ index($0, "__BUILD_PLAN__|") == 0 {
 END {
     printf "[BUILD PLAN] %d source files require rebuilding\n", total_compile + 0
     printf "[BUILD PLAN] %d archives and %d link targets require work\n", total_archive + 0, total_link + 0
-    if ((project_compile["minecraft"] + 0) > 0)
-        printf "Minecraft: %d\n", project_compile["minecraft"] + 0
-    if ((project_compile["libft"] + 0) > 0)
-        printf "Libft: %d\n", project_compile["libft"] + 0
+    for (position = 1; position <= project_count; position += 1)
+    {
+        project = project_order[position]
+        label = project
+        if (project == "libft")
+            label = "Libft"
+        printf "%s: %d\n", label, project_compile[project]
+    }
     for (position = 1; position <= module_count; position += 1)
     {
         split(module_order[position], module_fields, SUBSEP)

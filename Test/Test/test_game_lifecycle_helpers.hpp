@@ -1,12 +1,18 @@
 #ifndef TEST_GAME_LIFECYCLE_HELPERS_HPP
 #define TEST_GAME_LIFECYCLE_HELPERS_HPP
 
-#include "../test_internal.hpp"
+#include "test_lifecycle_guard_fixture.hpp"
 
-template <typename TypeName>
+template <typename TypeName, typename Concrete = TypeName>
 static int32_t expect_game_lifecycle_sigabrt(void (*operation)(TypeName &))
 {
-    return (test_expect_sigabrt_signal_uninitialised<TypeName>(operation));
+    // Run before initialize(), with a valid C++ object and virtual table.
+    Concrete value;
+    return (test_guard_abort([&]()
+    {
+        operation(value);
+        return ;
+    }));
 }
 
 template <typename TypeName>

@@ -68,3 +68,110 @@ int32_t platformer_step(ft_platformer &player, const ft_platformer_settings &set
     motion = moved;
     return (FT_ERR_SUCCESS);
 }
+
+static ft_bool continuous_tiles(const ft_collision_tile *before,
+    const ft_collision_tile *after, ft_size_t count) noexcept
+{
+    ft_size_t index = 0;
+    while (index < count)
+    {
+        const ft_collision_tile &previous = before[index];
+        const ft_collision_tile &current = after[index];
+        if (previous.type != current.type || std::abs(previous.box.width - current.box.width) > 0.0
+            || std::abs(previous.box.height - current.box.height) > 0.0
+            || std::abs(previous.box.x + previous.dx - current.box.x) > 0.0
+            || std::abs(previous.box.y + previous.dy - current.box.y) > 0.0)
+            return (FT_FALSE);
+        ++index;
+    }
+    return (FT_TRUE);
+}
+
+static int32_t replay_transfer(ft_platformer trial, const ft_platformer_settings &settings,
+    const ft_platformer_input *inputs, const ft_collision_tile *tiles,
+    const ft_platformer_frame *frames, uint32_t ticks, ft_size_t count,
+    ft_size_t source, ft_size_t destination, ft_platformer_landing &landing) noexcept
+{
+    ft_bool departed = FT_FALSE;
+    uint32_t elapsed = 0;
+    while (elapsed < ticks)
+    {
+        ft_platformer_input input{};
+        if (frames)
+        {
+            const ft_platformer_frame &frame = frames[elapsed];
+            if (!frame.tiles || (elapsed && !continuous_tiles(tiles, frame.tiles, count)))
+                return (FT_ERR_INVALID_ARGUMENT);
+            tiles = frame.tiles;
+            input = frame.input;
+        }
+        else
+            input = inputs[elapsed];
+        ft_tile_motion motion{};
+        const int32_t status = platformer_step(trial, settings, input, tiles, count, motion);
+        if (status != FT_ERR_SUCCESS)
+            return (status);
+        ++elapsed;
+        if (motion.wall || motion.ceiling)
+            return (FT_ERR_NOT_FOUND);
+        if (!motion.grounded)
+            departed = FT_TRUE;
+        else if (motion.support == destination)
+        {
+            landing = {trial, elapsed};
+            return (FT_ERR_SUCCESS);
+        }
+        else if (departed || motion.support != source)
+            return (FT_ERR_NOT_FOUND);
+    }
+    return (FT_ERR_NOT_FOUND);
+}
+
+int32_t platformer_probe_transfer(const ft_platformer &player,
+    const ft_platformer_settings &settings, const ft_platformer_input *inputs,
+    uint32_t ticks, const ft_collision_tile *tiles, ft_size_t count,
+    ft_size_t source, ft_size_t destination, ft_platformer_landing &landing) noexcept
+{
+    if (!tiles || !inputs || !ticks || source >= count || destination >= count
+        || source == destination)
+        return (FT_ERR_INVALID_ARGUMENT);
+    ft_tile_motion motion{};
+    int32_t status = tile_move(player.body, 0, 0, tiles, count, FT_FALSE, motion);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    ft_size_t index = 0;
+    while (index < count)
+    {
+        if (std::abs(tiles[index].dx) > 0.0 || std::abs(tiles[index].dy) > 0.0)
+            return (FT_ERR_INVALID_OPERATION);
+        ++index;
+    }
+    if (!motion.grounded || motion.support != source)
+        return (FT_ERR_INVALID_STATE);
+    return (replay_transfer(player, settings, inputs, tiles, nullptr, ticks, count,
+        source, destination, landing));
+}
+
+int32_t platformer_probe_timeline(const ft_platformer &player,
+    const ft_platformer_settings &settings, const ft_platformer_frame *frames,
+    uint32_t ticks, ft_size_t count, ft_size_t source, ft_size_t destination,
+    ft_platformer_landing &landing) noexcept
+{
+    if (!frames || !ticks || !frames[0].tiles || source >= count
+        || destination >= count || source == destination)
+        return (FT_ERR_INVALID_ARGUMENT);
+    if (count > PTRDIFF_MAX / sizeof(ft_collision_tile))
+        return (FT_ERR_OUT_OF_RANGE);
+    // Inspect the starting support before any platform carries the player.
+    ft_collision_tile support = frames[0].tiles[source];
+    support.dx = 0;
+    support.dy = 0;
+    ft_tile_motion motion{};
+    const int32_t status = tile_move(player.body, 0, 0, &support, 1, FT_FALSE, motion);
+    if (status != FT_ERR_SUCCESS)
+        return (status);
+    if (!motion.grounded)
+        return (FT_ERR_INVALID_STATE);
+    return (replay_transfer(player, settings, nullptr, frames[0].tiles, frames, ticks,
+        count, source, destination, landing));
+}

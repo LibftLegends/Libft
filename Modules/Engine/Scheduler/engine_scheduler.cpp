@@ -58,6 +58,9 @@ ft_bool schedule_work_one(ft_task_queue &queue) noexcept
     while (index < queue.capacity)
     {
         ft_scheduled_task &task = queue.tasks[index++];
+        // Avoid a contended write on every idle slot. The claim still synchronizes.
+        if (task.phase.load(std::memory_order_relaxed) != FT_TASK_READY)
+            continue ;
         uint32_t expected = FT_TASK_READY;
         if (task.phase.compare_exchange_strong(expected, FT_TASK_RUNNING))
         {
@@ -95,11 +98,17 @@ int32_t schedule_run(ft_task_queue &queue, uint64_t now, ft_size_t budget) noexc
     queue.dispatching = FT_TRUE;
     int32_t status = FT_ERR_SUCCESS;
     ft_size_t index = 0;
-    while (index < queue.capacity && status == FT_ERR_SUCCESS)
+    while (index < queue.capacity)
     {
         ft_scheduled_task &task = queue.tasks[index++];
-        if (task.phase.load() == FT_TASK_DONE)
-            status = finish_task(task);
+        if (task.phase.load() != FT_TASK_DONE)
+            continue ;
+        // Collect every success, but leave later failures pending for the caller.
+        if (status != FT_ERR_SUCCESS && task.result != FT_ERR_SUCCESS)
+            continue ;
+        const int32_t result = finish_task(task);
+        if (result != FT_ERR_SUCCESS)
+            status = result;
     }
     while (budget && status == FT_ERR_SUCCESS)
     {

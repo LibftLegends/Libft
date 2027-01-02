@@ -25,7 +25,7 @@ class ft_sound_device_win32 : public ft_sound_device
         uint8_t                 *_buffer;
         DWORD                   _buffer_capacity;
         uint32_t                _prepared_headers;
-        ft_bool                 _queued[2];
+        ft_bool                 _queued[4];
         HANDLE                  _completion_event;
         HANDLE                  _stop_event;
         HANDLE                  _worker;
@@ -39,7 +39,7 @@ class ft_sound_device_win32 : public ft_sound_device
         ft_size_t               _playback_pos;
 
         static DWORD WINAPI playback_worker(void *argument);
-        int32_t open_device(const ft_sound_spec &spec, DWORD buffer_capacity);
+        int32_t open_device(const ft_sound_spec &spec, DWORD buffer_capacity, uint32_t count);
         void refill_completed_buffers(void);
         void submit_buffer(uint32_t index);
         ft_bool submit_stream(uint32_t index);

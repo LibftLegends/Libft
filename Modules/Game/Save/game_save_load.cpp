@@ -260,7 +260,9 @@ static ft_bool read_ordered_item(game_item &item, json_group *group,
     index = 0U;
     while (index < FIELD_COUNT)
     {
-        (item.*FIELDS[index].set)(ft_atoi(fields[index]->value));
+        const auto setter = FIELDS[index].set;
+        const int32_t value = ft_atoi(fields[index]->value);
+        (item.*setter)(value);
         ++index;
     }
     cursor = field;

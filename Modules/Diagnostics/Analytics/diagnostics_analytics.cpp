@@ -1904,10 +1904,8 @@ int32_t analytics_begin_scope_at(analytics_session *session,
         = start_nanoseconds;
     thread_state->scopes[thread_state->scope_depth].child_nanoseconds
         = 0U;
-    /* Classification is intentionally captured at scope start.  Although
-     * Minecraft normally changes it between frames, the public API permits a
-     * caller to transition it within a frame and the recorded scope must
-     * retain the state it actually started in. */
+    /* Preserve the classification at scope entry even if the caller changes
+     * the world state later in the same frame. */
     thread_state->scopes[thread_state->scope_depth].world_active =
         session->is_world_active();
     thread_state->scope_depth += 1U;

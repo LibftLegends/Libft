@@ -108,8 +108,8 @@ then
         printf '[LIBFT][%s] Compiling %s (%s/%s files completed)\n' \
             "$module_name" "$display_path" "$completed_count" "$total_count"
     else
-        printf '[MINECRAFT] Compiling %s (%s/%s files completed)\n' \
-            "$display_path" "$completed_count" "$total_count"
+        printf '[%s] Compiling %s (%s/%s files completed)\n' \
+            "$project_name" "$display_path" "$completed_count" "$total_count"
     fi
 else
     if [ "$operation_type" = "archive" ] && [ -n "$display_path" ]

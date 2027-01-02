@@ -176,6 +176,5 @@ a DNS lookup. An empty bind address still selects the wildcard address.
   applications own durable storage and must re-authenticate before restoring
   it.
 
-The detailed implementation contract, wire-format rules, resource limits,
-security requirements, client budgets, and test gates are documented in
-`Docs/rendering_main_thread_optimization_design.md`, especially section 11.
+See the [replication API](../../../Docs/networking_api.md#authoritative-replication-framing)
+for transport framing, revision tracking, retention and client budgets.

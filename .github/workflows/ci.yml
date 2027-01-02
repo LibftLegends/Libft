@@ -72,7 +72,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             build_timeout=3600
           fi
-          sh mk/ci_run_with_timeout.sh "$build_timeout" make -k -j4 tests
+          sh mk/ci_run_with_timeout.sh "$build_timeout" make -k -j4 tests ci-native-config
 
       - name: Run terrain persistence focused suite
         if: runner.os != 'Windows'
@@ -169,6 +169,40 @@ jobs:
         shell: bash
         run: make -j4 archive-integrity
 
+      - name: Replay Windows controller input without hardware
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -j4 Input/Controller
+          for probe in controller xinput; do
+            g++ -std=c++17 -Wall -Wextra -Werror -O2 "Test/Reference/test_input_$probe.cpp" \
+              build/features/Input/Controller.a -pthread -lxinput9_1_0 -lws2_32 -o "build/input-$probe.exe"
+            "./build/input-$probe.exe"
+          done
+
+      - name: Verify native starter relocation, asset cache and replication
+        if: runner.os == 'macOS' || runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -j4 Development/Headless Engine/ResourceStreaming Multiplayer/Replication Engine/WorldTime Audio/Streaming Audio/Device \
+            Graphics/RenderTarget Modules/GPGR/GPGR.a Modules/DUMB/dumb.a
+          python_cmd=python3
+          suffix=
+          if [ "$RUNNER_OS" = Windows ]; then
+            python_cmd=python
+            suffix=.exe
+          fi
+          "$python_cmd" -B Test/Reference/test_install_engine_kit.py KitTests.test_native_clang_header_paths
+          "$python_cmd" -B Test/Reference/test_development_project.py ProjectTests.test_macos_link_options ProjectTests.test_graphical_features ProjectTests.test_headless_kit ProjectTests.test_selected_features ProjectTests.test_device_kit ProjectTests.test_feature_selection_errors ProjectTests.test_invalid_replay ProjectTests.test_compiler_command
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread Test/Reference/test_engine_resource_streaming.cpp \
+            build/features/Engine/ResourceStreaming.a -o "build/asset-cache$suffix"
+          "build/asset-cache$suffix"
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 Test/Reference/test_multiplayer_replication.cpp \
+            build/features/Multiplayer/Replication.a -o "build/replication-check$suffix"
+          "$python_cmd" -B Test/Reference/check_replication_recording.py "build/replication-check$suffix"
+
       - name: Run test suite on Unix
         if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
         shell: bash
@@ -177,6 +211,7 @@ jobs:
           FT_TEST_HIDE_SUCCESSFUL: '1' # CI_DIAGNOSTIC: Keep successful tests out of the Actions log to avoid exhausting runner storage.
           FT_TEST_PRESERVE_FAILURE_LOG: '1' # CI_DIAGNOSTIC: Preserve assertion details for failed Unix runs.
         run: | # CI_DIAGNOSTIC: Capture the complete Unix test output while preserving the test exit status.
+          unset FT_TEST_NAME_FILTER FT_TEST_SKIP_NAME_FILTER
           mkdir -p Test/build_logs
           set +e
           set -o pipefail
@@ -375,6 +410,22 @@ jobs:
           }
           exit $test_status # CI_DIAGNOSTIC: Keep the Windows test result authoritative.
 
+      - name: Summarize native full test suite
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          NATIVE_BUILD: ${{ steps.native_test_build.outcome }}
+          NATIVE_TEST: ${{ runner.os == 'Windows' && steps.windows_tests.outcome || steps.unix_tests.outcome }}
+        run: |
+          python_cmd=python3
+          log=Test/build_logs/ci_unix_full_output.log
+          if [ "$RUNNER_OS" = Windows ]; then
+            python_cmd=python
+            log=Test/build_logs/ci_windows_full_output.log
+          fi
+          "$python_cmd" -B mk/ci_native_summary.py "$log" "$NATIVE_BUILD" "$NATIVE_TEST"
+          "$python_cmd" -B Test/tools/test_ci_native_summary.py
+
       - name: Verify native POSIX audit cases
         if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
         shell: bash
@@ -410,6 +461,52 @@ jobs:
             -o build/native-stack-trace/check -pthread -ldl -lssl -lcrypto
           sh mk/ci_run_with_timeout.sh 30 build/native-stack-trace/check
 
+      - name: Verify large worlds and asset turnover under sanitizers
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/streaming-checks
+          flags=(-std=c++17 -Wall -Wextra -Werror -O1 -g -pthread -no-pie
+                 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+          export ASAN_OPTIONS=detect_leaks=1
+          g++ "${flags[@]}" Test/Reference/test_world_population.cpp \
+            Modules/Engine/{Persistence,EntityStreaming,Streaming}/*.cpp -o build/streaming-checks/population
+          g++ "${flags[@]}" Test/Reference/test_world_restore.cpp \
+            Modules/Engine/Persistence/*.cpp -o build/streaming-checks/restore
+          g++ "${flags[@]}" Test/Reference/test_engine_resource_streaming.cpp \
+            Modules/Engine/ResourceStreaming/*.cpp -o build/streaming-checks/assets
+          g++ "${flags[@]}" Test/Reference/test_engine_scheduler.cpp \
+            Modules/Engine/Scheduler/engine_scheduler.cpp -o build/streaming-checks/scheduler
+          sh mk/ci_run_with_timeout.sh 60 build/streaming-checks/scheduler
+          g++ "${flags[@]}" Test/Reference/test_platform_navigation.cpp \
+            Modules/AI/Navigation2D/*.cpp Modules/Physics/{PlatformNavigation,Platformer,TileCollision}/*.cpp \
+            -o build/streaming-checks/platform-navigation
+          g++ "${flags[@]}" Test/Reference/test_ai_platform_routes.cpp \
+            Modules/AI/Navigation2D/*.cpp -o build/streaming-checks/ai-routes
+          g++ "${flags[@]}" Test/Reference/test_platformer_timeline.cpp \
+            Modules/Physics/{Platformer,TileCollision}/*.cpp -o build/streaming-checks/platform-timeline
+          build/streaming-checks/platform-timeline
+          build/streaming-checks/platform-navigation
+          build/streaming-checks/ai-routes
+          g++ "${flags[@]}" Test/Reference/test_ai_population_catch_up.cpp \
+            Modules/AI/WorldSimulation/ai_world_simulation.cpp \
+            Modules/Engine/Streaming/engine_streaming_region.cpp -o build/streaming-checks/migration
+          build/streaming-checks/migration
+          build/streaming-checks/population
+          g++ "${flags[@]}" Test/Reference/test_world_traversal.cpp \
+            Modules/Engine/{World,WorldPartition,WorldTime,EntityStreaming,Persistence,Streaming,Scheduler}/*.cpp \
+            -o build/streaming-checks/traversal
+          build/streaming-checks/traversal
+          g++ "${flags[@]}" Test/Reference/test_region_lifetime.cpp \
+            Modules/Engine/Streaming/*.cpp -o build/streaming-checks/region-lifetime
+          build/streaming-checks/region-lifetime
+          g++ "${flags[@]}" Test/Reference/test_audio_decode_blocks.cpp \
+            Modules/Audio/{Streaming,AdaptiveMusic}/*.cpp -o build/streaming-checks/audio-decode
+          sh mk/ci_run_with_timeout.sh 60 build/streaming-checks/audio-decode
+          build/streaming-checks/restore
+          build/streaming-checks/assets
+
       - name: Verify UDP replication and reconnect on loopback
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.native_test_build.outcome == 'success' }}
         shell: bash
@@ -420,6 +517,16 @@ jobs:
             Test/Reference/test_multiplayer_transport.cpp Test/build/Full_Libft_test.a \
             -pthread -lz -lssl -lcrypto -ldl -o build/native-multiplayer/transport
           sh mk/ci_run_with_timeout.sh 15 build/native-multiplayer/transport
+          python3 -B Test/Reference/test_multiplayer_impairment.py
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread -DLIBFT_TEST_BUILD -DLIBFT_INTERNAL_HEADERS \
+            Test/Reference/test_multiplayer_peers.cpp Test/build/Full_Libft_test.a \
+            -Wl,--allow-multiple-definition -lz -lssl -lcrypto -ldl -o build/native-multiplayer/peers
+          sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \
+            --local build/native-multiplayer/peers
+          sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \
+            --local build/native-multiplayer/peers --outages
+          sh mk/ci_run_with_timeout.sh 120 python3 -B Test/Reference/check_multiplayer_impairment.py \
+            --local build/native-multiplayer/peers --feedback
 
       - name: Verify native allocator thread exit
         if: ${{ !cancelled() && runner.os != 'Windows' && steps.native_test_build.outcome == 'success' }}
@@ -500,6 +607,9 @@ jobs:
           GALLIUM_DRIVER=llvmpipe sh mk/ci_run_with_timeout.sh 240 xvfb-run -a \
             -s '-screen 0 1280x720x24 +extension GLX' python3 -B tools/check_gpu_canvas.py \
             --require-renderer llvmpipe || status=1
+          GALLIUM_DRIVER=llvmpipe sh mk/ci_run_with_timeout.sh 120 xvfb-run -a \
+            -s '-screen 0 1280x720x24 +extension GLX' python3 -B tools/check_gpu_canvas.py \
+            --scene --frames 128 --scene-cycles 4 --resource-interval 1 --require-renderer llvmpipe || status=1
           exit "$status"
 
       - name: Verify native macOS graphics and cursor capture
@@ -696,6 +806,7 @@ jobs:
         run: |
           python3 -B Test/Reference/test_engine_public_headers.py
           python3 -B Test/Reference/test_engine_catalog.py
+          python3 -B Test/Reference/test_gpu_scene_report.py
           python3 -B Test/Reference/test_engine_scaffold.py
           python3 -B Test/Reference/test_audio_scene.py
 
@@ -703,7 +814,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          make -j4 visual-tester Graphics/RenderTarget Development/Headless
+          make -j4 visual-tester Graphics/RenderTarget Development/Headless Engine/WorldTime Audio/Streaming Audio/Device
           /usr/bin/python3 -B Test/Reference/test_development_project.py
 
       - name: Verify sprite animation and the selected archive
@@ -755,6 +866,18 @@ jobs:
           check_physics constraints build/features/Physics/Constraint.a
           check_physics world build/features/Physics/World.a
           check_physics triggers build/features/Physics/{World,Trigger}.a
+
+      - name: Check AI rescue decisions and warning expiry
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          g++ -std=c++17 -Wall -Wextra -Werror -O1 -g -no-pie -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=all Examples/ai_rescue/main.cpp \
+            Modules/AI/{Communication,Memory,Group,Relationships,Schedule,Utility,Needs,Decision,Navigation2D}/*.cpp \
+            -o build/ai-rescue
+          ./build/ai-rescue
 
       - name: Check standalone navigation around a wall
         if: runner.os == 'Linux'
@@ -838,6 +961,7 @@ jobs:
           build/multiplayer_session
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_replication.cpp build/features/Multiplayer/Replication.a -pthread -lz -ldl -o build/multiplayer_replication
           build/multiplayer_replication
+          python3 -B Test/Reference/check_replication_recording.py build/multiplayer_replication
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_synchronisation.cpp build/features/Multiplayer/Synchronisation.a -pthread -lz -ldl -o build/multiplayer_synchronisation
           build/multiplayer_synchronisation
           g++ -std=c++17 -Wall -Wextra -Werror Test/Reference/test_multiplayer_prediction.cpp build/features/Multiplayer/Prediction.a -pthread -lz -ldl -o build/multiplayer_prediction
@@ -1349,6 +1473,19 @@ jobs:
           FT_TEST_HIDE_SUCCESSFUL: '0'
           TSAN_OPTIONS: 'log_path=../tsan_report:halt_on_error=1'
         run: cd Test && sh ../mk/ci_run_with_timeout.sh 60 ./libft_tests
+
+      - name: Verify recurring scheduler tasks with four workers
+        if: ${{ !cancelled() && steps.tsan_build.outcome == 'success' }}
+        shell: bash
+        env:
+          TSAN_OPTIONS: 'log_path=tsan_report:halt_on_error=1'
+        run: |
+          set -euo pipefail
+          mkdir -p build/streaming-checks
+          g++ -std=c++17 -Wall -Wextra -Werror -O1 -g -pthread -no-pie \
+            -fsanitize=thread -fno-omit-frame-pointer Test/Reference/test_engine_scheduler.cpp \
+            Modules/Engine/Scheduler/engine_scheduler.cpp -o build/streaming-checks/scheduler-tsan
+          sh mk/ci_run_with_timeout.sh 60 build/streaming-checks/scheduler-tsan
 
       - name: Upload ThreadSanitizer evidence
         if: always()

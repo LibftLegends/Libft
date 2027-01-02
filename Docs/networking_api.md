@@ -48,13 +48,9 @@ use different local identifiers. The transport associates handshake and data
 packets with the peer's identifier and the configured remote endpoint; callers
 continue to use their local connection handle.
 
-Minecraft's replication server exposes two peer-admission paths around this
-transport contract. Its transitional in-process adapter may register a peer
-for deterministic vertical-slice tests, but production admission must use the
-authenticated path: the connection must be `CONNECTED`,
-`get_remote_identity()` must succeed, and the returned identity must report
-`authenticated`. Replication state must not be created before those checks;
-the session ID alone is not an authentication mechanism.
+Before creating replication state, check that the connection is
+`CONNECTED`, that `get_remote_identity()` succeeds and that the returned
+identity is authenticated. A session ID alone does not establish identity.
 
 ## Sending
 
@@ -128,31 +124,6 @@ revision available for retry. A full budget also invokes no callback. Call
 `reset_budget` once per frame/tick, and perform mesh publication and GPU work
 after the callback through separate bounded queues.
 
-Minecraft additionally has a `WorldReplicationBlockReplica` primitive for one
-chunk of canonical block state. It stages snapshots in a temporary chunk and
-requires contiguous block revisions for deltas. It rejects snapshots from an
-older generation or an older revision, so a delayed snapshot cannot roll a
-live client backward. It also accepts light-revision metadata only when the
-light result is contiguous, was computed from the replica's current block
-revision, and belongs to the current generation. The light payload remains
-application-owned; this metadata gate prevents stale lighting from becoming
-authoritative while allowing the lighting/mesh system to apply it later.
-
-`WorldReplicationReplicaStore` owns a bounded collection of these chunk
-replicas and routes block and light updates by chunk coordinate. A missing
-replica is never implicitly created by a delta: the client must apply a valid
-snapshot first. The store is single-owner and should be driven from the
-client replica-applier thread, while rendering consumes separately published
-immutable snapshots or meshes.
-
-For canonical repair responses, the replica stages a complete temporary chunk,
-copies untouched sections from the current replica, replaces only the sections
-named by the response mask, verifies the SHA-256 payload hash, and commits the
-temporary chunk only after every block has decoded successfully. A malformed,
-truncated, hashed-differently, or stale repair therefore leaves the prior
-replica unchanged. Application-defined repair formats still go through the
-application callback because Libft cannot interpret their bytes.
-
 The client gate is deliberately single-owner and non-thread-safe. The
 application may run the transport receive loop elsewhere, but decoded payloads
 must be handed to one replica-applier thread (normally the client world worker)
@@ -184,55 +155,10 @@ application per frame, while lighting propagation, remeshing, mesh publication,
 and GPU upload remain asynchronous application work outside the render-critical
 path.
 
-Minecraft's protocol layer supplies codecs for `EDIT_INTENT`, `EDIT_RESULT`,
-`CHUNK_BLOCK_DELTA`, and `CHUNK_SNAPSHOT`, plus a `CHUNK_LIGHT_DELTA` envelope.
-The light envelope carries the chunk identity, base and final light revisions,
-the source block revision, a generation epoch, and an owned payload. Its
-decoder is transactional and rejects invalid revision relationships,
-oversized/truncated payloads, and trailing bytes. The payload format remains
-application-owned so Libft Networking does not need to know voxel or light
-representation details.
-
-The Minecraft replication boundary also exposes `CHUNK_SYNC_REQUEST`. A client
-places its last applied block and light revisions in this reliable control
-message after subscribing or reconnecting. The server validates the session
-and chunk interest, then independently replays contiguous entries from the
-block and light journals or sends a snapshot when either cursor is outside the
-retained range. The request decoder restores the input cursor and leaves its
-destination unchanged on truncated input. Reconnects still require a fresh
-snapshot until acknowledgement cursors are persisted across sessions.
-
-`WorldReplicationClientRuntime` exposes the same synchronization request as a
-runtime operation. Callers using the runtime facade should call
-`request_chunk_sync()` rather than reaching through `client()`, keeping
-initialization checks and the transport/runtime ownership boundary in one
-place. The request remains a reliable control message and does not perform
-world, lighting, or mesh work synchronously.
-
-Hash reconciliation is currently represented by Minecraft-owned codecs for
-`CHUNK_HASH_MANIFEST`, `CHUNK_REPAIR_REQUEST`, and
-`CHUNK_REPAIR_RESPONSE`. These codecs validate identity, revisions, section
-masks, fixed-size SHA-256 hashes, payload bounds, payload format, and trailing
-input. The Minecraft client now exposes bounded repair-request sending and a
-validated repair-response callback. For the canonical block-stream format it
-verifies the wire payload hash before invoking the callback; application-owned
-formats must perform canonical-content validation in the callback. The server session now validates
-and dispatches repair requests through an application-owned provider before
-sending the authoritative response. The world service also provides a default
-response whose payload is the canonical little-endian block stream and whose
-hash is computed over that stream. The default response emits only the
-requested sections, in ascending section order, with blocks ordered `z`, `y`,
-`x`; a full mask therefore remains a full chunk stream. The response's section
-mask describes exactly those bytes. The service obtains one locked immutable
-block snapshot before constructing the stream, rather than locking once per
-block, so hash and repair work does not amplify authoritative-chunk
-contention. The executable validator
-`ft_vox --validate-network-repair` now covers snapshot reconstruction,
-single-section repair, payload hashing, and preservation after a rejected
-repair. Multi-client transport repair tests and application-specific repair
-formats remain outstanding.
-Libft Networking deliberately does not generate chunk hashes or interpret
-repair payloads.
+The example message names above belong to the application. Define the
+payload codecs, authorize edits and choose how to recover from missed
+revisions in the host. Use a fresh snapshot when the required delta
+history is unavailable.
 
 ## Closing and identity
 

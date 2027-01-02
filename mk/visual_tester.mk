@@ -6,7 +6,7 @@ ifeq ($(OS),Windows_NT)
 VISUAL_OUTPUT := $(VISUAL_OUTPUT).exe
 VISUAL_SYSTEM := -pthread -lz -lws2_32 -lgdi32 -lwinmm -ldbghelp -lopengl32
 else ifeq ($(shell uname -s),Darwin)
-VISUAL_SYSTEM := -pthread -lz -framework OpenGL -framework Cocoa
+VISUAL_SYSTEM := -pthread -lz -framework OpenGL -framework Cocoa -lobjc
 else
 VISUAL_SYSTEM := -Wl,--exclude-libs,ALL -pthread -lz -lX11 -lGL -ldl
 endif

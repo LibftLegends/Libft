@@ -40,6 +40,16 @@ hold about 43 ms of audio. A larger fill target tolerates slower updates but
 delays the effect of new controls. The period is a backend request. Actual
 callback sizes can differ. Use PCM at the output rate. There is no resampling.
 
+On Windows, WinMM streams use four output buffers. Each contains at least
+10 ms of frames, rounded up, or one quarter of the requested frame count
+rounded up, whichever is larger. At 48 kHz, requests of 256, 512 and 1024
+all use 480 frames per callback. Starting the stream immediately consumes
+up to 1920 queued frames to fill those buffers. Prime the queue before
+starting and leave room for several callbacks between control updates.
+The additional WinMM buffering can delay audible changes. The device's
+`queued_frames()` excludes samples already submitted to WinMM. Ordinary
+clip playback opened without a callback still uses two buffers.
+
 ## Submit a processed buffer
 
 Use `device.submit_pcm({samples, count})` when you need to process a mixer
@@ -93,10 +103,9 @@ queue returns `FT_ERR_OUT_OF_RANGE`.
   initialized, closed `ft_sound_device`. Keep it alive and exclusively
   available to the device until destruction. The adapter closes that backend
   but the caller destroys it. Its callbacks must be serialized, and stop and
-  close must finish outstanding callbacks before returning. For an installed
-  kit using this overload, add `--header Modules/Backends/DUMB/sound_device.hpp`
-  to the kit command. Never re-enter
-  the backend from a callback.
+  close must finish outstanding callbacks before returning. Kits with
+  `Audio/Device` include `Modules/Backends/DUMB/sound_device.hpp` automatically.
+  Never re-enter the backend from a callback.
 
 ## Verify
 
@@ -114,3 +123,26 @@ The Linux CI check selects an ALSA null sink for this process only. The
 1,048,576 stereo frames per submission path against an independent sequence
 without hardware.
 Windows tests also exercise WinMM completion events and submission failures.
+
+### Sustained silent device check
+
+Build [the sustained probe](../../../Test/Reference/test_audio_device_sustained.cpp)
+against the Audio/Device archive for the target computer. For example, on
+Windows with MinGW and a built feature archive, run
+
+```sh
+g++ -std=c++17 -O2 Test/Reference/test_audio_device_sustained.cpp build/features/Audio/Device.a -pthread -lwinmm -lws2_32 -lgdi32 -ldbghelp -lz -o build/audio-sustained.exe
+./build/audio-sustained.exe
+```
+
+The test opens the default output three times. It checks ordered, numbered
+stereo frames in a separate scratch buffer. Only zeros reach the output.
+Each period request must consume 960,000 frames at 48 kHz in 19 to 21
+seconds, with no gaps or invalid frames before the end. The probe stops
+waiting after 30 seconds per request. A virtual sink that consumes data
+without real-time pacing will fail this timing check.
+
+It reports time between backend callbacks, including callbacks that prime
+the queue. This measures delivery to the callback. Speaker latency, device
+underruns downstream of the callback and audible quality require other
+measurements.

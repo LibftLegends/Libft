@@ -95,6 +95,15 @@ LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD:
 
 LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX := .config
 
+# Missing archives already rebuild through their normal rules. Avoid launching
+# a shell for each missing configuration, particularly on Windows.
+libft_check_archive_members = $(if $(wildcard $(1)),$(shell \
+    if [ -f "$(1)" ] && ! sh "$(LIBFT_GLOBAL_GRAPH_PREFIX)mk/check_archive_members.sh" \
+        "$(1)" $(notdir $(2)) >/dev/null 2>&1; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi))
+libft_check_archive_config = $(if $(wildcard $(1)),$(shell \
+    if [ -f "$(1)" ] && [ "$$(cat "$(1)$(LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX)" 2>/dev/null)" \
+        != "$(LIBFT_GLOBAL_CONFIG)" ]; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi))
+
 define LIBFT_DEFINE_GLOBAL_MODULE
 LIBFT_GLOBAL_$(1)_RELEASE_SOURCES := $$(filter-out $$(LIBFT_GLOBAL_$(1)_TEST_ONLY_SOURCES),$$(LIBFT_GLOBAL_$(1)_SOURCES) $$(LIBFT_GLOBAL_$(1)_MM_SOURCES))
 LIBFT_GLOBAL_$(1)_RELEASE_CPP_OBJECTS := $$(patsubst $(call libft_module_dir,$(1))/%.cpp,$(LIBFT_GLOBAL_RELEASE_ROOT)/Modules/$(1)/%.o,$$(filter %.cpp,$$(LIBFT_GLOBAL_$(1)_RELEASE_SOURCES)))
@@ -124,17 +133,16 @@ endif
 # Make normally trusts an archive's timestamp if its object prerequisites did
 # not change.  Detect member deletion at parse time and add a force prerequisite
 # only for a corrupt archive, preserving valid no-op builds.
-LIBFT_GLOBAL_$(1)_RELEASE_ARCHIVE_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_TARGET)" ] && ! sh "$(LIBFT_GLOBAL_GRAPH_PREFIX)mk/check_archive_members.sh" "$$(LIBFT_GLOBAL_$(1)_TARGET)" $$(notdir $$(LIBFT_GLOBAL_$(1)_RELEASE_OBJECTS)) >/dev/null 2>&1; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
-LIBFT_GLOBAL_$(1)_DEBUG_ARCHIVE_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_DEBUG_TARGET)" ] && ! sh "$(LIBFT_GLOBAL_GRAPH_PREFIX)mk/check_archive_members.sh" "$$(LIBFT_GLOBAL_$(1)_DEBUG_TARGET)" $$(notdir $$(LIBFT_GLOBAL_$(1)_DEBUG_OBJECTS)) >/dev/null 2>&1; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
+LIBFT_GLOBAL_$(1)_RELEASE_ARCHIVE_REPAIR := $$(call libft_check_archive_members,$$(LIBFT_GLOBAL_$(1)_TARGET),$$(LIBFT_GLOBAL_$(1)_RELEASE_OBJECTS))
+LIBFT_GLOBAL_$(1)_DEBUG_ARCHIVE_REPAIR := $$(call libft_check_archive_members,$$(LIBFT_GLOBAL_$(1)_DEBUG_TARGET),$$(LIBFT_GLOBAL_$(1)_DEBUG_OBJECTS))
 LIBFT_GLOBAL_$(1)_TEST_ARCHIVE := $$(patsubst %.a,%_test.a,$$(LIBFT_GLOBAL_$(1)_TARGET))
 LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE := $$(patsubst %.a,%_test_debug.a,$$(LIBFT_GLOBAL_$(1)_TARGET))
-LIBFT_GLOBAL_$(1)_TEST_ARCHIVE_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_TEST_ARCHIVE)" ] && ! sh "$(LIBFT_GLOBAL_GRAPH_PREFIX)mk/check_archive_members.sh" "$$(LIBFT_GLOBAL_$(1)_TEST_ARCHIVE)" $$(notdir $$(LIBFT_GLOBAL_$(1)_TEST_OBJECTS)) >/dev/null 2>&1; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
-LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE)" ] && ! sh "$(LIBFT_GLOBAL_GRAPH_PREFIX)mk/check_archive_members.sh" "$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE)" $$(notdir $$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_OBJECTS)) >/dev/null 2>&1; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
-# The shell command substitution must survive both eval and shell expansion.
-LIBFT_GLOBAL_$(1)_RELEASE_ARCHIVE_CONFIG_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_TARGET)" ] && [ "$$$$(cat "$$(LIBFT_GLOBAL_$(1)_TARGET)$(LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX)" 2>/dev/null)" != "$(LIBFT_GLOBAL_CONFIG)" ]; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
-LIBFT_GLOBAL_$(1)_DEBUG_ARCHIVE_CONFIG_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_DEBUG_TARGET)" ] && [ "$$$$(cat "$$(LIBFT_GLOBAL_$(1)_DEBUG_TARGET)$(LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX)" 2>/dev/null)" != "$(LIBFT_GLOBAL_CONFIG)" ]; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
-LIBFT_GLOBAL_$(1)_TEST_ARCHIVE_CONFIG_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_TEST_ARCHIVE)" ] && [ "$$$$(cat "$$(LIBFT_GLOBAL_$(1)_TEST_ARCHIVE)$(LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX)" 2>/dev/null)" != "$(LIBFT_GLOBAL_CONFIG)" ]; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
-LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE_CONFIG_REPAIR := $$(shell if [ -f "$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE)" ] && [ "$$$$(cat "$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE)$(LIBFT_GLOBAL_ARCHIVE_CONFIG_MARKER_SUFFIX)" 2>/dev/null)" != "$(LIBFT_GLOBAL_CONFIG)" ]; then printf '%s' LIBFT_GLOBAL_FORCE_ARCHIVE_REBUILD; fi)
+LIBFT_GLOBAL_$(1)_TEST_ARCHIVE_REPAIR := $$(call libft_check_archive_members,$$(LIBFT_GLOBAL_$(1)_TEST_ARCHIVE),$$(LIBFT_GLOBAL_$(1)_TEST_OBJECTS))
+LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE_REPAIR := $$(call libft_check_archive_members,$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE),$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_OBJECTS))
+LIBFT_GLOBAL_$(1)_RELEASE_ARCHIVE_CONFIG_REPAIR := $$(call libft_check_archive_config,$$(LIBFT_GLOBAL_$(1)_TARGET))
+LIBFT_GLOBAL_$(1)_DEBUG_ARCHIVE_CONFIG_REPAIR := $$(call libft_check_archive_config,$$(LIBFT_GLOBAL_$(1)_DEBUG_TARGET))
+LIBFT_GLOBAL_$(1)_TEST_ARCHIVE_CONFIG_REPAIR := $$(call libft_check_archive_config,$$(LIBFT_GLOBAL_$(1)_TEST_ARCHIVE))
+LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE_CONFIG_REPAIR := $$(call libft_check_archive_config,$$(LIBFT_GLOBAL_$(1)_TEST_DEBUG_ARCHIVE))
 LIBFT_GLOBAL_$(1)_RELEASE_DIRECTORIES := $$(sort $$(patsubst %/,%,$$(dir $$(LIBFT_GLOBAL_$(1)_RELEASE_OBJECTS))))
 LIBFT_GLOBAL_$(1)_DEBUG_DIRECTORIES := $$(sort $$(patsubst %/,%,$$(dir $$(LIBFT_GLOBAL_$(1)_DEBUG_OBJECTS))))
 LIBFT_GLOBAL_$(1)_TEST_DIRECTORIES := $$(sort $$(patsubst %/,%,$$(dir $$(LIBFT_GLOBAL_$(1)_TEST_OBJECTS))))

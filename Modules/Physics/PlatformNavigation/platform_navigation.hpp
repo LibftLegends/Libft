@@ -24,4 +24,8 @@ int32_t platform_connections(const ft_box2d *surfaces, ft_size_t count,
     const ft_box2d *ladders, ft_size_t ladder_count, ft_platform_limits limits,
     ft_platform_connection *output, ft_size_t capacity, ft_size_t &written) noexcept;
 
+int32_t platform_connection_options(const ft_box2d *surfaces, ft_size_t count,
+    const ft_box2d *ladders, ft_size_t ladder_count, ft_platform_limits limits,
+    ft_platform_connection *output, ft_size_t capacity, ft_size_t &written) noexcept;
+
 #endif

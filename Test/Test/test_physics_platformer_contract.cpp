@@ -167,3 +167,148 @@ FT_TEST(test_physics_platformer_nan)
     FT_ASSERT_DOUBLE_EQ(7.0, motion.box.x);
     return (1);
 }
+
+FT_TEST(test_physics_platformer_probe_jump)
+{
+    const ft_platformer player{{0, -1, 1, 1}};
+    const ft_platformer_settings settings{1, 1, 1, 2, 5, 1};
+    const ft_platformer_input inputs[5] = {{1, 0, 1, 0}, {1, 0, 0, 0},
+        {1, 0, 0, 0}, {1, 0, 0, 0}, {1, 0, 0, 0}};
+    ft_collision_tile tiles[3] = {{{0, 0, 2, 1}, FT_TILE_ONE_WAY},
+        {{5, 0, 3, 1}, FT_TILE_ONE_WAY}, {{0, -3, 4, 1}, FT_TILE_SOLID}};
+    ft_platformer_landing landing{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platformer_probe_transfer(player, settings,
+            inputs, 5, tiles, 2, 0, 1, landing));
+    FT_ASSERT_EQ(5U, landing.ticks);
+    FT_ASSERT_DOUBLE_EQ(5.0, landing.player.body.x);
+    FT_ASSERT(landing.player.grounded);
+    FT_ASSERT_DOUBLE_EQ(0.0, player.body.x);
+    landing.ticks = 99;
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, platformer_probe_transfer(player, settings,
+            inputs, 4, tiles, 2, 0, 1, landing));
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, platformer_probe_transfer(player, settings,
+            inputs, 5, tiles, 3, 0, 1, landing));
+    tiles[2].box = {3, -6, 1, 6};
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, platformer_probe_transfer(player, settings,
+            inputs, 5, tiles, 3, 0, 1, landing));
+    tiles[2] = {{4, -2, 1, 1}, FT_TILE_ONE_WAY};
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, platformer_probe_transfer(player, settings,
+            inputs, 5, tiles, 3, 0, 1, landing));
+    FT_ASSERT_EQ(99U, landing.ticks);
+    FT_ASSERT_DOUBLE_EQ(5.0, landing.player.body.x);
+    return (1);
+}
+
+FT_TEST(test_physics_platformer_probe_drop_and_climb)
+{
+    const ft_platformer player{{0, -1, 1, 1}};
+    const ft_platformer_settings settings{1, 1, 1, 2, 5, 1};
+    const ft_collision_tile tiles[3] = {{{0, 0, 3, 1}, FT_TILE_ONE_WAY},
+        {{0, 3, 3, 1}, FT_TILE_ONE_WAY}, {{0, 0, 1, 3}, FT_TILE_LADDER}};
+    const ft_platformer_input drop[2] = {{0, 0, 0, 1}, {}};
+    const ft_platformer_input climb[4] = {{0, -1, 0, 0}, {0, -1, 0, 0},
+        {0, -1, 0, 0}, {}};
+    ft_platformer_landing lower{};
+    ft_platformer_landing upper{};
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platformer_probe_transfer(player, settings,
+            drop, 2, tiles, 3, 0, 1, lower));
+    FT_ASSERT_EQ(2U, lower.ticks);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platformer_probe_transfer(lower.player, settings,
+            climb, 4, tiles, 3, 1, 0, upper));
+    FT_ASSERT_EQ(4U, upper.ticks);
+    FT_ASSERT_DOUBLE_EQ(-1.0, upper.player.body.y);
+    return (1);
+}
+
+FT_TEST(test_physics_platformer_probe_invalid)
+{
+    const ft_platformer player{{0, -1, 1, 1}};
+    ft_collision_tile tiles[2] = {{{0, 0, 2, 1}, FT_TILE_SOLID},
+        {{3, 0, 3, 1}, FT_TILE_PLATFORM}};
+    ft_platformer_input input{};
+    ft_platformer_landing result{};
+    result.ticks = 12;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platformer_probe_transfer(player, {},
+            nullptr, 1, tiles, 2, 0, 1, result));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platformer_probe_transfer(player, {},
+            &input, 1, tiles, 2, 0, 2, result));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, platformer_probe_transfer(player, {},
+            &input, 1, tiles, 2, 1, 0, result));
+    input.horizontal = 2;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platformer_probe_transfer(player, {},
+            &input, 1, tiles, 2, 0, 1, result));
+    tiles[1].dx = 1;
+    FT_ASSERT_EQ(FT_ERR_INVALID_OPERATION, platformer_probe_transfer(player, {},
+            &input, 1, tiles, 2, 0, 1, result));
+    FT_ASSERT_EQ(12U, result.ticks);
+    return (1);
+}
+
+FT_TEST(test_physics_platformer_timeline_ride_jump)
+{
+    const ft_platformer player{{0, -1, 1, 1}};
+    const ft_platformer_settings settings{1, 1, 1, 2, 5, 1};
+    ft_collision_tile tiles[7][2]{};
+    ft_platformer_frame frames[7]{};
+    const double offsets[7] = {1, 1, -1, -1, -1, -1, -1};
+    double x = 10;
+    uint32_t index = 0;
+    while (index < 7)
+    {
+        tiles[index][0] = {{static_cast<double>(index), 0, 1, 1}, FT_TILE_PLATFORM, 1, 0};
+        if (index >= 2)
+        {
+            tiles[index][0].box.x = 2;
+            tiles[index][0].dx = 0;
+        }
+        tiles[index][1] = {{x, 0, 2, 1}, FT_TILE_PLATFORM, offsets[index], 0};
+        x += offsets[index];
+        frames[index].tiles = tiles[index];
+        if (index >= 2)
+            frames[index].input.horizontal = 1;
+        if (index == 2)
+            frames[index].input.jump_pressed = FT_TRUE;
+        ++index;
+    }
+    ft_platformer_landing landing{};
+    FT_ASSERT_EQ(FT_ERR_NOT_FOUND, platformer_probe_timeline(player, settings,
+            frames, 6, 2, 0, 1, landing));
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platformer_probe_timeline(player, settings,
+            frames, 7, 2, 0, 1, landing));
+    FT_ASSERT_EQ(7U, landing.ticks);
+    FT_ASSERT_DOUBLE_EQ(7.0, landing.player.body.x);
+    FT_ASSERT_DOUBLE_EQ(0.0, player.body.x);
+    FT_ASSERT_DOUBLE_EQ(10.0, tiles[0][1].box.x);
+    return (1);
+}
+
+FT_TEST(test_physics_platformer_timeline_drop)
+{
+    const ft_platformer player{{0, -1, 1, 1}};
+    const ft_platformer_settings settings{1, 1, 1, 2, 5, 1};
+    const ft_collision_tile first[2] = {{{0, 0, 2, 1}, FT_TILE_ONE_WAY},
+        {{0, 5, 2, 1}, FT_TILE_PLATFORM, 0, -1}};
+    ft_collision_tile second[2] = {first[0], first[1]};
+    ft_platformer_frame frames[3] = {{first, {0, 0, 0, 1}}, {second, {}}, {nullptr, {}}};
+    ft_platformer_landing landing{};
+    landing.ticks = 17;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platformer_probe_timeline(player, settings,
+            frames, 2, 2, 0, 1, landing));
+    FT_ASSERT_EQ(17U, landing.ticks);
+    second[1].box.y = 4;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, platformer_probe_timeline(player, settings,
+            frames, 3, 2, 0, 1, landing));
+    FT_ASSERT_EQ(2U, landing.ticks);
+    FT_ASSERT_DOUBLE_EQ(2.0, landing.player.body.y);
+    frames[1].tiles = nullptr;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platformer_probe_timeline(player, settings,
+            frames, 2, 2, 0, 1, landing));
+    FT_ASSERT_EQ(FT_ERR_INVALID_STATE, platformer_probe_timeline(player, settings,
+            frames, 2, 2, 1, 0, landing));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, platformer_probe_timeline(player, settings,
+            nullptr, 2, 2, 1, 0, landing));
+    FT_ASSERT_EQ(FT_ERR_OUT_OF_RANGE, platformer_probe_timeline(player, settings,
+            frames, 2, UINT64_MAX, 0, 1, landing));
+    FT_ASSERT_EQ(2U, landing.ticks);
+    return (1);
+}

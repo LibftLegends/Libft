@@ -1,5 +1,7 @@
 #include "Modules/Development/Headless/headless.hpp"
+#include "scenario.hpp"
 #include <cstdio>
+#include <cstring>
 
 static int32_t simulate(void *, const ft_simulation_tick &tick, uint64_t &score) noexcept
 {
@@ -8,9 +10,19 @@ static int32_t simulate(void *, const ft_simulation_tick &tick, uint64_t &score)
     return (FT_ERR_SUCCESS);
 }
 
-int main()
+int main(int argc, char **argv)
 {
     ft_headless_run run{{60,42,1},0,0,0};
+    if (argc == 2 && std::strcmp(argv[1], "--scenario") == 0)
+    {
+        return (run_scenario([&run](uint64_t seed, uint64_t held, uint64_t &digest)
+        {
+            run.config.seed = seed;
+            int32_t status = headless_advance(run, &held, 1, simulate, nullptr);
+            digest = run.digest;
+            return (status);
+        }));
+    }
     const uint64_t input[] = {1,1,0,1};
     if (headless_advance(run,input,4,simulate,nullptr) || run.digest != 2 || run.next != 4)
         return (1);

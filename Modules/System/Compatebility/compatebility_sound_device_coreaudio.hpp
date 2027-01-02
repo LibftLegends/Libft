@@ -23,6 +23,7 @@ class ft_sound_device_coreaudio : public ft_sound_device
         AudioQueueBufferRef     _buffers[2];
         uint32_t                _bytes_per_frame;
         ft_bool                 _is_running;
+        ft_bool                 _stream_stop_pending;
         std::atomic<ft_bool>    _refill_enabled;
         std::atomic<ft_bool>    _streaming;
         void                    (*_stream_callback)(void *userdata, uint8_t *stream, int32_t length);

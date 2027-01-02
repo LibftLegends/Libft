@@ -35,3 +35,48 @@ FT_TEST(test_ai_world_simulation_rollback)
     FT_ASSERT_EQ(5U, groups[1].size);
     return (1);
 }
+
+FT_TEST(test_ai_world_simulation_resume)
+{
+    ft_population groups[] = {{5, 5, 1}, {0, 20, 0}};
+    const ft_population_flow flow{0, 1, 2};
+    uint64_t last = 9;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_population_catch_up(groups, 2, &flow, 1, 13, 0, last));
+    FT_ASSERT_EQ(9U, last);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_population_catch_up(groups, 2, &flow, 1, 13, 2, last));
+    FT_ASSERT_EQ(11U, last);
+    FT_ASSERT_EQ(2U, groups[0].size);
+    FT_ASSERT_EQ(4U, groups[1].size);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_population_catch_up(groups, 2, &flow, 1, 13, 9, last));
+    FT_ASSERT_EQ(13U, last);
+    FT_ASSERT_EQ(0U, groups[0].size);
+    FT_ASSERT_EQ(8U, groups[1].size);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_population_catch_up(groups, 2, &flow, 1, 13, 9, last));
+    FT_ASSERT_EQ(8U, groups[1].size);
+    return (1);
+}
+
+FT_TEST(test_ai_world_simulation_catch_up_limits)
+{
+    ft_population groups[] = {{4, UINT32_MAX, INT32_MIN}, {2, UINT32_MAX, INT32_MAX}};
+    ft_population_flow flows[] = {{1, 0, 2}, {0, 2, 1}};
+    uint64_t last = UINT64_MAX - 2;
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_population_catch_up(groups, 2,
+            flows, 2, UINT64_MAX, 2, last));
+    FT_ASSERT_EQ(FT_ERR_INVALID_ARGUMENT, ai_population_catch_up(groups, 2,
+            nullptr, 0, 0, 2, last));
+    FT_ASSERT_EQ(UINT64_MAX - 2, last);
+    FT_ASSERT_EQ(4U, groups[0].size);
+    FT_ASSERT_EQ(2U, groups[1].size);
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_population_catch_up(groups, 2,
+            nullptr, 0, UINT64_MAX, UINT32_MAX, last));
+    FT_ASSERT_EQ(UINT64_MAX, last);
+    FT_ASSERT_EQ(0U, groups[0].size);
+    FT_ASSERT_EQ(UINT32_MAX, groups[1].size);
+    last = 0;
+    FT_ASSERT_EQ(FT_ERR_SUCCESS, ai_population_catch_up(groups, 2,
+            nullptr, 0, UINT64_MAX, UINT32_MAX, last));
+    FT_ASSERT_EQ(UINT32_MAX, last);
+    FT_ASSERT_EQ(UINT32_MAX, groups[1].size);
+    return (1);
+}

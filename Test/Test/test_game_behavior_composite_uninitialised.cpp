@@ -50,42 +50,42 @@ game_behavior_composite_get_error_str(game_behavior_composite &value)
 
 FT_TEST(test_game_behavior_composite_add_child_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        game_behavior_composite_add_child));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        game_behavior_composite_add_child)));
     return (1);
 }
 
 FT_TEST(test_game_behavior_composite_clear_children_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        game_behavior_composite_clear_children));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        game_behavior_composite_clear_children)));
     return (1);
 }
 
 FT_TEST(test_game_behavior_composite_get_children_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        game_behavior_composite_get_children));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        game_behavior_composite_get_children)));
     return (1);
 }
 
 FT_TEST(test_game_behavior_composite_get_children_const_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        game_behavior_composite_get_children_const));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        game_behavior_composite_get_children_const)));
     return (1);
 }
 
 FT_TEST(test_game_behavior_composite_get_error_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        game_behavior_composite_get_error));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        game_behavior_composite_get_error)));
     return (1);
 }
 
 FT_TEST(test_game_behavior_composite_get_error_str_uninitialised_aborts)
 {
-    FT_ASSERT_EQ(1, expect_game_lifecycle_sigabrt<game_behavior_composite>(
-                        game_behavior_composite_get_error_str));
+    FT_ASSERT_EQ(1, (expect_game_lifecycle_sigabrt<game_behavior_composite, game_behavior_selector>(
+                        game_behavior_composite_get_error_str)));
     return (1);
 }

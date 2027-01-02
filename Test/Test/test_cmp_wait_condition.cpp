@@ -67,7 +67,7 @@ struct condition_probe
         return (pthread_mutex_unlock(mutex));
     }
 
-    static void *allocate(ft_size_t size) noexcept
+    static void *allocate(std::size_t size) noexcept
     {
         ++active->allocations;
         if (active->id == 29)

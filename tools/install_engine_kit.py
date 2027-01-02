@@ -31,7 +31,10 @@ def consumer_flags(headers):
 
 def dependencies(headers):
     source = "".join(f'#include "{path.as_posix()}"\n' for path in sorted(headers))
-    compiler = shlex.split(os.environ.get("CXX", "g++"))
+    command = os.environ.get("CXX", "g++")
+    compiler = [command] if os.path.isfile(command) else shlex.split(command)
+    if not compiler or not compiler[0]:
+        raise ValueError("Expected a compiler in CXX")
     env = os.environ.copy()
     for name in ("CPATH", "CPLUS_INCLUDE_PATH", "C_INCLUDE_PATH"):
         env.pop(name, None)
@@ -43,7 +46,9 @@ def dependencies(headers):
     if not rule.startswith("kit:"):
         raise ValueError("Expected a GCC-compatible dependency rule")
     paths = set()
-    for name in shlex.split(rule[4:]):
+    # Clang on Windows emits native separators. Preserve Make escapes for spaces.
+    names = re.sub(r"\\(?=[\w.-])", "/", rule[4:])
+    for name in shlex.split(names):
         relative = Path(os.path.normpath(ROOT / name)).relative_to(ROOT)
         paths.add(public_header(relative.as_posix()))
     if not headers <= paths:
@@ -57,6 +62,8 @@ def feature_headers(feature):
     names = FEATURES[feature].get("HEADERS", "").split()
     headers = {public_header(f"Modules/{feature}/{name}") for name in names
                if "_internal" not in name}
+    # Interfaces accepted by reference can be forward-declared in the feature header.
+    headers.update(public_header(name) for name in FEATURES[feature].get("KIT_HEADERS", "").split())
     if not headers:
         raise ValueError(f"No public headers declared for {feature}")
     return headers

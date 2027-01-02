@@ -34,6 +34,7 @@ Audio/Device_DEPENDS := Audio/Mixer
 Audio/Device_LIBS := DUMB
 Audio/Device_SOURCES := audio_device.cpp
 Audio/Device_HEADERS := device.hpp
+Audio/Device_KIT_HEADERS := Modules/Backends/DUMB/sound_device.hpp
 
 Audio/Mixer_TESTS := test_audio_mixer_
 Audio/Mixer_SOURCES := audio_mixer.cpp

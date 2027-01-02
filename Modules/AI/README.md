@@ -12,6 +12,13 @@ Select individual AI features using the targets listed below. Game.a keeps the l
 - [AI/WorldSimulation](WorldSimulation/README.md) — ai_population_step applies signed growth to each distant ft_population over a coarse interval.
 - [AI/Communication](Communication/README.md) — ai_broadcast shares a sighting with ft_ai_listener records within a circular range.
 
+## A rescue remembered
+
+The [headless rescue example](../../Examples/ai_rescue/README.md) shows
+how a fox remembers a rescuer, returns home, warns its family and decides
+whether to draw a dog away from the player. It includes a retry when a
+listener's memory is full and checks when a delayed warning expires.
+
 ## Calling the API
 
 The existing `game_*` names keep old callers source-compatible. Initialize

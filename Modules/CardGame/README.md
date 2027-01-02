@@ -335,7 +335,7 @@ of serialized match state.
 
 Deck-wide copy-limit enforcement (2026-10-13): card_game_format::validate_deck now totals each card definition across every submitted deck zone before applying its configured copy limit. The main and side zones can no longer each independently consume the full allowance. Added test_card_game_format_enforces_copy_limit_across_deck_zones for 4 allowed / 5 rejected, and a direct MinGW runtime harness linked the edited source and current Libft archive; it passed (cross-zone-copy-cap=ok). Both implementation and test pass strict warning-as-error syntax compilation. The full Libft test runner is still unverified because the workspace Make runner fails during Git Bash startup.
 
-Minecraft recipe-policy runtime coverage (2026-10-13): A focused direct MinGW executable compiled the current MinecraftItemCatalog.cpp and MinecraftRecipeCatalog.cpp plus current Libft game_crafting.cpp, game_inventory.cpp, and game_recipe_book.cpp, linked against the existing support archive, initialized both catalogs, and ran validate_recipe_coverage successfully (recipe-coverage=0 outputs=93 missing=0). This verifies that every current content item whose acquisition policy is recipe-backed has a catalogued recipe output, and every tracked card output satisfies its unique recipe/discovery policy checks. It does not prove all proposed recipes/features in Sections 10-12 exist or that the application-wide validators pass. The regression test enforcing deck-wide copy limits also passes a direct runtime harness (cross-zone-copy-cap=ok).
+The deck-wide copy-limit regression passed the direct runtime harness (`cross-zone-copy-cap=ok`).
 
 The host-intent API now exposes `get_next_host_intent_sequence()` so adapters
 can distinguish an already acknowledged sequence from one that was never
@@ -352,9 +352,8 @@ and preserved by command-log and replay serialization, so typed choices and
 other deterministic effect inputs are available during replay. Command-log
 version 13 and replay version 12 add this payload, the action request ID, and a
 dedicated discard-zone field while older versions remain readable.
-For session-bound actions and replay, the Minecraft regeneration callback also
-checks that the payload request ID matches the engine's active action request
-ID before producing a host intent.
+For session-bound actions and replay, check that the payload request ID
+matches the engine's active action request ID before producing a host intent.
 
 Command-log v8 adds the action result value; v9 adds the exact source instance ID for played cards. Replay v7 adds the action result value and v8 carries the source instance ID; older command-log and replay versions remain readable.
 

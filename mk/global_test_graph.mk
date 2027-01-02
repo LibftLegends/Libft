@@ -106,6 +106,14 @@ endef
 $(foreach source_file,$(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(eval $(call LIBFT_GLOBAL_DEFINE_TEST_OBJECT,$(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/%.o,$(source_file)),$(source_file))))
 $(foreach source_file,$(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(eval $(call LIBFT_GLOBAL_DEFINE_TEST_DEBUG_OBJECT,$(patsubst %.cpp,$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/%.o,$(source_file)),$(source_file))))
 
+# Sanitizers can satisfy operator new before the archive is searched.
+# Fault-injection fixtures require both new and cma_malloc to use the same
+# backend. Link the instrumented overloads directly in sanitizer testers.
+ifneq ($(strip $(SANITIZERS)),)
+LIBFT_TEST_ALLOCATOR = $(filter %/memory_cma_global_overloads.o,$(LIBFT_GLOBAL_CMA_TEST_CPP_OBJECTS))
+LIBFT_TEST_DEBUG_ALLOCATOR = $(filter %/memory_cma_global_overloads.o,$(LIBFT_GLOBAL_CMA_TEST_DEBUG_CPP_OBJECTS))
+endif
+
 LIBFT_TEST_RESPONSE_FILE = $(if $(CAMPUS_BUILD_DIR),$(CAMPUS_BUILD_DIR)/$(notdir $@),$(dir $@)build/$(notdir $@)).rsp
 
 $(LIBFT_GLOBAL_TEST_EXECUTABLE): $(LIBFT_GLOBAL_TEST_OBJECTS) \
@@ -114,7 +122,7 @@ $(LIBFT_GLOBAL_TEST_EXECUTABLE): $(LIBFT_GLOBAL_TEST_OBJECTS) \
 	@$(MKDIR) "$(dir $@)"
 	@sh mk/write_object_response_file.sh "$(LIBFT_TEST_RESPONSE_FILE)" "$(LIBFT_GLOBAL_TEST_OBJECT_ROOT)/Test" "Test" $(LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES) -- $(LIBFT_GLOBAL_TEST_EXCLUDED_OBJECTS)
 	@printf '%s\n' "$(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_TEST_TARGET) $(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_END)" >> "$(LIBFT_TEST_RESPONSE_FILE)"
-	@$(CXX) $(LIBFT_GLOBAL_TEST_CXX_FLAGS) -o $@ @$(LIBFT_TEST_RESPONSE_FILE) \
+	@$(CXX) $(LIBFT_GLOBAL_TEST_CXX_FLAGS) -o $@ $(LIBFT_TEST_ALLOCATOR) @$(LIBFT_TEST_RESPONSE_FILE) \
 		$(LIBFT_GLOBAL_TEST_LINK_FLAGS)
 	@$(RM) $(LIBFT_TEST_RESPONSE_FILE)
 	@printf '\033[1;35m[LIBFT][Test] Link ready: %s\033[0m\n' "$@"
@@ -125,7 +133,7 @@ $(LIBFT_GLOBAL_TEST_DEBUG_EXECUTABLE): $(LIBFT_GLOBAL_TEST_DEBUG_OBJECTS) \
 	@$(MKDIR) "$(dir $@)"
 	@sh mk/write_object_response_file.sh "$(LIBFT_TEST_RESPONSE_FILE)" "$(LIBFT_GLOBAL_TEST_DEBUG_ROOT)/Test" "Test" $(LIBFT_GLOBAL_TEST_OBJECT_DIRECTORIES) -- $(LIBFT_GLOBAL_TEST_DEBUG_EXCLUDED_OBJECTS)
 	@printf '%s\n' "$(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_START) $(LIBFT_GLOBAL_TEST_DEBUG_TARGET) $(LIBFT_GLOBAL_TEST_ARCHIVE_GROUP_END)" >> "$(LIBFT_TEST_RESPONSE_FILE)"
-	@$(CXX) $(LIBFT_GLOBAL_TEST_DEBUG_CXX_FLAGS) -o $@ @$(LIBFT_TEST_RESPONSE_FILE) \
+	@$(CXX) $(LIBFT_GLOBAL_TEST_DEBUG_CXX_FLAGS) -o $@ $(LIBFT_TEST_DEBUG_ALLOCATOR) @$(LIBFT_TEST_RESPONSE_FILE) \
 		$(LIBFT_GLOBAL_TEST_LINK_FLAGS)
 	@$(RM) $(LIBFT_TEST_RESPONSE_FILE)
 	@printf '\033[1;35m[LIBFT][TestDebug] Link ready: %s\033[0m\n' "$@"

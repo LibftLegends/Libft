@@ -92,7 +92,7 @@ def find_class_bodies(text: str) -> Iterable[Tuple[str, str]]:
         class_name = match.group(2)
         body_start = match.end() - 1
         brace_depth = 1
-        cursor = body_start
+        cursor = body_start + 1
         while cursor < len(text) and brace_depth > 0:
             character = text[cursor]
             if character == "{":
@@ -267,12 +267,98 @@ def build_document(
     return "\n".join(lines)
 
 
+# These declarations are shared by several separately linkable archives.
+VOXEL_API = "Modules/Voxel/Generation/api.hpp"
+VOXEL_CONFIG = "Modules/Voxel/Block/config.hpp"
+VOXEL_SHARED_HEADERS = {
+    "Voxel/Block": [VOXEL_API],
+    "Voxel/Chunk": [VOXEL_API, VOXEL_CONFIG, "Modules/Voxel/Generation/generation.hpp"],
+    "Voxel/Storage": [VOXEL_API, VOXEL_CONFIG],
+}
+
+
+def voxel_exports(root, name):
+    if __package__:
+        from .module_families import FEATURES
+    else:
+        from module_families import FEATURES
+
+    exports = set()
+    for filename in FEATURES[name]["SOURCES"].split():
+        source = (root / "Modules" / name / filename).read_text(encoding="utf-8")
+        exports.update(re.findall(r"^(?:const )?\w+ [*&]?(voxel_\w+)\(", strip_comments(source), re.M))
+    return exports
+
+
+def reviewed_methods(root, name, headers, review):
+    if not review:
+        return []
+    groups = review if isinstance(review, list) else [review]
+    owners = [group.get("owner") for group in groups]
+    if len(set(owners)) != len(owners):
+        raise ValueError(f"Duplicate contract owner for {name}")
+    for path in {path for group in groups for path in group["examples"]}:
+        if not (root / path).is_file():
+            raise ValueError(f"Missing example {path}")
+    # Read each header once per feature, even for multi-class APIs.
+    sources = {header: strip_comments((root / header).read_text(encoding="utf-8")) for header in headers}
+    classes = {header: dict(find_class_bodies(source)) for header, source in sources.items()} if any(owners) else {}
+    return [method for group in groups for method in reviewed_group(root, name, sources, classes, group)]
+
+
+def reviewed_group(root, name, sources, classes, review):
+    methods = []
+    owner = review.get("owner")
+    pattern = re.compile(
+        r"^(?:static )?(?:inline )?(?:constexpr )?(?:const )?(?!typedef\b)\w+(?:<[^;{}]+>)? [*&]?(\w+)"
+        r"\((?:[^;{}]|\{\})*?\)(?:\s+noexcept)?(?=;|\s*\{)", re.M)
+    if owner:
+        pattern = re.compile(
+            r"^\s*(?:template\s*<[^;{}>]+>\s*)?(?:(?:virtual|static|explicit)\s+)?(?:const\s+)?"
+            r"(?:\w+(?:<[^;{}]+>)?\s+[*&]?)?(operator\(\)|~?\w+)\((?:[^;{}]|\{\})*?\)"
+            r"(?:\s+const)?(?:\s+noexcept)?(?:\s+override)?(?:\s*=\s*0)?(?=;|\s*\{)", re.M)
+    for header, source in sources.items():
+        if owner:
+            body = classes[header].get(owner)
+            if not body:
+                continue
+            # The final public section excludes the conditional test-only exposure.
+            source = body[1:-1].rsplit("public:", 1)[-1]
+        # Some headers also guard individual declarations within a public section.
+        source = re.sub(r"#\s*ifdef\s+LIBFT_TEST_BUILD\b[^#]*#\s*endif\b", "", source)
+        if owner:
+            source = re.sub(r"[^;]*= delete;", "", source)
+            # Ignore statements inside inline definitions, preserving empty brace defaults.
+            while re.search(r"\{[^{}]+\}", source):
+                source = re.sub(r"\s*\{[^{}]+\}", ";", source)
+        exports = voxel_exports(root, name) if not owner and header == VOXEL_API else None
+        for match in pattern.finditer(source):
+            symbol = match[1]
+            if exports is not None and symbol not in exports:
+                continue
+            if owner and header == VOXEL_CONFIG:
+                storage_method = symbol in ("serialize_json", "save_json_file")
+                if storage_method != (name == "Voxel/Storage"):
+                    continue
+            if symbol not in review["methods"]:
+                raise ValueError(f"Missing contract for {name}/{symbol}")
+            methods.append(dict(name=symbol, owner=owner, header=header, signature=collapse_whitespace(match[0]) + ";",
+                                usage=review["usage"], contract=review["methods"][symbol],
+                                examples=review["examples"]))
+    if set(review["methods"]) != {item["name"] for item in methods}:
+        raise ValueError(f"Stale method contracts for {name}")
+    return methods
+
+
 def engine_records(root):
     if __package__:
         from .module_families import FEATURES
     else:
         from module_families import FEATURES
 
+    reviews = json.loads((root / "tools/engine_contracts.json").read_text(encoding="utf-8"))
+    if reviews.keys() - FEATURES.keys():
+        raise ValueError("Method contracts reference an unknown feature")
     for name, fields in sorted(FEATURES.items()):
         directory = Path("Modules") / name
         guide = directory / "README.md"
@@ -283,11 +369,16 @@ def engine_records(root):
                 raise ValueError(f"Missing header {path}")
             if "_internal" not in header and "_test" not in header:
                 headers.append(path.as_posix())
+        for header in fields.get("KIT_HEADERS", "").split():
+            if header not in headers:
+                headers.append(header)
+        headers.extend(VOXEL_SHARED_HEADERS.get(name, []))
         dependencies = fields.get("DEPENDS", "").split()
         if any(dependency not in FEATURES for dependency in dependencies):
             raise ValueError(f"Unknown dependency of {name}")
         example = Path("Test/Reference") / ("test_" + Path(fields["SOURCES"].split()[0]).stem + ".cpp")
         yield dict(name=name, guide=guide.as_posix(), headers=headers,
+                   methods=reviewed_methods(root, name, headers, reviews.get(name)),
                    build_target=name, test_target="test-" + name.replace("/", "-"),
                    dependencies=dependencies, prefixes=fields["TESTS"].split(","),
                    reference=example.as_posix() if (root / example).is_file() else None,
@@ -313,7 +404,7 @@ def main() -> int:
         help="Destination document path.",
     )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--engine", nargs="?", const="", help="Search engine features by name or header")
+    mode.add_argument("--engine", nargs="?", const="", help="Search engine features by name, header or reviewed method")
     mode.add_argument("--check-engine", action="store_true", help="Verify the compiled feature index")
     mode.add_argument("--write-engine", action="store_true", help="Regenerate the compiled feature index")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable engine results")
@@ -332,9 +423,14 @@ def main() -> int:
         return 0
     if args.engine is not None:
         query = args.engine.casefold()
+        def matches_feature(item):
+            return query in item["name"].casefold() or any(query in path.casefold() for path in item["headers"])
+
+        def matches_method(method):
+            return query in ((method["owner"] or "") + "::" + method["name"]).casefold()
+
         records = [item for item in engine_records(repo_root)
-                   if query in item["name"].casefold()
-                   or any(query in header.casefold() for header in item["headers"])]
+                   if matches_feature(item) or any(map(matches_method, item["methods"]))]
         if args.json:
             print(json.dumps(records, indent=2))
         else:
@@ -343,7 +439,17 @@ def main() -> int:
                 print("make", item["build_target"])
                 print("make", item["test_target"])
                 if query:
-                    print(item["contract"])
+                    whole_feature = matches_feature(item)
+                    if whole_feature:
+                        print(item["contract"])
+                    for method in item["methods"]:
+                        if not whole_feature and not matches_method(method):
+                            continue
+                        print(method["header"], method["owner"] or "(free function)")
+                        print(method["signature"])
+                        print(method["usage"])
+                        print(method["contract"])
+                        print("Examples", *method["examples"])
         return 0 if records else 1
     source_files = collect_source_files(repo_root)
     scanned: Dict[Path, Mapping[str, Set[str]]] = {}

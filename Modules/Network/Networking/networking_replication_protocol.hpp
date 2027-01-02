@@ -16,8 +16,8 @@
 
 /*
  * Generic application envelope for authoritative replication protocols.
- * Message type and payload meaning belong to the consuming application (for
- * example Minecraft); Networking only validates framing and transports bytes.
+ * The application defines message types and payload meanings.
+ * Networking validates framing and transports bytes.
  */
 struct networking_replication_envelope
 {

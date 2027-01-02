@@ -174,8 +174,8 @@ struct directory_probe : filesystem_fixture
     ft_bool read_name(const char *expected)
     {
         status = FT_ERR_INTERNAL;
-        file_dirent *entry = cmp_dir_read(stream, &status);
-        return (entry && status == FT_ERR_SUCCESS && std::strcmp(entry->d_name, expected) == 0);
+        file_dirent *current = cmp_dir_read(stream, &status);
+        return (current && status == FT_ERR_SUCCESS && std::strcmp(current->d_name, expected) == 0);
     }
 };
 }
