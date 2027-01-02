@@ -413,6 +413,8 @@ ci-native-config:
 		printf 'Test flags %s\n' '$(strip $(LIBFT_GLOBAL_TEST_CXX_FLAGS))'; \
 		printf 'Test link flags %s\n' '$(strip $(LIBFT_GLOBAL_TEST_LINK_FLAGS))'; \
 		printf 'Archive modules %s\n' '$(strip $(LIBFT_GLOBAL_ARCHIVE_MODULE_NAMES))'; \
+		printf 'Test archive features %s\n' '$(words $(LIBFT_FEATURES))'; \
+		$(foreach domain,$(LIBFT_DOMAIN_ROOTS),printf 'Features %s\n' '$(strip $($(domain)_FEATURES))';) \
 		printf 'Selected test sources %s\n' '$(words $(LIBFT_GLOBAL_TEST_SOURCE_FILES))'; \
 		printf 'Excluded test sources %s\n' '$(or $(filter-out $(LIBFT_GLOBAL_TEST_SOURCE_FILES),$(LIBFT_GLOBAL_TEST_DISCOVERED_SOURCE_FILES)),none)'; \
 	} > build/ci-native-config.txt

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.module_families import FEATURES
 
 
 class SummaryTests(unittest.TestCase):
@@ -18,7 +20,10 @@ class SummaryTests(unittest.TestCase):
         self.root = Path(temp.name)
         (self.root / "build").mkdir()
         self.config = self.root / "build/ci-native-config.txt"
-        self.config.write_text("Compiler g++\nExcluded test sources optional.cpp\n")
+        self.config.write_text(
+            "Compiler g++\nExcluded test sources optional.cpp\n"
+            f"Test archive features {len(FEATURES)}\n"
+            "Features " + " ".join(sorted(FEATURES)) + "\n")
         self.log = self.root / "runner.log"
         self.summary = self.root / "summary.md"
         self.summary.write_text("Previous step\n")
@@ -37,6 +42,17 @@ class SummaryTests(unittest.TestCase):
         self.assertTrue(report.startswith("Previous step\n"))
         self.assertIn("1,234 of 1,234 tests passed", report)
         self.assertIn("Excluded test sources optional.cpp", report)
+        self.assertIn("AI/Memory", report)
+
+    def test_inconsistent_features(self):
+        self.log.write_text("5/5 tests passed")
+        settings = self.config.read_text()
+        for invalid in (settings.replace("AI/Memory", "AI/Group"),
+                        settings.replace("AI/Memory", ""),
+                        settings.replace("Test archive features ", "Test archive features 0")):
+            with self.subTest(config=invalid):
+                self.config.write_text(invalid)
+                self.render(valid=False)
 
     def test_failed_after_last_count(self):
         self.log.write_bytes(b"1/1 tests passed\ninvalid \xff\n9/10 tests passed\n")

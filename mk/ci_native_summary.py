@@ -41,6 +41,14 @@ def main(log, build, result):
         print(summary, end="")
     if build == "success" and not settings:
         raise SystemExit("Missing native build configuration")
+    if build == "success":
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from tools.module_families import FEATURES
+        selected = [name for line in settings.splitlines() if line.startswith("Features ")
+                    for name in line.split()[1:]]
+        if (f"Test archive features {len(FEATURES)}" not in settings.splitlines()
+                or sorted(selected) != sorted(FEATURES)):
+            raise SystemExit("Native feature list differs from the module manifests")
     if result == "success" and (not totals or totals[0] != totals[1] or totals[1] == 0):
         raise SystemExit("Full tester succeeded without a matching nonzero pass count")
 

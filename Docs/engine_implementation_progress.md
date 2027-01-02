@@ -213,8 +213,8 @@ A clean Ubuntu build of the updated cache and full test executable passed 29,378
 - [World traversal](../Test/Reference/test_world_traversal.cpp) compared the active roster with an independent window on every tick and compared saved values across indexed and linear runs. At Windows GCC -O2 the 100,000 ticks with 64 actors took 74.873 ms with linear lookup and 33.169 ms with both indexes. The [population check](../Test/Reference/test_world_population.cpp) verified 100,000 actors after 20,000 region visits. Rebuild consumers of ft_world_journal and ft_actor_set because the optional index fields change their sizes.
 - [Journal restoration](../Test/Reference/test_world_restore.cpp) preserved 32,768 entries in saved order. Median Windows -O2 time across three runs fell from 183.254 ms to 2.950 ms by sorting keys in scratch. The [asset cache](../Test/Reference/test_engine_resource_streaming.cpp) completed one million working sets with 1,000,003 balanced allocations and releases. The population, restoration and asset checks passed Ubuntu ASan and UBSan with leak detection enabled.
 - The [indexed asset cache](../Modules/Engine/ResourceStreaming/README.md#cache-storage) adds 32 bytes per slot. Rebuild consumers of ft_asset_slot. In the Windows GCC -O2 reference test with 8,192 slots, three half-overlapping working sets took 781.444 ms before indexing (one run) and 3.932 ms afterwards (median of five). Sixteen settled steps took 718.549 ms and 3.415 ms respectively. These local measurements use synthetic payloads. The small eight-slot million-set case varied from 189.127 to 360.319 ms over those five runs, compared with one earlier 211.013 ms run. Six registered Windows contracts passed after indexing. Ubuntu ASan/UBSan with leak detection and a separate ThreadSanitizer run passed the cache stress test, including four concurrent workers and a single reservation evicting 512 older payloads. The full Ubuntu run includes the updated layout and the new oversized-capacity contract.
-- [Deferred lighting](../Modules/Backends/GPGR/README.md) now supports up to eight directional lights with separate shadow maps. The [hidden scene](../Test/Reference/test_gpgr_scene.cpp) checked 126 filtered CPU and GPU visibility results over two projections, seven light angles and nine radii. Intel, NVIDIA and Ubuntu llvmpipe passed. The Windows builds used current graphics sources and prebuilt Libft test dependency archives. The subsequent 65,536-frame hidden 128 × 128 runs included single and dual lighting passes. Intel took 9.05 seconds and NVIDIA took 13.08 seconds. Sampled process private bytes peaked at 62,599,168 and 137,482,240 respectively. These samples include drivers and do not measure dedicated VRAM or visible fullscreen behavior. Both adapters also passed [one million hidden frames](gpu_canvas_validation.md#million-frame-windows-runs) with separate process and GPU memory counters.
-- [Audio streaming](../Modules/Audio/Streaming/README.md) supports AU, G.711 and additional PCM sample orders. All 512 A-law and µ-law input codes matched FFmpeg on Windows. The silent Windows device drained three queues of 4,096 frames. The Ubuntu threaded backend verified 1,048,576 stereo frames per submission path. Controller checks covered all signed 16-bit values at three dead zones using synthetic samples.
+- [Deferred lighting](../Modules/Backends/GPGR/README.md) now supports up to eight directional lights with separate shadow maps. The [hidden scene](../Test/Reference/test_gpgr_scene.cpp) checked 126 filtered CPU and GPU visibility results over two projections, seven light angles and nine radii. Intel, NVIDIA and Ubuntu llvmpipe passed. The Windows builds used current graphics sources and prebuilt Libft test dependency archives. The subsequent 65,536-frame hidden 128 Ã— 128 runs included single and dual lighting passes. Intel took 9.05 seconds and NVIDIA took 13.08 seconds. Sampled process private bytes peaked at 62,599,168 and 137,482,240 respectively. These samples include drivers and do not measure dedicated VRAM or visible fullscreen behavior. Both adapters also passed [one million hidden frames](gpu_canvas_validation.md#million-frame-windows-runs) with separate process and GPU memory counters.
+- [Audio streaming](../Modules/Audio/Streaming/README.md) supports AU, G.711 and additional PCM sample orders. All 512 A-law and Âµ-law input codes matched FFmpeg on Windows. The silent Windows device drained three queues of 4,096 frames. The Ubuntu threaded backend verified 1,048,576 stereo frames per submission path. Controller checks covered all signed 16-bit values at three dead zones using synthetic samples.
 - The [project CLI](../Modules/Development/Project/README.md) records and replays tick digests and imports AU and position-only triangulated OBJ files. The original 17 tests passed with relocated kits on Windows and Ubuntu. Windows GCC 13.2 and Clang 19.1.7 each passed all 12 installer and 19 project tests using MinGW archives. Clang targeted x86_64-w64-windows-gnu. For both relocated starters, the compilers produced byte-identical 100,000-tick recordings and each replayed the other's file without opening a window. The updated headless kit and invalid replay checks also passed on Ubuntu. Both Windows starters and the Ubuntu headless starter matched independent 100,000-tick reference outputs. Windows MinGW GCC 13.2 and Ubuntu GCC 13.3 each built the headless starter, recorded the same 100,000 inputs and replayed the other system's recording. Both files matched byte for byte and the final press count was 24,945. Ubuntu also replayed the earlier CRLF format. Eleven Ubuntu installer checks and four independent consumer kits passed.
 - The [peer test](../Modules/Multiplayer/README.md#sustained-peer-check) ran two processes over loopback on each of Ubuntu and Windows. With 120 intentional drops it accepted 1,681 updates, rejected 1,800 dependent deltas and recovered 120 times. The longest arrival gaps were 37.25 ms on Ubuntu and 51.96 ms on Windows. The interpolation check uses synthetic round-trip time.
 - In [acknowledgement mode](../Modules/Multiplayer/README.md#baseline-round-trips), Windows C++ peers returned 121 baseline replies with mean 0.475 ms and maximum 1.060 ms round-trip time. Ubuntu C++ peers linked against the new full test archive also returned 121 replies with mean 0.231 ms and maximum 0.839 ms round-trip time. Both systems accepted 1,681 updates, rejected 1,800 deltas and recovered 120 times. Ubuntu's longest arrival gap was 208.15 ms during concurrent linking. The independent Python receiver verified all 3,481 packets on Windows loopback. Windows builds used current multiplayer sources with the prebuilt Libft test archive for network dependencies. Direct Windows-to-WSL UDP timed out at tick one, so transport between hosts remains unverified.
@@ -231,17 +231,25 @@ The root Makefile now selects `all` by default, covering normal and analytics bu
 
 The native CI build requests `ci-native-config` alongside `tests` in the
 same Make invocation. The job summary uses the selected compiler, target,
-build configuration, test flags, archive modules, test source count and
-source exclusions. It reads the unfiltered full tester log separately
+build configuration, test flags, archive modules, individual features,
+test source count and source exclusions. For a successful build, the
+reported feature count and names must match the module manifests.
+It reads the unfiltered full tester log separately
 from focused runs. A successful tester step requires a nonzero, complete
 pass count. Failure and interruption reports retain the native outcome.
 
-The local Ubuntu workflow replay read 29,378 of 29,378 from the earlier
-full log. The current Ubuntu graph selected 2,014 test sources without
-exclusions. Windows selected 2,010 and listed the four optional OpenSSL
-test sources it excluded. Source counts measure compilation inputs.
-The four summary tests passed on Windows and Ubuntu, including Windows
-PowerShell UTF-16 output, interrupted output and mismatched totals.
+The local Ubuntu full run passed 29,403 of 29,403 tests from 2,014
+test sources without source exclusions. Windows selected
+2,010 test sources and excluded four optional OpenSSL sources. The five
+summary tests passed on Windows and Ubuntu, covering PowerShell UTF-16
+output, interrupted output, mismatched totals and inconsistent feature
+lists. The local Ubuntu test archive contained all 231 object filenames
+expected from the 168 features listed in both native configurations.
+
+The hosted Ubuntu [AddressSanitizer and UBSan run](https://github.com/LibftLegends/Libft/actions/runs/53344740517/job/165205261522)
+and [ThreadSanitizer run](https://github.com/LibftLegends/Libft/actions/runs/53344437048/job/165204276220)
+each passed 25,831 of 25,831 tests on separate revisions. These runs
+filtered out allocation failure, abort and uninitialized-state cases.
 
 Make now skips shell checks for missing module archives. In one local
 Windows comparison, `make -s ci-native-config` took about 276 seconds
@@ -621,5 +629,5 @@ does not verify native macOS linking or execution. Hosted runs remain open.
   The race example runs in memory and Session supports up to 64 players.
 - Verify kit relocation on macOS and any additional supported toolchains. Review public API coverage when adding or changing declarations.
 - Run hosted platform jobs, including supported macOS checks.
-- Run the independent human and fresh-agent exercises in the
+- Run the [independent gameplay exercise](engine_release_exercise.md) for the
   [release checks](code_first_game_engine_architecture.md#release-checks).
