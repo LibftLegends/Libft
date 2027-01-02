@@ -42,7 +42,7 @@ EFFICIENCY_COMPILE_FLAGS := $(filter-out -DLIBFT_TEST_BUILD,$(COMPILE_FLAGS)) -D
 EFFICIENCY_CFLAGS := $(EFFICIENCY_COMPILE_FLAGS) -DTEST_MODULE=\"Libft\"
 
 ifeq ($(UNAME_S),Darwin)
-LDFLAGS := -lz -framework Cocoa -framework CoreGraphics -framework QuartzCore \
+LDFLAGS := -lz -framework Cocoa -framework OpenGL -framework CoreGraphics -framework QuartzCore \
            -framework AudioToolbox -lobjc -lpthread $(OPENSSL_LIBS) $(SQLITE_LIBS)
 else ifeq ($(OS),Windows_NT)
     LDFLAGS := -Wl,--allow-multiple-definition -lz -lws2_32 -lgdi32 -lwinmm -ldbghelp -lopengl32 \

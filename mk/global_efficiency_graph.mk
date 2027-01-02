@@ -69,7 +69,7 @@ LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS := $(LINK_OPT_FLAGS) -pthread
 ifeq ($(OS),Windows_NT)
 LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS += -lz -lws2_32 -lgdi32 -lwinmm -ldbghelp -lopengl32
 else ifeq ($(UNAME_S),Darwin)
-LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS += -lz -framework Cocoa -framework CoreGraphics \
+LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS += -lz -framework Cocoa -framework OpenGL -framework CoreGraphics \
 	-framework QuartzCore -framework AudioToolbox -lobjc -lpthread
 else
 LIBFT_GLOBAL_EFFICIENCY_LINK_FLAGS += -Wl,--allow-multiple-definition -rdynamic -lz -ldl

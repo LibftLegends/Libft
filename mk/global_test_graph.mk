@@ -63,7 +63,7 @@ ifeq ($(OS),Windows_NT)
 LIBFT_GLOBAL_TEST_LINK_FLAGS := $(LINK_OPT_FLAGS) -Wl,--allow-multiple-definition -lz -lws2_32 \
 	-lgdi32 -lwinmm -ldbghelp -lopengl32 $(OPENSSL_LIBS) $(SQLITE_LIBS)
 else ifeq ($(UNAME_S),Darwin)
-LIBFT_GLOBAL_TEST_LINK_FLAGS := $(LINK_OPT_FLAGS) -lz -framework Cocoa -framework CoreGraphics \
+LIBFT_GLOBAL_TEST_LINK_FLAGS := $(LINK_OPT_FLAGS) -lz -framework Cocoa -framework OpenGL -framework CoreGraphics \
 	-framework QuartzCore -framework AudioToolbox -lobjc -lpthread \
 	$(OPENSSL_LIBS) $(SQLITE_LIBS)
 else
