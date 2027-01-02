@@ -616,6 +616,26 @@ failed rebuilds, invalid feature choices and the macOS link options for both
 starters with and without Audio/Device. Checking command arguments locally
 does not verify native macOS linking or execution. Hosted runs remain open.
 
+## Relocated public examples
+
+The [package check](../Test/Reference/test_engine_package.py) now runs in
+the Windows, Ubuntu and macOS matrix. The [standalone instructions](../Examples/beacon_vault/README.md#public-package-check)
+build all 14 targets. Each consumer builds after its kit moves. A temporary
+rename denial on a Windows-mounted Ubuntu checkout prompted bounded retries.
+A persistent denial still fails the check.
+
+All 13 installer tests and four relocated consumers passed locally on
+Ubuntu GCC 13.3 and Windows MinGW GCC 13.2. The consumers verified both
+Vault routes, menu navigation, all 120 animation frames and the corrected
+3-3 race. Windows Clang 19.1.7 targeting x86_64-w64-windows-gnu also passed
+against the GCC archives. The default linker warned about duplicate RTTI
+sections and malformed .drectve data. Repeating with `-fuse-ld=lld` passed
+without these warnings. Native macOS results remain outstanding.
+
+The [hosted Ubuntu job](https://github.com/LibftLegends/Libft/actions/runs/53344437048/job/165204276055)
+on `bbb53d22` passed 29,415 of 29,415 full-suite tests and all four relocated
+consumers. Its totals are separate from the local run and the sanitizer jobs.
+
 ## Remaining acceptance work
 
 - Monitor memory on longer runs and other driver versions. The current

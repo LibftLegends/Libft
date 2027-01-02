@@ -52,13 +52,17 @@ The installer puts foundation archives first, then feature archives in request
 order. It preserves the first occurrence of each target. Pass `--suffix` to
 match a nondefault `LIBFT_ARCHIVE_SUFFIX` for both installation and testing.
 
-The independent package test creates fresh kits, relocates them and adds
-the example sources under `Examples` so their relative includes still work.
-It compiles the Vault save and view sources, plays both headless routes,
-checks all five menu highlights and verifies the fox animation in a third kit.
+The independent package test builds consumers in four relocated kits.
+It plays both Vault routes, checks the five menu highlights, verifies 120
+fox animation frames and checks the corrected 3-3 multiplayer draw.
+Run this block from the repository root in Bash. It builds all required
+archives and does not need the manual installation above. Use `python`
+in place of `python3` on Windows if needed.
 
 ```sh
-make Graphics/Animation
+make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input \
+    UI/Font UI/Accessibility File RNG Observability Multiplayer/Session Multiplayer/Matchmaking \
+    Multiplayer/Prediction Multiplayer/Synchronisation
 python3 -B Test/Reference/test_install_engine_kit.py
 python3 -B Test/Reference/test_engine_package.py
 ```

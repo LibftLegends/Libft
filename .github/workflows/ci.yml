@@ -832,14 +832,19 @@ jobs:
           ./build/animation-example
           ./build/animation-reference
 
-      - name: Install and relocate the animation and Beacon Vault kits
-        if: runner.os == 'Linux'
+      - name: Relocate and run the Vault, menu, animation and multiplayer kits
         shell: bash
         run: |
-          make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input UI/Font UI/Accessibility File RNG Observability
-          python3 -B Test/Reference/test_install_engine_kit.py
-          make -j4 Multiplayer/Session Multiplayer/Matchmaking Multiplayer/Prediction Multiplayer/Synchronisation
-          python3 -B Test/Reference/test_engine_package.py
+          set -euo pipefail
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then
+            python_cmd=python
+          fi
+          make -j4 Graphics/Animation Graphics/Render3D Physics/Character Game/Inventory Engine/Input \
+            UI/Font UI/Accessibility File RNG Observability Multiplayer/Session Multiplayer/Matchmaking \
+            Multiplayer/Prediction Multiplayer/Synchronisation
+          "$python_cmd" -B Test/Reference/test_install_engine_kit.py
+          "$python_cmd" -B Test/Reference/test_engine_package.py
 
       - name: Check ray selection and repeated rigid-body collisions
         if: runner.os == 'Linux'

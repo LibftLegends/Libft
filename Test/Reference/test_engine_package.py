@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,13 +49,23 @@ def stage(directory, relative):
     return relative
 
 
+def relocate(directory, destination):
+    # A Windows handle can temporarily block a rename, including on WSL mounts.
+    for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
+        try:
+            return directory.rename(destination)
+        except PermissionError:
+            time.sleep(delay)
+    return directory.rename(destination)
+
+
 def install(work, suffix, arguments, expected_headers, expected_archives):
     work.mkdir()
     directory = work / "initial kit"
     subprocess.run([sys.executable, "-B", ROOT / "tools/install_engine_kit.py",
                     directory, *arguments, "--suffix", suffix],
                    cwd=work, check=True, timeout=240)
-    directory = directory.rename(work / "new kit")
+    directory = relocate(directory, work / "new kit")
     manifest = json.loads((directory / "kit.json").read_text(encoding="utf-8"))
     archives = [f"{name}{suffix}.a" for name in expected_archives]
     if manifest != {"compile_flags": [], "headers": sorted(expected_headers), "archives": archives}:
@@ -70,7 +81,7 @@ def run_example(directory, sources, archives, expected):
     libraries = ["-pthread", "-lz"]
     if os.name == "nt":
         libraries.extend(["-lws2_32", "-lgdi32", "-lwinmm", "-ldbghelp", "-lopengl32"])
-    else:
+    elif sys.platform != "darwin":
         libraries.append("-ldl")
     program = directory / ("demo.exe" if os.name == "nt" else "demo")
     env = os.environ.copy()
