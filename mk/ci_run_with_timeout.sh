@@ -51,7 +51,7 @@ while kill -0 "$command_pid" >/dev/null 2>&1; do
             heartbeat_elapsed=0
         fi
     fi
-    if [ "$elapsed_seconds" -ge "$timeout_seconds" ]; then
+    if [ "$elapsed_seconds" -ge "$timeout_seconds" ] && kill -0 "$command_pid" >/dev/null 2>&1; then
         printf '%s\n' "CI timeout: terminating command after ${timeout_seconds}s: $*" >&2
         terminate_command_tree
         wait "$command_pid" >/dev/null 2>&1 || true

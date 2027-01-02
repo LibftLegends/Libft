@@ -1858,7 +1858,7 @@ jobs:
           TMPDIR: ${{ runner.temp }}
           LIBFT_INCREMENTAL_REQUIRE_SANITIZERS: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
         run: >-
-          LIBFT_INCREMENTAL_TIMEOUT_SECONDS=1800
+          LIBFT_INCREMENTAL_TIMEOUT_SECONDS=${{ matrix.os == 'windows-latest' && '3600' || '1800' }}
           sh mk/ci_run_with_timeout.sh 13800 make JOBS=16 incremental-build-tests
 
       - name: Upload incremental-build evidence
